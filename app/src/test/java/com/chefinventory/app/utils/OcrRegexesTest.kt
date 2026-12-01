@@ -349,4 +349,25 @@ class OcrRegexesTest {
             .that(OcrRegexes.Metadata.NUTRI_SCORE_GRADE_LETTERS_ONLY.matches("ABCDE Farine"))
             .isFalse()
     }
+
+    @Test
+    fun testIngredientsRegexes_CompoundLiquidAndWineAppellationConnectors() {
+        // 1. COMPOUND_LIQUID_CONNECTOR
+        val matchLiquid = OcrRegexes.Ingredients.COMPOUND_LIQUID_CONNECTOR.find(" de vin blanc")
+        assertWithMessage("COMPOUND_LIQUID_CONNECTOR doit capturer le complément 'vin'")
+            .that(matchLiquid)
+            .isNotNull()
+        assertWithMessage("Le groupe 1 de COMPOUND_LIQUID_CONNECTOR doit valoir 'vin'")
+            .that(matchLiquid!!.groupValues[1])
+            .isEqualTo("vin")
+
+        // 2. WINE_APPELLATION_CONNECTOR
+        val matchWineWithDe = OcrRegexes.Ingredients.WINE_APPELLATION_CONNECTOR.find(" de Bordeaux")
+        assertWithMessage("WINE_APPELLATION_CONNECTOR doit capturer l'appellation avec 'de'")
+            .that(matchWineWithDe)
+            .isNotNull()
+        assertWithMessage("Le groupe 1 doit valoir 'Bordeaux'")
+            .that(matchWineWithDe!!.groupValues[1].trim())
+            .isEqualTo("Bordeaux")
+    }
 }

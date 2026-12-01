@@ -160,6 +160,12 @@ object OcrRegexes {
          */
         val DE_PREFIX: Regex = Regex("^(?:de\\s+|d['’]\\s*)", RegexOption.IGNORE_CASE)
 
+        /** Extrait le complément d'un liquide de base avec préposition de liaison obligatoire (ex: "de vin", "d'olive"). */
+        val COMPOUND_LIQUID_CONNECTOR: Regex = Regex("(?i)^\\s+(?:de|du|d'|des)\\s+([\\p{L}]+)")
+
+        /** Extrait le complément d'appellation d'un vin ou alcool avec préposition optionnelle (ex: "de Bordeaux", "Bordeaux"). */
+        val WINE_APPELLATION_CONNECTOR: Regex = Regex("(?i)^\\s+(?:de|du|d'|des)?\\s+([\\p{L}\\-\\s]+)")
+
         /**
          * Détecte les fragments de phrases d'instructions narratives associant deux ingrédients ("de X et une Y").
          *

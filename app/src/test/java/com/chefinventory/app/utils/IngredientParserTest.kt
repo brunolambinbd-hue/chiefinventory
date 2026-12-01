@@ -206,6 +206,103 @@ class IngredientParserTest {
 
     @Test
     @CoveredRequirement("6.1.1.9")
+    fun testExtendLiquidCompoundEnd_DirectIsolationCoverage() {
+        val fullDict = listOf("vin", "olive")
+
+        // 1. Match with valid complement "vin" in fullDict -> extends end
+        val extendedEnd1 = IngredientParser.extendLiquidCompoundEnd(" de vin blanc", 8, fullDict)
+        assertThat(extendedEnd1).isEqualTo(15)
+
+        // 2. Match with invalid complement "fraise" not in fullDict -> returns original end
+        val extendedEnd2 = IngredientParser.extendLiquidCompoundEnd(" de fraise", 8, fullDict)
+        assertThat(extendedEnd2).isEqualTo(8)
+
+        // 3. No match -> returns original end
+        val extendedEnd3 = IngredientParser.extendLiquidCompoundEnd(" sans complément", 8, fullDict)
+        assertThat(extendedEnd3).isEqualTo(8)
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testExtendWineAppellationEnd_DirectIsolationCoverage() {
+        val testVocab = OcrVocabulary(
+            wineColorQualifiers = listOf("ambré", "blanc", "rouge"),
+            wineAppellations = listOf("Bordeaux", "Saint-Émilion")
+        )
+
+        // 1. Color match: " ambre" -> extends end (from 5 to 11)
+        val extendedColor = IngredientParser.extendWineAppellationEnd(" ambre", 5, testVocab)
+        assertThat(extendedColor).isEqualTo(11)
+
+        // 2. Appellation match: " de bordeaux" -> extends end (from 3 to 15)
+        val extendedApp = IngredientParser.extendWineAppellationEnd(" de bordeaux", 3, testVocab)
+        assertThat(extendedApp).isEqualTo(15)
+
+        // 3. No match: " sans précision" -> returns original end
+        val extendedNoMatch = IngredientParser.extendWineAppellationEnd(" sans precision", 4, testVocab)
+        assertThat(extendedNoMatch).isEqualTo(4)
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindPluralTolerantSpan_DirectIsolationCoverage() {
+        // 1. Plural match: "graines de sesame" vs "graine de sesame" -> finds span
+        val span1 = IngredientParser.findPluralTolerantSpan("200g de graines de sesame", "graine de sesame")
+        assertThat(span1).isNotNull()
+        assertThat(span1!!.first).isEqualTo(8)
+
+        // 2. Line words shorter than item words -> returns null
+        val span2 = IngredientParser.findPluralTolerantSpan("sesame", "graine de sesame")
+        assertThat(span2).isNull()
+
+        // 3. Words do not match -> returns null
+        val span3 = IngredientParser.findPluralTolerantSpan("200g de tomates", "graine de sesame")
+        assertThat(span3).isNull()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindWordByWordFallbackSpans_DirectIsolationCoverage() {
+        val spans1 = mutableListOf<IntRange>()
+        val fullDict = listOf("tomate", "pomme")
+        val ignoreModifiers = setOf("frais")
+
+        // 1. Matches dict word in line
+        IngredientParser.findWordByWordFallbackSpans("200g de tomates fraiches", "tomates", 8, fullDict, ignoreModifiers, spans1)
+        assertThat(spans1).isNotEmpty()
+
+        // 2. Fallback word when dict match is empty
+        val spans2 = mutableListOf<IntRange>()
+        IngredientParser.findWordByWordFallbackSpans("200g de carottes", "carottes", 8, emptyList(), ignoreModifiers, spans2)
+        assertThat(spans2).isNotEmpty()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testParseStandardQuantity_DirectIsolationCoverage() {
+        val units = listOf("g", "c. à soupe", "cl")
+
+        // 1. Standard numeric quantity with unit and adjective prefix
+        val res1 = IngredientParser.parseStandardQuantity("250 g de farine", units)
+        assertThat(res1.quantity).isEqualTo(250.0)
+        assertThat(res1.unit).isEqualTo("g")
+        assertThat(res1.name).isEqualTo("farine")
+
+        // 2. Unit without quantity
+        val res2 = IngredientParser.parseStandardQuantity("c. à soupe de mayonnaise", units)
+        assertThat(res2.quantity).isNull()
+        assertThat(res2.unit).isEqualTo("c. à soupe")
+        assertThat(res2.name).isEqualTo("mayonnaise")
+
+        // 3. Raw ingredient without quantity or unit
+        val res3 = IngredientParser.parseStandardQuantity("farine", units)
+        assertThat(res3.quantity).isNull()
+        assertThat(res3.unit).isNull()
+        assertThat(res3.name).isEqualTo("farine")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
     fun `parse fraction handling`() {
         val result = IngredientParser.parse("1/2 l d'eau")
         assertThat(result.quantity).isEqualTo(0.5)
@@ -606,5 +703,27 @@ class IngredientParserTest {
         val vocab = OcrVocabularyLoader.loadFromProjectResources()
         val span = IngredientParser.findCoreIngredientSpan("200 g de tomates", vocab)
         assertThat(span).isNotNull()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testIngredientParser_ExhaustiveBranchCoverage_JaCoCo() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources().copy(
+            commonIngredientsNoQty = listOf("tomate", "carotte", "vinaigre de vin blanc"),
+            culinaryMeasurementUnits = listOf("bol", "pincée")
+        )
+
+        // 1. Line isSubHeaderLine without starting with "pour " (e.g. "Sauce :")
+        val vocabSub = vocab.copy(ingredientSubHeaders = listOf("sauce"))
+        val spansSubHeader = IngredientParser.findCoreIngredientSpans("Sauce :", vocabSub)
+        assertThat(spansSubHeader).isEmpty()
+
+        // 2. findWordByWordFallbackSpans with word starting with "de" / "du"
+        val spansDeDu = IngredientParser.findCoreIngredientSpans("100 g debeurre et dufromage", vocab)
+        assertThat(spansDeDu).isNotEmpty()
+
+        // 3. findWordByWordFallbackSpans with word start < nameStartInLine
+        val spansBefore = IngredientParser.findCoreIngredientSpans("tomate 200g de carotte", vocab)
+        assertThat(spansBefore).isNotNull()
     }
 }
