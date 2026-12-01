@@ -1,5 +1,6 @@
 package com.chefinventory.app.utils
 
+import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.parabd.lib.traceability.CoveredRequirement
 import org.junit.Test
@@ -274,5 +275,97 @@ class RecipeMetadataParser0_NutritionTest {
         val resultsLongLetters = RawSections()
         val resLongLetters = RecipeMetadataParser0_Nutrition.processNutritionBlock("SCORE ABCDEABCDE", "score abcdeabcde", resultsLongLetters)
         assertWithMessage("Long letters > 5 returns null").that(resLongLetters).isNull()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testProcessNutritionBlock_SimpleMacrosDeduplication_Coverage() {
+        val results = RawSections()
+        results.detectedNutritionInfo = "Valeurs : Protéines: 10g, Fibres: 5g, Sel: 1g"
+
+        // Line with already present Protéines, Fibres, and Sel
+        val duplicateLine = "Protéines 10g, Fibres 5g, Sel 1g"
+        RecipeMetadataParser0_Nutrition.processNutritionBlock(duplicateLine, duplicateLine.lowercase(), results)
+
+        assertWithMessage("Protéines, Fibres et Sel ne doivent pas être dupliqués")
+            .that(results.detectedNutritionInfo)
+            .isEqualTo("Valeurs : Protéines: 10g, Fibres: 5g, Sel: 1g")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testProcessMacroPair_DirectIsolationCoverage() {
+        val parentMatch = OcrRegexes.Metadata.NUTRITION_FAT.find("Lipides 12g")
+        val subMatch = OcrRegexes.Metadata.NUTRITION_SAT_FAT.find("dont saturés 3g")
+
+        // 1. Parent match != null with subMatch
+        val nutParts1 = mutableListOf<String>()
+        val results1 = RawSections()
+        RecipeMetadataParser0_Nutrition.processMacroPair(parentMatch, subMatch, "Lipides", "saturés", "Acides gras saturés", results1, nutParts1)
+        assertThat(nutParts1).containsExactly("Lipides: 12g (dont saturés: 3g)")
+
+        // 2. Parent match == null with subMatch and parent already in detectedNutritionInfo
+        val nutParts2 = mutableListOf<String>()
+        val results2 = RawSections()
+        results2.detectedNutritionInfo = "Lipides: 12g"
+        RecipeMetadataParser0_Nutrition.processMacroPair(null, subMatch, "Lipides", "saturés", "Acides gras saturés", results2, nutParts2)
+        assertThat(results2.detectedNutritionInfo).contains("dont saturés: 3g")
+
+        // 3. Parent match == null with subMatch, parent AND sub already in detectedNutritionInfo
+        val nutParts3 = mutableListOf<String>()
+        val results3 = RawSections()
+        results3.detectedNutritionInfo = "Lipides: 12g (dont saturés: 3g)"
+        RecipeMetadataParser0_Nutrition.processMacroPair(null, subMatch, "Lipides", "saturés", "Acides gras saturés", results3, nutParts3)
+        assertThat(nutParts3).isEmpty()
+
+        // 4. Parent match == null with subMatch, parent NOT in detectedNutritionInfo
+        val nutParts4 = mutableListOf<String>()
+        val results4 = RawSections()
+        RecipeMetadataParser0_Nutrition.processMacroPair(null, subMatch, "Lipides", "saturés", "Acides gras saturés", results4, nutParts4)
+        assertThat(nutParts4).containsExactly("Acides gras saturés: 3g")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testProcessSimpleMacro_DirectIsolationCoverage() {
+        val match = OcrRegexes.Metadata.NUTRITION_PROTEIN.find("Protéines 10g")
+
+        // 1. Macro not in detectedNutritionInfo
+        val nutParts1 = mutableListOf<String>()
+        val results1 = RawSections()
+        RecipeMetadataParser0_Nutrition.processSimpleMacro(match, "Protéines", results1, nutParts1)
+        assertThat(nutParts1).containsExactly("Protéines: 10g")
+
+        // 2. Macro already in detectedNutritionInfo
+        val nutParts2 = mutableListOf<String>()
+        val results2 = RawSections()
+        results2.detectedNutritionInfo = "Protéines: 10g"
+        RecipeMetadataParser0_Nutrition.processSimpleMacro(match, "Protéines", results2, nutParts2)
+        assertThat(nutParts2).isEmpty()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testProcessNutritionBlock_Scenario1_WithProteinsSaltAndFiber() {
+        val results = RawSections()
+        val mixedLine = "NUTRI-SCORE B Protéines 10g Fibres 5g Sel 1g"
+        val lower = mixedLine.lowercase()
+
+        // Pass 1: Scenario 1 extracts NutriScore grade B and strips "NUTRI-SCORE B"
+        val res1 = RecipeMetadataParser0_Nutrition.processNutritionBlock(mixedLine, lower, results)
+
+        assertThat(res1).isNotNull()
+        assertThat(results.detectedNutriScore).isEqualTo("B")
+        assertThat(res1!!.remainingLine).isEqualTo("Protéines 10g Fibres 5g Sel 1g")
+
+        // Pass 2: Remaining line "Protéines 10g Fibres 5g Sel 1g" extracts proteins, fibers, and salt
+        val remainingLine = res1.remainingLine
+        val res2 = RecipeMetadataParser0_Nutrition.processNutritionBlock(remainingLine, remainingLine.lowercase(), results)
+
+        assertThat(res2).isNotNull()
+        assertThat(res2!!.isPureMetadata).isTrue()
+        assertThat(results.detectedNutritionInfo).contains("Protéines: 10g")
+        assertThat(results.detectedNutritionInfo).contains("Fibres: 5g")
+        assertThat(results.detectedNutritionInfo).contains("Sel: 1g")
     }
 }

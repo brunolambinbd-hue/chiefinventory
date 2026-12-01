@@ -50,6 +50,83 @@ object RecipeMetadataParser0_Nutrition {
     }
 
     /**
+     * Traite l'extraction et l'assemblage d'une paire de macros nutritionnelles (parent et sous-composant, ex: Lipides & Saturés, Glucides & Sucres).
+     *
+     * Effectue une injection in-place par Regex si le sous-composant arrive isolément après que le parent ait été extrait sur une ligne précédente,
+     * et applique la garde d'anti-duplication.
+     *
+     * @param parentMatch Le résultat Regex du parent (ou null).
+     * @param subMatch Le résultat Regex du sous-composant (ou null).
+     * @param parentLabel Le nom affiché du parent (ex: "Lipides", "Glucides").
+     * @param subLabel Le nom affiché du sous-composant (ex: "saturés", "sucres").
+     * @param standaloneSubLabel Le nom affiché du sous-composant lorsqu'il apparaît seul (ex: "Acides gras saturés", "Sucres").
+     * @param results Les sections brutes contenant l'accumulateur [RawSections.detectedNutritionInfo].
+     * @param nutParts La liste des fragments nutritionnels à assembler pour la ligne courante.
+     */
+    internal fun processMacroPair(
+        parentMatch: MatchResult?,
+        subMatch: MatchResult?,
+        parentLabel: String,
+        subLabel: String,
+        standaloneSubLabel: String,
+        results: RawSections,
+        nutParts: MutableList<String>
+    ) {
+        if (parentMatch != null) {
+            val parentVal = normalizeNoisyNutritionalValue(parentMatch.groupValues[1])
+            val subVal = if (subMatch != null) {
+                " (dont $subLabel: ${normalizeNoisyNutritionalValue(subMatch.groupValues[1])}g)"
+            } else {
+                ""
+            }
+            nutParts.add("$parentLabel: ${parentVal}g$subVal")
+        } else if (subMatch != null) {
+            val subVal = normalizeNoisyNutritionalValue(subMatch.groupValues[1])
+            val existingStr = results.detectedNutritionInfo
+            val hasParent = existingStr != null && existingStr.contains("$parentLabel:")
+            val hasSub = existingStr != null && existingStr.contains("dont $subLabel")
+
+            if (hasParent) {
+                if (!hasSub) {
+                    results.detectedNutritionInfo = existingStr.replace(Regex("$parentLabel:\\s*(\\d+(?:[.,]\\d+)?g)")) { m ->
+                        "$parentLabel: ${m.groupValues[1]} (dont $subLabel: ${subVal}g)"
+                    }
+                } else {
+                    Log.d(TAG, "  [INFO] $subLabel déjà présents")
+                }
+            } else {
+                nutParts.add("$standaloneSubLabel: ${subVal}g")
+            }
+        }
+    }
+
+    /**
+     * Traite l'extraction et la garde d'anti-duplication d'une macro nutritionnelle simple (ex: Protéines, Fibres, Sel).
+     *
+     * @param match Le résultat Regex de la macro (ou null).
+     * @param label Le nom affiché de la macro (ex: "Protéines", "Fibres", "Sel").
+     * @param results Les sections brutes contenant l'accumulateur [RawSections.detectedNutritionInfo].
+     * @param nutParts La liste des fragments nutritionnels à assembler pour la ligne courante.
+     */
+    internal fun processSimpleMacro(
+        match: MatchResult?,
+        label: String,
+        results: RawSections,
+        nutParts: MutableList<String>
+    ) {
+        if (match != null) {
+            val existing = results.detectedNutritionInfo
+            val hasMacro = existing != null && existing.contains("$label:")
+            if (!hasMacro) {
+                val valStr = normalizeNoisyNutritionalValue(match.groupValues[1])
+                nutParts.add("$label: ${valStr}g")
+            } else {
+                Log.d(TAG, "  [INFO] $label déjà présent")
+            }
+        }
+    }
+
+    /**
      * Traite l'évaluation du NutriScore graphique multi-lettres (ex: "ABCDE", "ACD") via analyse Bitmap 2D.
      */
     internal fun processMultiLetterNutriScoreCandidate(
@@ -108,9 +185,9 @@ object RecipeMetadataParser0_Nutrition {
                 OcrRegexes.Metadata.NUTRITION_SALT.containsMatchIn(workingLine) ||
                 OcrRegexes.Metadata.NUTRITION_FIBER.containsMatchIn(workingLine)
 
-        val textWithoutHeader = workingLine.replace(Regex("(?i)\\bnutri[-_\\s]*sc[o0]re\\b|\\bscore\\b|\\bnutri\\b"), "").trim()
+        val textWithoutHeader = workingLine.replace(OcrRegexes.Metadata.NUTRI_SCORE_HEADER_STRIP, "").trim()
         val cleanLetters = textWithoutHeader.replace(Regex("[^a-eA-E]"), "")
-        val isOnlyNutriGradeLetters = Regex("(?i)^[a-e\\s,.\\-*•:_]+$").matches(textWithoutHeader.trim())
+        val isOnlyNutriGradeLetters = OcrRegexes.Metadata.NUTRI_SCORE_GRADE_LETTERS_ONLY.matches(textWithoutHeader.trim())
         val hasNutri = lower.contains("nutri")
         val hasScore = lower.contains("score")
         val hasNutriKeyword = if (hasNutri) true else hasScore
@@ -185,69 +262,12 @@ object RecipeMetadataParser0_Nutrition {
                 nutParts.add("${results.detectedKcal} kcal")
             }
 
-            if (fatMatch != null) {
-                val fatVal = normalizeNoisyNutritionalValue(fatMatch.groupValues[1])
-                val satVal = if (satFatMatch != null) {
-                    " (dont saturés: ${normalizeNoisyNutritionalValue(satFatMatch.groupValues[1])}g)"
-                } else {
-                    ""
-                }
-                nutParts.add("Lipides: ${fatVal}g$satVal")
-            } else if (satFatMatch != null) {
-                val satVal = normalizeNoisyNutritionalValue(satFatMatch.groupValues[1])
-                val existing = results.detectedNutritionInfo
-                val hasLipides = if (existing != null) existing.contains("Lipides:") else false
-                val hasSat = if (existing != null) existing.contains("dont saturés") else false
+            processMacroPair(fatMatch, satFatMatch, "Lipides", "saturés", "Acides gras saturés", results, nutParts)
+            processMacroPair(carbsMatch, sugarMatch, "Glucides", "sucres", "Sucres", results, nutParts)
 
-                if (hasLipides) {
-                    if (!hasSat) {
-                        results.detectedNutritionInfo = existing!!.replace(Regex("Lipides:\\s*(\\d+(?:[.,]\\d+)?g)")) { m ->
-                            "Lipides: ${m.groupValues[1]} (dont saturés: ${satVal}g)"
-                        }
-                    } else {
-                        Log.d(TAG, "  [INFO] Saturés déjà présents")
-                    }
-                } else {
-                    nutParts.add("Acides gras saturés: ${satVal}g")
-                }
-            }
-
-            if (carbsMatch != null) {
-                val carbVal = normalizeNoisyNutritionalValue(carbsMatch.groupValues[1])
-                val sugarVal = if (sugarMatch != null) {
-                    " (dont sucres: ${normalizeNoisyNutritionalValue(sugarMatch.groupValues[1])}g)"
-                } else {
-                    ""
-                }
-                nutParts.add("Glucides: ${carbVal}g$sugarVal")
-            } else if (sugarMatch != null) {
-                val sugVal = normalizeNoisyNutritionalValue(sugarMatch.groupValues[1])
-                val existing = results.detectedNutritionInfo
-                val hasCarbs = if (existing != null) existing.contains("Glucides:") else false
-                val hasSugar = if (existing != null) existing.contains("dont sucres") else false
-
-                if (hasCarbs) {
-                    if (!hasSugar) {
-                        results.detectedNutritionInfo = existing!!.replace(Regex("Glucides:\\s*(\\d+(?:[.,]\\d+)?g)")) { m ->
-                            "Glucides: ${m.groupValues[1]} (dont sucres: ${sugVal}g)"
-                        }
-                    } else {
-                        Log.d(TAG, "  [INFO] Sucres déjà présents")
-                    }
-                } else {
-                    nutParts.add("Sucres: ${sugVal}g")
-                }
-            }
-
-            if (proteinMatch != null) {
-                nutParts.add("Protéines: ${normalizeNoisyNutritionalValue(proteinMatch.groupValues[1])}g")
-            }
-            if (fiberMatch != null) {
-                nutParts.add("Fibres: ${normalizeNoisyNutritionalValue(fiberMatch.groupValues[1])}g")
-            }
-            if (saltMatch != null) {
-                nutParts.add("Sel: ${normalizeNoisyNutritionalValue(saltMatch.groupValues[1])}g")
-            }
+            processSimpleMacro(proteinMatch, "Protéines", results, nutParts)
+            processSimpleMacro(fiberMatch, "Fibres", results, nutParts)
+            processSimpleMacro(saltMatch, "Sel", results, nutParts)
 
             if (nutParts.isNotEmpty()) {
                 val has100gNoSpace = lower.contains("100g")

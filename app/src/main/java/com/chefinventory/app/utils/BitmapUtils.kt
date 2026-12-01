@@ -82,8 +82,10 @@ object BitmapUtils {
         if (!imagesDir.exists()) imagesDir.mkdirs()
         val imageFile = java.io.File(imagesDir, fileName)
         val fos = java.io.FileOutputStream(imageFile)
-        fos.use { out ->
-            scaledBitmap.compress(Bitmap.CompressFormat.JPEG, 85, out)
+        try {
+            scaledBitmap.compress(Bitmap.CompressFormat.JPEG, 85, fos)
+        } finally {
+            fos.close()
         }
         if (scaledBitmap != bitmap) {
             scaledBitmap.recycle()

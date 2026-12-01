@@ -314,4 +314,39 @@ class OcrRegexesTest {
             .that(OcrRegexes.Metadata.DIFFICULTY.containsMatchIn("a feu moyen"))
             .isFalse()
     }
+
+    @Test
+    fun `NUTRI_SCORE_HEADER_STRIP and NUTRI_SCORE_GRADE_LETTERS_ONLY regexes should match and strip correctly`() {
+        // 1. NUTRI_SCORE_HEADER_STRIP
+        val line1 = "NUTRI-SCORE ABCDE"
+        val stripped1 = line1.replace(OcrRegexes.Metadata.NUTRI_SCORE_HEADER_STRIP, "").trim()
+        assertWithMessage("NUTRI_SCORE_HEADER_STRIP doit décaper 'NUTRI-SCORE'")
+            .that(stripped1)
+            .isEqualTo("ABCDE")
+
+        val line2 = "SCORE ABCDE"
+        val stripped2 = line2.replace(OcrRegexes.Metadata.NUTRI_SCORE_HEADER_STRIP, "").trim()
+        assertWithMessage("NUTRI_SCORE_HEADER_STRIP doit décaper 'SCORE'")
+            .that(stripped2)
+            .isEqualTo("ABCDE")
+
+        val line3 = "NUTRI A B C"
+        val stripped3 = line3.replace(OcrRegexes.Metadata.NUTRI_SCORE_HEADER_STRIP, "").trim()
+        assertWithMessage("NUTRI_SCORE_HEADER_STRIP doit décaper 'NUTRI'")
+            .that(stripped3)
+            .isEqualTo("A B C")
+
+        // 2. NUTRI_SCORE_GRADE_LETTERS_ONLY
+        assertWithMessage("ABCDE doit correspondre uniquement à des lettres de grade Nutri-Score")
+            .that(OcrRegexes.Metadata.NUTRI_SCORE_GRADE_LETTERS_ONLY.matches("ABCDE"))
+            .isTrue()
+
+        assertWithMessage("A B C D E doit correspondre uniquement à des lettres de grade Nutri-Score")
+            .that(OcrRegexes.Metadata.NUTRI_SCORE_GRADE_LETTERS_ONLY.matches("A B C D E"))
+            .isTrue()
+
+        assertWithMessage("ABCDE Farine ne doit pas correspondre (contient 'Farine')")
+            .that(OcrRegexes.Metadata.NUTRI_SCORE_GRADE_LETTERS_ONLY.matches("ABCDE Farine"))
+            .isFalse()
+    }
 }

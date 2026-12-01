@@ -392,6 +392,12 @@ object OcrRegexes {
         /** Détecte l'en-tête et la lettre du Nutri-Score (ex: "NUTRI-SCORE B", "NUTR-SCORE A", "NUTRI-SCORE"). */
         val NUTRI_SCORE: Regex = Regex("(?i)\\bnutri[-_\\s]*sc[o0]re\\b(?:\\s*:?\\s*([a-eA-E]))?|\\bNUTR[-_\\s]*SC[o0]RE\\b(?:\\s*:?\\s*([a-eA-E]))?")
 
+        /** Détecte et décape les en-têtes Nutri-Score pour l'isolation des pavés multi-lettres. */
+        val NUTRI_SCORE_HEADER_STRIP: Regex = Regex("(?i)\\bnutri[-_\\s]*sc[o0]re\\b|\\bscore\\b|\\bnutri\\b")
+
+        /** Valide qu'une chaîne est constituée uniquement de lettres de grade Nutri-Score (A à E) et de séparateurs. */
+        val NUTRI_SCORE_GRADE_LETTERS_ONLY: Regex = Regex("(?i)^[a-e\\s,.\\-*•:_]+$")
+
         /** Détecte la présence d'un en-tête de valeurs nutritionnelles (ex: "VALEURS NUTRITIONNELLES", "PAR 1000", "POUR 100G"). */
         val NUTRITION_HEADER: Regex = Regex("(?i)\\bvaleurs?\\s*nutritionn?elles?\\b|\\bpar\\s*100\\s*[g0o]\\b|\\bpour\\s*100\\s*[g0o]\\b")
 
