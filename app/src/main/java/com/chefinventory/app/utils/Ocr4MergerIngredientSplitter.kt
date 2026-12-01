@@ -78,8 +78,10 @@ object Ocr4MergerIngredientSplitter {
 
         // Adjectifs de taille/forme d'origine intégrés dans ocr_step4_ingredient_connectors.xml :
         // val sizeAdjectives = listOf("beau", "beaux", "belle", "belles", "petit", "petite", "petits", "petites", "grand", "grande", "grands", "grandes", "moyen", "moyenne", "moyens", "moyennes", "fine", "fines", "gros", "grosse", "grosses")
-        val numberWords = (vocab.orphanNounNumberWords + listOf("cinq", "deux", "trois", "quatre", "six", "sept", "huit", "neuf", "dix")).map { it.lowercase().trim() }
-        val alternativeConnectors = listOf("ou", "ou de", "ou d'", "ou du", "ou des", "soit", "ou bien", "véritable", "veritable", "vrai", "vrais", "nouvelles", "nouvelle", "nouveaux", "nouveau")
+        // HARDCODED CONSERVÉ EN COMMENTAIRE : val numberWords = (vocab.orphanNounNumberWords + listOf("cinq", "deux", "trois", "quatre", "six", "sept", "huit", "neuf", "dix")).map { it.lowercase().trim() }
+        val numberWords = vocab.orphanNounNumberWords.map { it.lowercase().trim() }
+        // HARDCODED CONSERVÉ EN COMMENTAIRE : val alternativeConnectors = listOf("ou", "ou de", "ou d'", "ou du", "ou des", "soit", "ou bien", "véritable", "veritable", "vrai", "vrais", "nouvelles", "nouvelle", "nouveaux", "nouveau")
+        val alternativeConnectors = vocab.ingredientConnectors.map { it.lowercase().trim() }
         val defaultConnectors = (vocab.ingredientConnectors + vocab.standaloneArticles + vocab.culinaryMeasurementUnits + numberWords + alternativeConnectors).map { it.lowercase().trim() }.distinct()
         val baseConnectors = splitterConnectors.ifEmpty { defaultConnectors }
         val defaultUnits = vocab.culinaryMeasurementUnits.map { it.lowercase().trim() }.distinct()
@@ -87,8 +89,8 @@ object Ocr4MergerIngredientSplitter {
         val allConnectors = (baseConnectors + mandatoryComplements.map { it.lowercase() } + activeUnits.map { it.lowercase() }).distinct()
         val connectors = allConnectors.joinToString("|") { Regex.escape(it) }
         
-        val colorModifiers = listOf("noires", "noire", "noirs", "noir", "nouvelles", "nouvelle", "nouveaux", "nouveau")
-        val modifierWordsList = (preparationModifiers + vocab.ingredientPreparationModifiers + vocab.ingredientVarietyQualifiers + colorModifiers).distinct()
+        // HARDCODED CONSERVÉ EN COMMENTAIRE : val colorModifiers = listOf("noires", "noire", "noirs", "noir", "nouvelles", "nouvelle", "nouveaux", "nouveau")
+        val modifierWordsList = (preparationModifiers + vocab.ingredientPreparationModifiers + vocab.ingredientVarietyQualifiers).distinct()
         val modifierWords = modifierWordsList.sortedByDescending { it.length }.joinToString("|") { Regex.escape(it.lowercase()) }
 
         val seasoningPhrases = vocab.ingredientEndMarkers.filter { it.contains(" ") }

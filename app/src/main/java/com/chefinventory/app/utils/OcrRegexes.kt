@@ -166,6 +166,12 @@ object OcrRegexes {
         /** Extrait le complément d'appellation d'un vin ou alcool avec préposition optionnelle (ex: "de Bordeaux", "Bordeaux"). */
         val WINE_APPELLATION_CONNECTOR: Regex = Regex("(?i)^\\s+(?:de|du|d'|des)?\\s+([\\p{L}\\-\\s]+)")
 
+        /** Efface les articles et prépositions de liaison en début de nom d'aliment (ex: "de la farine" -> "farine", "l'huile" -> "huile"). */
+        val ARTICLE_PREFIX_FULL: Regex = Regex("(?i)^(?:de\\s+la|de\\s+l'|du|de|d'|des|la|le|l'|un|une)\\s+")
+
+        /** Efface les articles et prépositions de liaison avec espace optionnel en début de mot. */
+        val ARTICLE_PREFIX_OPTIONAL_SPACE: Regex = Regex("(?i)^(?:de\\s+la|de\\s+l'|du|de|d'|des|la|le|l'|un|une)\\s*")
+
         /**
          * Détecte les fragments de phrases d'instructions narratives associant deux ingrédients ("de X et une Y").
          *

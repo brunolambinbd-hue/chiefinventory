@@ -4,6 +4,10 @@
     <string-array name="ingredient_connectors">
         <item>véritables</item>
         <item>véritable</item>
+        <item>nouvelles</item>
+        <item>nouvelle</item>
+        <item>nouveaux</item>
+        <item>nouveau</item>
         <item>moyennes</item>
         <item>pour les</item>
         <item>petites</item>
@@ -23,8 +27,14 @@
         <item>beaux</item>
         <item>grand</item>
         <item>fines</item>
+        <item>ou bien</item>
+        <item>ou des</item>
         <item>ou d\'</item>
         <item>ou de</item>
+        <item>ou du</item>
+        <item>vrais</item>
+        <item>vrai</item>
+        <item>soit</item>
         <item>selon</item>
         <item>pour</item>
         <item>petit</item>

@@ -536,7 +536,8 @@ object IngredientParser {
         // 1. Chercher d'abord les expressions multi-mots composées les plus longues (ex: "vinaigre de vin blanc", "huile d'olive")
         for (dictItem in fullDict) {
             val cleanItem = OcrLevenshteinUtils.stripAccents(dictItem.lowercase())
-            val cleanItemNoPrefix = cleanItem.replace(Regex("(?i)^(?:DU|DE|D'|DES|LA|LE|UN|UNE)\\s+"), "").trim()
+            // HARDCODED CONSERVÉ EN COMMENTAIRE : val cleanItemNoPrefix = cleanItem.replace(Regex("(?i)^(?:DU|DE|D'|DES|LA|LE|UN|UNE)\\s+"), "").trim()
+            val cleanItemNoPrefix = cleanItem.replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_FULL, "").trim()
             if (cleanItemNoPrefix.length >= 4 && cleanItemNoPrefix !in ignoreModifiers) {
                 val pattern = OcrRegexesDynamicHelpers.getSpellingRepairPattern(cleanItemNoPrefix)
                 val match = pattern.find(lineAccent, nameStartInLine)

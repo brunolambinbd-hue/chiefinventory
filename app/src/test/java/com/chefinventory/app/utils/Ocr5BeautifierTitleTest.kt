@@ -96,4 +96,16 @@ class Ocr5BeautifierTitleTest {
         val prefixNoMatch = Ocr5BeautifierTitle.beautifyTitle("Haricots defprincesses", vocab)
         assertWithMessage("Prefix no match").that(prefixNoMatch).isEqualTo("Haricots defprincesses")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testBeautifyTitle_PluralDifferenceOnly_DoesNotReplace() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources().copy(
+            titleKeywords = listOf("pomme")
+        )
+        // Title has 'pommes' (plural), dictionary has 'pomme' (singular).
+        // dist = 1 <= maxAllowed, but isPluralDiffOnly is true -> !isPluralDiffOnly is false (isRepairable = false).
+        val pluralResult = Ocr5BeautifierTitle.beautifyTitle("Salade de pommes", vocab)
+        assertWithMessage("Plural difference only does not replace").that(pluralResult).isEqualTo("Salade de pommes")
+    }
 }

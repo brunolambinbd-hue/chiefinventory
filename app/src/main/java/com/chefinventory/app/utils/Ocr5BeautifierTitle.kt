@@ -24,17 +24,21 @@ object Ocr5BeautifierTitle {
         val words = trimmedTitle.split(Regex("\\s+"))
         val correctedWords = words.map { word ->
             val cleanW = word.trim().removeSurrounding("•").removeSurrounding("-").removeSurrounding(".").removeSurrounding(",")
-            val cleanWWithoutPrefix = cleanW.replace(Regex("(?i)^(?:du|de|d'|des|la|le|l'|un|une)\\s*"), "").trim()
+            // HARDCODED CONSERVÉ EN COMMENTAIRE : val cleanWWithoutPrefix = cleanW.replace(Regex("(?i)^(?:du|de|d'|des|la|le|l'|un|une)\\s*"), "").trim()
+            val cleanWWithoutPrefix = cleanW.replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE, "").trim()
             if (cleanWWithoutPrefix.length <= 3) {
                 word
             } else {
                 val bestMatch = OcrLevenshteinUtils.findBestMatch(cleanWWithoutPrefix, titleDictionary)
                 if (bestMatch != null) {
-                    val cleanBest = bestMatch.replace(Regex("(?i)^(?:du|de|d'|des|la|le|l'|un|une)\\s+"), "").trim()
+                    // HARDCODED CONSERVÉ EN COMMENTAIRE : val cleanBest = bestMatch.replace(Regex("(?i)^(?:du|de|d'|des|la|le|l'|un|une)\\s+"), "").trim()
+                    val cleanBest = bestMatch.replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_FULL, "").trim()
                     val dist = OcrLevenshteinUtils.distance(OcrLevenshteinUtils.stripAccents(cleanWWithoutPrefix), OcrLevenshteinUtils.stripAccents(cleanBest))
                     val maxAllowed = OcrLevenshteinUtils.getMaxAllowedErrors(cleanBest.length)
                     val isPluralDiffOnly = cleanWWithoutPrefix.lowercase().trim().removeSuffix("s").removeSuffix("x") == cleanBest.lowercase().trim().removeSuffix("s").removeSuffix("x")
-                    if (dist >= 1 && dist <= maxAllowed && !isPluralDiffOnly) {
+                    val isValidDist = dist in 1..maxAllowed
+                    val isRepairable = isValidDist && !isPluralDiffOnly
+                    if (isRepairable) {
                         val pattern = Regex("(?iu)\\b${Regex.escape(cleanWWithoutPrefix)}\\b")
                         pattern.replace(word, java.util.regex.Matcher.quoteReplacement(cleanBest))
                     } else {

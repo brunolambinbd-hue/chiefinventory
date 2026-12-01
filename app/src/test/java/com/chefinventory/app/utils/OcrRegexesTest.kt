@@ -370,4 +370,18 @@ class OcrRegexesTest {
             .that(matchWineWithDe!!.groupValues[1].trim())
             .isEqualTo("Bordeaux")
     }
+
+    @Test
+    fun testIngredientsRegexes_ArticlePrefixes() {
+        // 1. ARTICLE_PREFIX_FULL
+        val replacedFull = "de la farine".replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_FULL, "").trim()
+        assertWithMessage("ARTICLE_PREFIX_FULL doit supprimer 'de la '").that(replacedFull).isEqualTo("farine")
+
+        val replacedLe = "le beurre".replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_FULL, "").trim()
+        assertWithMessage("ARTICLE_PREFIX_FULL doit supprimer 'le '").that(replacedLe).isEqualTo("beurre")
+
+        // 2. ARTICLE_PREFIX_OPTIONAL_SPACE
+        val replacedNoSpace = "l'huile".replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE, "").trim()
+        assertWithMessage("ARTICLE_PREFIX_OPTIONAL_SPACE doit supprimer 'l''").that(replacedNoSpace).isEqualTo("huile")
+    }
 }

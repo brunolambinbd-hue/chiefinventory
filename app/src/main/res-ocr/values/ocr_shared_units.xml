@@ -108,4 +108,27 @@
         <item>g</item>
         <item>l</item>
     </string-array>
+
+    <!-- Unités conteneurs décomptables pouvant être accordées au pluriel (Étape 5 Beautifier) -->
+    <string-array name="countable_container_units">
+        <item>gousse</item>
+        <item>tranche</item>
+        <item>branche</item>
+        <item>pincée</item>
+        <item>pincee</item>
+        <item>feuille</item>
+        <item>goutte</item>
+        <item>ravier</item>
+        <item>paquet</item>
+        <item>sachet</item>
+        <item>boîte</item>
+        <item>boite</item>
+        <item>verre</item>
+        <item>bocal</item>
+        <item>botte</item>
+        <item>barquette</item>
+        <item>pot</item>
+        <item>pointe</item>
+        <item>filet</item>
+    </string-array>
 </resources>

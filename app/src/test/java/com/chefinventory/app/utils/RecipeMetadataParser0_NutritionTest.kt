@@ -323,6 +323,13 @@ class RecipeMetadataParser0_NutritionTest {
         val results4 = RawSections()
         RecipeMetadataParser0_Nutrition.processMacroPair(null, subMatch, "Lipides", "saturés", "Acides gras saturés", results4, nutParts4)
         assertThat(nutParts4).containsExactly("Acides gras saturés: 3g")
+
+        // 5. Parent match == null with subMatch, detectedNutritionInfo non-null BUT parent absent
+        val nutParts5 = mutableListOf<String>()
+        val results5 = RawSections()
+        results5.detectedNutritionInfo = "Glucides: 20g"
+        RecipeMetadataParser0_Nutrition.processMacroPair(null, subMatch, "Lipides", "saturés", "Acides gras saturés", results5, nutParts5)
+        assertThat(nutParts5).containsExactly("Acides gras saturés: 3g")
     }
 
     @Test
@@ -367,5 +374,20 @@ class RecipeMetadataParser0_NutritionTest {
         assertThat(results.detectedNutritionInfo).contains("Protéines: 10g")
         assertThat(results.detectedNutritionInfo).contains("Fibres: 5g")
         assertThat(results.detectedNutritionInfo).contains("Sel: 1g")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testProcessNutritionBlock_FiberMacroOnly_And_PureABCDE_Coverage() {
+        // 1. Line with ONLY Fiber macro (triggers NUTRITION_FIBER in hasNutritionMacros)
+        val resultsFiber = RawSections()
+        val resFiber = RecipeMetadataParser0_Nutrition.processNutritionBlock("Fibres 5g ABCDE", "fibres 5g abcde", resultsFiber)
+        assertThat(resFiber).isNotNull()
+        assertThat(resultsFiber.detectedNutritionInfo).contains("Fibres: 5g")
+
+        // 2. Pure "ABCDE" without PENDING and without "nutri"/"score" keyword
+        val resultsPure = RawSections()
+        val resPure = RecipeMetadataParser0_Nutrition.processNutritionBlock("ABCDE", "abcde", resultsPure)
+        assertThat(resPure).isNull()
     }
 }

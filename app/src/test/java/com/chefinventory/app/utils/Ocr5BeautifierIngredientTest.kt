@@ -3,12 +3,27 @@ package com.chefinventory.app.utils
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.parabd.lib.traceability.CoveredRequirement
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 
 /**
  * Suite de tests unitaires de Type B vérifiant le comportement et les règles de beautification d'ingrédients de [Ocr5BeautifierIngredient].
  */
 class Ocr5BeautifierIngredientTest {
+
+    private lateinit var vocabulary: OcrVocabulary
+
+    @Before
+    fun setUp() {
+        OcrVocabularyLoader.clearCache()
+        vocabulary = OcrVocabularyLoader.loadFromProjectResources()
+    }
+
+    @After
+    fun tearDown() {
+        OcrVocabularyLoader.clearCache()
+    }
 
     @Test
     @CoveredRequirement("6.1.1.9")
@@ -110,7 +125,6 @@ class Ocr5BeautifierIngredientTest {
         assertThat(resultMussel2).containsExactly("1 kg de moules de bouchot", "1 kg de moules mariniere", "1 kg de moules de zelande")
 
         // Plural rules for -eau and -eu and container unit
-        val vocabulary = OcrVocabularyLoader.loadFromProjectResources()
         assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("2 couteau", 2.0, vocabulary)).isEqualTo("2 couteaux")
         assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("2 pneu", 2.0, vocabulary)).isEqualTo("2 pneux")
         assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("   ", 2.0, vocabulary)).isEqualTo("   ")
@@ -134,5 +148,41 @@ class Ocr5BeautifierIngredientTest {
         val inputDouzaine = listOf("1 douzaine de boules", "1 kg de boules de parc", "1 kg de boules mariniere", "1 kg de boules de zélande")
         val resDouzaine = Ocr5BeautifierIngredient.beautifyIngredients(inputDouzaine)
         assertThat(resDouzaine).containsAtLeast("1 douzaine de moules", "1 kg de moules de parc")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testApplyFrenchPluralIfQuantityGreaterThanOne_Coverage() {
+        // 1. Singular container unit with quantity > 1.0 -> pluralizes container
+        assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("2 gousse d'ail", 2.0, vocabulary)).isEqualTo("2 gousses d'ail")
+        assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("2 tranche de pain", 2.0, vocabulary)).isEqualTo("2 tranches de pain")
+
+        // 2. Non-container unit (e.g. 'g', 'cl', 'kg') -> returns cleanedLine unchanged
+        assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("250 g de farine", 250.0, vocabulary)).isEqualTo("250 g de farine")
+
+        // 3. Countable ingredient without unit -> pluralizes target word
+        assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("2 pomme", 2.0, vocabulary)).isEqualTo("2 pommes")
+        assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("2 gâteau", 2.0, vocabulary)).isEqualTo("2 gâteaux")
+        assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("2 jsp", 2.0, vocabulary)).isEqualTo("2 jsps")
+
+        // 4. Quantity null or <= 1.0 or blank line -> returns cleanedLine
+        assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("1 pomme", 1.0, vocabulary)).isEqualTo("1 pomme")
+        assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("pomme", null, vocabulary)).isEqualTo("pomme")
+        assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("", 2.0, vocabulary)).isEqualTo("")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testApplyFrenchPluralIfQuantityGreaterThanOne_CountableContainersVsMassUnits() {
+        // 1. Countable container units (gousse, tranche, boite, sachet) -> pluralized
+        assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("2 gousse d'ail", 2.0, vocabulary)).isEqualTo("2 gousses d'ail")
+        assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("2 tranche de pain", 2.0, vocabulary)).isEqualTo("2 tranches de pain")
+        assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("2 boite de tomates", 2.0, vocabulary)).isEqualTo("2 boites de tomates")
+        assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("2 sachet de levure", 2.0, vocabulary)).isEqualTo("2 sachets de levure")
+
+        // 2. Abbreviated / Mass / Volume units (g, kg, cl, dl, l) -> preserved unchanged
+        assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("250 g de farine", 250.0, vocabulary)).isEqualTo("250 g de farine")
+        assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("10 cl de lait", 10.0, vocabulary)).isEqualTo("10 cl de lait")
+        assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("2 kg de pommes", 2.0, vocabulary)).isEqualTo("2 kg de pommes")
     }
 }

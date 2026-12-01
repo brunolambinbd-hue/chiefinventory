@@ -63,4 +63,25 @@
         <item>Kampot</item>
         <item>Penja</item>
     </string-array>
+
+    <!-- Mots-clés de contexte où "boule" est une unité légitime (glace, fromage, pain, melon) -->
+    <string-array name="boule_legitimate_context_keywords">
+        <item>mozzarella</item>
+        <item>melon</item>
+        <item>glace</item>
+        <item>pain</item>
+        <item>pâte</item>
+        <item>pate</item>
+    </string-array>
+
+    <!-- Mots-clés de contexte maritime déclenchant la correction de "boule(s)" en "moules" -->
+    <string-array name="mussel_context_keywords">
+        <item>marinière</item>
+        <item>mariniere</item>
+        <item>zélande</item>
+        <item>zelande</item>
+        <item>bouchot</item>
+        <item>douzaine</item>
+        <item>parc</item>
+    </string-array>
 </resources>

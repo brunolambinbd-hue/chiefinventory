@@ -85,7 +85,8 @@ object Ocr5BeautifierIngredient {
                             val maxAllowed = OcrLevenshteinUtils.getMaxAllowedErrors(bestMatch.length)
                             val isPluralDiffOnly = wordToMatch.lowercase().trim().removeSuffix("s").removeSuffix("x") == bestMatch.lowercase().trim().removeSuffix("s").removeSuffix("x")
                             if (dist in 1..maxAllowed && !isPluralDiffOnly) {
-                                val cleanBest = bestMatch.replace(Regex("(?i)^(?:du|de|d'|des|la|le|un|une)\\s+"), "").trim()
+                                // HARDCODED CONSERVÉ EN COMMENTAIRE : val cleanBest = bestMatch.replace(Regex("(?i)^(?:du|de|d'|des|la|le|un|une)\\s+"), "").trim()
+                                val cleanBest = bestMatch.replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_FULL, "").trim()
                                 val finalReplacement = if (elisionPrefix.isNotEmpty()) "$elisionPrefix$cleanBest" else cleanBest
                                 val pattern = Regex("(?iu)(?:^|(?<=\\s|\\b))${Regex.escape(cleanWord)}(?:$|(?=\\s|\\b))")
                                 if (pattern.containsMatchIn(cleaned)) {
@@ -97,11 +98,11 @@ object Ocr5BeautifierIngredient {
                 }
 
                 val lowerLine = cleaned.lowercase()
-                val dessertKeywords = setOf("melon", "glace", "mozzarella", "pain", "pate", "pâte")
-                val isFruitOrDessertContext = dessertKeywords.any { lowerLine.contains(it) }
+                // HARDCODED CONSERVÉ EN COMMENTAIRE : val dessertKeywords = setOf("melon", "glace", "mozzarella", "pain", "pate", "pâte")
+                val isFruitOrDessertContext = vocab.bouleLegitimateContextKeywords.any { lowerLine.contains(it.lowercase()) }
 
-                val musselKeywords = setOf("zelande", "zélande", "mariniere", "marinière", "bouchot", "parc", "douzaine")
-                val isMusselContext = !isFruitOrDessertContext && musselKeywords.any { lowerLine.contains(it) }
+                // HARDCODED CONSERVÉ EN COMMENTAIRE : val musselKeywords = setOf("zelande", "zélande", "mariniere", "marinière", "bouchot", "parc", "douzaine")
+                val isMusselContext = !isFruitOrDessertContext && vocab.musselContextKeywords.any { lowerLine.contains(it.lowercase()) }
 
                 if (isMusselContext && Regex("(?iu)\\bboules?\\b").containsMatchIn(cleaned)) {
                     cleaned = cleaned.replace(Regex("(?iu)\\bboules?\\b"), "moules")
@@ -136,13 +137,13 @@ object Ocr5BeautifierIngredient {
         if (quantity == null || quantity <= 1.0 || cleanedLine.isBlank()) return cleanedLine
 
         val parsed = IngredientParser.parse(cleanedLine, vocab.culinaryMeasurementUnits)
-        val unit = parsed.unit?.trim()?.lowercase()
+        val unit = parsed.unit?.lowercase()
 
         // 1. Si une unité est présente : pluraliser uniquement si l'unité est un conteneur décomptable (gousse, tranche, branche, pincée...)
-        if (!unit.isNullOrEmpty()) {
-            val containerUnits = setOf("gousse", "tranche", "branche", "pincée", "pincee", "feuille", "goutte", "ravier", "paquet", "sachet", "boîte", "boite", "verre")
+        if (unit != null) {
+            val containerUnits = vocab.countableContainerUnits.map { OcrLevenshteinUtils.stripAccents(it).lowercase() }.toSet()
             val cleanUnitWord = unit.split(Regex("\\s+"))[0].trim()
-            if (cleanUnitWord in containerUnits) {
+            if (OcrLevenshteinUtils.stripAccents(cleanUnitWord).lowercase() in containerUnits) {
                 val pluralUnit = cleanUnitWord + "s"
                 val pattern = Regex("(?iu)\\b${Regex.escape(cleanUnitWord)}\\b")
                 return pattern.replace(cleanedLine, java.util.regex.Matcher.quoteReplacement(pluralUnit))
