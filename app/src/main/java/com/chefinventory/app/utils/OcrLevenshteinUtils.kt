@@ -28,26 +28,27 @@ object OcrLevenshteinUtils {
         if (len1 == 0) return len2
         if (len2 == 0) return len1
 
-        var prev = IntArray(len2 + 1)
-        for (i in 0..len2) {
-            prev[i] = i
-        }
+        var prev = IntArray(len2 + 1) { it }
         var curr = IntArray(len2 + 1)
 
-        for (i in 1..len1) {
+        var i = 1
+        while (i <= len1) {
             curr[0] = i
             val c1 = s1[i - 1]
-            for (j in 1..len2) {
+            var j = 1
+            while (j <= len2) {
                 val cost = if (c1 == s2[j - 1]) 0 else 1
                 curr[j] = minOf(
                     prev[j] + 1,
                     curr[j - 1] + 1,
                     prev[j - 1] + cost
                 )
+                j++
             }
             val temp = prev
             prev = curr
             curr = temp
+            i++
         }
         return prev[len2]
     }

@@ -197,4 +197,56 @@ class Ocr3NarrativeCategorizerTest {
             .that(result.instructions)
             .contains("Versez 1 concombre")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testExhaustiveNarrativeBranchesCoverage() {
+        // 1. isNarrativeMetaLine helper directly
+        val prefixes = vocabulary.timeHeaderPrefixes.map { it.lowercase().trim() }
+        assertWithMessage("cuisson meta").that(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeMetaLine("cuisson 20 min", "cuisson 20 min", prefixes)).isTrue()
+        assertWithMessage("préparation meta").that(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeMetaLine("préparation 15 min", "préparation 15 min", prefixes)).isTrue()
+        assertWithMessage("preparation meta").that(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeMetaLine("preparation 15 min", "preparation 15 min", prefixes)).isTrue()
+        assertWithMessage("time combined meta").that(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeMetaLine("15 min + 20 min de repos", "15 min + 20 min de repos", prefixes)).isTrue()
+        assertWithMessage("time prefix meta").that(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeMetaLine("Repos : 15 min", "repos : 15 min", prefixes)).isTrue()
+        assertWithMessage("time suffix meta").that(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeMetaLine("15 min de repos", "15 min de repos", prefixes)).isTrue()
+        assertWithMessage("difficulty meta").that(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeMetaLine("Facile", "facile", prefixes)).isTrue()
+        assertWithMessage("servings meta").that(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeMetaLine("Portions : 4", "portions : 4", prefixes)).isTrue()
+        assertWithMessage("kcal meta").that(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeMetaLine("250 kcal", "250 kcal", prefixes)).isTrue()
+        assertWithMessage("nutri-score meta").that(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeMetaLine("Nutri-Score B", "nutri-score b", prefixes)).isTrue()
+        assertWithMessage("pour meta").that(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeMetaLine("pour 4 personnes", "pour 4 personnes", prefixes)).isTrue()
+        assertWithMessage("non-meta line").that(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeMetaLine("Mélanger la farine", "mélanger la farine", prefixes)).isFalse()
+
+        // 1b. isNutritionTableLine helper directly
+        assertWithMessage("valeurs nutrition").that(Ocr3CategorizerOneColumnOnlyInstructions.isNutritionTableLine("valeurs nutritionnelles")).isTrue()
+        assertWithMessage("protéines").that(Ocr3CategorizerOneColumnOnlyInstructions.isNutritionTableLine("protéines : 10g")).isTrue()
+        assertWithMessage("glucides").that(Ocr3CategorizerOneColumnOnlyInstructions.isNutritionTableLine("glucides : 50g")).isTrue()
+        assertWithMessage("non nutrition").that(Ocr3CategorizerOneColumnOnlyInstructions.isNutritionTableLine("mélanger la farine")).isFalse()
+
+        // 1c. isFirstInstructionCandidate helper directly
+        assertWithMessage("pour line false").that(Ocr3CategorizerOneColumnOnlyInstructions.isFirstInstructionCandidate("Pour", "pour", prefixes, vocabulary)).isFalse()
+        assertWithMessage("meta prefix line false").that(Ocr3CategorizerOneColumnOnlyInstructions.isFirstInstructionCandidate("Temps : 15 min", "temps : 15 min", prefixes, vocabulary)).isFalse()
+        assertWithMessage("source line false").that(Ocr3CategorizerOneColumnOnlyInstructions.isFirstInstructionCandidate("Hôtel Hilton", "hôtel hilton", prefixes, vocabulary)).isFalse()
+        assertWithMessage("step number true").that(Ocr3CategorizerOneColumnOnlyInstructions.isFirstInstructionCandidate("1. Etape", "1. etape", prefixes, vocabulary)).isTrue()
+        assertWithMessage("bullet line true").that(Ocr3CategorizerOneColumnOnlyInstructions.isFirstInstructionCandidate("• Consigne", "• consigne", prefixes, vocabulary)).isTrue()
+
+        // 2. hasBottomIngredientList on 2 lines ("pour" + "4 personnes")
+        val linesBottom2Lines = listOf("Titre", "Instructions", "pour", "4 personnes", "200 g de farine")
+        assertWithMessage("hasBottomIngredientList on 2 lines returns false for narrative").that(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeInstructionOnlyRecipe(linesBottom2Lines, vocabulary)).isFalse()
+
+        // 3. Excluded keyword in firstInstructionLine
+        val customExcludedVocab = vocabulary.copy(excludedOcrKeywords = listOf("Publicité"))
+        val linesWithExcluded = listOf("Publicité", "Mélanger la farine avec le sucre.")
+        val isNarrativeEx = Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeInstructionOnlyRecipe(linesWithExcluded, customExcludedVocab)
+        assertWithMessage("Excluded keyword line skipped in firstInstructionLine search").that(isNarrativeEx).isTrue()
+
+        // 4. Nutrition table line in standalone ingredient check
+        val linesWithNutrition = listOf("Valeurs nutritionnelles", "Protéines : 12g", "Mélanger le tout")
+        val isNarrativeNut = Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeInstructionOnlyRecipe(linesWithNutrition, vocabulary)
+        assertWithMessage("Nutrition table line skipped in standalone ingredient check").that(isNarrativeNut).isTrue()
+
+        // 5. Noise line rejected after wine section closed
+        val linesWithClosedWine = listOf("Gâteau Express", "Vin conseillé : Bordeaux 1996", "Bruit de bas de page", "Mélanger la farine")
+        val resultWineNoise = Ocr3CategorizerOneColumnOnlyInstructions.categorizeNarrativeRecipe(linesWithClosedWine, vocabulary)
+        assertWithMessage("Noise line after closed wine section is rejected").that(resultWineNoise.rawInstructionsList).doesNotContain("Bruit de bas de page")
+    }
 }

@@ -105,7 +105,7 @@ object Ocr1Corrector {
                 instructionsWord
             }
 
-            if (rawMatch != replacement && replacement.isNotEmpty()) {
+            if (rawMatch != replacement) {
                 LogManager.d(TAG, String.format(vocab.logOcr1ProtectedHeaderRepaired, rawMatch, replacement))
             }
 

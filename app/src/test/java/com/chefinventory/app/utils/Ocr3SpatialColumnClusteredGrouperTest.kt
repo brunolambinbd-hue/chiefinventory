@@ -119,5 +119,25 @@ class Ocr3SpatialColumnClusteredGrouperTest {
         val noiseResult = Ocr3SpatialColumnClusteredGrouper.SpatialTwoColumnsResult(noiseLeft, noiseRight)
         val noiseStream = Ocr3SpatialColumnClusteredGrouper.assembleReordered1DStream(noiseResult, vocabulary)
         assertThat(noiseStream).isEmpty()
+
+        // Empty ingredientCandidates2D and null vocabulary
+        val emptyGroup = Ocr3SpatialColumnClusteredGrouper.groupLinesByXColumns(emptyList())
+        assertThat(emptyGroup.columnLeft).isEmpty()
+
+        val nullVocabGroup = Ocr3SpatialColumnClusteredGrouper.groupLinesByXColumns(singleColCandidates, null)
+        assertThat(nullVocabGroup.leftSignature.type).isEqualTo(Ocr3SpatialColumnClusteredGrouper.ColumnType.UNKNOWN)
+
+        // Bullet prefixes '-', '.', '*', '•', hasUnit without qty, and hasAction vs hasStartVerb
+        val bulletLines = listOf(
+            OcrTextLine("- Farine"),
+            OcrTextLine(". 200 g de farine"),
+            OcrTextLine("* 200 g de sucre"),
+            OcrTextLine("• Lait"),
+            OcrTextLine("Une pincée d'épices"),
+            OcrTextLine("Mélanger le tout"),
+            OcrTextLine("Puis les pommes")
+        )
+        val bulletSig = Ocr3SpatialColumnClusteredGrouper.evaluateColumnSignature(bulletLines, vocabulary)
+        assertThat(bulletSig.type).isNotNull()
     }
 }

@@ -168,13 +168,30 @@ class Ocr3CategorizerTitleExtractor2_BlockB_ScoringTest {
         )
         assertWithMessage("Fuzzy title keyword 'tartes' -> 'tarte' gives +20 pts").that(detailsFuzzy).contains("mots_clés_titre_flou_lettrine")
 
-        val categoryVocab = vocabulary.copy(recipeCategoryHeaders = listOf("entrée | 1"))
-        assertWithMessage("Category header with > 3 words is not disqualified")
-            .that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("Entrée froide de salade de tomates", categoryVocab, null))
-            .isTrue()
+        // Line 62: Category header without connectors with <= 3 words vs > 3 words
+        val categoryVocab = vocabulary.copy(recipeCategoryHeaders = listOf("entrée | 1"), ingredientPreparationModifiers = listOf("haché"))
+        assertWithMessage("Category header <= 3 words is disqualified").that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("Entrée froide", categoryVocab, null)).isFalse()
+        assertWithMessage("Category header > 3 words is not disqualified").that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("Entrée froide pour toute la famille", categoryVocab, null)).isTrue()
 
-        assertWithMessage("Disqualifying number start '10. Etape' is disqualified")
-            .that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("10. Etape 1", vocabulary, null))
-            .isFalse()
+        // Line 80: Modifier only & sesame without title keyword
+        assertWithMessage("Modifier only 'Haché' without title keyword is disqualified").that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("Haché finement", categoryVocab, null)).isFalse()
+        assertWithMessage("Sesame without title keyword is disqualified").that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("Graines de sesame", categoryVocab, null)).isFalse()
+
+        // Line 209: title connectors with startsWith vs contains
+        val (_, detailsStartsWith) = Ocr3CategorizerTitleExtractor2_BlockB_Scoring.evaluateScore("Aux crevettes et au poulet", vocabulary, setOf("crevettes", "poulet"), "crevettes")
+        assertWithMessage("Title connector starting with 'Aux ' gives connector bonus").that(detailsStartsWith).contains("connecteurs_titre")
+
+        // Lines 61, 63, 65: Disqualifying endings (!, ?, .), number start, and parentheses/brackets
+        assertWithMessage("Ending with ! is disqualified").that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("Tarte aux pommes !", vocabulary, null)).isFalse()
+        assertWithMessage("Ending with ? is disqualified").that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("Tarte aux pommes ?", vocabulary, null)).isFalse()
+        assertWithMessage("Ending with . is disqualified").that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("Tarte aux pommes.", vocabulary, null)).isFalse()
+        assertWithMessage("Number start is disqualified").that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("1 Tarte aux pommes", vocabulary, null)).isFalse()
+        assertWithMessage("Parentheses are disqualified").that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("Tarte (aux pommes)", vocabulary, null)).isFalse()
+        assertWithMessage("Brackets are disqualified").that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("Tarte [maison]", vocabulary, null)).isFalse()
+
+        // Line 32: Fuzzy keyword dist > 2 with long keyword
+        val longKwVocab = vocabulary.copy(titleKeywords = listOf("artichautxxxx"))
+        val (_, detailsLongKw) = Ocr3CategorizerTitleExtractor2_BlockB_Scoring.evaluateScore("Artichautyyyy aux pommes", longKwVocab, setOf("pommes"), "pommes")
+        assertWithMessage("Fuzzy dist > 2 does not give bonus").that(detailsLongKw).doesNotContain("mots_clés_titre_flou_lettrine")
     }
 }

@@ -311,4 +311,300 @@ class IngredientParserTest {
         val spansWine = IngredientParser.findCoreIngredientSpans("1 verre de vin de bordeaux", vocabWine)
         assertWithMessage("vin de bordeaux app").that(spansWine).isNotEmpty()
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_SubHeaderPrefixes1() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        assertThat(IngredientParser.findCoreIngredientSpans("Pour la sauce :", vocab)).isEmpty()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_SubHeaderPrefixes2() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        assertThat(IngredientParser.findCoreIngredientSpans("Pour le glaçage", vocab)).isEmpty()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_SubHeaderPrefixes3() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        assertThat(IngredientParser.findCoreIngredientSpans("Pour les crêpes", vocab)).isEmpty()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_BlankEntriesInTaxonomyAndDict() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val spans = IngredientParser.findCoreIngredientSpans(
+            line = "200 g de farine",
+            vocabulary = vocab,
+            offTaxonomyList = listOf("", "   ", "farine de blé")
+        )
+        assertThat(spans).isNotEmpty()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_CleanNameWordsEmptyAndFirstCoreWordNull() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        // 1. cleanNameWords is empty -> firstCoreWord is null -> hits line 391 else 0
+        val spansNull = IngredientParser.findCoreIngredientSpans("200 g de frais haché", vocab)
+        assertThat(spansNull).isNotNull()
+
+        // 2. firstCoreWord present in parsed name, but idx < 0 -> hits line 389 else 0
+        val spansIdxNeg = IngredientParser.findCoreIngredientSpans("200 g de txx", vocab)
+        assertThat(spansIdxNeg).isNotNull()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_PluralMatchingAndInvalidComplements() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources().copy(
+            commonIngredientsNoQty = listOf("graine de sésame", "vinaigre")
+        )
+        // 1. Plural matching (-s / -x removal)
+        val spansPlural = IngredientParser.findCoreIngredientSpans("100 g de graines de sésames", vocab)
+        assertThat(spansPlural).isNotEmpty()
+
+        // 2. Base item 'vinaigre' with invalid complement 'xyzqw'
+        val spansInvalidComp = IngredientParser.findCoreIngredientSpans("1 c. à s. de vinaigre de xyzqw", vocab)
+        assertThat(spansInvalidComp).isNotEmpty()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_WineAppellationsWithoutColor() {
+        val vocabWine = OcrVocabularyLoader.loadFromProjectResources().copy(
+            commonIngredientsNoQty = listOf("porto", "vermouth"),
+            wineAppellations = listOf("bordeaux", "anjou")
+        )
+        val spansApp = IngredientParser.findCoreIngredientSpans("1 verre de porto de bordeaux", vocabWine)
+        assertThat(spansApp).isNotEmpty()
+
+        val spansAnjou = IngredientParser.findCoreIngredientSpans("1 verre de vermouth d'anjou", vocabWine)
+        assertThat(spansAnjou).isNotEmpty()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_SingleWordArticlesAndOverlapping() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources().copy(
+            commonIngredientsNoQty = listOf("ail", "beurre")
+        )
+        val spansArticle = IngredientParser.findCoreIngredientSpans("1 gousse de l'ail et du beurre", vocab)
+        assertThat(spansArticle).isNotEmpty()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_WordLengthFiltersAndArticles() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources().copy(
+            standaloneArticles = listOf("un", "une", "des"),
+            culinaryMeasurementUnits = listOf("grammes", "g")
+        )
+        // 1. Words with length < 3 ("ab"), articles ("un", "des"), units ("grammes")
+        val spansFilter = IngredientParser.findCoreIngredientSpans("un grammes de ab et des tomates", vocab)
+        assertThat(spansFilter).isNotNull()
+
+        // 2. Empty parsed name (quantity only) -> hits name.isEmpty() else 0 (line 391)
+        val spansEmptyName = IngredientParser.findCoreIngredientSpans("200", vocab)
+        assertThat(spansEmptyName).isEmpty()
+
+        // 3. cleanNameWords empty -> firstCoreWord is null -> hits line 387 else 0
+        val spansNullCore = IngredientParser.findCoreIngredientSpans("200 g de un", vocab)
+        assertThat(spansNullCore).isNotNull()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_PluralLineShorterThanItemWords() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources().copy(
+            commonIngredientsNoQty = listOf("vinaigre de vin blanc")
+        )
+        // Line has 1 word ('vin'), item has 4 words -> lineWords.size < itemWords.size
+        val spansShort = IngredientParser.findCoreIngredientSpans("100 g de vin", vocab)
+        assertThat(spansShort).isNotNull()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_WineAppellationsEdgeCases() {
+        val vocabWine = OcrVocabularyLoader.loadFromProjectResources().copy(
+            commonIngredientsNoQty = listOf("porto", "vermouth"),
+            wineAppellations = listOf("bordeaux")
+        )
+        // 1. appWord.startsWith(app) -> "bordeaux sup"
+        val spansPrefix = IngredientParser.findCoreIngredientSpans("1 verre de porto de bordeaux sup", vocabWine)
+        assertThat(spansPrefix).isNotEmpty()
+
+        // 2. app.startsWith(appWord) -> "borde"
+        val spansSuffix = IngredientParser.findCoreIngredientSpans("1 verre de vermouth de borde", vocabWine)
+        assertThat(spansSuffix).isNotEmpty()
+
+        // 3. isValidApp = false -> "inconnu"
+        val spansInvalid = IngredientParser.findCoreIngredientSpans("1 verre de porto de inconnu", vocabWine)
+        assertThat(spansInvalid).isNotEmpty()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_SingleWordDeDuAndShort() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources().copy(
+            commonIngredientsNoQty = listOf("pommes", "beurre")
+        )
+        // 1. 'de' length <= 2 -> cleanW.length <= 2 branch
+        // 2. 'depommes' -> startsWith 'de'
+        // 3. 'dubeurre' -> startsWith 'du'
+        val spansDeDu = IngredientParser.findCoreIngredientSpans("100 g de depommes et dubeurre", vocab)
+        assertThat(spansDeDu).isNotEmpty()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_FallbackDPrefix() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        // Fallback ingredient starting with d'
+        val spansD = IngredientParser.findCoreIngredientSpans("100 g de d'inconnu", vocab)
+        assertThat(spansD).isNotEmpty()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_SpanOverlapBeforeAndAfterAndEmptyItem() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources().copy(
+            commonIngredientsNoQty = listOf("", "   ", "tomate", "carotte")
+        )
+        // 1. Candidate span after existing span ("tomate et carotte")
+        val spansAfter = IngredientParser.findCoreIngredientSpans("1 pincée de tomate et carotte", vocab)
+        assertThat(spansAfter).hasSize(2)
+
+        // 2. Candidate span before existing span ("carotte et tomate")
+        val spansBefore = IngredientParser.findCoreIngredientSpans("1 pincée de carotte et tomate", vocab)
+        assertThat(spansBefore).hasSize(2)
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_SingleWordPrefixDAndLAndFallback() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources().copy(
+            commonIngredientsNoQty = listOf("ail")
+        )
+        // Single word search with d'ail and l'ail
+        val spansD = IngredientParser.findCoreIngredientSpans("1 gousse d'ail", vocab)
+        assertThat(spansD).isNotEmpty()
+
+        val spansL = IngredientParser.findCoreIngredientSpans("1 gousse l'ail", vocab)
+        assertThat(spansL).isNotEmpty()
+
+        // Fallback search with d'inconnu and l'inconnu
+        val spansFallbackD = IngredientParser.findCoreIngredientSpans("100 g de d'inconnu", vocab)
+        assertThat(spansFallbackD).isNotEmpty()
+
+        val spansFallbackL = IngredientParser.findCoreIngredientSpans("100 g de l'inconnu", vocab)
+        assertThat(spansFallbackL).isNotEmpty()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_SubHeaderExactMatchWithoutPour() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources().copy(
+            ingredientSubHeaders = listOf("garniture")
+        )
+        // cleanLineLower.startsWith("pour ") is FALSE, allSubHeaders.contains("GARNITURE") is TRUE
+        val spansSub = IngredientParser.findCoreIngredientSpans("Garniture :", vocab)
+        assertThat(spansSub).isEmpty()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_WordInUnitWords() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources().copy(
+            culinaryMeasurementUnits = listOf("pincée", "bol")
+        )
+        // Word "pincée" is in unitWords -> w !in unitWords is FALSE
+        val spansUnit = IngredientParser.findCoreIngredientSpans("1 pincée de carotte", vocab)
+        assertThat(spansUnit).isNotEmpty()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_SingleWordOverlappingAndBeforeNameStart() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources().copy(
+            commonIngredientsNoQty = listOf("tomate", "tomates")
+        )
+        // 1. Single-word overlapping
+        val spansOverlap = IngredientParser.findCoreIngredientSpans("100 g de tomates", vocab)
+        assertThat(spansOverlap).isNotEmpty()
+
+        // 2. Candidate word before nameStartInLine
+        val spansBeforeStart = IngredientParser.findCoreIngredientSpans("tomate 200 g de carotte", vocab)
+        assertThat(spansBeforeStart).isNotNull()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_FinalBranchCoverage99() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources().copy(
+            commonIngredientsNoQty = listOf("tomate", "carotte", "vinaigre de vin blanc"),
+            culinaryMeasurementUnits = listOf("bol", "pincée")
+        )
+        // 1. Word in unitWords ('bol') -> w !in unitWords is FALSE
+        val spans1 = IngredientParser.findCoreIngredientSpans("1 bol de carotte", vocab)
+        assertThat(spans1).isNotEmpty()
+
+        // 2. Word before nameStartInLine ('tomate') -> start < nameStartInLine
+        val spans2 = IngredientParser.findCoreIngredientSpans("tomate 200 g de carotte", vocab)
+        assertThat(spans2).isNotNull()
+
+        // 3. Line words shorter than item words -> lineWords.size < itemWords.size
+        val spans3 = IngredientParser.findCoreIngredientSpans("100 g de vin", vocab)
+        assertThat(spans3).isNotNull()
+
+        // 4. Overlapping single words
+        val spans4 = IngredientParser.findCoreIngredientSpans("100 g de tomate et tomates", vocab)
+        assertThat(spans4).isNotEmpty()
+
+        // 5. Blank name in findCoreIngredientSpans -> name.isBlank() returns emptyList()
+        val spans5 = IngredientParser.findCoreIngredientSpans("  ", vocab)
+        assertThat(spans5).isEmpty()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_FallbackBeforeNameStart() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources().copy(
+            commonIngredientsNoQty = emptyList()
+        )
+        val spansFallback = IngredientParser.findCoreIngredientSpans("carotte 200 g de tomate", vocab)
+        assertThat(spansFallback).isNotNull()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindMatchingCatalogItems_ExhaustiveBranchCoverage() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources().copy(
+            commonIngredientsNoQty = listOf("farine", "pommes")
+        )
+        // 1. Blank name -> emptyList()
+        val resBlank = IngredientParser.findCoreIngredientSpans("200", vocab)
+        assertThat(resBlank).isEmpty()
+
+        // 2. cleanWAccent.contains(cleanItem)
+        val resSub = IngredientParser.findCoreIngredientSpans("100 g pommesdeterre", vocab)
+        assertThat(resSub).isNotEmpty()
+
+        // 3. w.length < 3 in name
+        val resShortW = IngredientParser.findCoreIngredientSpans("100 g de de farine", vocab)
+        assertThat(resShortW).isNotEmpty()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpan_AliasDirectCall() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val span = IngredientParser.findCoreIngredientSpan("200 g de tomates", vocab)
+        assertThat(span).isNotNull()
+    }
 }

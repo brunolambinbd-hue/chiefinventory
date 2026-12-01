@@ -122,5 +122,9 @@ class Ocr5BeautifierTest {
             vocab = customNoiseVocab
         )
         assertWithMessage("Mot exclu de l'OCR doit rejeter la ligne").that(sanitizedExcluded).isNull()
+
+        // 4. Default parameters call for sanitizeLine (Line 109 default vocab)
+        val defaultSanitized = Ocr5Beautifier.sanitizeLine("200 g de farine")
+        assertWithMessage("SanitizeLine avec paramètres par défaut").that(defaultSanitized).isEqualTo("200 g de farine")
     }
 }

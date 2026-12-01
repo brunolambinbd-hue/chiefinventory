@@ -283,4 +283,43 @@ class Ocr3CategorizerTitleExtractorTest {
             .that(result.title)
             .contains("Bûchettes de melon au jambon")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testExtractTitle_BlankLoggingVocabulary_Coverage() {
+        val blankVocab = OcrVocabulary()
+        val lines = listOf("Tarte aux pommes", "200 g de farine")
+        val result = Ocr3CategorizerTitleExtractor.extractTitle(lines, blankVocab)
+        assertWithMessage("Extract title with blank logging vocab").that(result.title).isEqualTo("Tarte aux pommes")
+
+        val noTitleResult = Ocr3CategorizerTitleExtractor.extractTitle(emptyList(), blankVocab)
+        assertWithMessage("Extract title with empty lines").that(noTitleResult.title).isNull()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testExhaustiveBranchCoverage_Lines78_102_109_158_193() {
+        // 1. Line 102 & 109: Protected headers ending with ':' and '(' for workingLine & nextLine
+        val protectedLines = listOf("INGRÉDIENTS:", "CONSIGNES(", "Tarte aux fraises", "200 g de farine")
+        val resProtected = Ocr3CategorizerTitleExtractor.extractTitle(protectedLines, vocabulary)
+        assertWithMessage("Les en-têtes protégés finissant par ':' et '(' doivent être ignorés pour extraire 'Tarte aux fraises'")
+            .that(resProtected.title)
+            .isEqualTo("Tarte aux fraises")
+
+        // 2. Line 158: titleSpellingRepairs containing empty wrong entry ""
+        val emptyWrongVocab = vocabulary.copy(titleSpellingRepairs = listOf("", " | ", "  |  "))
+        val linesEmptyWrong = listOf("Tarte aux prunes", "200 g de farine")
+        val resEmptyWrong = Ocr3CategorizerTitleExtractor.extractTitle(linesEmptyWrong, emptyWrongVocab)
+        assertWithMessage("Un dictionnaire de réparation avec entrée vide ne doit pas faire planter l'extraction")
+            .that(resEmptyWrong.title)
+            .isEqualTo("Tarte aux prunes")
+
+        // 3. Line 193: ingredientEndMarkers containing no entry with 'sel' (e.g. ['assaisonnement'])
+        val noSelVocab = vocabulary.copy(ingredientEndMarkers = listOf("assaisonnement", "épices"))
+        val linesNoSel = listOf("Sel et poivre Tarte Tatin", "200 g de pommes")
+        val resNoSel = Ocr3CategorizerTitleExtractor.extractTitle(linesNoSel, noSelVocab)
+        assertWithMessage("Un marqueur de fin d'ingrédients sans le mot 'sel' doit utiliser le premier marqueur")
+            .that(resNoSel.title)
+            .contains("Tarte Tatin")
+    }
 }

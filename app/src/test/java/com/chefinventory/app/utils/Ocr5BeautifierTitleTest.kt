@@ -68,4 +68,32 @@ class Ocr5BeautifierTitleTest {
         val autoVocab = Ocr5BeautifierTitle.beautifyTitle("haricots princesses", null)
         assertWithMessage("Appel avec vocabulaire null").that(autoVocab).isEqualTo("Haricots princesses")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testBeautifyTitle_ExhaustivePatternAndWordMatchBranches() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources().copy(
+            titleKeywords = listOf("princesses", "pommes")
+        )
+
+        // 1. Word with surrounding punctuation matching pattern
+        val repairedPunct = Ocr5BeautifierTitle.beautifyTitle("Haricots -fprincesses-", vocab)
+        assertWithMessage("Repaired with punctuation").that(repairedPunct).isEqualTo("Haricots -princesses-")
+
+        // 2. Word with digits attached where word boundary Regex fails match
+        val repairedNoMatch = Ocr5BeautifierTitle.beautifyTitle("Haricots fprincesses123", vocab)
+        assertWithMessage("Unmatched word boundary pattern returns original word").that(repairedNoMatch).isEqualTo("Haricots fprincesses123")
+
+        // 3. Word with dist = 0 (exact match)
+        val exactMatch = Ocr5BeautifierTitle.beautifyTitle("Haricots princesses", vocab)
+        assertWithMessage("Exact match dist = 0 returns word").that(exactMatch).isEqualTo("Haricots princesses")
+
+        // 4. Word with dist > maxAllowed (completely different word)
+        val diffWord = Ocr5BeautifierTitle.beautifyTitle("Haricots xzwyq", vocab)
+        assertWithMessage("Different word dist > max returns word").that(diffWord).isEqualTo("Haricots xzwyq")
+
+        // 5. Word with prefix where pattern.containsMatchIn(word) is false
+        val prefixNoMatch = Ocr5BeautifierTitle.beautifyTitle("Haricots defprincesses", vocab)
+        assertWithMessage("Prefix no match").that(prefixNoMatch).isEqualTo("Haricots defprincesses")
+    }
 }

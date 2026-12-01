@@ -64,4 +64,23 @@ class OcrRegexesPrecompilerTest {
         // Also test Object generated toString coverage
         assertThat(OcrRegexesPrecompiler.toString()).contains("OcrRegexesPrecompiler")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testOcrRegexes_ExhaustivePatternAndHelperCoverage() {
+        // 1. NARRATIVE_COMPOUND_PATTERN (Line 170)
+        val narrativeMatch = OcrRegexes.Ingredients.NARRATIVE_COMPOUND_PATTERN.containsMatchIn("de jus d'orange et une pincée de sel")
+        assertThat(narrativeMatch).isTrue()
+
+        // 2. getDurationPrefixPattern with empty vs populated units list (Lines 514, 517, 520)
+        val defaultDurationRegex = OcrRegexes.getDurationPrefixPattern(emptyList())
+        assertThat(defaultDurationRegex.containsMatchIn("15 min")).isTrue()
+
+        val customDurationRegex = OcrRegexes.getDurationPrefixPattern(listOf("  ", "min", "h"))
+        assertThat(customDurationRegex.containsMatchIn("15 min")).isTrue()
+
+        // 3. getUnitPattern helper method
+        val unitPattern = OcrRegexes.getUnitPattern("cl")
+        assertThat(unitPattern.containsMatchIn("cl de lait")).isTrue()
+    }
 }

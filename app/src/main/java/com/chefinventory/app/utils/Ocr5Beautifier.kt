@@ -73,20 +73,22 @@ object Ocr5Beautifier {
      * Effectue la beautification et le dé-doublonnage des recommandations de vins.
      *
      * @param wines La liste des recommandations de vins brutes.
+     * @param vocabulary Le vocabulaire métier OCR facultatif.
      * @return La liste finale nettoyée, majusculée et sans doublons des vins recommandés.
      */
-    fun beautifyWines(wines: List<String>): List<String> {
-        return Ocr5BeautifierWine.beautifyWines(wines)
+    fun beautifyWines(wines: List<String>, vocabulary: OcrVocabulary? = null): List<String> {
+        return Ocr5BeautifierWine.beautifyWines(wines, vocabulary)
     }
 
     /**
      * Effectue la beautification et le dé-doublonnage des sources et coordonnées d'établissements.
      *
      * @param sources La liste des sources et coordonnées brutes.
+     * @param vocabulary Le vocabulaire métier OCR facultatif.
      * @return La liste finale nettoyée, majusculée et sans doublons des sources d'origine.
      */
-    fun beautifySources(sources: List<String>): List<String> {
-        return Ocr5BeautifierSource.beautifySources(sources)
+    fun beautifySources(sources: List<String>, vocabulary: OcrVocabulary? = null): List<String> {
+        return Ocr5BeautifierSource.beautifySources(sources, vocabulary)
     }
 
     /**
@@ -105,8 +107,19 @@ object Ocr5Beautifier {
     internal fun sanitizeLine(
         line: String,
         spellingRepairs: List<String> = emptyList(),
+        prefixPatterns: List<Regex> = emptyList()
+    ): String? = sanitizeLine(
+        line = line,
+        spellingRepairs = spellingRepairs,
+        prefixPatterns = prefixPatterns,
+        vocab = OcrVocabularyLoader.loadFromProjectResources()
+    )
+
+    internal fun sanitizeLine(
+        line: String,
+        spellingRepairs: List<String> = emptyList(),
         prefixPatterns: List<Regex> = emptyList(),
-        vocab: OcrVocabulary = OcrVocabularyLoader.loadFromProjectResources(),
+        vocab: OcrVocabulary,
         standaloneTrashWords: Set<String> = emptySet(),
         headerTrashWords: Set<String> = emptySet(),
         hasActionVerb: Boolean = false

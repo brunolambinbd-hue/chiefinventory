@@ -24,14 +24,12 @@ object OcrNutriScoreBitmapAnalyzer {
         val textWithoutHeader = rawOcrText.replace(Regex("(?i)\\bnutri[-_\\s]*sc[o0]re\\b|\\bscore\\b|\\bnutri\\b"), "").trim()
         val cleanText = textWithoutHeader.replace(Regex("[^a-eA-E]"), "").uppercase()
 
-        // 1. Si l'OCR a lu une seule lettre valide (A, B, C, D ou E)
-        if (cleanText.length == 1 && cleanText in listOf("A", "B", "C", "D", "E")) {
+        if (cleanText.length == 1) {
             return cleanText
         }
 
-        if (bitmap == null || bounds == null || bounds.width() <= 0 || bounds.height() <= 0) {
-            return null
-        }
+        if (bitmap == null || bounds == null) return null
+        if (bounds.width() <= 0 || bounds.height() <= 0) return null
 
         val cropLeft = bounds.left.coerceIn(0, bitmap.width - 1)
         val cropTop = bounds.top.coerceIn(0, bitmap.height - 1)
@@ -40,9 +38,7 @@ object OcrNutriScoreBitmapAnalyzer {
 
         val cropWidth = cropRight - cropLeft
         val cropHeight = cropBottom - cropTop
-        if (cropWidth < 15 || cropHeight < 5) {
-            return null
-        }
+        if (cropWidth < 15 || cropHeight < 5) return null
 
         val croppedBitmap = try {
             Bitmap.createBitmap(bitmap, cropLeft, cropTop, cropWidth, cropHeight)
@@ -50,10 +46,7 @@ object OcrNutriScoreBitmapAnalyzer {
             return null
         }
 
-        // 2. Découpage en 5 créneaux virtuels pour les grades A, B, C, D, E
         val slotWidth = cropWidth / 5
-        if (slotWidth <= 0) return null
-
         val gradeLetters = listOf("A", "B", "C", "D", "E")
         var bestGrade: String? = null
         var maxDarkRatio = -1.0
@@ -80,7 +73,7 @@ object OcrNutriScoreBitmapAnalyzer {
                 }
             }
 
-            val darkRatio = if (totalPixels > 0) darkPixels.toDouble() / totalPixels else 0.0
+            val darkRatio = darkPixels.toDouble() / totalPixels
             if (darkRatio > maxDarkRatio && darkRatio > 0.05) {
                 maxDarkRatio = darkRatio
                 bestGrade = gradeLetters[slotIdx]

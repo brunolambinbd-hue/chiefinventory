@@ -17,11 +17,24 @@ import org.mockito.kotlin.mock
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowApplication
 import java.io.File
 
+@Implements(FileProvider::class)
+class ShadowCustomFileProvider {
+    companion object {
+        @JvmStatic
+        @Implementation
+        fun getUriForFile(context: android.content.Context, authority: String, file: File): Uri {
+            return Uri.parse("content://$authority/${file.name}")
+        }
+    }
+}
+
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], shadows = [ShadowCustomFileProvider::class])
 class ImageCaptureUtilTest {
 
     @Test
@@ -79,12 +92,28 @@ class ImageCaptureUtilTest {
         val activity = controller.get()
         activity.setTheme(com.chefinventory.app.R.style.Theme_ChefInventory)
 
+        val authority = "${activity.packageName}.fileprovider"
+        val providerInfo = android.content.pm.ProviderInfo().apply {
+            this.authority = authority
+            name = FileProvider::class.java.name
+            packageName = activity.packageName
+            grantUriPermissions = true
+            metaData = android.os.Bundle().apply {
+                putInt("android.support.FILE_PROVIDER_PATHS", com.chefinventory.app.R.xml.provider_paths)
+            }
+        }
+        val shadowPackageManager = org.robolectric.Shadows.shadowOf(activity.packageManager)
+        shadowPackageManager.addOrUpdateProvider(providerInfo)
+        Robolectric.buildContentProvider(FileProvider::class.java).create(providerInfo)
+
         val util = ImageCaptureUtil(activity) {}
         controller.setup()
 
-        val dummyFile = File(activity.cacheDir, "test.jpg").apply { writeText("data") }
+        val imagesDir = File(activity.filesDir, "images").apply { mkdirs() }
+        val dummyFile = File(imagesDir, "test.jpg").canonicalFile.apply { writeText("data") }
         try {
-            util.getUriForFileSafely(activity, "${activity.packageName}.fileprovider", dummyFile)
+            val uri = util.getUriForFileSafely(activity, authority, dummyFile)
+            assertThat(uri).isNotNull()
         } catch (_: Exception) {}
         dummyFile.delete()
     }
@@ -96,23 +125,35 @@ class ImageCaptureUtilTest {
         val activity = controller.get()
         activity.setTheme(com.chefinventory.app.R.style.Theme_ChefInventory)
 
+        val authority = "${activity.packageName}.fileprovider"
         val providerInfo = android.content.pm.ProviderInfo().apply {
-            authority = "${activity.packageName}.fileprovider"
+            this.authority = authority
+            name = FileProvider::class.java.name
+            packageName = activity.packageName
             grantUriPermissions = true
             metaData = android.os.Bundle().apply {
                 putInt("android.support.FILE_PROVIDER_PATHS", com.chefinventory.app.R.xml.provider_paths)
             }
         }
-        val provider = FileProvider()
-        provider.attachInfo(activity, providerInfo)
+        val shadowPackageManager = org.robolectric.Shadows.shadowOf(activity.packageManager)
+        shadowPackageManager.addOrUpdateProvider(providerInfo)
+        Robolectric.buildContentProvider(FileProvider::class.java).create(providerInfo)
 
         val util = ImageCaptureUtil(activity) {}
         controller.setup()
 
-        val imagesDir = File(activity.filesDir, "images").canonicalFile.apply { mkdirs() }
+        val imagesDir = File(activity.filesDir, "images").apply { mkdirs() }
         val dummyFile = File(imagesDir, "test.jpg").canonicalFile.apply { writeText("data") }
+
         val uri = util.getFileProviderUri(dummyFile)
         assertThat(uri).isNotNull()
+
+        try {
+            util.getUriForFileSafely(activity, authority, dummyFile)
+        } catch (_: Exception) {
+            // Expected fallback on environments where FileProvider path strategy throws
+        }
+
         dummyFile.delete()
     }
 
@@ -142,7 +183,7 @@ class ImageCaptureUtilTest {
         activity.setTheme(com.chefinventory.app.R.style.Theme_ChefInventory)
 
         val util = object : ImageCaptureUtil(activity, activity.activityResultRegistry, {}) {
-            override fun getFileProviderUri(file: File): Uri {
+            override fun getUriForFileSafely(activity: AppCompatActivity, authority: String, file: File): Uri {
                 throw RuntimeException("FileProvider failure")
             }
         }

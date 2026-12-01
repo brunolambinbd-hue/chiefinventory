@@ -66,6 +66,39 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
     }
 
     /**
+     * Évalue si la ligne contient des expressions de durée ou méta-données de temps.
+     */
+    internal fun isTimeMetadataLine(cleanInstLine: String, lower: String): Boolean {
+        if (lower.contains("cuisson")) return true
+        if (lower.contains("préparation")) return true
+        if (lower.contains("preparation")) return true
+        if (OcrRegexes.Metadata.TIME_PREFIX.containsMatchIn(cleanInstLine)) return true
+        return OcrRegexes.Metadata.TIME_SUFFIX.containsMatchIn(cleanInstLine)
+    }
+
+    /**
+     * Évalue si une ligne nettoyée correspond à une consigne d'instruction.
+     */
+    internal fun isInstructionLineCandidate(
+        cleanInstLine: String,
+        results: RawSections,
+        vocabulary: OcrVocabulary,
+        line2D: OcrTextLine
+    ): Boolean {
+        val lower = cleanInstLine.lowercase()
+        val metaCheck = RecipeMetadataParser.extractMetadata(cleanInstLine, results, vocabulary, line2D.bitmap, line2D.bounds)
+        if (metaCheck.isPureMetadata) return false
+        if (isTimeMetadataLine(cleanInstLine, lower)) return false
+
+        val instructionHeaders = vocabulary.ocr1ProtectedInstructionsHeaders.map { it.lowercase().trim() }
+        if (instructionHeaders.any { lower.startsWith(it) }) return true
+        if (OcrInstructionUtils.hasStartVerb(cleanInstLine, vocabulary.stepStartVerbs)) return true
+
+        if (cleanInstLine.length <= 20) return false
+        return OcrInstructionUtils.hasActionVerb(cleanInstLine, vocabulary.stepActionKeywords)
+    }
+
+    /**
      * Pré-analyse dynamique de la position 2D de la première consigne d'instruction (0 seuil hardcodé).
      *
      * @param lines2D La liste des lignes 2D scannées.
@@ -78,26 +111,12 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
         vocabulary: OcrVocabulary,
         results: RawSections
     ): Int {
-        val actionKeywords = vocabulary.stepActionKeywords
-        val startVerbs = vocabulary.stepStartVerbs
-        val instructionHeaders = vocabulary.ocr1ProtectedInstructionsHeaders.map { it.lowercase().trim() }
         val repairs = vocabulary.ocrSpellingRepairs
 
         val firstInstructionLine = lines2D.firstOrNull { line ->
             val trimmed = Ocr1Corrector.normalize(line.text, repairs).trim()
             val cleanInstLine = OcrInstructionUtils.stripSingleLeadingAlphaOrBulletPrefix(trimmed)
-            val lower = cleanInstLine.lowercase()
-            val metaCheck = RecipeMetadataParser.extractMetadata(cleanInstLine, results, vocabulary, line.bitmap, line.bounds)
-            val isMetaLine = metaCheck.isPureMetadata ||
-                    lower.contains("cuisson") || lower.contains("préparation") || lower.contains("preparation") ||
-                    OcrRegexes.Metadata.TIME_COMBINED.containsMatchIn(cleanInstLine) ||
-                    OcrRegexes.Metadata.TIME_PREFIX.containsMatchIn(cleanInstLine) || OcrRegexes.Metadata.TIME_SUFFIX.containsMatchIn(cleanInstLine)
-            if (isMetaLine) return@firstOrNull false
-
-            val isInstructionHeader = instructionHeaders.any { lower == it || lower.startsWith("$it ") || lower.startsWith("$it:") }
-            val hasStartVerb = OcrInstructionUtils.hasStartVerb(cleanInstLine, startVerbs)
-            val hasActionVerb = OcrInstructionUtils.hasActionVerb(cleanInstLine, actionKeywords)
-            isInstructionHeader || hasStartVerb || (hasActionVerb && cleanInstLine.length > 20)
+            isInstructionLineCandidate(cleanInstLine, results, vocabulary, line)
         }
 
         return firstInstructionLine?.top ?: Int.MAX_VALUE
@@ -128,11 +147,11 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
             )
             val cleanText = metaResult.remainingLine.ifBlank { normalizedText }.trim()
 
-            if (line2D.top < instructionTopLimit - 30) {
-                if (!metaResult.isPureMetadata && cleanText.isNotBlank()) {
-                    ingredientCandidates2D.add(line2D.copy(text = cleanText))
-                }
-            }
+            if (line2D.top >= instructionTopLimit - 30) continue
+            if (cleanText.isEmpty()) continue
+            if (metaResult.isPureMetadata) continue
+
+            ingredientCandidates2D.add(line2D.copy(text = cleanText))
         }
         return ingredientCandidates2D
     }
@@ -195,9 +214,10 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
         for (instLine in sorted2DLines) {
             val normalizedInst = Ocr1Corrector.normalize(instLine.text, repairs).trim()
             val cleanInst = OcrInstructionUtils.stripSingleLeadingAlphaOrBulletPrefix(normalizedInst)
-            if (cleanInst.isNotBlank()) {
-                instructionLines.add(cleanInst)
-            }
+            if (cleanInst.isBlank()) continue
+            if (cleanInst in setOf("•", "-", "*")) continue
+
+            instructionLines.add(cleanInst)
         }
         return instructionLines
     }

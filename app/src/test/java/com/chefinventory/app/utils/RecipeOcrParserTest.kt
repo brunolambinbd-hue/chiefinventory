@@ -176,4 +176,122 @@ class RecipeOcrParserTest {
         assertThat(result.title).contains("Gâteau")
         assertThat(result.instructions).contains("cuire au four")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testParse_MLKitVisionText_And_LogTddTestCodeGenerator_ExhaustiveCoverage() {
+        // 1. Mock ML Kit Vision Text
+        val mockVisionText = Mockito.mock(com.google.mlkit.vision.text.Text::class.java)
+        val mockBlock = Mockito.mock(com.google.mlkit.vision.text.Text.TextBlock::class.java)
+        val mockLine1 = Mockito.mock(com.google.mlkit.vision.text.Text.Line::class.java)
+        val mockLine2 = Mockito.mock(com.google.mlkit.vision.text.Text.Line::class.java)
+
+        Mockito.`when`(mockVisionText.textBlocks).thenReturn(listOf(mockBlock))
+        Mockito.`when`(mockBlock.lines).thenReturn(listOf(mockLine1, mockLine2))
+        Mockito.`when`(mockLine1.text).thenReturn("15 min")
+        Mockito.`when`(mockLine1.boundingBox).thenReturn(android.graphics.Rect(10, 10, 100, 30))
+        Mockito.`when`(mockLine2.text).thenReturn("200 g de farine")
+        Mockito.`when`(mockLine2.boundingBox).thenReturn(null)
+
+        val mockBitmap = Mockito.mock(android.graphics.Bitmap::class.java)
+        val visionResult = RecipeOcrParser.parse(
+            visionText = mockVisionText,
+            vocabulary = vocabulary,
+            bitmap = mockBitmap,
+            offTaxonomyList = listOf("farine")
+        )
+        assertThat(visionResult).isNotNull()
+
+        val visionResResult = RecipeOcrParser.parse(
+            visionText = mockVisionText,
+            res = context.resources,
+            offTaxonomyList = listOf("farine")
+        )
+        assertThat(visionResResult).isNotNull()
+
+        // 2. parse(rawLines, vocabulary, offTaxonomyList)
+        val rawLinesResult = RecipeOcrParser.parse(
+            rawLines = listOf("Tarte aux pommes", "200 g de farine"),
+            vocabulary = vocabulary,
+            offTaxonomyList = listOf("farine")
+        )
+        assertThat(rawLinesResult.title).contains("Tarte")
+
+        // 3. parse(lines2D, vocabulary, offTaxonomyList)
+        val line2D1 = OcrTextLine("Tarte aux pommes", top = 10, left = 10, bottom = 30, right = 200)
+        val line2D2 = OcrTextLine("200 g de farine", top = 50, left = 10, bottom = 70, right = 200)
+        val lines2DResult = RecipeOcrParser.parse(
+            lines2D = listOf(line2D1, line2D2),
+            vocabulary = vocabulary,
+            offTaxonomyList = listOf("farine")
+        )
+        assertThat(lines2DResult.title).contains("Tarte")
+
+        // 4. parse(fullText, res, offTaxonomyList)
+        val fullTextResult = RecipeOcrParser.parse(
+            fullText = "Tarte aux pommes\n200 g de farine\nNutri-Score A\nBordeaux 1995\nMarmiton",
+            res = context.resources,
+            offTaxonomyList = listOf("farine")
+        )
+        assertThat(fullTextResult.nutriScore).isEqualTo("A")
+
+        // 5. logTddTestCodeGenerator with complete result and empty/null result
+        val completeResult = RecipeOcrResult(
+            title = "Tarte aux pommes",
+            category = "Dessert",
+            ingredients = "200 g de farine\n100 g de sucre",
+            instructions = "Mélanger la farine.\nCuire au four.",
+            wine = "Bordeaux Graves 1995",
+            source = "Marmiton",
+            servings = "4",
+            prepTime = "15",
+            cookTime = "20",
+            restingTime = "10",
+            kcalPerServing = "250",
+            difficulty = "facile",
+            priceRating = "bon marché",
+            nutritionInfo = "Protéines: 5g",
+            nutriScore = "A"
+        )
+        RecipeOcrParser.logTddTestCodeGenerator(completeResult, listOf(line2D1, line2D2))
+
+        val nullFieldsResult = RecipeOcrResult(
+            title = null,
+            ingredients = null,
+            instructions = null,
+            wine = null,
+            source = null
+        )
+        RecipeOcrParser.logTddTestCodeGenerator(nullFieldsResult, listOf(line2D1, line2D2))
+
+        val emptyResult = RecipeOcrResult()
+        RecipeOcrParser.logTddTestCodeGenerator(emptyResult, emptyList())
+
+        // 6. Standalone prep time badge & NutriScore invalid
+        val standaloneResult = RecipeOcrParser.parse(
+            fullText = "15 min\n200 g de farine\nNutri-Score Z\nSource: Marmiton",
+            vocabulary = vocabulary
+        )
+        assertThat(standaloneResult.nutriScore).isNull()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testRecipeOcrParser_ConvenienceOverloadsCoverage() {
+        val mockVisionText = Mockito.mock(com.google.mlkit.vision.text.Text::class.java)
+        Mockito.`when`(mockVisionText.textBlocks).thenReturn(emptyList())
+        Mockito.`when`(mockVisionText.text).thenReturn("")
+
+        // 1. Line 35: parse(visionText: Text, res: Resources)
+        val res1 = RecipeOcrParser.parse(mockVisionText, context.resources)
+        assertThat(res1).isNotNull()
+
+        // 2. Line 52: parse(visionText: Text, vocabulary: OcrVocabulary)
+        val res2 = RecipeOcrParser.parse(mockVisionText, vocabulary)
+        assertThat(res2).isNotNull()
+
+        // 3. Line 58: parse(visionText: Text, vocabulary: OcrVocabulary, bitmap: Bitmap?)
+        val res3 = RecipeOcrParser.parse(mockVisionText, vocabulary, bitmap = null)
+        assertThat(res3).isNotNull()
+    }
 }

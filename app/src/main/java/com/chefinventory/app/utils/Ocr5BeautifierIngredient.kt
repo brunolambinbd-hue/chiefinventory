@@ -118,8 +118,11 @@ object Ocr5BeautifierIngredient {
                 }
 
                 val lowerLine = cleaned.lowercase()
-                val isFruitOrDessertContext = lowerLine.contains("melon") || lowerLine.contains("glace") || lowerLine.contains("mozzarella") || lowerLine.contains("pain") || lowerLine.contains("pate") || lowerLine.contains("pâte")
-                val isMusselContext = !isFruitOrDessertContext && (lowerLine.contains("zelande") || lowerLine.contains("zélande") || lowerLine.contains("mariniere") || lowerLine.contains("marinière") || lowerLine.contains("bouchot") || lowerLine.contains("parc") || lowerLine.contains("douzaine"))
+                val dessertKeywords = setOf("melon", "glace", "mozzarella", "pain", "pate", "pâte")
+                val isFruitOrDessertContext = dessertKeywords.any { lowerLine.contains(it) }
+
+                val musselKeywords = setOf("zelande", "zélande", "mariniere", "marinière", "bouchot", "parc", "douzaine")
+                val isMusselContext = !isFruitOrDessertContext && musselKeywords.any { lowerLine.contains(it) }
 
                 if (isMusselContext && Regex("(?iu)\\bboules?\\b").containsMatchIn(cleaned)) {
                     cleaned = cleaned.replace(Regex("(?iu)\\bboules?\\b"), "moules")
@@ -163,9 +166,7 @@ object Ocr5BeautifierIngredient {
             if (cleanUnitWord in containerUnits) {
                 val pluralUnit = cleanUnitWord + "s"
                 val pattern = Regex("(?iu)\\b${Regex.escape(cleanUnitWord)}\\b")
-                if (pattern.containsMatchIn(cleanedLine)) {
-                    return pattern.replace(cleanedLine, java.util.regex.Matcher.quoteReplacement(pluralUnit))
-                }
+                return pattern.replace(cleanedLine, java.util.regex.Matcher.quoteReplacement(pluralUnit))
             }
             return cleanedLine // Ne pas modifier les unités abrégées (g, kg, cl, dl, l) ni les ingrédients massiques (farine, beurre)
         }
@@ -179,7 +180,8 @@ object Ocr5BeautifierIngredient {
         val words = basePart.split(Regex("\\s+"))
         val targetWord = words.last()
 
-        if (targetWord.isEmpty() || targetWord.endsWith("s", ignoreCase = true) || targetWord.endsWith("x", ignoreCase = true)) {
+        val lastChar = targetWord.lowercase().last()
+        if (lastChar == 's' || lastChar == 'x') {
             return cleanedLine
         }
 
@@ -190,10 +192,6 @@ object Ocr5BeautifierIngredient {
         }
 
         val pattern = Regex("(?iu)\\b${Regex.escape(targetWord)}\\b")
-        return if (pattern.containsMatchIn(cleanedLine)) {
-            pattern.replace(cleanedLine, java.util.regex.Matcher.quoteReplacement(pluralWord))
-        } else {
-            cleanedLine
-        }
+        return pattern.replace(cleanedLine, java.util.regex.Matcher.quoteReplacement(pluralWord))
     }
 }

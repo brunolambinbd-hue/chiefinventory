@@ -86,16 +86,18 @@ object Ocr5BeautifierInstruction {
                 val currentLower = currentClean.lowercase()
 
                 val sentenceConjunctions = OcrVocabularyLoader.loadFromProjectResources().ocrSentenceConjunctions.map { it.trim().lowercase() }
-                val matchesConj = sentenceConjunctions.any { conj ->
-                    currentClean.endsWith(" $conj.") || currentClean.endsWith(" $conj")
-                }
+                val currentCleanNoDot = currentClean.removeSuffix(".").removeSuffix(",")
+                val matchesConj = sentenceConjunctions.any { conj -> currentCleanNoDot.endsWith(" $conj") }
 
-                val endsWithConjunction = matchesConj ||
-                        currentClean.endsWith(TRAILING_COMMA_DOT) || currentClean.endsWith(TRAILING_COMMA) ||
-                        standaloneTrashWords.any { word -> currentLower.endsWith(" $word") || currentLower.endsWith(" $word.") }
+                val currentLowerNoDot = currentLower.removeSuffix(".").removeSuffix(",")
+                val matchesTrash = standaloneTrashWords.any { word -> currentLowerNoDot.endsWith(" $word") }
+
+                val endsWithComma = currentClean.endsWith(TRAILING_COMMA_DOT) || currentClean.endsWith(TRAILING_COMMA)
+                val endsWithConjunction = if (matchesConj) true else if (endsWithComma) true else matchesTrash
 
                 val endsWithUnit = activeUnits.any { unit ->
-                    currentLower.endsWith(" $unit") || currentLower.endsWith(" $unit.")
+                    val cleanUnit = unit.removeSuffix(".")
+                    currentLowerNoDot.endsWith(" $cleanUnit")
                 }
 
                 if (endsWithConjunction || endsWithUnit) {
@@ -121,8 +123,6 @@ object Ocr5BeautifierInstruction {
             val first = current[0]
             if (first.isLowerCase()) {
                 current = first.titlecase() + current.substring(1)
-            } else {
-                // Le premier caractère est déjà une majuscule
             }
 
             current = OcrTextUtils.ensureSentenceEndingPunctuation(current, vocab.sentenceEndingPunctuation)
@@ -131,43 +131,53 @@ object Ocr5BeautifierInstruction {
             i++
         }
 
-        if (detectedWineList.isNotEmpty()) {
-            val wineWords = detectedWineList.flatMap { wineLine ->
-                OcrLevenshteinUtils.stripAccents(wineLine.lowercase())
-                    .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
-                    .split(Regex("\\s+"))
-                    .filter { it.length >= 4 }
-            }.toSet()
+        val wineWords = detectedWineList.flatMap { wineLine ->
+            OcrLevenshteinUtils.stripAccents(wineLine.lowercase())
+                .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
+                .split(Regex("\\s+"))
+                .filter { it.length >= 4 }
+        }.toSet()
 
-            if (wineWords.isNotEmpty()) {
-                val filteredList = mutableListOf<String>()
-                for (inst in mergedInstructions) {
-                    val hasAction = OcrInstructionUtils.hasActionVerb(inst, stepActionKeywords)
-                    if (!hasAction) {
-                        val candidateWords = OcrLevenshteinUtils.stripAccents(inst.lowercase())
-                            .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
-                            .split(Regex("\\s+"))
-                            .filter { it.length >= 4 }
+        if (wineWords.isNotEmpty()) {
+            val filteredList = mutableListOf<String>()
+            for (inst in mergedInstructions) {
+                val hasAction = OcrInstructionUtils.hasActionVerb(inst, stepActionKeywords)
+                if (!hasAction) {
+                    val candidateWords = OcrLevenshteinUtils.stripAccents(inst.lowercase())
+                        .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
+                        .split(Regex("\\s+"))
+                        .filter { it.length >= 4 }
 
-                        val isWineLeakage = candidateWords.isNotEmpty() && candidateWords.all { cWord ->
-                            wineWords.any { wWord ->
-                                val dist = OcrLevenshteinUtils.distance(cWord, wWord)
-                                dist <= OcrLevenshteinUtils.getMaxAllowedErrors(maxOf(cWord.length, wWord.length)) || cWord.contains(wWord) || wWord.contains(cWord)
-                            }
-                        }
-
-                        if (isWineLeakage) {
-                            LogManager.d(TAG, "[5] PURGE FUITE DE TEXTE DU VIN DANS INSTRUCTIONS: '$inst'")
-                            continue
+                    val isWineLeakage = candidateWords.isNotEmpty() && candidateWords.all { cWord ->
+                        wineWords.any { wWord ->
+                            val dist = OcrLevenshteinUtils.distance(cWord, wWord)
+                            val maxErr = OcrLevenshteinUtils.getMaxAllowedErrors(maxOf(cWord.length, wWord.length))
+                            val isMatchDist = dist <= maxErr
+                            val isSub1 = cWord.contains(wWord)
+                            val isSub2 = wWord.contains(cWord)
+                            if (isMatchDist || isSub1) return@any true
+                            isSub2
                         }
                     }
-                    filteredList.add(inst)
+
+                    if (isWineLeakage) {
+                        LogManager.d(TAG, "[5] PURGE FUITE DE TEXTE DU VIN DANS INSTRUCTIONS: '$inst'")
+                        continue
+                    }
                 }
-                return filteredList
+                filteredList.add(inst)
             }
+            return filteredList
         }
 
         return mergedInstructions
+    }
+
+    internal fun isNounMatch(cleanIngr: String, cleanPotential: String): Boolean {
+        val isExact = cleanIngr == cleanPotential
+        val isSuffix = cleanIngr.endsWith(" $cleanPotential")
+        val isPrefix = cleanIngr.startsWith("$cleanPotential ")
+        return isExact || isSuffix || isPrefix
     }
 
     /**
@@ -194,15 +204,13 @@ object Ocr5BeautifierInstruction {
 
                 val isKnownIngredientNoun = fullDictionary.any { ingr ->
                     val cleanIngr = OcrLevenshteinUtils.stripAccents(ingr.lowercase())
-                    cleanIngr == cleanPotential || cleanIngr.endsWith(" $cleanPotential") || cleanIngr.startsWith("$cleanPotential ")
+                    isNounMatch(cleanIngr, cleanPotential)
                 }
 
                 if (isKnownIngredientNoun) {
                     val rawNoun = clean.substring(1)
                     val pattern = Regex("(?iu)(?<!\\p{L})l(?=" + Regex.escape(rawNoun) + ")")
-                    if (pattern.containsMatchIn(word)) {
-                        pattern.replace(word, "l'")
-                    } else word
+                    pattern.replace(word, "l'")
                 } else word
             } else word
         }

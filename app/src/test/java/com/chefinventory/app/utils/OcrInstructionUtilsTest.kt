@@ -109,4 +109,15 @@ class OcrInstructionUtilsTest {
             .that(OcrInstructionUtils.hasActionVerb("Conservez au frais", vocabulary.stepActionKeywords))
             .isTrue()
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testHasStartVerb_ExhaustiveBranchCoverage() {
+        val startVerbs = listOf(" ", "Coupez", "Mélangez")
+
+        assertWithMessage("blank line returns false").that(OcrInstructionUtils.hasStartVerb("", startVerbs)).isFalse()
+        assertWithMessage("empty startVerbs returns false").that(OcrInstructionUtils.hasStartVerb("Coupez les oignons", emptyList())).isFalse()
+        assertWithMessage("matching startVerb 'Coupez' returns true").that(OcrInstructionUtils.hasStartVerb("Coupez les oignons", startVerbs)).isTrue()
+        assertWithMessage("non-matching startVerb returns false").that(OcrInstructionUtils.hasStartVerb("Dans un saladier", startVerbs)).isFalse()
+    }
 }

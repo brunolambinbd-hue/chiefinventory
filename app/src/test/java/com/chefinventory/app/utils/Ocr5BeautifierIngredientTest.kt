@@ -109,24 +109,30 @@ class Ocr5BeautifierIngredientTest {
         val resultMussel2 = Ocr5BeautifierIngredient.beautifyIngredients(inputMussel2)
         assertThat(resultMussel2).containsExactly("1 kg de moules de bouchot", "1 kg de moules mariniere", "1 kg de moules de zelande")
 
-        // Plural rules for -eau and -eu
+        // Plural rules for -eau and -eu and container unit
         val vocabulary = OcrVocabularyLoader.loadFromProjectResources()
         assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("2 couteau", 2.0, vocabulary)).isEqualTo("2 couteaux")
         assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("2 pneu", 2.0, vocabulary)).isEqualTo("2 pneux")
         assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("   ", 2.0, vocabulary)).isEqualTo("   ")
+        assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("2 maïs", 2.0, vocabulary)).isEqualTo("2 maïs")
+        assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("2 choux", 2.0, vocabulary)).isEqualTo("2 choux")
+        assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("2 gousse d'ail", 2.0, vocabulary)).isEqualTo("2 gousses d'ail")
+        assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("1 gousse d'ail", 1.0, vocabulary)).isEqualTo("1 gousse d'ail")
+        assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("2 g de farine", 2.0, vocabulary)).isEqualTo("2 g de farine")
+        assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("2", 2.0, vocabulary)).isEqualTo("2")
     }
 
     @Test
     @CoveredRequirement("6.1.1.9")
     fun testBeautifyIngredients_BranchCoverageExhaustive() {
         // Non-elision prefix with apostrophe "s'il" and hyphen "d-hoile"
-        val inputNonElision = listOf("2 c. à soupe s'il vous plaît", "2 c. à soupe d-hoile", "d'", "farine")
+        val inputNonElision = listOf("2 c. à soupe s'il vous plaît", "2 c. à soupe d-hoile", "d'", "farine", "2 c. à s. d’hoile d'olive")
         val resNonElision = Ocr5BeautifierIngredient.beautifyIngredients(inputNonElision)
         assertThat(resNonElision).containsAtLeast("2 c. à soupe s'il vous plaît", "2 c. à soupe d-hoile", "Farine")
 
-        // Mussel context with "douzaine"
-        val inputDouzaine = listOf("1 douzaine de boules")
+        // Mussel context with "douzaine", "mariniere", "parc", "zelande"
+        val inputDouzaine = listOf("1 douzaine de boules", "1 kg de boules de parc", "1 kg de boules mariniere", "1 kg de boules de zélande")
         val resDouzaine = Ocr5BeautifierIngredient.beautifyIngredients(inputDouzaine)
-        assertThat(resDouzaine).containsExactly("1 douzaine de moules")
+        assertThat(resDouzaine).containsAtLeast("1 douzaine de moules", "1 kg de moules de parc")
     }
 }

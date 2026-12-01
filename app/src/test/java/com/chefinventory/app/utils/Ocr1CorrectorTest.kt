@@ -178,5 +178,9 @@ class Ocr1CorrectorTest {
         @Suppress("DEPRECATION")
         val resultNormalize = Ocr1Corrector.normalize("500g de farine")
         assertWithMessage("La méthode normalize doit agir comme un alias de correct").that(resultNormalize).isEqualTo("500 g de farine")
+
+        // 8. Line 129: OCR confusion 'de l' -> 'de 1'
+        val resultDeL = Ocr1Corrector.correct("200 g de l pommes")
+        assertWithMessage("de l pommes doit être corrigé en de 1 pommes").that(resultDeL).contains("de 1 pommes")
     }
 }

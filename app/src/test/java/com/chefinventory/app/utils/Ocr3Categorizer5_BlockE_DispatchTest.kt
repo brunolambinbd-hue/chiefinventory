@@ -731,4 +731,176 @@ class Ocr3Categorizer5_BlockE_DispatchTest {
         )
         assertWithMessage("Else section dispatch with looksLikeIngredient true").that(elseIngrRes).isFalse()
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testExhaustiveBlockEBranchesCoverage_Lines42_53_73_86_172_198_212() {
+        // Line 42: evalSeasoningClosedState nextLine starting with "sel"
+        val sSel = Ocr3Categorizer5_BlockE_Dispatch.evalSeasoningClosedState("Poivre", "sel fin", containsAction = false, closedState = false, vocabulary = vocabulary)
+        assertWithMessage("sSel").that(sSel).isFalse()
+
+        // Line 53: checkPrevInstEndsWithHangingConnector with " $conn" and "== conn"
+        val customConnectors = listOf("et", "d'")
+        assertWithMessage("endsWith space conn").that(Ocr3Categorizer5_BlockE_Dispatch.checkPrevInstEndsWithHangingConnector("Mélanger et", customConnectors)).isTrue()
+        assertWithMessage("equals conn").that(Ocr3Categorizer5_BlockE_Dispatch.checkPrevInstEndsWithHangingConnector("et", customConnectors)).isTrue()
+        assertWithMessage("non matching conn").that(Ocr3Categorizer5_BlockE_Dispatch.checkPrevInstEndsWithHangingConnector("Mélanger la farine", customConnectors)).isFalse()
+
+        // Line 73: checkKeywordAlreadySeen with empty commonIngredientsNoQty or empty seenIngredientKeywords
+        assertWithMessage("empty commonIngredientsNoQty").that(Ocr3Categorizer5_BlockE_Dispatch.checkKeywordAlreadySeen(true, "farine", emptyList(), setOf("farine"))).isFalse()
+        assertWithMessage("empty seenIngredientKeywords").that(Ocr3Categorizer5_BlockE_Dispatch.checkKeywordAlreadySeen(true, "farine", listOf("farine"), emptySet())).isFalse()
+
+        // Line 86: evaluateShouldPullBack combinations
+        assertWithMessage("isHyphenatedInstruction = true").that(Ocr3Categorizer5_BlockE_Dispatch.evaluateShouldPullBack(false, isHyphenatedInstruction = true, isEndMarkerLine = false, containsAction = false, closedState = false, isStrictWithQty = false, isCommonWithNoAction = false)).isFalse()
+        assertWithMessage("isEndMarkerLine = true & containsAction = true").that(Ocr3Categorizer5_BlockE_Dispatch.evaluateShouldPullBack(false, isHyphenatedInstruction = false, isEndMarkerLine = true, containsAction = true, closedState = false, isStrictWithQty = false, isCommonWithNoAction = false)).isFalse()
+        assertWithMessage("closedState = true & isCommonWithNoAction = true").that(Ocr3Categorizer5_BlockE_Dispatch.evaluateShouldPullBack(false, isHyphenatedInstruction = false, isEndMarkerLine = false, containsAction = false, closedState = true, isStrictWithQty = false, isCommonWithNoAction = true)).isTrue()
+        assertWithMessage("closedState = true & isCommonWithNoAction = false & isStrictWithQty = false").that(Ocr3Categorizer5_BlockE_Dispatch.evaluateShouldPullBack(false, isHyphenatedInstruction = false, isEndMarkerLine = false, containsAction = false, closedState = true, isStrictWithQty = false, isCommonWithNoAction = false)).isFalse()
+        assertWithMessage("closedState = false & isStrictWithQty = true").that(Ocr3Categorizer5_BlockE_Dispatch.evaluateShouldPullBack(false, isHyphenatedInstruction = false, isEndMarkerLine = false, containsAction = false, closedState = false, isStrictWithQty = true, isCommonWithNoAction = false)).isTrue()
+
+        // Line 172: isSubHeader in SECTION_INGREDIENTS
+        val subHeaderVocab = vocabulary.copy(ingredientSubHeaders = listOf("pour la sauce"))
+        val resSub = RawSections()
+        val keySub = mutableSetOf<String>()
+        Ocr3Categorizer5_BlockE_Dispatch.processBlockE_SectionDispatch(
+            workingLine = "Pour la sauce:", lowerLine = "pour la sauce:",
+            currentSection = Ocr3Categorizer.SECTION_INGREDIENTS, isIngredientListClosed = false,
+            containsAction = false, startsWithBullet = false, startsWithConnector = false,
+            hasWeight = false, hasHardQuantity = false, isReappearance = false,
+            hasInstructionTrigger = false, looksLikeIngredient = false,
+            vocabulary = subHeaderVocab, results = resSub, seenIngredientKeywords = keySub
+        )
+        assertWithMessage("SubHeader line added to rawIngredientsList").that(resSub.rawIngredientsList).containsExactly("Pour la sauce:")
+
+        // Line 198 & 212: SECTION_INSTRUCTIONS with endsWithConjunction and startsWithConnector
+        val customConjunctionsVocab = vocabulary.copy(ocrSentenceConjunctions = listOf("et"))
+        val resInstConjunction = RawSections()
+        val keyInstConjunction = mutableSetOf<String>()
+        Ocr3Categorizer5_BlockE_Dispatch.processBlockE_SectionDispatch(
+            workingLine = "Mélanger et", lowerLine = "mélanger et",
+            currentSection = Ocr3Categorizer.SECTION_INSTRUCTIONS, isIngredientListClosed = false,
+            containsAction = true, startsWithBullet = false, startsWithConnector = true,
+            hasWeight = false, hasHardQuantity = false, isReappearance = false,
+            hasInstructionTrigger = false, looksLikeIngredient = false,
+            vocabulary = customConjunctionsVocab, results = resInstConjunction, seenIngredientKeywords = keyInstConjunction
+        )
+        assertWithMessage("Conjunction ending instruction added to rawInstructionsList").that(resInstConjunction.rawInstructionsList).containsExactly("Mélanger et")
+
+        // Hanging connector tests (Line 73)
+        val hasHangingApos = Ocr3Categorizer5_BlockE_Dispatch.checkPrevInstEndsWithHangingConnector("Mélanger d'", listOf("d'"))
+        assertWithMessage("Hanging connector d'").that(hasHangingApos).isTrue()
+
+        val hasHangingExact = Ocr3Categorizer5_BlockE_Dispatch.checkPrevInstEndsWithHangingConnector("et", listOf("et"))
+        assertWithMessage("Hanging connector exact").that(hasHangingExact).isTrue()
+
+        val hasHangingEnd = Ocr3Categorizer5_BlockE_Dispatch.checkPrevInstEndsWithHangingConnector("Mélanger et", listOf("et"))
+        assertWithMessage("Hanging connector end").that(hasHangingEnd).isTrue()
+
+        val hasHangingBlank = Ocr3Categorizer5_BlockE_Dispatch.checkPrevInstEndsWithHangingConnector("   ", listOf("et"))
+        assertWithMessage("Hanging connector blank").that(hasHangingBlank).isFalse()
+
+        // Seasoning salt/pepper line followed by pepper vs empty (Line 42, 53)
+        val seasoningClosed1 = Ocr3Categorizer5_BlockE_Dispatch.evalSeasoningClosedState("sel", "poivre", false, false, vocabulary)
+        assertWithMessage("Seasoning sel followed by poivre keeps closed state").that(seasoningClosed1).isFalse()
+
+        val seasoningClosed2 = Ocr3Categorizer5_BlockE_Dispatch.evalSeasoningClosedState("poivre", "", false, false, vocabulary)
+        assertWithMessage("Seasoning poivre followed by empty locks state").that(seasoningClosed2).isTrue()
+
+        // SECTION_INSTRUCTIONS with empty rawInstructionsList and common ingredient (Line 198, 212)
+        val resEmptyInst = RawSections()
+        val keyEmptyInst = mutableSetOf<String>()
+        val commonVocab = vocabulary.copy(commonIngredientsNoQty = listOf("sel"))
+        Ocr3Categorizer5_BlockE_Dispatch.processBlockE_SectionDispatch(
+            workingLine = "Sel", lowerLine = "sel",
+            currentSection = Ocr3Categorizer.SECTION_INSTRUCTIONS, isIngredientListClosed = true,
+            containsAction = false, startsWithBullet = false, startsWithConnector = false,
+            hasWeight = false, hasHardQuantity = false, isReappearance = false,
+            hasInstructionTrigger = false, looksLikeIngredient = true,
+            vocabulary = commonVocab, results = resEmptyInst, seenIngredientKeywords = keyEmptyInst
+        )
+        assertWithMessage("Common ingredient pulled back").that(resEmptyInst.rawIngredientsList).containsExactly("Sel")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testExhaustiveBranchCoverage_Lines42_53_73_172_198() {
+        // 1. evalSeasoningClosedState with poivre only, sel only, and non-salt/pepper marker
+        val customEndVocab = vocabulary.copy(ingredientEndMarkers = listOf("épices", "assaisonnement"))
+        val resEpices = Ocr3Categorizer5_BlockE_Dispatch.evalSeasoningClosedState("épices", "", false, false, customEndVocab)
+        assertWithMessage("Non salt/pepper end marker locks closed state").that(resEpices).isTrue()
+
+        val resPoivre = Ocr3Categorizer5_BlockE_Dispatch.evalSeasoningClosedState("poivre du moulin", "couper", false, false, vocabulary)
+        assertWithMessage("Poivre followed by action verb locks closed state").that(resPoivre).isTrue()
+
+        val resSel = Ocr3Categorizer5_BlockE_Dispatch.evalSeasoningClosedState("fleur de sel", "couper", false, false, vocabulary)
+        assertWithMessage("Sel followed by action verb locks closed state").that(resSel).isTrue()
+
+        // 2. processBlockE_SectionDispatch in SECTION_INGREDIENTS with long header (>= 35) or containsAction = true
+        val resLongHeader = RawSections()
+        val keyLongHeader = mutableSetOf<String>()
+        Ocr3Categorizer5_BlockE_Dispatch.processBlockE_SectionDispatch(
+            workingLine = "INGRÉDIENTS: 200 g de farine et de sucre et de beurre et de chocolat",
+            lowerLine = "ingrédients: 200 g de farine et de sucre et de beurre et de chocolat",
+            currentSection = Ocr3Categorizer.SECTION_INGREDIENTS, isIngredientListClosed = false,
+            containsAction = false, startsWithBullet = false, startsWithConnector = false,
+            hasWeight = false, hasHardQuantity = false, isReappearance = false,
+            hasInstructionTrigger = false, looksLikeIngredient = true,
+            vocabulary = vocabulary, results = resLongHeader, seenIngredientKeywords = keyLongHeader
+        )
+        assertWithMessage("Long ingr header line added to rawIngredientsList").that(resLongHeader.rawIngredientsList).isNotEmpty()
+
+        val resActionHeader = RawSections()
+        val keyActionHeader = mutableSetOf<String>()
+        Ocr3Categorizer5_BlockE_Dispatch.processBlockE_SectionDispatch(
+            workingLine = "INGRÉDIENTS: couper les oignons",
+            lowerLine = "ingrédients: couper les oignons",
+            currentSection = Ocr3Categorizer.SECTION_INGREDIENTS, isIngredientListClosed = false,
+            containsAction = true, startsWithBullet = false, startsWithConnector = false,
+            hasWeight = false, hasHardQuantity = false, isReappearance = false,
+            hasInstructionTrigger = false, looksLikeIngredient = true,
+            vocabulary = vocabulary, results = resActionHeader, seenIngredientKeywords = keyActionHeader
+        )
+        assertWithMessage("Ingr header with action added to rawIngredientsList").that(resActionHeader.rawIngredientsList).isNotEmpty()
+
+        // 3. Hanging connector d' with non-matching line
+        val resHangingAposNoMatch = Ocr3Categorizer5_BlockE_Dispatch.checkPrevInstEndsWithHangingConnector("Mélanger le tout", listOf("d'"))
+        assertWithMessage("Apostrophe connector no match").that(resHangingAposNoMatch).isFalse()
+
+        // 4. startsWithBullet = true with common ingredient (unseen vs seen)
+        val resBulletCommon = RawSections()
+        val keyBulletCommon = mutableSetOf<String>()
+        val commonVocab = vocabulary.copy(commonIngredientsNoQty = listOf("sel"))
+        Ocr3Categorizer5_BlockE_Dispatch.processBlockE_SectionDispatch(
+            workingLine = "• Sel", lowerLine = "• sel",
+            currentSection = Ocr3Categorizer.SECTION_INSTRUCTIONS, isIngredientListClosed = true,
+            containsAction = false, startsWithBullet = true, startsWithConnector = false,
+            hasWeight = false, hasHardQuantity = false, isReappearance = false,
+            hasInstructionTrigger = false, looksLikeIngredient = true,
+            vocabulary = commonVocab, results = resBulletCommon, seenIngredientKeywords = keyBulletCommon
+        )
+        assertWithMessage("Common ingredient with bullet stays instruction").that(resBulletCommon.rawInstructionsList).containsExactly("Sel")
+
+        val resBulletSeen = RawSections()
+        val keyBulletSeen = mutableSetOf<String>("sel")
+        Ocr3Categorizer5_BlockE_Dispatch.processBlockE_SectionDispatch(
+            workingLine = "• Sel", lowerLine = "• sel",
+            currentSection = Ocr3Categorizer.SECTION_INSTRUCTIONS, isIngredientListClosed = true,
+            containsAction = false, startsWithBullet = true, startsWithConnector = false,
+            hasWeight = false, hasHardQuantity = false, isReappearance = false,
+            hasInstructionTrigger = false, looksLikeIngredient = true,
+            vocabulary = commonVocab, results = resBulletSeen, seenIngredientKeywords = keyBulletSeen
+        )
+        assertWithMessage("Common ingredient with bullet and already seen stays instruction").that(resBulletSeen.rawInstructionsList).containsExactly("Sel")
+
+        val resBulletNarrative = RawSections()
+        val keyBulletNarrative = mutableSetOf<String>()
+        Ocr3Categorizer5_BlockE_Dispatch.processBlockE_SectionDispatch(
+            workingLine = "• Mettre les pommes, mélanger puis cuire",
+            lowerLine = "• mettre les pommes, mélanger puis cuire",
+            currentSection = Ocr3Categorizer.SECTION_INSTRUCTIONS, isIngredientListClosed = true,
+            containsAction = true, startsWithBullet = true, startsWithConnector = false,
+            hasWeight = false, hasHardQuantity = false, isReappearance = false,
+            hasInstructionTrigger = false, looksLikeIngredient = true,
+            vocabulary = vocabulary, results = resBulletNarrative, seenIngredientKeywords = keyBulletNarrative
+        )
+        assertWithMessage("Narrative compound with bullet stays instruction").that(resBulletNarrative.rawInstructionsList).containsExactly("Mettre les pommes, mélanger puis cuire")
+    }
 }

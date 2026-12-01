@@ -62,4 +62,27 @@ class OcrNutriScoreBitmapAnalyzerTest {
             .that(grade)
             .isNull()
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testAnalyzeNutriScoreFromBitmap_ExhaustiveInvalidBoundsAndCropLimits() {
+        val bitmap = Bitmap.createBitmap(100, 50, Bitmap.Config.ARGB_8888)
+
+        // Invalid bounds (width <= 0 or height <= 0)
+        assertWithMessage("Bounds width 0 returns null").that(OcrNutriScoreBitmapAnalyzer.analyzeNutriScoreFromBitmap(bitmap, Rect(0, 0, 0, 50), "ABCDE")).isNull()
+        assertWithMessage("Bounds height 0 returns null").that(OcrNutriScoreBitmapAnalyzer.analyzeNutriScoreFromBitmap(bitmap, Rect(0, 0, 50, 0), "ABCDE")).isNull()
+
+        // Small crop limits (cropWidth < 15 or cropHeight < 5)
+        assertWithMessage("Small cropWidth < 15 returns null").that(OcrNutriScoreBitmapAnalyzer.analyzeNutriScoreFromBitmap(bitmap, Rect(0, 0, 10, 20), "ABCDE")).isNull()
+        assertWithMessage("Small cropHeight < 5 returns null").that(OcrNutriScoreBitmapAnalyzer.analyzeNutriScoreFromBitmap(bitmap, Rect(0, 0, 30, 3), "ABCDE")).isNull()
+
+        // Non-null bitmap with null bounds (Line 31: bounds == null)
+        assertWithMessage("Non-null bitmap with null bounds returns null").that(OcrNutriScoreBitmapAnalyzer.analyzeNutriScoreFromBitmap(bitmap, null, "ABCDE")).isNull()
+
+        // Mock bitmap exception catch (Lines 44-46)
+        val mockBitmap = org.mockito.Mockito.mock(Bitmap::class.java)
+        org.mockito.Mockito.`when`(mockBitmap.width).thenReturn(100)
+        org.mockito.Mockito.`when`(mockBitmap.height).thenReturn(100)
+        assertWithMessage("Mock bitmap exception returns null").that(OcrNutriScoreBitmapAnalyzer.analyzeNutriScoreFromBitmap(mockBitmap, Rect(0, 0, 50, 50), "ABCDE")).isNull()
+    }
 }

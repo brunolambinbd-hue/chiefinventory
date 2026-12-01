@@ -36,8 +36,9 @@ object Ocr3CategorizerOneColumnInstructionFirst {
 
         // 2. Détection du démarrage par des instructions (numéro d'étape 1), 2), ou verbe d'action)
         val startsWithInstruction = lines.take(5).any { line ->
-            OcrInstructionUtils.hasActionVerb(line, vocabulary.stepActionKeywords) ||
-                    Regex("^\\s*\\d{1,2}\\s*[.)\\-]").containsMatchIn(line)
+            val hasAction = OcrInstructionUtils.hasActionVerb(line, vocabulary.stepActionKeywords)
+            val isStepNum = Regex("^\\s*\\d{1,2}\\s*[.)\\-]").containsMatchIn(line)
+            hasAction || isStepNum
         }
 
         if (!startsWithInstruction) return false
@@ -45,15 +46,17 @@ object Ocr3CategorizerOneColumnInstructionFirst {
         // 3. Vérification de la présence d'un bloc d'ingrédients du bas (ex: "POUR 4 PERSONNES" ou liste quantifiée plus bas)
         val hasBottomIngredientBlock = lines.drop(2).any { line ->
             val lower = line.lowercase().trim()
-            val isNutritionTableLine = lower.contains("valeurs") || lower.contains("nutrition") || lower.contains("protcines") || lower.contains("protéines") || lower.contains("glucides") || lower.contains("satures")
+            val nutritionKeywords = setOf("valeurs", "nutrition", "protcines", "protéines", "glucides", "satures")
+            val isNutritionTableLine = nutritionKeywords.any { lower.contains(it) }
             if (isNutritionTableLine) return@any false
             val hasServingsHeader = lower.contains("pour") && lower.contains("personnes")
             val parsed = IngredientParser.parse(line, vocabulary.culinaryMeasurementUnits)
-            val hasHardIngr = parsed.quantity != null && parsed.name.isNotBlank() && !OcrInstructionUtils.hasActionVerb(line, vocabulary.stepActionKeywords)
+            val hasQtyAndName = parsed.quantity != null && parsed.name.isNotBlank()
+            val hasHardIngr = hasQtyAndName && !OcrInstructionUtils.hasActionVerb(line, vocabulary.stepActionKeywords)
             hasServingsHeader || hasHardIngr
         }
 
-        val result = startsWithInstruction && hasBottomIngredientBlock
+        val result = hasBottomIngredientBlock
         LogManager.d(TAG, String.format(vocabulary.logOcr3InvertedIsInverted, result))
         return result
     }
@@ -97,7 +100,14 @@ object Ocr3CategorizerOneColumnInstructionFirst {
 
             val isServingsHeader = !containsAction && !isStepNumber && ((lowerLine.contains("pour") && lowerLine.contains("personnes")) || lowerLine.contains("personnes") || lowerLine.contains("portions"))
             val isIngrHeader = !containsAction && vocabulary.ocr1ProtectedIngredientsHeaders.any { lowerLine.contains(it.lowercase()) }
-            val isWineHeader = !containsAction && (vocabulary.ocr3ExplicitWineHeaders.any { lowerLine.contains(it.lowercase()) } || (Regex("(?i)\\bvin(?:s)?\\b").containsMatchIn(workingLine) && !lowerLine.contains("vinaigre") && !lowerLine.contains("vinaigrette")))
+            val hasExplicitWine = vocabulary.ocr3ExplicitWineHeaders.any { lowerLine.contains(it.lowercase()) }
+            val hasWineWord = Regex("(?i)\\bvin(?:s)?\\b").containsMatchIn(workingLine)
+            val isVinegar = lowerLine.contains("vinaigre")
+            val isVinegarette = lowerLine.contains("vinaigrette")
+            val hasVinegar = if (isVinegar) true else isVinegarette
+            val hasWineKeyword = hasWineWord && !hasVinegar
+            val hasWine = if (hasExplicitWine) true else hasWineKeyword
+            val isWineHeader = !containsAction && hasWine
 
             if (isWineHeader && !prevLineEndsWithHyphen) {
                 Ocr3CategorizerWine.processWineLine(workingLine, currentSection, false, false, false, vocabulary, wineState)
@@ -115,8 +125,8 @@ object Ocr3CategorizerOneColumnInstructionFirst {
 
             // 2. Extraction des méta-données (Portions, Temps, Kcal, Prix)
             val metaResult = RecipeMetadataParser.extractMetadata(workingLine, results, vocabulary)
+            if (metaResult.isPureMetadata) continue
             workingLine = metaResult.remainingLine.trim()
-            if (metaResult.isPureMetadata || workingLine.isBlank()) continue
 
             // 3. Traitement des recommandations de vins (uniquement si la ligne ne contient aucun verbe d'action culinaire)
             if (!containsAction && Ocr3CategorizerWine.processWineLine(workingLine, currentSection, false, false, false, vocabulary, wineState)) {
@@ -129,7 +139,7 @@ object Ocr3CategorizerOneColumnInstructionFirst {
             // 4. Traitement des sources/établissements
             if (!OcrInstructionUtils.hasActionVerb(workingLine, vocabulary.stepActionKeywords) && Ocr3CategorizerSource.isSourceLine(workingLine, vocabulary)) {
                 val cleanedSource = Ocr3CategorizerSource.cleanSourceLine(workingLine, vocabulary)
-                if (cleanedSource.isNotBlank() && cleanedSource !in results.detectedSourceList) {
+                if (cleanedSource !in results.detectedSourceList) {
                     results.detectedSourceList.add(cleanedSource)
                 }
                 continue
@@ -177,8 +187,9 @@ object Ocr3CategorizerOneColumnInstructionFirst {
      * @param info Les informations complémentaires facultatives.
      * @return La liste des mots-clés significatifs uniques en minuscules.
      */
-    private fun extractKeywordsFromText(name: String, info: String?): List<String> {
-        val textToSplit = if (info.isNullOrBlank()) name else "$name $info"
+    internal fun extractKeywordsFromText(name: String, info: String?): List<String> {
+        val hasInfo = !info.isNullOrBlank()
+        val textToSplit = if (hasInfo) "$name $info" else name
         return textToSplit.split(Regex("[\\s,.'’()\\-*•/0-9]+"))
             .map { it.trim().lowercase() }
             .filter { it.length >= 3 }

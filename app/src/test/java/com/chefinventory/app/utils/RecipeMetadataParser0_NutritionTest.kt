@@ -167,4 +167,112 @@ class RecipeMetadataParser0_NutritionTest {
             .that(resultsSaltOnly.detectedNutritionInfo)
             .contains("Sel: 1g")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testProcessMultiLetterNutriScoreCandidate_And_NutritionBlockScenarios() {
+        // 1. processMultiLetterNutriScoreCandidate with null bitmap
+        val resultsNullBitmap = RawSections()
+        val resCandidate = RecipeMetadataParser0_Nutrition.processMultiLetterNutriScoreCandidate(
+            workingLine = "NUTRI-SCORE ABCDE",
+            textWithoutHeader = "ABCDE",
+            results = resultsNullBitmap,
+            bitmap = null,
+            bounds = null
+        )
+        assertWithMessage("MultiLetter candidate with null bitmap returns PENDING").that(resultsNullBitmap.detectedNutriScore).isEqualTo("PENDING")
+        assertWithMessage("Returns metadata result true").that(resCandidate.isPureMetadata).isTrue()
+
+        // 2. processMultiLetterNutriScoreCandidate with empty textWithoutHeader
+        val resultsEmptyHeader = RawSections()
+        RecipeMetadataParser0_Nutrition.processMultiLetterNutriScoreCandidate(
+            workingLine = "ABCDE",
+            textWithoutHeader = "",
+            results = resultsEmptyHeader,
+            bitmap = null,
+            bounds = null
+        )
+        assertWithMessage("Empty textWithoutHeader uses workingLine").that(resultsEmptyHeader.detectedNutriScore).isEqualTo("PENDING")
+
+        // 3. processMultiLetterNutriScoreCandidate with valid Bitmap returning grade
+        val mockBitmap = android.graphics.Bitmap.createBitmap(100, 50, android.graphics.Bitmap.Config.ARGB_8888)
+        val resultsValidBitmap = RawSections()
+        RecipeMetadataParser0_Nutrition.processMultiLetterNutriScoreCandidate(
+            workingLine = "A",
+            textWithoutHeader = "A",
+            results = resultsValidBitmap,
+            bitmap = mockBitmap,
+            bounds = android.graphics.Rect(0, 0, 100, 50)
+        )
+        assertWithMessage("Valid bitmap single letter returns grade A").that(resultsValidBitmap.detectedNutriScore).isEqualTo("A")
+
+        // 4. processNutritionBlock with isMultiLetterCandidate and valid Bitmap
+        val resultsMultiCandidate = RawSections()
+        val lineMulti = "ABCDE"
+        val resMulti = RecipeMetadataParser0_Nutrition.processNutritionBlock(
+            workingLine = lineMulti,
+            lower = "nutri-score abcde",
+            results = resultsMultiCandidate,
+            bitmap = mockBitmap,
+            bounds = android.graphics.Rect(0, 0, 100, 50)
+        )
+        assertWithMessage("Multi letter candidate processed with bitmap").that(resMulti).isNotNull()
+
+        // 3. processNutritionBlock NutriScore header without grade letter
+        val resultsHeaderOnly = RawSections()
+        val resHeaderOnly = RecipeMetadataParser0_Nutrition.processNutritionBlock("NUTRI-SCORE", "nutri-score", resultsHeaderOnly)
+        assertWithMessage("NutriScore header only sets PENDING").that(resultsHeaderOnly.detectedNutriScore).isEqualTo("PENDING")
+        assertWithMessage("Returns pure metadata").that(resHeaderOnly!!.isPureMetadata).isTrue()
+
+        // 4. Single letter under PENDING
+        val resultsPending = RawSections()
+        resultsPending.detectedNutriScore = "PENDING"
+        val resSingleLetter = RecipeMetadataParser0_Nutrition.processNutritionBlock("B", "b", resultsPending)
+        assertWithMessage("Single letter B resolves PENDING to B").that(resultsPending.detectedNutriScore).isEqualTo("B")
+        assertWithMessage("Returns pure metadata").that(resSingleLetter!!.isPureMetadata).isTrue()
+
+        // 5. Non-nutrition line returns null
+        val resultsNonNut = RawSections()
+        val resNonNut = RecipeMetadataParser0_Nutrition.processNutritionBlock("Couper les pommes", "couper les pommes", resultsNonNut)
+        assertWithMessage("Non nutrition line returns null").that(resNonNut).isNull()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testProcessNutritionBlock_ExplicitNutriScoreVariations_Coverage() {
+        // 1. Motif 1 with grade letter: "NUTRI-SCORE B" (group1 = "B", group2 = "")
+        val resultsB = RawSections()
+        val resB = RecipeMetadataParser0_Nutrition.processNutritionBlock("NUTRI-SCORE B", "nutri-score b", resultsB)
+        assertWithMessage("NUTRI-SCORE B sets grade B").that(resultsB.detectedNutriScore).isEqualTo("B")
+        assertWithMessage("Pure metadata").that(resB!!.isPureMetadata).isTrue()
+
+        // 2. Motif 2 with grade letter: "NUTR-SCORE A" (group1 = "", group2 = "A")
+        val resultsA = RawSections()
+        val resA = RecipeMetadataParser0_Nutrition.processNutritionBlock("NUTR-SCORE A", "nutr-score a", resultsA)
+        assertWithMessage("NUTR-SCORE A sets grade A").that(resultsA.detectedNutriScore).isEqualTo("A")
+        assertWithMessage("Pure metadata").that(resA!!.isPureMetadata).isTrue()
+
+        // 3. Motif 1 with invalid grade letter: "NUTRI-SCORE Z" (not in validNutriGrades)
+        val resultsZ = RawSections()
+        val resZ = RecipeMetadataParser0_Nutrition.processNutritionBlock("NUTRI-SCORE Z", "nutri-score z", resultsZ)
+        assertWithMessage("NUTRI-SCORE Z sets PENDING").that(resultsZ.detectedNutriScore).isEqualTo("PENDING")
+        assertWithMessage("Pure metadata").that(resZ!!.isPureMetadata).isTrue()
+
+        // 4. Motif 2 without grade letter: "NUTR-SCORE" (group1 = "", group2 = "")
+        val resultsHeader2 = RawSections()
+        val resHeader2 = RecipeMetadataParser0_Nutrition.processNutritionBlock("NUTR-SCORE", "nutr-score", resultsHeader2)
+        assertWithMessage("NUTR-SCORE header only sets PENDING").that(resultsHeader2.detectedNutriScore).isEqualTo("PENDING")
+        assertWithMessage("Pure metadata").that(resHeader2!!.isPureMetadata).isTrue()
+
+        // 5. Line with "score" keyword without "nutri": "SCORE ABCDE"
+        val resultsScore = RawSections()
+        val resScore = RecipeMetadataParser0_Nutrition.processNutritionBlock("SCORE ABCDE", "score abcde", resultsScore)
+        assertWithMessage("SCORE ABCDE sets PENDING").that(resultsScore.detectedNutriScore).isEqualTo("PENDING")
+        assertWithMessage("Pure metadata").that(resScore!!.isPureMetadata).isTrue()
+
+        // 6. Line with cleanLetters.length > 5: "SCORE ABCDEABCDE"
+        val resultsLongLetters = RawSections()
+        val resLongLetters = RecipeMetadataParser0_Nutrition.processNutritionBlock("SCORE ABCDEABCDE", "score abcdeabcde", resultsLongLetters)
+        assertWithMessage("Long letters > 5 returns null").that(resLongLetters).isNull()
+    }
 }

@@ -34,13 +34,9 @@ object Ocr5BeautifierTitle {
                     val dist = OcrLevenshteinUtils.distance(OcrLevenshteinUtils.stripAccents(cleanWWithoutPrefix), OcrLevenshteinUtils.stripAccents(cleanBest))
                     val maxAllowed = OcrLevenshteinUtils.getMaxAllowedErrors(cleanBest.length)
                     val isPluralDiffOnly = cleanWWithoutPrefix.lowercase().trim().removeSuffix("s").removeSuffix("x") == cleanBest.lowercase().trim().removeSuffix("s").removeSuffix("x")
-                    if (dist in 1..maxAllowed && !isPluralDiffOnly) {
+                    if (dist >= 1 && dist <= maxAllowed && !isPluralDiffOnly) {
                         val pattern = Regex("(?iu)\\b${Regex.escape(cleanWWithoutPrefix)}\\b")
-                        if (pattern.containsMatchIn(word)) {
-                            pattern.replace(word, java.util.regex.Matcher.quoteReplacement(cleanBest))
-                        } else {
-                            word
-                        }
+                        pattern.replace(word, java.util.regex.Matcher.quoteReplacement(cleanBest))
                     } else {
                         word
                     }
@@ -48,6 +44,6 @@ object Ocr5BeautifierTitle {
             }
         }
         val correctedTitle = correctedWords.joinToString(" ")
-        return correctedTitle.lowercase().replaceFirstChar { it.titlecase() }
+        return correctedTitle[0].titlecase() + correctedTitle.substring(1).lowercase()
     }
 }

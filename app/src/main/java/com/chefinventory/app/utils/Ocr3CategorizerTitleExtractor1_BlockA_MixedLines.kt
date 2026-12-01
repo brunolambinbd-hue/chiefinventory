@@ -82,11 +82,6 @@ object Ocr3CategorizerTitleExtractor1_BlockA_MixedLines {
 
         if (isSelPoivreLine) {
             val parts = workingLine.split(OcrRegexes.Titles.SPLIT_SEL_POIVRE, 2)
-            if (parts.size <= 1) {
-                LogManager.d(TAG, "Ligne sel/poivre sans partie titre après scission : $workingLine")
-                return false
-            }
-
             val rawTitlePart = parts[1].trim()
             if (rawTitlePart.isNotEmpty()) {
                 var potentialTitle = Ocr3CategorizerTitleExtractor3_BlockC_PostProcess.stripRecipeNumber(rawTitlePart)

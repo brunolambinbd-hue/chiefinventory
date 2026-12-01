@@ -7,6 +7,38 @@ package com.chefinventory.app.utils
 object Ocr4MergerSentenceSplitter {
 
     /**
+     * Évalue si le dernier mot d'un segment se termine par une abréviation culinaire.
+     */
+    internal fun isAbbreviationWord(lastWord: String, abbrevs: List<String>): Boolean {
+        if (lastWord.isBlank()) return false
+        val cleanLast = lastWord.removeSuffix(".").removeSuffix(",")
+        return abbrevs.any { abbrev ->
+            val cleanAbbrev = abbrev.removeSuffix(".")
+            cleanLast == cleanAbbrev
+        }
+    }
+
+    /**
+     * Évalue si un mot nettoyé est un verbe transitif ou d'action.
+     */
+    internal fun isTransitiveActionVerb(lastWordClean: String, actionVerbs: List<String>): Boolean {
+        if (lastWordClean.isBlank()) return false
+        if (lastWordClean.endsWith("ez")) return true
+        return actionVerbs.any { verb -> verb == lastWordClean }
+    }
+
+    /**
+     * Évalue si un segment suivant commence par une continuation (minuscule ou article/connecteur).
+     */
+    internal fun isNextSegmentContinuation(nextS: String, articlesAndConnectors: List<String>): Boolean {
+        val trimmed = nextS.trim()
+        if (trimmed.isEmpty()) return false
+        if (trimmed[0].isLowerCase()) return true
+        val nextFirstWord = trimmed.split(Regex("\\s+"))[0].lowercase()
+        return articlesAndConnectors.any { it.equals(nextFirstWord, ignoreCase = true) }
+    }
+
+    /**
      * Découpe un bloc de texte d'instructions narratives en phrases individuelles d'après les ponctuations fortes (`.`, `!`, `?`),
      * sans jamais couper après une abréviation culinaire se terminant par un point.
      *
@@ -33,9 +65,11 @@ object Ocr4MergerSentenceSplitter {
 
         val articlesAndConnectors = (vocabulary.standaloneArticles + vocabulary.hangingConnectors + vocabulary.ingredientConnectors + listOf("le", "la", "les", "du", "de", "d'", "un", "une", "des", "en", "y")).map { it.lowercase().trim() }.distinct()
 
-        val rawSplits = trimmed.split(Regex("(?<=[.帖!?])\\s+"))
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
+        val splits = trimmed.split(Regex("(?<=[.帖!?])\\s+"))
+        val rawSplits = ArrayList<String>(splits.size)
+        for (s in splits) {
+            rawSplits.add(s.trim())
+        }
 
         val merged = mutableListOf<String>()
         var i = 0
@@ -44,16 +78,12 @@ object Ocr4MergerSentenceSplitter {
             while (i + 1 < rawSplits.size) {
                 val nextS = rawSplits[i + 1]
                 val words = curr.split(Regex("\\s+"))
-                val lastWord = words.lastOrNull()?.lowercase()?.trim() ?: ""
-                val endsWithAbbrev = abbrevs.any { abbrev ->
-                    val cleanAbbrev = abbrev.removeSuffix(".")
-                    lastWord == abbrev || lastWord == cleanAbbrev || lastWord == "$cleanAbbrev."
-                }
+                val lastWord = words.last().lowercase().trim()
+                val endsWithAbbrev = isAbbreviationWord(lastWord, abbrevs)
 
                 val lastWordClean = lastWord.removeSuffix(".").removeSuffix(",")
-                val isTransitiveVerb = lastWordClean.endsWith("ez") || actionVerbs.any { it == lastWordClean || (it.endsWith("ez") && lastWordClean.endsWith("ez")) }
-                val nextFirstWord = nextS.split(Regex("\\s+")).firstOrNull()?.lowercase()?.trim() ?: ""
-                val nextStartsWithContinuation = (nextS.firstOrNull()?.isLowerCase() == true) || (nextFirstWord in articlesAndConnectors)
+                val isTransitiveVerb = isTransitiveActionVerb(lastWordClean, actionVerbs)
+                val nextStartsWithContinuation = isNextSegmentContinuation(nextS, articlesAndConnectors)
 
                 val isParasiteVerbDot = curr.endsWith(".") && isTransitiveVerb && nextStartsWithContinuation
 

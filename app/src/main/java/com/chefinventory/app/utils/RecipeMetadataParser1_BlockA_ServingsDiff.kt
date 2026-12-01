@@ -76,7 +76,7 @@ object RecipeMetadataParser1_BlockA_ServingsDiff {
         val lower = raw.trim().lowercase()
         return when {
             lower.contains("facile") -> "facile"
-            lower.contains("moyen") || lower.contains("moyenne") -> "moyen"
+            lower.contains("moyen") -> "moyen"
             lower.contains("difficile") || lower.contains("diffcile") -> "difficile"
             else -> lower
         }

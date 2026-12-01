@@ -30,7 +30,9 @@ object Ocr4MergerIngredientSplitter {
         var cleanedLine = line.trim()
         if (cleanedLine.isBlank()) return emptyList()
 
-        if (cleanedLine.contains("•") || cleanedLine.contains(" * ") || (cleanedLine.contains(" - ") && !cleanedLine.contains("("))) {
+        val hasBulletSymbol = cleanedLine.contains("•") || cleanedLine.contains(" * ")
+        val hasHyphenSeparator = cleanedLine.contains(" - ") && !cleanedLine.contains("(")
+        if (hasBulletSymbol || hasHyphenSeparator) {
             val bulletSplit = cleanedLine.split(Regex("\\s*[•*]\\s*|\\s+-\\s+"))
                 .map { it.trim().removePrefix("•").removePrefix("*").removePrefix("-").trim() }
                 .filter { it.isNotBlank() && !it.equals("votre marché", ignoreCase = true) && !it.equals("votre marché:", ignoreCase = true) }
@@ -44,10 +46,13 @@ object Ocr4MergerIngredientSplitter {
         }
 
         val lower = java.text.Normalizer.normalize(cleanedLine.lowercase(), java.text.Normalizer.Form.NFC)
-        val isSeasoningPhrase = lower.startsWith("sel de ") || lower.startsWith("sel du ") || lower.startsWith("sel d'") ||
-                lower.startsWith("poivre de ") || lower.startsWith("poivre du ") || lower.startsWith("poivre d'")
+        val seasoningPrefixes = setOf("sel de ", "sel du ", "sel d'", "poivre de ", "poivre du ", "poivre d'")
+        val isSeasoningPhrase = seasoningPrefixes.any { lower.startsWith(it) }
+
         val parsedName = IngredientParser.parse(cleanedLine).name.lowercase().trim()
-        val isCompoundFoodName = parsedName.startsWith("fromage ") || parsedName.startsWith("jambon ") || parsedName.startsWith("huile ") || parsedName.startsWith("sauce ")
+        val compoundFoodPrefixes = setOf("fromage ", "jambon ", "huile ", "sauce ")
+        val isCompoundFoodName = compoundFoodPrefixes.any { parsedName.startsWith(it) }
+
         if (isSeasoningPhrase || isCompoundFoodName || effectiveCommon.any { java.text.Normalizer.normalize(it.trim().lowercase(), java.text.Normalizer.Form.NFC) == lower }) {
             return listOf(cleanedLine)
         }
@@ -60,7 +65,7 @@ object Ocr4MergerIngredientSplitter {
         if (cleanedLine.isBlank()) return emptyList()
 
         val vocab = OcrVocabularyLoader.loadFromProjectResources()
-        val hacheVariants = vocab.ingredientPreparationSuffixModifiers.ifEmpty { listOf("haché", "hachée", "hachés", "hachées") }
+        val hacheVariants = vocab.ingredientPreparationSuffixModifiers
         val otherKeywords = effectiveCommon.filter { it.lowercase() !in hacheVariants }
         
         val otherKeywordsRegex = if (otherKeywords.isNotEmpty()) {

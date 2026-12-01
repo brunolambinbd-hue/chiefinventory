@@ -33,8 +33,8 @@ object OcrRegexesPrecompiler {
 
         // 2. Pré-compiler les motifs de réparations orthographiques
         vocab.ocrSpellingRepairs.forEach { repairLine ->
-            val wrong = repairLine.split("|").firstOrNull()?.trim().orEmpty()
-            if (wrong.isNotBlank()) {
+            val wrong = repairLine.substringBefore("|").trim()
+            if (wrong.isNotEmpty()) {
                 OcrRegexesDynamicHelpers.getSpellingRepairPattern(wrong)
                 compiledCount++
             }

@@ -16,6 +16,23 @@ object Ocr3CategorizerTitleExtractor2_BlockB_Scoring {
     private const val SCORE_RECIPE_INGREDIENT_MATCH = 15
     private const val SCORE_FIRST_INGREDIENT_MATCH = 30
 
+    internal fun isFuzzyTitleKeywordMatch(
+        kw: String,
+        matchedExactTitleKeywords: List<String>,
+        wordsInCandidate: List<String>
+    ): Boolean {
+        if (matchedExactTitleKeywords.contains(kw)) return false
+        val cleanKw = OcrLevenshteinUtils.stripAccents(kw.lowercase())
+        if (cleanKw.length < 5) return false
+
+        return wordsInCandidate.any { word ->
+            if (word.length < 5) return@any false
+            val dist = OcrLevenshteinUtils.distance(word, cleanKw)
+            val maxAllowed = OcrLevenshteinUtils.getMaxAllowedErrors(cleanKw.length)
+            dist in 1..minOf(maxAllowed, 2)
+        }
+    }
+
     /**
      * Détermine si la ligne constitue une ébauche de candidat titre valide d'après les critères fondamentaux.
      *
@@ -35,19 +52,17 @@ object Ocr3CategorizerTitleExtractor2_BlockB_Scoring {
         if (trimmed.length < MIN_TITLE_LENGTH_CHARS || trimmed.length > MAX_TITLE_LENGTH_CHARS) return false
         val wordList = trimmed.split(Regex("\\s+"))
         val isSingleWord = wordList.size < MIN_TITLE_WORDS_COUNT
-        val matchesTitleKeyword = vocabulary.titleKeywords.any { it.equals(trimmed, ignoreCase = true) }
         val hasTitleKeyword = (vocabulary.titleKeywords + listOf("nems", "roulades", "cocktail", "carpaccio", "tartare", "gratin", "quiche", "tarte", "soupe", "mousse", "artichaut", "artichauts")).any { kw ->
             val cleanKw = OcrLevenshteinUtils.stripAccents(kw.lowercase()).removeSuffix("s").removeSuffix("x")
             OcrLevenshteinUtils.stripAccents(trimmed.lowercase()).contains(cleanKw)
         }
 
-        val lastChar = line.trim().lastOrNull()
-        if (lastChar != null && lastChar in setOf('.', '!', '?')) return false
+        val lastChar = line.trim().last()
+        if (lastChar in setOf('.', '!', '?')) return false
 
         if (OcrRegexes.Titles.DISQUALIFYING_NUMBER_START.containsMatchIn(line.trim())) return false
 
-        val invalidChars = setOf("(", ")", "[")
-        if (invalidChars.any { trimmed.contains(it) }) return false
+        if (trimmed.contains("(") || trimmed.contains(")") || trimmed.contains("[")) return false
         if (OcrRegexes.Titles.HAS_QUANTITY.containsMatchIn(trimmed)) return false
         if (OcrRegexes.Titles.DISQUALIFYING_FRACTION.containsMatchIn(trimmed)) return false
         if (OcrRegexes.Titles.DISQUALIFYING_SPOON.containsMatchIn(trimmed)) return false
@@ -65,11 +80,8 @@ object Ocr3CategorizerTitleExtractor2_BlockB_Scoring {
         }
         if (isCategoryHeader) return false
 
-        if (vocabulary.excludedOcrKeywords.isNotEmpty()) {
-            val isExcludedKeyword = vocabulary.excludedOcrKeywords.any { it.equals(trimmed, ignoreCase = true) }
-            if (isExcludedKeyword) {
-                return false
-            }
+        if (vocabulary.excludedOcrKeywords.any { it.equals(trimmed, ignoreCase = true) }) {
+            return false
         }
 
         val cleanIngName = trimmed.replace(OcrRegexes.Titles.DE_PREFIX_FULL, "").trim()
@@ -188,14 +200,7 @@ object Ocr3CategorizerTitleExtractor2_BlockB_Scoring {
         // Critère 2b : Mots-clés de titre par Levenshtein Match Flou / Lettrine (+20 pts par mot-clé réparé)
         val wordsInCandidate = trimmed.split(Regex("\\s+")).map { OcrLevenshteinUtils.stripAccents(it.trim().lowercase().trim('.', ',', ';', ':', '!', '?')) }
         val matchedFuzzyTitleKeywords = vocabulary.titleKeywords.filter { kw ->
-            val cleanKw = OcrLevenshteinUtils.stripAccents(kw.lowercase())
-            !matchedExactTitleKeywords.contains(kw) && wordsInCandidate.any { word ->
-                if (word.length >= 5 && cleanKw.length >= 5) {
-                    val dist = OcrLevenshteinUtils.distance(word, cleanKw)
-                    val maxAllowed = OcrLevenshteinUtils.getMaxAllowedErrors(cleanKw.length)
-                    dist in 1..maxAllowed && dist <= 2
-                } else false
-            }
+            isFuzzyTitleKeywordMatch(kw, matchedExactTitleKeywords, wordsInCandidate)
         }
         if (matchedFuzzyTitleKeywords.isNotEmpty()) {
             val pts = matchedFuzzyTitleKeywords.size * 20

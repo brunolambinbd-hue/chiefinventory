@@ -1,8 +1,8 @@
 package com.chefinventory.app.utils
 
 import android.content.res.Resources
-import android.util.Log
 import com.chefinventory.app.R
+import com.parabd.lib.traceability.utils.LogManager
 
 /**
  * Moteur de l'Étape 3 (Catégorisation) dédié à la détection, au traitement et à l'extraction des recommandations de vins.
@@ -136,8 +136,6 @@ object Ocr3CategorizerWine {
 
         if (isExplicitWineHeader) {
             wineState.isWineHeaderActive = true
-        } else {
-            // Aucun en-tête de vin explicite détecté sur cette ligne
         }
 
         if (wineState.isWineHeaderActive) {
@@ -148,14 +146,10 @@ object Ocr3CategorizerWine {
                     if (!isAlreadyAdded) {
                         wineState.detectedWineList.add(cleanedWine)
                     } else {
-                        if (vocabulary.logOcr3WineDuplicateIgnored.isNotBlank()) {
-                            Log.d(TAG, vocabulary.logOcr3WineDuplicateIgnored)
-                        }
+                        LogManager.d(TAG, vocabulary.logOcr3WineDuplicateIgnored)
                     }
                 } else {
-                    if (vocabulary.logOcr3WineEmptyIgnored.isNotBlank()) {
-                        Log.d(TAG, vocabulary.logOcr3WineEmptyIgnored)
-                    }
+                    LogManager.d(TAG, vocabulary.logOcr3WineEmptyIgnored)
                 }
                 val hasVolume = Ocr3CategorizerWineCleaner.hasWineVolume(workingLine)
                 val hasKnownBrand = vocabulary.knownSourceBrands.any { brand -> brand.isNotBlank() && lower.contains(brand.lowercase()) }
@@ -163,18 +157,12 @@ object Ocr3CategorizerWine {
                 if (hasVolume || hasKnownBrand) {
                     wineState.isWineSectionClosed = true
                     wineState.isWineHeaderActive = false
-                    if (vocabulary.logOcr3WineSectionClosed.isNotBlank()) {
-                        Log.d(TAG, vocabulary.logOcr3WineSectionClosed)
-                    }
+                    LogManager.d(TAG, vocabulary.logOcr3WineSectionClosed)
                 } else {
-                    if (vocabulary.logOcr3WineSectionActive.isNotBlank()) {
-                        Log.d(TAG, vocabulary.logOcr3WineSectionActive)
-                    }
+                    LogManager.d(TAG, vocabulary.logOcr3WineSectionActive)
                 }
             } else {
-                if (vocabulary.logOcr3WineAlreadyClosedIgnored.isNotBlank()) {
-                    Log.d(TAG, vocabulary.logOcr3WineAlreadyClosedIgnored)
-                }
+                LogManager.d(TAG, vocabulary.logOcr3WineAlreadyClosedIgnored)
             }
             return true
         }
@@ -192,28 +180,20 @@ object Ocr3CategorizerWine {
                         wineState.detectedWineList.add(cleanedWine)
                         if (Ocr3CategorizerWineCleaner.hasWineVolume(workingLine)) {
                             wineState.isWineSectionClosed = true
-                            if (vocabulary.logOcr3WineImplicitVolumeClosed.isNotBlank()) {
-                                Log.d(TAG, vocabulary.logOcr3WineImplicitVolumeClosed)
-                            }
+                            LogManager.d(TAG, vocabulary.logOcr3WineImplicitVolumeClosed)
                         } else {
-                            if (vocabulary.logOcr3WineImplicitNoVolumeOpen.isNotBlank()) {
-                                Log.d(TAG, vocabulary.logOcr3WineImplicitNoVolumeOpen)
-                            }
+                            LogManager.d(TAG, vocabulary.logOcr3WineImplicitNoVolumeOpen)
                         }
                     } else {
-                        if (vocabulary.logOcr3WineImplicitDuplicateIgnored.isNotBlank()) {
-                            Log.d(TAG, vocabulary.logOcr3WineImplicitDuplicateIgnored)
-                        }
+                        LogManager.d(TAG, vocabulary.logOcr3WineImplicitDuplicateIgnored)
                     }
                 } else {
-                    if (vocabulary.logOcr3WineImplicitEmptyIgnored.isNotBlank()) {
-                        Log.d(TAG, vocabulary.logOcr3WineImplicitEmptyIgnored)
-                    }
+                    LogManager.d(TAG, vocabulary.logOcr3WineImplicitEmptyIgnored)
                 }
             }
             return true
-        } else {
-            return false
         }
+
+        return false
     }
 }

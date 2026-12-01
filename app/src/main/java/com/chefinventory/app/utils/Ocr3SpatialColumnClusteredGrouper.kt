@@ -74,7 +74,7 @@ object Ocr3SpatialColumnClusteredGrouper {
         for (line in columnLines) {
             val text = line.text.trim()
             val parsed = IngredientParser.parse(text, vocabulary.culinaryMeasurementUnits)
-            val hasBullet = text.startsWith("•") || text.startsWith("-") || text.startsWith("*") || text.startsWith(".")
+            val hasBullet = text.isNotEmpty() && text[0] in setOf('•', '-', '*', '.')
             val hasQty = parsed.quantity != null
             val hasUnit = parsed.unit != null
             val isIngr = hasQty || hasUnit || hasBullet

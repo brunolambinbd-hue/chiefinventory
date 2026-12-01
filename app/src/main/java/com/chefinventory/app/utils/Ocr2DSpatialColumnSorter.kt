@@ -1,5 +1,7 @@
 package com.chefinventory.app.utils
 
+private val BULLET_CHARS = setOf('•', '*', '-')
+
 /**
  * Assistant de l'Étape 2.7 : Trieur spatial BoundingBox de la Colonne 1 (Ingrédients).
  *
@@ -41,12 +43,13 @@ object Ocr2DSpatialColumnSorter {
         val col1InstructionStartTop = col1Raw.filter { l2D ->
             val text = l2D.text.trim()
             val lower = text.lowercase()
-            val originalText = lines2D.find { it.left == l2D.left && it.top == l2D.top }?.text?.trim() ?: ""
-            originalText.startsWith("•") || originalText.startsWith("*") || originalText.startsWith("-") ||
-            text.startsWith("•") || text.startsWith("*") || text.startsWith("-") ||
-            Regex("^\\d{1,2}[.)\\-]").containsMatchIn(text) ||
-            OcrInstructionUtils.hasActionVerb(text, vocab.stepActionKeywords) ||
-            vocab.ocr1ProtectedInstructionsHeaders.any { lower.startsWith(it.lowercase()) }
+            val originalText = lines2D.first { it.left == l2D.left && it.top == l2D.top }.text.trim()
+            val hasBullet = BULLET_CHARS.contains(originalText[0]) || BULLET_CHARS.contains(text[0])
+            val hasStepDigit = Regex("^\\d{1,2}[.)\\-]").containsMatchIn(text)
+            val hasAction = OcrInstructionUtils.hasActionVerb(text, vocab.stepActionKeywords)
+            val hasProtectedHeader = vocab.ocr1ProtectedInstructionsHeaders.any { lower.startsWith(it.lowercase()) }
+
+            hasBullet || hasStepDigit || hasAction || hasProtectedHeader
         }.minOfOrNull { it.top } ?: Int.MAX_VALUE
 
         val col1Ingredients = mutableListOf<OcrTextLine>()

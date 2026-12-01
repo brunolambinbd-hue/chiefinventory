@@ -1,5 +1,7 @@
 package com.chefinventory.app.utils
 
+private val BULLET_CHARS = setOf('•', '*', '-')
+
 /**
  * Assistant de l'Étape 2.5 : Trieur spatial 2D de boîtes englobantes ([OcrTextLine]).
  *
@@ -37,7 +39,7 @@ object Ocr2DSpatialLayoutSorter {
             return SpatialDensityResult(1, 0, 0, 0, 630, 1200)
         }
 
-        val maxX = validLines.maxOfOrNull { it.right } ?: 2000
+        val maxX = validLines.maxOf { it.right }
         val width = maxOf(maxX, 1000)
 
         val s1 = (width * 0.33).toInt()
@@ -92,8 +94,9 @@ object Ocr2DSpatialLayoutSorter {
             val lower = text.lowercase()
             val width = line.right - line.left
 
-            val startsWithBullet = text.startsWith("•") || text.startsWith("-") || text.startsWith("*")
-            val startsWithDigit = text.firstOrNull()?.isDigit() == true
+            val firstChar = text.firstOrNull()
+            val startsWithBullet = firstChar != null && BULLET_CHARS.contains(firstChar)
+            val startsWithDigit = firstChar?.isDigit() == true
             val hasActionVerb = OcrInstructionUtils.hasActionVerb(text, actionKeywords)
             val isNotBodyHeader = !lower.startsWith("ingrédient") && !lower.startsWith("pour") && !lower.startsWith("vin")
             val isIngredientContext = lower.contains(" g de ") || lower.contains(" c. à ") || lower.contains("forme de") || lower.contains("assiette")
@@ -189,11 +192,16 @@ object Ocr2DSpatialLayoutSorter {
                     currentMerged = line
                 } else {
                     val gapX = line.left - currentMerged.right
-                    val lineStartsWithDigit = line.text.trim().firstOrNull()?.isDigit() == true
-                    val currentIsUnitPrefix = currentMerged.text.trim().let { it == "1" || it == "2" || it.endsWith("c.") || it.endsWith("c") || it.endsWith("a") || it.endsWith("à") }
-                    val currentIsStandaloneTimeNumber = currentMerged.text.trim().let { t ->
+                    val lineFirstChar = line.text.trim().firstOrNull()
+                    val lineStartsWithDigit = lineFirstChar?.isDigit() == true
+                    val currentTrimmed = currentMerged.text.trim()
+                    val isUnitPrefixMatch = currentTrimmed == "1" || currentTrimmed == "2" || currentTrimmed.endsWith("c.") || currentTrimmed.endsWith("c")
+                    val isPrepPrefixMatch = currentTrimmed.endsWith("a") || currentTrimmed.endsWith("à")
+                    val currentIsUnitPrefix = isUnitPrefixMatch || isPrepPrefixMatch
+                    val currentIsStandaloneTimeNumber = currentTrimmed.let { t ->
                         val clean = t.replace(Regex("[^\\d]"), "")
-                        clean.isNotEmpty() && clean.toIntOrNull() in 5..180 && t.length <= 4
+                        val isNumMatch = clean.isNotEmpty() && clean.toIntOrNull() in 5..180
+                        isNumMatch && t.length <= 4
                     }
                     val isContinuationFragment = (!lineStartsWithDigit || currentIsUnitPrefix) && !currentIsStandaloneTimeNumber
 

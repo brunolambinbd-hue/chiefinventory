@@ -39,7 +39,10 @@ object Ocr3Categorizer5_BlockE_Dispatch {
         val isSaltPepperMarker = vocabulary.ingredientEndMarkers.any { lowerLine.contains(it.lowercase()) }
         if (!isSaltPepperMarker) return closedState
 
-        val isSaltOrPepperLine = lowerLine.contains("sel") || lowerLine.contains("poivre")
+        val hasSel = lowerLine.contains("sel")
+        val hasPoivre = lowerLine.contains("poivre")
+        val isSaltOrPepperLine = hasSel || hasPoivre
+
         val cleanNext = nextLine.trim().lowercase()
         val isNextSeasoning = if (cleanNext.isEmpty()) {
             false
@@ -70,7 +73,12 @@ object Ocr3Categorizer5_BlockE_Dispatch {
         val lastInstLower = lastInstLine.trim().lowercase()
         return hangingConnectors.any { rawConn ->
             val conn = rawConn.trim().lowercase()
-            lastInstLower.endsWith(" $conn") || lastInstLower == conn || (conn.endsWith("'") && lastInstLower.endsWith(conn))
+            val endsWithSpaceConn = lastInstLower.endsWith(" $conn")
+            val isExactConn = lastInstLower == conn
+            val isAposConn = conn.endsWith("'")
+            val endsWithApostropheConn = isAposConn && lastInstLower.endsWith(conn)
+            if (endsWithSpaceConn || isExactConn) return@any true
+            endsWithApostropheConn
         }
     }
 
@@ -165,11 +173,13 @@ object Ocr3Categorizer5_BlockE_Dispatch {
 
                 closedState = evalSeasoningClosedState(workingLine, nextLine, containsAction, closedState, vocabulary)
 
-                val isIngrHeader = vocabulary.ocr1ProtectedIngredientsHeaders.any { header ->
+                val isHeaderKeywordMatch = vocabulary.ocr1ProtectedIngredientsHeaders.any { header ->
                     val cleanHeader = header.trim().lowercase()
                     val cleanLine = workingLine.trim().lowercase().removeSuffix(":").removeSuffix(".").trim()
                     cleanLine.startsWith(cleanHeader)
-                } && workingLine.length < 35 && !containsAction
+                }
+                val isShortHeader = workingLine.length < 35
+                val isIngrHeader = isHeaderKeywordMatch && isShortHeader && !containsAction
 
                 if (isIngrHeader) {
                     return closedState
@@ -195,7 +205,7 @@ object Ocr3Categorizer5_BlockE_Dispatch {
                 val endMarkerLine = isEndMarkerLine(lowerLine, vocabulary.ingredientEndMarkers)
 
                 val isCommonIngredient = vocabulary.commonIngredientsNoQty.any { Regex("(?i)\\b${Regex.escape(it)}\\b").containsMatchIn(workingLine) }
-                val lastInstLine = results.rawInstructionsList.lastOrNull()?.trimEnd() ?: ""
+                val lastInstLine = results.rawInstructionsList.lastOrNull()?.trimEnd().orEmpty()
                 val prevInstEndsWithDash = lastInstLine.endsWith("-")
                 val prevInstEndsWithHangingConnector = checkPrevInstEndsWithHangingConnector(lastInstLine, vocabulary.hangingConnectors)
 
@@ -209,7 +219,10 @@ object Ocr3Categorizer5_BlockE_Dispatch {
                 val isNarrativeCompound = Ocr3NarrativeCompoundHelper.isNarrativeCompoundInstruction(workingLine)
                 val isKeywordAlreadySeen = checkKeywordAlreadySeen(closedState, lowerLine, vocabulary.commonIngredientsNoQty, seenIngredientKeywords)
 
-                val isCommonWithNoAction = isCommonIngredient && !containsAction && !isNarrativeCompound && !isKeywordAlreadySeen && !startsWithBullet
+                val isCommonCandidate = isCommonIngredient && !containsAction
+                val hasActionOrBullet = isNarrativeCompound || isKeywordAlreadySeen || startsWithBullet
+                val isNotActionOrBullet = !hasActionOrBullet
+                val isCommonWithNoAction = isCommonCandidate && isNotActionOrBullet
 
                 val isPriorityIngredient = vocabulary.priorityIngredientPhrases.any { phrase ->
                     lowerLine.contains(phrase.lowercase())

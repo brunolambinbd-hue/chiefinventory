@@ -1,5 +1,6 @@
 package com.chefinventory.app.utils
 
+import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.parabd.lib.traceability.CoveredRequirement
 import org.junit.Before
@@ -305,5 +306,61 @@ class Ocr5BeautifierInstructionTest {
                 "Décorez de brins d'aneth.",
             )
             .inOrder()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFixFrenchInstructionElisions_ExhaustiveCoverage() {
+        val vocab = vocabulary.copy(commonIngredientsNoQty = listOf("ail", "oignon", "olive", "farine de blé"))
+
+        // 1. Blank line
+        assertThat(Ocr5BeautifierInstruction.fixFrenchInstructionElisions("   ", vocab)).isEqualTo("   ")
+
+        // 2. Empty dictionary
+        val emptyVocab = vocabulary.copy(commonIngredientsNoQty = emptyList())
+        assertThat(Ocr5BeautifierInstruction.fixFrenchInstructionElisions("Mélanger lail", emptyVocab)).isEqualTo("Mélanger lail")
+
+        // 3. Elision fix for "lail", "loignon"
+        val fixed = Ocr5BeautifierInstruction.fixFrenchInstructionElisions("Ajouter lail et loignon", vocab)
+        assertThat(fixed).isEqualTo("Ajouter l'ail et l'oignon")
+
+        // 4. EndsWith and StartsWith ingredient matches
+        val fixedCompound = Ocr5BeautifierInstruction.fixFrenchInstructionElisions("Ajouter lolive et lfarine", vocab)
+        assertThat(fixedCompound).isEqualTo("Ajouter l'olive et l'farine")
+
+        // 5. Default vocabulary = null parameter call
+        val fixedDefaultNullVocab = Ocr5BeautifierInstruction.fixFrenchInstructionElisions("Ajouter lail")
+        assertThat(fixedDefaultNullVocab).isEqualTo("Ajouter l'ail")
+
+        // 6. Explicit offTaxonomyList and compound ingredient endsWith / startsWith
+        val vocabCompound = vocabulary.copy(commonIngredientsNoQty = listOf("jus d'oignon", "orange sanguine"))
+        val fixedOffTax = Ocr5BeautifierInstruction.fixFrenchInstructionElisions(
+            line = "Verser loignon et lorange",
+            vocabulary = vocabCompound,
+            offTaxonomyList = listOf("oignon")
+        )
+        assertThat(fixedOffTax).isEqualTo("Verser l'oignon et l'orange")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testBeautifyInstructions_WineLeakageSubstringMatchCoverage() {
+        val detectedWineList = listOf("Graves")
+        val input = listOf("bordeauxgraves")
+        val res = Ocr5BeautifierInstruction.beautifyInstructions(
+            instructions = input,
+            stepActionKeywords = emptyList(),
+            detectedWineList = detectedWineList
+        )
+        assertThat(res).isEmpty()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testIsNounMatch_AllBranches() {
+        assertWithMessage("exact match").that(Ocr5BeautifierInstruction.isNounMatch("oignon", "oignon")).isTrue()
+        assertWithMessage("suffix match").that(Ocr5BeautifierInstruction.isNounMatch("sauce oignon", "oignon")).isTrue()
+        assertWithMessage("prefix match").that(Ocr5BeautifierInstruction.isNounMatch("oignon rouge", "oignon")).isTrue()
+        assertWithMessage("no match").that(Ocr5BeautifierInstruction.isNounMatch("farine", "oignon")).isFalse()
     }
 }

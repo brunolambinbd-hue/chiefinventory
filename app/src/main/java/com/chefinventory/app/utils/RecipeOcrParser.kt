@@ -29,10 +29,15 @@ object RecipeOcrParser {
      *
      * @param visionText L'objet de résultat de reconnaissance textuelle fourni par Google ML Kit.
      * @param res Les ressources de l'application Android permettant de charger [OcrVocabulary].
-     * @param offTaxonomyList Liste optionnelle des noms d'ingrédients français issus de la base Room DB Open Food Facts.
      * @return Le résultat d'analyse structuré [RecipeOcrResult].
      */
-    fun parse(visionText: Text, res: Resources, offTaxonomyList: List<String> = emptyList()): RecipeOcrResult {
+    fun parse(visionText: Text, res: Resources): RecipeOcrResult =
+        parse(visionText, res, emptyList())
+
+    /**
+     * Surcharge avec liste optionnelle d'ingrédients de la base Room DB Open Food Facts.
+     */
+    fun parse(visionText: Text, res: Resources, offTaxonomyList: List<String>): RecipeOcrResult {
         return parse(visionText, OcrVocabulary.fromResources(res), bitmap = null, offTaxonomyList = offTaxonomyList)
     }
 
@@ -41,15 +46,25 @@ object RecipeOcrParser {
      *
      * @param visionText L'objet de résultat de reconnaissance textuelle fourni par Google ML Kit.
      * @param vocabulary Le vocabulaire métier data-driven contenant les dictionnaires XML du projet.
-     * @param bitmap Le Bitmap d'origine optionnel.
-     * @param offTaxonomyList Liste optionnelle des noms d'ingrédients français issus de la base Room DB Open Food Facts.
      * @return Le résultat d'analyse structuré [RecipeOcrResult].
+     */
+    fun parse(visionText: Text, vocabulary: OcrVocabulary): RecipeOcrResult =
+        parse(visionText, vocabulary, null, emptyList())
+
+    /**
+     * Surcharge acceptant un Bitmap d'origine optionnel.
+     */
+    fun parse(visionText: Text, vocabulary: OcrVocabulary, bitmap: Bitmap?): RecipeOcrResult =
+        parse(visionText, vocabulary, bitmap, emptyList())
+
+    /**
+     * Surcharge complète acceptant un Bitmap d'origine et la liste d'ingrédients OFF.
      */
     fun parse(
         visionText: Text,
         vocabulary: OcrVocabulary,
-        bitmap: Bitmap? = null,
-        offTaxonomyList: List<String> = emptyList()
+        bitmap: Bitmap?,
+        offTaxonomyList: List<String>
     ): RecipeOcrResult {
         Log.d(TAG, "=== DÉBUT PIPELINE OCR (Extraction par blocs 2D) ===")
 
@@ -71,23 +86,36 @@ object RecipeOcrParser {
     }
 
     @JvmName("parseRawLines")
-    fun parse(rawLines: List<String>, vocabulary: OcrVocabulary, offTaxonomyList: List<String> = emptyList()): RecipeOcrResult {
+    fun parse(rawLines: List<String>, vocabulary: OcrVocabulary): RecipeOcrResult =
+        parse(rawLines, vocabulary, emptyList())
+
+    @JvmName("parseRawLinesWithTaxonomy")
+    fun parse(rawLines: List<String>, vocabulary: OcrVocabulary, offTaxonomyList: List<String>): RecipeOcrResult {
         return executePipeline(rawLines, vocabulary, emptyList(), offTaxonomyList)
     }
 
     /**
      * Point d'entrée TDD d'isolation 2D utilisant une liste de [OcrTextLine] et le vocabulaire [OcrVocabulary].
      */
-    fun parse(lines2D: List<OcrTextLine>, vocabulary: OcrVocabulary, offTaxonomyList: List<String> = emptyList()): RecipeOcrResult {
+    fun parse(lines2D: List<OcrTextLine>, vocabulary: OcrVocabulary): RecipeOcrResult =
+        parse(lines2D, vocabulary, emptyList())
+
+    fun parse(lines2D: List<OcrTextLine>, vocabulary: OcrVocabulary, offTaxonomyList: List<String>): RecipeOcrResult {
         val rawLines = lines2D.map { it.text }
         return executePipeline(rawLines, vocabulary, lines2D, offTaxonomyList)
     }
 
-    fun parse(fullText: String, res: Resources, offTaxonomyList: List<String> = emptyList()): RecipeOcrResult {
+    fun parse(fullText: String, res: Resources): RecipeOcrResult =
+        parse(fullText, res, emptyList())
+
+    fun parse(fullText: String, res: Resources, offTaxonomyList: List<String>): RecipeOcrResult {
         return parse(fullText, OcrVocabulary.fromResources(res), offTaxonomyList = offTaxonomyList)
     }
 
-    fun parse(fullText: String, vocabulary: OcrVocabulary, offTaxonomyList: List<String> = emptyList()): RecipeOcrResult {
+    fun parse(fullText: String, vocabulary: OcrVocabulary): RecipeOcrResult =
+        parse(fullText, vocabulary, emptyList())
+
+    fun parse(fullText: String, vocabulary: OcrVocabulary, offTaxonomyList: List<String>): RecipeOcrResult {
         Log.d(TAG, "=== DÉBUT PIPELINE OCR (Texte brut) ===")
 
         if (fullText.isBlank()) return RecipeOcrResult()
@@ -103,8 +131,8 @@ object RecipeOcrParser {
     private fun executePipeline(
         rawLines: List<String>,
         vocabulary: OcrVocabulary,
-        lines2D: List<OcrTextLine> = emptyList(),
-        offTaxonomyList: List<String> = emptyList()
+        lines2D: List<OcrTextLine>,
+        offTaxonomyList: List<String>
     ): RecipeOcrResult {
         if (rawLines.isEmpty()) return RecipeOcrResult()
 

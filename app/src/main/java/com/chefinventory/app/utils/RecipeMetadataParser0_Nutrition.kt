@@ -50,6 +50,26 @@ object RecipeMetadataParser0_Nutrition {
     }
 
     /**
+     * Traite l'évaluation du NutriScore graphique multi-lettres (ex: "ABCDE", "ACD") via analyse Bitmap 2D.
+     */
+    internal fun processMultiLetterNutriScoreCandidate(
+        workingLine: String,
+        textWithoutHeader: String,
+        results: RawSections,
+        bitmap: Bitmap?,
+        bounds: Rect?
+    ): MetadataResult {
+        val rawText = if (textWithoutHeader.isNotEmpty()) textWithoutHeader else workingLine
+        val evaluatedGrade = OcrNutriScoreBitmapAnalyzer.analyzeNutriScoreFromBitmap(bitmap, bounds, rawText)
+        if (evaluatedGrade != null) {
+            results.detectedNutriScore = evaluatedGrade
+        } else {
+            results.detectedNutriScore = "PENDING"
+        }
+        return MetadataResult(true, "")
+    }
+
+    /**
      * Tente d'extraire le bloc de valeurs nutritionnelles de la ligne [workingLine].
      *
      * @return L'objet [MetadataResult] si la ligne contenait un bloc nutritionnel, ou null sinon.
@@ -64,9 +84,12 @@ object RecipeMetadataParser0_Nutrition {
         // 1. SCÉNARIO 1 : Ligne de texte explicite avec lettre en clair (ex: "NUTRI-SCORE B", "NUTR-SCORE A") ou en-tête ("NUTRI-SCORE")
         val nutriScoreMatch = OcrRegexes.Metadata.NUTRI_SCORE.find(workingLine)
         if (nutriScoreMatch != null) {
-            val gradeGroup = (nutriScoreMatch.groupValues.getOrNull(1)?.ifEmpty { null } ?: nutriScoreMatch.groupValues.getOrNull(2))?.trim()?.uppercase()
-            if (!gradeGroup.isNullOrEmpty() && gradeGroup in listOf("A", "B", "C", "D", "E")) {
-                results.detectedNutriScore = gradeGroup
+            val group1 = nutriScoreMatch.groupValues[1].trim().uppercase()
+            val group2 = nutriScoreMatch.groupValues[2].trim().uppercase()
+            val rawGrade = if (group1.isNotEmpty()) group1 else if (group2.isNotEmpty()) group2 else null
+
+            if (rawGrade != null) {
+                results.detectedNutriScore = rawGrade
             } else if (results.detectedNutriScore == null) {
                 results.detectedNutriScore = "PENDING"
             }
@@ -84,20 +107,24 @@ object RecipeMetadataParser0_Nutrition {
                 OcrRegexes.Metadata.NUTRITION_PROTEIN.containsMatchIn(workingLine) ||
                 OcrRegexes.Metadata.NUTRITION_SALT.containsMatchIn(workingLine) ||
                 OcrRegexes.Metadata.NUTRITION_FIBER.containsMatchIn(workingLine)
+
         val textWithoutHeader = workingLine.replace(Regex("(?i)\\bnutri[-_\\s]*sc[o0]re\\b|\\bscore\\b|\\bnutri\\b"), "").trim()
         val cleanLetters = textWithoutHeader.replace(Regex("[^a-eA-E]"), "")
         val isOnlyNutriGradeLetters = Regex("(?i)^[a-e\\s,.\\-*•:_]+$").matches(textWithoutHeader.trim())
-        val isMultiLetterCandidate = !isNutriScoreResolved && !hasNutritionMacros && isOnlyNutriGradeLetters && cleanLetters.length in 2..5 &&
-                (results.detectedNutriScore == "PENDING" || lower.contains("nutri") || lower.contains("score"))
+        val hasNutri = lower.contains("nutri")
+        val hasScore = lower.contains("score")
+        val hasNutriKeyword = if (hasNutri) true else hasScore
+        val isPendingOrKeyword = results.detectedNutriScore == "PENDING" || hasNutriKeyword
+
+        val isLengthValid = cleanLetters.length in 2..5
+        val isMultiLetterCandidate = !isNutriScoreResolved &&
+                !hasNutritionMacros &&
+                isOnlyNutriGradeLetters &&
+                isLengthValid &&
+                isPendingOrKeyword
 
         if (isMultiLetterCandidate) {
-            val evaluatedGrade = OcrNutriScoreBitmapAnalyzer.analyzeNutriScoreFromBitmap(bitmap, bounds, textWithoutHeader.ifEmpty { workingLine })
-            if (evaluatedGrade != null) {
-                results.detectedNutriScore = evaluatedGrade
-            } else {
-                results.detectedNutriScore = "PENDING"
-            }
-            return MetadataResult(true, "")
+            return processMultiLetterNutriScoreCandidate(workingLine, textWithoutHeader, results, bitmap, bounds)
         }
 
         // Ligne d'attente à lettre unique sous l'en-tête (ex: "B", "A" après "PENDING")

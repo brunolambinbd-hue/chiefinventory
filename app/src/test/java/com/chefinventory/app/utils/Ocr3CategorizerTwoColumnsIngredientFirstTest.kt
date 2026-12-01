@@ -123,4 +123,68 @@ class Ocr3CategorizerTwoColumnsIngredientFirstTest {
             .that(instructions)
             .containsExactly("Épluchez le céleri-rave")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testExhaustiveBranchCoverage() {
+        // 1. reorder2DLines with empty list
+        val emptyReorder = Ocr3CategorizerTwoColumnsIngredientFirst.reorder2DLines(emptyList(), vocabulary, RawSections())
+        assertWithMessage("reorder2DLines avec liste vide").that(emptyReorder).isEmpty()
+
+        // 2. sortTwoColumnsSpatiallyByClusterAndSignature with empty list
+        val emptySort = Ocr3CategorizerTwoColumnsIngredientFirst.sortTwoColumnsSpatiallyByClusterAndSignature(emptyList())
+        assertWithMessage("sortTwoColumnsSpatiallyByClusterAndSignature avec liste vide").that(emptySort).isEmpty()
+
+        // 3. findInstructionTopLimit with meta line, instruction header, short action verb, and long action verb
+        val linesMetaAndHeaders = listOf(
+            OcrTextLine("Préparation : 15 min", top = 100, left = 100),
+            OcrTextLine("Temps de cuisson : 20 min", top = 150, left = 100),
+            OcrTextLine("INSTRUCTIONS", top = 300, left = 100),
+            OcrTextLine("Coupez", top = 400, left = 100),
+            OcrTextLine("Faites revenir le poulet pendant 10 minutes", top = 500, left = 100)
+        )
+        val limitMeta = Ocr3CategorizerTwoColumnsIngredientFirst.findInstructionTopLimit(linesMetaAndHeaders, vocabulary, RawSections())
+        assertWithMessage("Top limit must find INSTRUCTIONS header at 300").that(limitMeta).isEqualTo(300)
+
+        // Test isInstructionLineCandidate & isTimeMetadataLine
+        val dummyLine = OcrTextLine("dummy")
+        val dummyResults = RawSections()
+        assertWithMessage("cuisson is time meta").that(Ocr3CategorizerTwoColumnsIngredientFirst.isTimeMetadataLine("cuisson 20 min", "cuisson 20 min")).isTrue()
+        assertWithMessage("préparation is time meta").that(Ocr3CategorizerTwoColumnsIngredientFirst.isTimeMetadataLine("préparation 15 min", "préparation 15 min")).isTrue()
+        assertWithMessage("preparation is time meta").that(Ocr3CategorizerTwoColumnsIngredientFirst.isTimeMetadataLine("preparation 15 min", "preparation 15 min")).isTrue()
+        assertWithMessage("time combined pattern is time meta").that(Ocr3CategorizerTwoColumnsIngredientFirst.isTimeMetadataLine("15 min + 20 min de cuisson", "15 min + 20 min de cuisson")).isTrue()
+        assertWithMessage("time prefix pattern is time meta").that(Ocr3CategorizerTwoColumnsIngredientFirst.isTimeMetadataLine("Repos : 15 min", "repos : 15 min")).isTrue()
+        assertWithMessage("time suffix pattern is time meta").that(Ocr3CategorizerTwoColumnsIngredientFirst.isTimeMetadataLine("15 min de repos", "15 min de repos")).isTrue()
+        assertWithMessage("non time line is false").that(Ocr3CategorizerTwoColumnsIngredientFirst.isTimeMetadataLine("200 g de farine", "200 g de farine")).isFalse()
+
+        assertWithMessage("short non-start action is false").that(Ocr3CategorizerTwoColumnsIngredientFirst.isInstructionLineCandidate("servir chaud", dummyResults, vocabulary, dummyLine)).isFalse()
+        assertWithMessage("long action is true").that(Ocr3CategorizerTwoColumnsIngredientFirst.isInstructionLineCandidate("Coupez soigneusement le poulet en morceaux", dummyResults, vocabulary, dummyLine)).isTrue()
+
+        // 4. extractInstructionLines with right column instruction lines (left >= 1200), hyphen, asterisk, and bullet lines
+        val rightColInstLines = listOf(
+            OcrTextLine("•", top = 500, left = 100),
+            OcrTextLine("-", top = 505, left = 100),
+            OcrTextLine("*", top = 510, left = 100),
+            OcrTextLine("   ", top = 515, left = 100),
+            OcrTextLine("Mélanger les ingrédients dans le bol", top = 520, left = 100),
+            OcrTextLine("Cuire à 180°C pendant 20 min", top = 600, left = 1300)
+        )
+        val instExtracted = Ocr3CategorizerTwoColumnsIngredientFirst.extractInstructionLines(rightColInstLines, 400, vocabulary)
+        assertWithMessage("Instructions des 2 colonnes 2D doivent être extraites").that(instExtracted).containsExactly("Mélanger les ingrédients dans le bol", "Cuire à 180°C pendant 20 min").inOrder()
+
+        // 5. extractIngredientCandidates with line.top >= instructionTopLimit - 30, pure metadata line, and blank cleanText
+        val candidatesLines = listOf(
+            OcrTextLine("200 g de farine", top = 200, left = 100),
+            OcrTextLine("Préparation : 15 min", top = 250, left = 100),
+            OcrTextLine("   ", top = 260, left = 100),
+            OcrTextLine("Cuire au four", top = 800, left = 100)
+        )
+        val candResults = RawSections()
+        val candidatesRes = Ocr3CategorizerTwoColumnsIngredientFirst.extractIngredientCandidates(candidatesLines, 500, vocabulary, candResults)
+        assertWithMessage("Seul l'ingrédient valide au-dessus de la limite doit être retenu").that(candidatesRes).hasSize(1)
+
+        // 6. categorize direct call
+        val catResults = Ocr3CategorizerTwoColumnsIngredientFirst.categorize(candidatesLines, vocabulary)
+        assertWithMessage("categorize direct call").that(catResults.rawIngredientsList).containsExactly("200 g de farine")
+    }
 }

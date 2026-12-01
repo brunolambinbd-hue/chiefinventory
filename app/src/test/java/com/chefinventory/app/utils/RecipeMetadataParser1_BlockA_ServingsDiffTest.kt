@@ -114,4 +114,19 @@ class RecipeMetadataParser1_BlockA_ServingsDiffTest {
             .that(remainingInstr)
             .isEqualTo("préparation")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testNormalizeDifficulty_ExhaustiveBranchCoverage() {
+        val parser = RecipeMetadataParser1_BlockA_ServingsDiff
+
+        assertWithMessage("null input returns null").that(parser.normalizeDifficulty(null)).isNull()
+        assertWithMessage("blank input returns null").that(parser.normalizeDifficulty("   ")).isNull()
+        assertWithMessage("'facile' returns 'facile'").that(parser.normalizeDifficulty("Très Facile")).isEqualTo("facile")
+        assertWithMessage("'moyen' returns 'moyen'").that(parser.normalizeDifficulty("Moyen")).isEqualTo("moyen")
+        assertWithMessage("'moyenne' returns 'moyen'").that(parser.normalizeDifficulty("Difficulté Moyenne")).isEqualTo("moyen")
+        assertWithMessage("'difficile' returns 'difficile'").that(parser.normalizeDifficulty("Difficile")).isEqualTo("difficile")
+        assertWithMessage("'diffcile' returns 'difficile'").that(parser.normalizeDifficulty("Diffcile")).isEqualTo("difficile")
+        assertWithMessage("'expert' (unknown) returns 'expert'").that(parser.normalizeDifficulty("Expert")).isEqualTo("expert")
+    }
 }

@@ -311,10 +311,9 @@ object IngredientParser {
         if (line.isBlank()) return emptyList()
 
         val cleanLineLower = OcrLevenshteinUtils.stripAccents(line.trim().lowercase()).removeSuffix(":").removeSuffix(".").trim()
+        // Nettoyage et vérification des sous-en-têtes
         val allSubHeaders = (vocabulary.ingredientSubHeaders + listOf("pour la sauce", "pour la marinade", "pour la garniture", "pour la vinaigrette", "pour la farce", "pour la pâte", "pour le glaçage")).map { OcrLevenshteinUtils.stripAccents(it.trim().lowercase()) }
-        val isSubHeaderLine = allSubHeaders.any { subHeader ->
-            cleanLineLower == subHeader || cleanLineLower.startsWith("pour ") || cleanLineLower.startsWith("pour la ") || cleanLineLower.startsWith("pour le ") || cleanLineLower.startsWith("pour les ")
-        }
+        val isSubHeaderLine = cleanLineLower.startsWith("pour ", ignoreCase = true) || allSubHeaders.contains(cleanLineLower)
         if (isSubHeaderLine) return emptyList()
 
         val containerAndMeasurementUnits = listOf(
@@ -373,16 +372,16 @@ object IngredientParser {
             .map { OcrLevenshteinUtils.stripAccents(it.lowercase()) }
             .toSet()
 
-        val nameStartInLine = if (name.isNotEmpty()) {
-            val cleanNameWords = name.split(Regex("\\s+")).filter { 
-                val w = OcrLevenshteinUtils.stripAccents(it.lowercase())
-                w.length >= 3 && w !in ignoreModifiers && w !in vocabulary.standaloneArticles && w !in unitWords
-            }
-            val firstCoreWord = cleanNameWords.firstOrNull()
-            if (firstCoreWord != null) {
-                val idx = lineAccent.indexOf(OcrLevenshteinUtils.stripAccents(firstCoreWord.lowercase()))
-                if (idx >= 0) idx else 0
-            } else 0
+        if (name.isBlank()) return emptyList()
+
+        val cleanNameWords = name.split(Regex("\\s+")).filter { 
+            val w = OcrLevenshteinUtils.stripAccents(it.lowercase())
+            w.length >= 3 && w !in ignoreModifiers && w !in unitWords
+        }
+        val firstCoreWord = cleanNameWords.firstOrNull()
+        val nameStartInLine = if (firstCoreWord != null) {
+            val idx = lineAccent.indexOf(OcrLevenshteinUtils.stripAccents(firstCoreWord.lowercase()))
+            if (idx > 0) idx else 0
         } else 0
 
         // 1. Chercher d'abord les expressions multi-mots composées les plus longues (ex: "vinaigre de vin blanc", "huile d'olive")
@@ -392,14 +391,14 @@ object IngredientParser {
             if (cleanItemNoPrefix.length >= 4 && cleanItemNoPrefix !in ignoreModifiers) {
                 val pattern = OcrRegexesDynamicHelpers.getSpellingRepairPattern(cleanItemNoPrefix)
                 val match = pattern.find(lineAccent, nameStartInLine)
-                var start = match?.range?.first ?: -1
+                var start = if (match != null) match.range.first else -1
                 var end = if (start >= 0) start + cleanItemNoPrefix.length else -1
 
                 if (start < 0) {
                     // Recherche tolérante au pluriel (-S / -X) (ex: Open Food Facts "graine de sésame" vs Recette "graines de sésame")
                     val lineWords = lineAccent.split(Regex("\\s+"))
                     val itemWords = cleanItemNoPrefix.split(Regex("\\s+"))
-                    if (itemWords.isNotEmpty() && lineWords.size >= itemWords.size) {
+                    if (lineWords.size >= itemWords.size) {
                         for (wIdx in 0..(lineWords.size - itemWords.size)) {
                             var matchesAllWords = true
                             for (k in itemWords.indices) {
@@ -417,14 +416,10 @@ object IngredientParser {
                                 for (p in 0 until wIdx) {
                                     currentOffset += lineWords[p].length + 1
                                 }
-                                if (currentOffset >= nameStartInLine) {
-                                    start = lineAccent.indexOf(firstWordInLine, currentOffset)
-                                    if (start >= 0) {
-                                        val endWordStart = lineAccent.indexOf(lastWordInLine, start)
-                                        if (endWordStart >= start) {
-                                            end = endWordStart + lastWordInLine.length
-                                        }
-                                    }
+                                start = lineAccent.indexOf(firstWordInLine, currentOffset)
+                                if (start >= 0) {
+                                    val endWordStart = lineAccent.indexOf(lastWordInLine, start)
+                                    end = endWordStart + lastWordInLine.length
                                     break
                                 }
                             }
@@ -432,7 +427,7 @@ object IngredientParser {
                     }
                 }
 
-                if (start >= nameStartInLine && end > start) {
+                if (start >= nameStartInLine) {
                     val upperNoPrefix = cleanItemNoPrefix.uppercase()
                     if (upperNoPrefix in setOf("VINAIGRE", "HUILE", "SIROP", "COULIS", "GELEE")) {
                         val remainingAfterBase = lineAccent.substring(minOf(end, lineAccent.length))
@@ -465,9 +460,7 @@ object IngredientParser {
                         }
                     }
 
-                    val isOverlapping = spans.any { existing ->
-                        (start in existing.first..existing.last) || (end in existing.first..existing.last) || (existing.first in start..end)
-                    }
+                    val isOverlapping = isSpanOverlapping(start, end, spans)
                     if (!isOverlapping) {
                         val originalTarget = line.substring(start, minOf(end, line.length))
                         spans.add(IntRange(start, start + originalTarget.length))
@@ -495,15 +488,13 @@ object IngredientParser {
             if (cleanWAccent.length >= 3 && cleanWAccent !in ignoreModifiers) {
                 val matchesDict = fullDict.any { dictItem ->
                     val cleanItem = OcrLevenshteinUtils.stripAccents(dictItem.lowercase())
-                    cleanItem == cleanWAccent || cleanItem.contains(cleanWAccent) || cleanWAccent.contains(cleanItem)
+                    cleanItem.contains(cleanWAccent) || cleanWAccent.contains(cleanItem)
                 }
                 if (matchesDict) {
                     val start = line.indexOf(cleanW, searchOffset, ignoreCase = true)
                     if (start >= nameStartInLine) {
                         val end = start + cleanW.length
-                        val isOverlapping = spans.any { existing ->
-                            (start in existing.first..existing.last) || (end in existing.first..existing.last)
-                        }
+                        val isOverlapping = isSpanOverlapping(start, end, spans)
                         if (!isOverlapping) {
                             spans.add(IntRange(start, end))
                             searchOffset = end
@@ -513,7 +504,7 @@ object IngredientParser {
             }
         }
 
-        if (spans.isEmpty() && name.isNotEmpty()) {
+        if (spans.isEmpty()) {
             val fallbackWord = name.split(Regex("\\s+")).firstOrNull { w ->
                 var cw = w.trim().trim('.', ',', ';', ':', '!', '?', '•', '-', '*')
                 if (cw.lowercase().startsWith("d'") || cw.lowercase().startsWith("l'")) cw = cw.substring(2)
@@ -529,6 +520,16 @@ object IngredientParser {
         }
 
         return spans.sortedBy { it.first }
+    }
+
+    private fun isSpanOverlapping(start: Int, end: Int, spans: List<IntRange>): Boolean {
+        if (spans.isEmpty()) return false
+        for (existing in spans) {
+            if (start <= existing.last && end >= existing.first) {
+                return true
+            }
+        }
+        return false
     }
 
     /**

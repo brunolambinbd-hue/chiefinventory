@@ -41,16 +41,12 @@ object OcrInstructionUtils {
     fun hasStartVerb(line: String, startVerbs: List<String>): Boolean {
         if (line.isBlank() || startVerbs.isEmpty()) return false
         val cleanLine = stripSingleLeadingAlphaOrBulletPrefix(line)
-        val lowerLine = cleanLine.lowercase()
 
         val matchedVerb = startVerbs.firstOrNull { verb ->
             val cleanV = verb.trim()
             if (cleanV.isEmpty()) return@firstOrNull false
-            val escOriginal = Regex.escape(cleanV)
-            val escLower = Regex.escape(cleanV.lowercase())
-
-            Regex("(?iu)^\\s*(?<!\\p{L})(?:$escOriginal|$escLower)(?!\\p{L})").containsMatchIn(cleanLine) ||
-                    Regex("(?iu)^\\s*(?<!\\p{L})(?:$escOriginal|$escLower)(?!\\p{L})").containsMatchIn(lowerLine)
+            val escV = Regex.escape(cleanV)
+            Regex("(?iu)^\\s*(?<!\\p{L})$escV(?!\\p{L})").containsMatchIn(cleanLine)
         }
 
         val isMatch = matchedVerb != null
@@ -83,9 +79,7 @@ object OcrInstructionUtils {
 
         if (distinctKeywords.isEmpty()) return false
 
-        val regexParts = distinctKeywords.map { kw ->
-            if (kw.contains("[") && kw.contains("]")) kw else Pattern.quote(kw)
-        }
+        val regexParts = distinctKeywords.map { Pattern.quote(it) }
         val pattern = Pattern.compile("(?<!\\p{L})(?:" + regexParts.joinToString("|") + ")(?!\\p{L})", Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE)
         return pattern.matcher(line).find()
     }

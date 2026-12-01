@@ -17,6 +17,44 @@ object Ocr3CategorizerOneColumnOnlyInstructions {
 
     private val STEP_NUMBER_REGEX = Regex("^\\d{1,2}(?:\\s+[\\p{Lu}]|[.)\\-])")
 
+    internal fun isNarrativeMetaLine(line: String, lower: String, metaPrefixes: List<String>): Boolean {
+        if (lower.contains("cuisson")) return true
+        if (lower.contains("préparation")) return true
+        if (lower.contains("preparation")) return true
+        if (OcrRegexes.Metadata.TIME_COMBINED.containsMatchIn(line)) return true
+        if (OcrRegexes.Metadata.TIME_PREFIX.containsMatchIn(line)) return true
+        if (OcrRegexes.Metadata.TIME_SUFFIX.containsMatchIn(line)) return true
+        if (OcrRegexes.Metadata.DIFFICULTY.containsMatchIn(line)) return true
+        if (OcrRegexes.Metadata.SERVINGS.containsMatchIn(line)) return true
+        if (OcrRegexes.Metadata.KCAL.containsMatchIn(line)) return true
+        if (OcrRegexes.Metadata.NUTRI_SCORE.containsMatchIn(line)) return true
+        if (metaPrefixes.any { lower.startsWith(it) }) return true
+        return lower.startsWith("pour ")
+    }
+
+    internal fun isNutritionTableLine(lower: String): Boolean {
+        if (lower.contains("valeurs") || lower.contains("nutrition")) return true
+        if (lower.contains("protcines") || lower.contains("protéines")) return true
+        return lower.contains("glucides") || lower.contains("satures")
+    }
+
+    internal fun isFirstInstructionCandidate(
+        line: String,
+        lower: String,
+        metaPrefixes: List<String>,
+        vocabulary: OcrVocabulary
+    ): Boolean {
+        if (lower == "pour") return false
+        if (metaPrefixes.any { lower.startsWith(it) }) return false
+        if (Ocr3CategorizerProperNameDetector.isLikelyProperNameOrSource(line, vocabulary)) return false
+        if (vocabulary.excludedOcrKeywords.any { it.equals(line.trim(), ignoreCase = true) }) return false
+
+        if (OcrInstructionUtils.hasActionVerb(line, vocabulary.stepActionKeywords)) return true
+        if (Ocr3CategorizerInstructionTriggerDetector.hasInstructionTrigger(line, vocabulary.instructionSwitchKeywords)) return true
+        if (STEP_NUMBER_REGEX.containsMatchIn(line)) return true
+        return line.startsWith("•") || line.startsWith("-")
+    }
+
     /**
      * Détermine si le scan de recette correspond à une recette en 1 colonne contenant uniquement des instructions (sans section d'ingrédients).
      *
@@ -55,8 +93,7 @@ object Ocr3CategorizerOneColumnOnlyInstructions {
         val hasBottomIngredientList = lines.indices.drop(2).any { i ->
             val lower = lines[i].lowercase().trim()
             val nextLower = if (i + 1 < lines.size) lines[i + 1].lowercase().trim() else ""
-            val isNutritionTableLine = lower.contains("valeurs") || lower.contains("nutrition") || lower.contains("protcines") || lower.contains("protéines") || lower.contains("glucides") || lower.contains("satures")
-            if (isNutritionTableLine) return@any false
+            if (isNutritionTableLine(lower)) return@any false
             (lower.contains("pour") && lower.contains("personnes")) ||
             (lower == "pour" && nextLower.contains("personnes"))
         }
@@ -68,45 +105,28 @@ object Ocr3CategorizerOneColumnOnlyInstructions {
         var hasInstructionStarted = false
         val hasStandaloneIngredientLine = lines.any { line ->
             val lower = line.lowercase().trim()
-            val isNutritionTableLine = lower.contains("valeurs") || lower.contains("nutrition") || lower.contains("protcines") || lower.contains("protéines") || lower.contains("glucides") || lower.contains("satures")
-            if (isNutritionTableLine) return@any false
+            if (isNutritionTableLine(lower)) return@any false
             val hasAction = OcrInstructionUtils.hasActionVerb(line, vocabulary.stepActionKeywords)
-            val isMetaTimeLine = lower.contains("cuisson") || lower.contains("préparation") || lower.contains("preparation") ||
-                    OcrRegexes.Metadata.TIME_COMBINED.containsMatchIn(line) ||
-                    OcrRegexes.Metadata.TIME_PREFIX.containsMatchIn(line) ||
-                    OcrRegexes.Metadata.TIME_SUFFIX.containsMatchIn(line) ||
-                    OcrRegexes.Metadata.DIFFICULTY.containsMatchIn(line) ||
-                    OcrRegexes.Metadata.SERVINGS.containsMatchIn(line) ||
-                    OcrRegexes.Metadata.KCAL.containsMatchIn(line) ||
-                    OcrRegexes.Metadata.NUTRI_SCORE.containsMatchIn(line)
-            val isMetaHeader = isMetaTimeLine || metaPrefixes.any { lower.startsWith(it) } || lower.startsWith("pour ")
+            val isMetaHeader = isNarrativeMetaLine(line, lower, metaPrefixes)
             val isHeader = isMetaHeader || vocabulary.ocr1ProtectedIngredientsHeaders.map { it.lowercase() }.any { lower.startsWith(it) }
 
-            if ((hasAction && !isMetaHeader) || (Ocr3CategorizerInstructionTriggerDetector.hasInstructionTrigger(line, vocabulary.instructionSwitchKeywords) && !isMetaHeader)) {
+            val isTrigger = Ocr3CategorizerInstructionTriggerDetector.hasInstructionTrigger(line, vocabulary.instructionSwitchKeywords)
+            if (!isMetaHeader && (hasAction || isTrigger)) {
                 hasInstructionStarted = true
             }
 
             if (isHeader || hasInstructionStarted) return@any false
 
             val parsed = IngredientParser.parse(line, vocabulary.culinaryMeasurementUnits)
-            val hasValidNameOrUnit = parsed.name.length >= 3 || !parsed.unit.isNullOrEmpty()
-            parsed.quantity != null && hasValidNameOrUnit
+            if (parsed.quantity == null) return@any false
+            parsed.name.length >= 3 || !parsed.unit.isNullOrEmpty()
         }
         if (hasStandaloneIngredientLine) return false
 
         // 3. Recherche de la première véritable ligne d'instruction (verbe d'action ou numéro d'étape)
         val firstInstructionLine = lines.firstOrNull { line ->
             val lower = line.lowercase().trim()
-            if (lower == "pour" || metaPrefixes.any { lower.startsWith(it) }) return@firstOrNull false
-            if (Ocr3CategorizerProperNameDetector.isLikelyProperNameOrSource(line, vocabulary)) return@firstOrNull false
-            if (vocabulary.excludedOcrKeywords.any { it.equals(line.trim(), ignoreCase = true) }) return@firstOrNull false
-
-            val isStepNumber = STEP_NUMBER_REGEX.containsMatchIn(line)
-            val isBullet = line.startsWith("•") || line.startsWith("-")
-
-            OcrInstructionUtils.hasActionVerb(line, vocabulary.stepActionKeywords) ||
-                    Ocr3CategorizerInstructionTriggerDetector.hasInstructionTrigger(line, vocabulary.instructionSwitchKeywords) ||
-                    isStepNumber || isBullet
+            isFirstInstructionCandidate(line, lower, metaPrefixes, vocabulary)
         }
 
         val result = firstInstructionLine != null

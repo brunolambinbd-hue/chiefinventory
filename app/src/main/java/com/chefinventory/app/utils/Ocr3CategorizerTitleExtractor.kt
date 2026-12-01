@@ -75,7 +75,6 @@ object Ocr3CategorizerTitleExtractor {
 
             val titleWordsToKeep = setOf("soupe", "salade", "tarte", "quiche", "gratin", "mousse", "velouté", "cocktail", "nems")
             val isIngredientLine = OcrRegexes.Titles.HAS_QUANTITY.containsMatchIn(workingLine) ||
-                    OcrRegexes.Titles.HAS_QUANTITY.containsMatchIn(lines[i]) ||
                     vocabulary.culinaryMeasurementUnits.filter { it.trim().lowercase() !in titleWordsToKeep }.any { unit ->
                         val u = unit.trim().lowercase()
                         u.length >= 2 && Regex("(?i)\\b${Regex.escape(u)}\\b").containsMatchIn(workingLine)
@@ -99,14 +98,22 @@ object Ocr3CategorizerTitleExtractor {
             val protectedHeaders = (categoryHeaderKeys + vocabulary.ocr1ProtectedIngredientsHeaders + vocabulary.ocr1ProtectedInstructionsHeaders).map { OcrLevenshteinUtils.stripAccents(it.trim().lowercase()) }
             val isWorkingLineProtectedHeader = protectedHeaders.any { cleanHeader ->
                 val cleanWork = OcrLevenshteinUtils.stripAccents(workingLine.trim().lowercase())
-                cleanWork == cleanHeader || cleanWork.startsWith("$cleanHeader ") || cleanWork.startsWith("$cleanHeader(") || cleanWork.startsWith("$cleanHeader:")
+                val isExact = cleanWork == cleanHeader
+                val isSpacePrefix = cleanWork.startsWith("$cleanHeader ")
+                val isParenPrefix = cleanWork.startsWith("$cleanHeader(")
+                val isColonPrefix = cleanWork.startsWith("$cleanHeader:")
+                isExact || isSpacePrefix || isParenPrefix || isColonPrefix
             }
 
             if (nextLine.isNotEmpty()) {
                 val isMultiLineConnector = Ocr3CategorizerTitleExtractor3_BlockC_PostProcess.isMultiLineTitleConnector(nextLine, vocabulary)
                 val isNextProtectedHeader = protectedHeaders.any { cleanHeader ->
                     val cleanNext = OcrLevenshteinUtils.stripAccents(nextLine.trim().lowercase())
-                    cleanNext == cleanHeader || cleanNext.startsWith("$cleanHeader ") || cleanNext.startsWith("$cleanHeader(") || cleanNext.startsWith("$cleanHeader:")
+                    val isExact = cleanNext == cleanHeader
+                    val isSpacePrefix = cleanNext.startsWith("$cleanHeader ")
+                    val isParenPrefix = cleanNext.startsWith("$cleanHeader(")
+                    val isColonPrefix = cleanNext.startsWith("$cleanHeader:")
+                    isExact || isSpacePrefix || isParenPrefix || isColonPrefix
                 }
                 val cleanWorkingLetters = workingLine.replace(Regex("[^\\p{L}]"), "")
                 val cleanNextLetters = nextLine.replace(Regex("[^\\p{L}]"), "")
@@ -155,7 +162,7 @@ object Ocr3CategorizerTitleExtractor {
                 val repairedCandidate = Ocr3CategorizerTitleExtractor3_BlockC_PostProcess.repairFirstWordLettrine(cleanLine, recipeIngredientWords, vocabulary)
                 val isTitleSpellingRepair = vocabulary.titleSpellingRepairs.any { repair ->
                     val wrong = repair.split("|")[0].trim()
-                    wrong.isNotEmpty() && OcrRegexes.getSpellingRepairPattern(wrong).containsMatchIn(workingLine)
+                    if (wrong.isEmpty()) false else OcrRegexes.getSpellingRepairPattern(wrong).containsMatchIn(workingLine)
                 }
                 val candToTest = if (isTitleSpellingRepair) repairedCandidate.trimEnd('.', '!', '?') else repairedCandidate
                 if (Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate(candToTest, vocabulary, containsActionRegex)) {
@@ -189,11 +196,9 @@ object Ocr3CategorizerTitleExtractor {
             }
         }
 
-        val endMarker = if (vocabulary.ingredientEndMarkers.isNotEmpty()) {
-            vocabulary.ingredientEndMarkers.firstOrNull { it.contains("sel") } ?: vocabulary.ingredientEndMarkers[0]
-        } else {
-            ""
-        }
+        val selEndMarker = vocabulary.ingredientEndMarkers.firstOrNull { it.contains("sel") }
+        val fallbackEndMarker = vocabulary.ingredientEndMarkers.firstOrNull()
+        val endMarker = selEndMarker ?: fallbackEndMarker.orEmpty()
 
         // Reconstruction des lignes restantes sans le titre retenu
         var skipCounter = 0

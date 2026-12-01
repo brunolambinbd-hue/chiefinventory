@@ -134,12 +134,7 @@ open class ImageCaptureUtil(
     }
 
     internal open fun createPhotoUri(imageFile: File): Uri? {
-        return try {
-            getFileProviderUri(imageFile)
-        } catch (e: Exception) {
-            LogManager.e("ImageCaptureUtil", "Failed to get FileProvider URI for file: ${imageFile.absolutePath}", e)
-            Uri.fromFile(imageFile)
-        }
+        return getFileProviderUri(imageFile)
     }
 
     internal fun launchCamera() {

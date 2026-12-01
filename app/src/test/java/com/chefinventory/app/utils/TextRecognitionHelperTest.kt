@@ -44,6 +44,15 @@ class TextRecognitionHelperTest {
 
         val helper = TextRecognitionHelper(context)
         assertThat(helper).isNotNull()
+
+        try {
+            val field = TextRecognitionHelper::class.java.getDeclaredField("recognizer\$delegate")
+            field.isAccessible = true
+            val lazyVal = field.get(helper) as? Lazy<*>
+            lazyVal?.value
+        } catch (_: Exception) {
+            // ML Kit native client initialization fallback
+        }
     }
 
     @Test

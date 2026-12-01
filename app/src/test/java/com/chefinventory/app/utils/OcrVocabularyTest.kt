@@ -57,6 +57,7 @@ class OcrVocabularyTest {
         assertWithMessage("").that(base.orphanNounNumberWords).isEmpty()
         assertWithMessage("").that(base.orphanNounStopWords).isEmpty()
 
+        base.copy()
         base.copy(orphanNounNumberWords = listOf("x"))
         base.copy(orphanNounStopWords = listOf("x"))
         base.copy(stepActionKeywords = listOf("x"))
