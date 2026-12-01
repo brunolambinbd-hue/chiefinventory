@@ -204,6 +204,35 @@
 <item>boire</item>
     </string-array>
 
+    <!-- Alcools et boissons de base attendant un qualificatif de couleur ou style (Longest Match First) -->
+    <string-array name="alcoholic_base_words">
+        <item>vermouth</item>
+        <item>martini</item>
+        <item>porto</item>
+        <item>rhum</item>
+        <item>cidre</item>
+        <item>vins</item>
+        <item>vin</item>
+    </string-array>
+
+    <!-- Qualificatifs de couleur, robe et style d'alcools et vins (Longest Match First) -->
+    <string-array name="wine_color_qualifiers">
+        <item>liquoreux</item>
+        <item>moelleux</item>
+        <item>ambré</item>
+        <item>ambre</item>
+        <item>vieux</item>
+        <item>tawny</item>
+        <item>rouge</item>
+        <item>blanc</item>
+        <item>rosé</item>
+        <item>rose</item>
+        <item>brun</item>
+        <item>ruby</item>
+        <item>doux</item>
+        <item>sec</item>
+    </string-array>
+
     <!-- Pattern Regex pour supprimer les titres de section Vin (Nettoyage robuste) -->
     <string name="wine_remove_pattern" translatable="false">^(?:notre\s+)?vin\s+(?:conseill[éėeè]|sugg[éėeè]r[éėeè]|recommand[éėeè])?\s*:?|^conseil\s+vin\s*:?</string>
 </resources>

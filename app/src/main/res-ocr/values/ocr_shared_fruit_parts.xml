@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Extraits, découpes et parties de fruits, agrumes et végétaux (Longest Match First) -->
+    <string-array name="ingredient_fruit_parts">
+        <item>zeste de</item>
+        <item>zeste d\'</item>
+        <item>zeste</item>
+        <item>chair de</item>
+        <item>chair</item>
+        <item>quartiers</item>
+        <item>quartier</item>
+        <item>jus de</item>
+        <item>jus d\'</item>
+        <item>jus du</item>
+        <item>jus</item>
+    </string-array>
+</resources>

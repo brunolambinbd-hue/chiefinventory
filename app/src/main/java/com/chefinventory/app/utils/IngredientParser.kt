@@ -312,26 +312,18 @@ object IngredientParser {
 
         val cleanLineLower = OcrLevenshteinUtils.stripAccents(line.trim().lowercase()).removeSuffix(":").removeSuffix(".").trim()
         // Nettoyage et vérification des sous-en-têtes
-        val allSubHeaders = (vocabulary.ingredientSubHeaders + listOf("pour la sauce", "pour la marinade", "pour la garniture", "pour la vinaigrette", "pour la farce", "pour la pâte", "pour le glaçage")).map { OcrLevenshteinUtils.stripAccents(it.trim().lowercase()) }
+        // HARDCODED CONSERVÉ EN COMMENTAIRE : val allSubHeaders = (vocabulary.ingredientSubHeaders + listOf("pour la sauce", "pour la marinade", "pour la garniture", "pour la vinaigrette", "pour la farce", "pour la pâte", "pour le glaçage")).map { OcrLevenshteinUtils.stripAccents(it.trim().lowercase()) }
+        val allSubHeaders = vocabulary.ingredientSubHeaders.map { OcrLevenshteinUtils.stripAccents(it.trim().lowercase()) }
         val isSubHeaderLine = cleanLineLower.startsWith("pour ", ignoreCase = true) || allSubHeaders.contains(cleanLineLower)
         if (isSubHeaderLine) return emptyList()
 
-        val containerAndMeasurementUnits = listOf(
-            "boîte", "boite", "boîtes", "boites", "sachet", "sachets", "paquet", "paquets", 
-            "verre", "verres", "tranche", "tranches", "gousse", "gousses", "branche", "branches", 
-            "pincée", "pincées", "bocal", "bocaux", "botte", "bottes", "barquette", "barquettes", 
-            "ravier", "raviers", "pot", "pots", "pointe", "pointes", "filet", "filets", 
-            "cuisse", "cuisses", "aile", "ailes", "pilon", "pilons", "patte", "pattes", 
-            "pavé", "pavés", "pave", "paves", "escalope", "escalopes", "côte", "côtes", 
-            "côtelette", "côtelettes", "magret", "magrets", "aiguillette", "aiguillettes", 
-            "paupiette", "paupiettes", "darne", "darnes", "noix", "boule", "boules", "bille", "billes"
-        )
+        // HARDCODED CONSERVÉ EN COMMENTAIRE : val containerAndMeasurementUnits = listOf("boîte", "boite", "boîtes", "boites", "sachet", "sachets", "paquet", "paquets", "verre", "verres", "tranche", "tranches", "gousse", "gousses", "branche", "branches", "pincée", "pincées", "bocal", "bocaux", "botte", "bottes", "barquette", "barquettes", "ravier", "raviers", "pot", "pots", "pointe", "pointes", "filet", "filets", "cuisse", "cuisses", "aile", "ailes", "pilon", "pilons", "patte", "pattes", "pavé", "pavés", "pave", "paves", "escalope", "escalopes", "côte", "côtes", "côtelette", "côtelettes", "magret", "magrets", "aiguillette", "aiguillettes", "paupiette", "paupiettes", "darne", "darnes", "noix", "boule", "boules", "bille", "billes")
+        val containerAndMeasurementUnits = vocabulary.ingredientMeatCuts
 
-        val articlesAndDeterminers = (
-            vocabulary.standaloneArticles + 
-            listOf("un", "une", "des", "du", "de", "d'", "le", "la", "l'", "quelques", "plusieurs", "certains", "certaines")
-        ).map { OcrLevenshteinUtils.stripAccents(it.trim().lowercase()) }
+        // HARDCODED CONSERVÉ EN COMMENTAIRE : val articlesAndDeterminers = (vocabulary.standaloneArticles + listOf("un", "une", "des", "du", "de", "d'", "le", "la", "l'", "quelques", "plusieurs", "certains", "certaines")).map { OcrLevenshteinUtils.stripAccents(it.trim().lowercase()) }
+        val articlesAndDeterminers = vocabulary.standaloneArticles.map { OcrLevenshteinUtils.stripAccents(it.trim().lowercase()) }
 
+        // HARDCODED CONSERVÉ EN COMMENTAIRE : listOf("jus", "jus de", "jus d'", "jus du", "zeste", "zeste de", "zeste d'", "chair", "chair de", "quartier", "quartiers")
         val ignoreModifiers = (
             vocabulary.ingredientPreparationModifiers + 
             vocabulary.ingredientPreparationSuffixModifiers + 
@@ -339,20 +331,7 @@ object IngredientParser {
             vocabulary.culinaryMeasurementUnits + 
             containerAndMeasurementUnits + 
             articlesAndDeterminers + 
-            listOf(
-                "frais", "fraîche", "fraiche", "haché", "hachée", "hachés", "hachées", 
-                "émincé", "émincée", "émincés", "émincées", "râpé", "râpée", "râpés", "râpées", 
-                "moulu", "moulue", "moulus", "moulues", "dénoyauté", "dénoyautée", "dénoyautés", "dénoyautées", 
-                "concassé", "concassée", "concassés", "concassées", "décortiqué", "décortiquée", "décortiqués", "décortiquées", 
-                "cuit", "cuite", "cuits", "cuites", "cru", "crue", "crus", "crues", 
-                "séché", "séchée", "séchés", "séchées", "fondant", "fondante", "fondants", "fondantes", 
-                "grillé", "grillée", "grillés", "grillées", "salé", "salée", "salés", "salées", 
-                "sucré", "sucrée", "sucrés", "sucrées", "jaune", "jaunes", "rouge", "rouges", 
-                "blanc", "blanche", "blancs", "blanches", "vert", "verte", "verts", "vertes", 
-                "noir", "noire", "noirs", "noires", "doux", "douce", "fort", "forte", "forts", "fortes", 
-                "demi-écrémé", "écrémé", "crémé", "creme", "créme", "morts", "propres", "sauce", "sauces",
-                "dur", "durs", "dure", "dures", "gris", "grise", "grises", "mûr", "mûre", "mûrs", "mûres", "mur", "mure", "murs", "mures", "nouvelle", "nouvelles", "nouveau", "nouveaux", "parme", "bayonne", "serrano", "iberique", "ibérique", "jus", "jus de", "jus d'", "jus du", "zeste", "zeste de", "zeste d'", "chair", "chair de", "quartier", "quartiers"
-            )
+            vocabulary.ingredientFruitParts
         ).map { OcrLevenshteinUtils.stripAccents(it.trim().lowercase()) }.toSet()
 
         val parsed = parse(line, vocabulary.culinaryMeasurementUnits)
@@ -429,7 +408,9 @@ object IngredientParser {
 
                 if (start >= nameStartInLine) {
                     val upperNoPrefix = cleanItemNoPrefix.uppercase()
-                    if (upperNoPrefix in setOf("VINAIGRE", "HUILE", "SIROP", "COULIS", "GELEE")) {
+                    // HARDCODED CONSERVÉ EN COMMENTAIRE : if (upperNoPrefix in setOf("VINAIGRE", "HUILE", "SIROP", "COULIS", "GELEE")) {
+                    val mandatoryBases = vocabulary.mandatoryComplementIngredients.map { OcrLevenshteinUtils.stripAccents(it.trim().uppercase()) }.toSet()
+                    if (upperNoPrefix in mandatoryBases) {
                         val remainingAfterBase = lineAccent.substring(minOf(end, lineAccent.length))
                         val compoundMatch = Regex("^(?:\\s+(?:de|du|d'|des)\\s+([\\p{L}]+))", RegexOption.IGNORE_CASE).find(remainingAfterBase)
                         if (compoundMatch != null) {
@@ -442,19 +423,31 @@ object IngredientParser {
                                 end += compoundMatch.value.length
                             }
                         }
-                    } else if (upperNoPrefix in setOf("PORTO", "RHUM", "VERMOUTH", "MARTINI", "VIN", "VINS", "CIDRE")) {
-                        val remainingAfterBase = lineAccent.substring(minOf(end, lineAccent.length))
-                        val colorMatch = Regex("^\\s+(?:blanc|rouge|rosé|rose|ambré|ambre|brun|vieux|ruby|tawny|sec|doux|moelleux|liquoreux)\\b", RegexOption.IGNORE_CASE).find(remainingAfterBase)
-                        if (colorMatch != null) {
-                            end += colorMatch.value.length
-                        } else {
-                            val wineAppellationsSet = vocabulary.wineAppellations.map { OcrLevenshteinUtils.stripAccents(it.lowercase()) }.toSet()
-                            val appMatch = Regex("^(?:\\s+(?:de|du|d'|des)?\\s+([\\p{L}\\-\\s]+))", RegexOption.IGNORE_CASE).find(remainingAfterBase)
-                            if (appMatch != null) {
-                                val appWord = OcrLevenshteinUtils.stripAccents(appMatch.groupValues[1].trim().lowercase())
-                                val isValidApp = wineAppellationsSet.any { app -> app == appWord || appWord.startsWith(app) || app.startsWith(appWord) }
-                                if (isValidApp) {
-                                    end += appMatch.value.length
+                    } else {
+                        // HARDCODED CONSERVÉ EN COMMENTAIRE : else if (upperNoPrefix in setOf("PORTO", "RHUM", "VERMOUTH", "MARTINI", "VIN", "VINS", "CIDRE")) {
+                        val alcoholicBases = vocabulary.alcoholicBaseWords.map { OcrLevenshteinUtils.stripAccents(it.trim().uppercase()) }.toSet()
+                        if (upperNoPrefix in alcoholicBases) {
+                            val remainingAfterBase = lineAccent.substring(minOf(end, lineAccent.length))
+                            // HARDCODED CONSERVÉ EN COMMENTAIRE : val colorMatch = Regex("^\\s+(?:blanc|rouge|rosé|rose|ambré|ambre|brun|vieux|ruby|tawny|sec|doux|moelleux|liquoreux)\\b", RegexOption.IGNORE_CASE).find(remainingAfterBase)
+                            val wineColors = vocabulary.wineColorQualifiers
+                            var colorMatched = false
+                            if (wineColors.isNotEmpty()) {
+                                val colorRegex = Regex("^\\s+(?:" + wineColors.joinToString("|") { Regex.escape(it) } + ")\\b", RegexOption.IGNORE_CASE)
+                                val colorMatch = colorRegex.find(remainingAfterBase)
+                                if (colorMatch != null) {
+                                    end += colorMatch.value.length
+                                    colorMatched = true
+                                }
+                            }
+                            if (!colorMatched) {
+                                val wineAppellationsSet = vocabulary.wineAppellations.map { OcrLevenshteinUtils.stripAccents(it.lowercase()) }.toSet()
+                                val appMatch = Regex("^(?:\\s+(?:de|du|d'|des)?\\s+([\\p{L}\\-\\s]+))", RegexOption.IGNORE_CASE).find(remainingAfterBase)
+                                if (appMatch != null) {
+                                    val appWord = OcrLevenshteinUtils.stripAccents(appMatch.groupValues[1].trim().lowercase())
+                                    val isValidApp = wineAppellationsSet.any { app -> app == appWord || appWord.startsWith(app) || app.startsWith(appWord) }
+                                    if (isValidApp) {
+                                        end += appMatch.value.length
+                                    }
                                 }
                             }
                         }

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mots de découpes, morceaux et pièces de viandes ou poissons (Longest Match First) -->
+    <string-array name="ingredient_meat_cuts">
+        <item>côtelettes</item>
+        <item>côtelette</item>
+        <item>aiguillettes</item>
+        <item>aiguillette</item>
+        <item>paupiettes</item>
+        <item>paupiette</item>
+        <item>escalopes</item>
+        <item>escalope</item>
+        <item>cuisses</item>
+        <item>cuisse</item>
+        <item>pilons</item>
+        <item>pilon</item>
+        <item>pattes</item>
+        <item>patte</item>
+        <item>paves</item>
+        <item>pavés</item>
+        <item>pave</item>
+        <item>pavé</item>
+        <item>côtes</item>
+        <item>côte</item>
+        <item>magrets</item>
+        <item>magret</item>
+        <item>darnes</item>
+        <item>darne</item>
+        <item>boules</item>
+        <item>boule</item>
+        <item>billes</item>
+        <item>bille</item>
+        <item>ailes</item>
+        <item>aile</item>
+    </string-array>
+</resources>
