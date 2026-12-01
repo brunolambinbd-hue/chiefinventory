@@ -33,22 +33,13 @@ object Ocr5BeautifierIngredient {
             .toSet()
         val headerTrashWords = vocab.ocr1ProtectedIngredientsHeaders.map { it.lowercase().trim() }.toSet()
 
-        val containerAndMeasurementUnits = listOf(
-            "boîte", "boite", "boîtes", "boites", "sachet", "sachets", "paquet", "paquets", 
-            "verre", "verres", "tranche", "tranches", "gousse", "gousses", "branche", "branches", 
-            "pincée", "pincées", "bocal", "bocaux", "botte", "bottes", "barquette", "barquettes", 
-            "ravier", "raviers", "pot", "pots", "pointe", "pointes", "filet", "filets", 
-            "cuisse", "cuisses", "aile", "ailes", "pilon", "pilons", "patte", "pattes", 
-            "pavé", "pavés", "pave", "paves", "escalope", "escalopes", "côte", "côtes", 
-            "côtelette", "côtelettes", "magret", "magrets", "aiguillette", "aiguillettes", 
-            "paupiette", "paupiettes", "darne", "darnes", "noix", "boule", "boules", "bille", "billes"
-        )
+        // HARDCODED CONSERVÉ EN COMMENTAIRE : val containerAndMeasurementUnits = listOf("boîte", "boite", "boîtes", "boites", "sachet", "sachets", "paquet", "paquets", "verre", "verres", "tranche", "tranches", "gousse", "gousses", "branche", "branches", "pincée", "pincées", "bocal", "bocaux", "botte", "bottes", "barquette", "barquettes", "ravier", "raviers", "pot", "pots", "pointe", "pointes", "filet", "filets", "cuisse", "cuisses", "aile", "ailes", "pilon", "pilons", "patte", "pattes", "pavé", "pavés", "pave", "paves", "escalope", "escalopes", "côte", "côtes", "côtelette", "côtelettes", "magret", "magrets", "aiguillette", "aiguillettes", "paupiette", "paupiettes", "darne", "darnes", "noix", "boule", "boules", "bille", "billes")
+        val containerAndMeasurementUnits = vocab.ingredientMeatCuts
 
-        val articlesAndDeterminers = (
-            vocab.standaloneArticles + 
-            listOf("un", "une", "des", "du", "de", "d'", "le", "la", "l'", "quelques", "plusieurs", "certains", "certaines")
-        ).map { OcrLevenshteinUtils.stripAccents(it.trim().lowercase()) }
+        // HARDCODED CONSERVÉ EN COMMENTAIRE : val articlesAndDeterminers = (vocab.standaloneArticles + listOf("un", "une", "des", "du", "de", "d'", "le", "la", "l'", "quelques", "plusieurs", "certains", "certaines")).map { OcrLevenshteinUtils.stripAccents(it.trim().lowercase()) }
+        val articlesAndDeterminers = vocab.standaloneArticles.map { OcrLevenshteinUtils.stripAccents(it.trim().lowercase()) }
 
+        // HARDCODED CONSERVÉ EN COMMENTAIRE : listOf("frais", "fraîche", "fraiche", "haché", "hachée", ..., "quartiers")
         val allAdjectivesAndModifiers = (
             vocab.ingredientPreparationModifiers + 
             vocab.ingredientPreparationSuffixModifiers + 
@@ -56,19 +47,7 @@ object Ocr5BeautifierIngredient {
             vocab.culinaryMeasurementUnits + 
             containerAndMeasurementUnits + 
             articlesAndDeterminers + 
-            listOf(
-                "frais", "fraîche", "fraiche", "haché", "hachée", "hachés", "hachées", 
-                "émincé", "émincée", "émincés", "émincées", "râpé", "râpée", "râpés", "râpées", 
-                "moulu", "moulue", "moulus", "moulues", "dénoyauté", "dénoyautée", "dénoyautés", "dénoyautées", 
-                "concassé", "concassée", "concassés", "concassées", "décortiqué", "décortiquée", "décortiqués", "décortiquées", 
-                "cuit", "cuite", "cuits", "cuites", "cru", "crue", "crus", "crues", 
-                "séché", "séchée", "séchés", "séchées", "fondant", "fondante", "fondants", "fondantes", 
-                "grillé", "grillée", "grillés", "grillées", "salé", "salée", "salés", "salées", 
-                "sucré", "sucrée", "sucrés", "sucrées", "jaune", "jaunes", "rouge", "rouges", 
-                "blanc", "blanche", "blancs", "blanches", "vert", "verte", "verts", "vertes", 
-                "noir", "noire", "noirs", "noires", "doux", "douce", "fort", "forte", "forts", "fortes", 
-                "demi-écrémé", "écrémé", "dur", "durs", "dure", "dures", "gris", "grise", "grises", "mûr", "mûre", "mûrs", "mûres", "mur", "mure", "murs", "mures", "nouvelle", "nouvelles", "nouveau", "nouveaux", "parme", "bayonne", "serrano", "iberique", "ibérique", "jus", "jus de", "jus d'", "jus du", "zeste", "zeste de", "zeste d'", "chair", "chair de", "quartier", "quartiers"
-            )
+            vocab.ingredientFruitParts
         ).map { OcrLevenshteinUtils.stripAccents(it.trim().lowercase()) }.toSet()
 
         val mergedVarieties = Ocr5BeautifierIngredientVarietyMerger.beautifyIngredientVarieties(ingredients, baseIngredients, varietyQualifiers)
