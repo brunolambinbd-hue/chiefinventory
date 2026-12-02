@@ -176,4 +176,18 @@ class Ocr2DSpatialLayoutSorterTest {
         val sorted2Col = Ocr2DSpatialLayoutSorter.sortSpatially(listOf(line2Col2, line2Col1))
         assertWithMessage("2-column sort spatially").that(sorted2Col.map { it.text }).containsExactly("200 g de farine", "Vin : Merlot 1995").inOrder()
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testExtractTitleBanners_FormeDeAndAssiette_Coverage() {
+        val linesFormeDe = listOf(OcrTextLine("Présentation en forme de fleur", top = 50, left = 50, right = 600))
+        val (bannersFormeDe, bodyFormeDe) = Ocr2DSpatialLayoutSorter.extractTitleBanners(linesFormeDe)
+        assertWithMessage("'forme de' is not title banner").that(bannersFormeDe).isEmpty()
+        assertWithMessage("'forme de' added to body").that(bodyFormeDe).hasSize(1)
+
+        val linesAssiette = listOf(OcrTextLine("Servir chaud sur assiette", top = 50, left = 50, right = 600))
+        val (bannersAssiette, bodyAssiette) = Ocr2DSpatialLayoutSorter.extractTitleBanners(linesAssiette)
+        assertWithMessage("'assiette' is not title banner").that(bannersAssiette).isEmpty()
+        assertWithMessage("'assiette' added to body").that(bodyAssiette).hasSize(1)
+    }
 }

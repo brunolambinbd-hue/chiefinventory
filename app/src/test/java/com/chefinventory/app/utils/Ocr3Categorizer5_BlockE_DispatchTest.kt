@@ -903,4 +903,69 @@ class Ocr3Categorizer5_BlockE_DispatchTest {
         )
         assertWithMessage("Narrative compound with bullet stays instruction").that(resBulletNarrative.rawInstructionsList).containsExactly("Mettre les pommes, mélanger puis cuire")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testBlockE_StartsWithBullet_WithoutNarrativeOrSeenKeyword_Coverage() {
+        val resBullet = RawSections()
+        val keySet = mutableSetOf<String>()
+        val vocab = vocabulary.copy(commonIngredientsNoQty = listOf("tomate"))
+
+        // line = "• Tomate" (isNarrativeCompound = false, isKeywordAlreadySeen = false, BUT startsWithBullet = true)
+        Ocr3Categorizer5_BlockE_Dispatch.processBlockE_SectionDispatch(
+            workingLine = "• Tomate", lowerLine = "• tomate",
+            currentSection = Ocr3Categorizer.SECTION_INSTRUCTIONS, isIngredientListClosed = false,
+            containsAction = false, startsWithBullet = true, startsWithConnector = false,
+            hasWeight = false, hasHardQuantity = false, isReappearance = false,
+            hasInstructionTrigger = false, looksLikeIngredient = true,
+            vocabulary = vocab, results = resBullet, seenIngredientKeywords = keySet
+        )
+        assertWithMessage("Common ingredient with bullet point stays instruction")
+            .that(resBullet.rawInstructionsList)
+            .containsExactly("Tomate")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testBlockE_KeywordAlreadySeen_WithoutNarrative_Coverage() {
+        val resSeen = RawSections()
+        val keySet = mutableSetOf<String>("tomate")
+        val vocab = vocabulary.copy(commonIngredientsNoQty = listOf("tomate"))
+
+        // isNarrativeCompound = false, isKeywordAlreadySeen = true, startsWithBullet = false
+        Ocr3Categorizer5_BlockE_Dispatch.processBlockE_SectionDispatch(
+            workingLine = "Tomate", lowerLine = "tomate",
+            currentSection = Ocr3Categorizer.SECTION_INSTRUCTIONS, isIngredientListClosed = true,
+            containsAction = false, startsWithBullet = false, startsWithConnector = false,
+            hasWeight = false, hasHardQuantity = false, isReappearance = false,
+            hasInstructionTrigger = false, looksLikeIngredient = true,
+            vocabulary = vocab, results = resSeen, seenIngredientKeywords = keySet
+        )
+        assertWithMessage("Common ingredient already seen stays instruction")
+            .that(resSeen.rawInstructionsList)
+            .containsExactly("Tomate")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testBlockE_NarrativeCompoundCommonCandidate_Coverage() {
+        val resNarrativeCommon = RawSections()
+        val keySet = mutableSetOf<String>()
+        val vocab = vocabulary.copy(commonIngredientsNoQty = listOf("jus d'orange"))
+
+        // isCommonIngredient = true, containsAction = false -> isCommonCandidate = true
+        // isNarrativeCompound = true -> !isNarrativeCompound = false
+        Ocr3Categorizer5_BlockE_Dispatch.processBlockE_SectionDispatch(
+            workingLine = "de jus d'orange et une pincée de sel.",
+            lowerLine = "de jus d'orange et une pincée de sel.",
+            currentSection = Ocr3Categorizer.SECTION_INSTRUCTIONS, isIngredientListClosed = true,
+            containsAction = false, startsWithBullet = false, startsWithConnector = false,
+            hasWeight = false, hasHardQuantity = false, isReappearance = false,
+            hasInstructionTrigger = false, looksLikeIngredient = true,
+            vocabulary = vocab, results = resNarrativeCommon, seenIngredientKeywords = keySet
+        )
+        assertWithMessage("Narrative compound common candidate stays instruction")
+            .that(resNarrativeCommon.rawInstructionsList)
+            .containsExactly("de jus d'orange et une pincée de sel.")
+    }
 }

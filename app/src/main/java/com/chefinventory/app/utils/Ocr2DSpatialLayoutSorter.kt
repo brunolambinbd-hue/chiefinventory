@@ -95,7 +95,7 @@ object Ocr2DSpatialLayoutSorter {
             val width = line.right - line.left
 
             val firstChar = text.firstOrNull()
-            val startsWithBullet = firstChar != null && BULLET_CHARS.contains(firstChar)
+            val startsWithBullet = firstChar in BULLET_CHARS
             val startsWithDigit = firstChar?.isDigit() == true
             val hasActionVerb = OcrInstructionUtils.hasActionVerb(text, actionKeywords)
             val isNotBodyHeader = !lower.startsWith("ingrédient") && !lower.startsWith("pour") && !lower.startsWith("vin")
@@ -217,9 +217,7 @@ object Ocr2DSpatialLayoutSorter {
                     }
                 }
             }
-            if (currentMerged != null) {
-                result.add(currentMerged)
-            }
+            currentMerged?.let { result.add(it) }
         }
 
         return result

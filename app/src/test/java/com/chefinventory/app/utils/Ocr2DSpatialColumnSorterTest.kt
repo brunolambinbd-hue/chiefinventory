@@ -100,4 +100,22 @@ class Ocr2DSpatialColumnSorterTest {
             .containsExactly("200 g de farine", "Mélanger le tout", "CONSIGNES")
             .inOrder()
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testSortColumn1Spatially_CorrectedBulletInText_Coverage() {
+        val lineIngr = OcrTextLine("200 g de farine", top = 100, left = 100)
+        // originalText = "Couper les légumes" (starts with 'C', NOT in BULLET_CHARS)
+        val lineBulletInst = OcrTextLine("Couper les légumes", top = 200, left = 100)
+
+        // cleanedLines contains "Couper les légumes"
+        val cleanedLines = listOf("200 g de farine", "Couper les légumes")
+        val lines2D = listOf(lineIngr, lineBulletInst)
+
+        val result = Ocr2DSpatialColumnSorter.sortColumn1Spatially(cleanedLines, lines2D)
+        assertWithMessage("Puce ou action détectée dans la colonne 1")
+            .that(result)
+            .containsExactly("200 g de farine", "Couper les légumes")
+            .inOrder()
+    }
 }

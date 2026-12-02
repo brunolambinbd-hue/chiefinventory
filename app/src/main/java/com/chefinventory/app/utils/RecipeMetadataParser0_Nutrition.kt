@@ -83,10 +83,9 @@ object RecipeMetadataParser0_Nutrition {
         } else if (subMatch != null) {
             val subVal = normalizeNoisyNutritionalValue(subMatch.groupValues[1])
             val existingStr = results.detectedNutritionInfo
-            val hasParent = if (existingStr != null) existingStr.contains("$parentLabel:") else false
-            val hasSub = if (existingStr != null) existingStr.contains("dont $subLabel") else false
 
-            if (hasParent && existingStr != null) {
+            if (existingStr != null && existingStr.contains("$parentLabel:")) {
+                val hasSub = existingStr.contains("dont $subLabel")
                 if (!hasSub) {
                     results.detectedNutritionInfo = existingStr.replace(Regex("$parentLabel:\\s*(\\d+(?:[.,]\\d+)?g)")) { m ->
                         "$parentLabel: ${m.groupValues[1]} (dont $subLabel: ${subVal}g)"

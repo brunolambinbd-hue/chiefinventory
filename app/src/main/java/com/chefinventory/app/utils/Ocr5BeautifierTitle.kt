@@ -34,9 +34,8 @@ object Ocr5BeautifierTitle {
                     // HARDCODED CONSERVÉ EN COMMENTAIRE : val cleanBest = bestMatch.replace(Regex("(?i)^(?:du|de|d'|des|la|le|l'|un|une)\\s+"), "").trim()
                     val cleanBest = bestMatch.replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_FULL, "").trim()
                     val dist = OcrLevenshteinUtils.distance(OcrLevenshteinUtils.stripAccents(cleanWWithoutPrefix), OcrLevenshteinUtils.stripAccents(cleanBest))
-                    val maxAllowed = OcrLevenshteinUtils.getMaxAllowedErrors(cleanBest.length)
                     val isPluralDiffOnly = cleanWWithoutPrefix.lowercase().trim().removeSuffix("s").removeSuffix("x") == cleanBest.lowercase().trim().removeSuffix("s").removeSuffix("x")
-                    val isValidDist = dist in 1..maxAllowed
+                    val isValidDist = dist > 0
                     val isRepairable = isValidDist && !isPluralDiffOnly
                     if (isRepairable) {
                         val pattern = Regex("(?iu)\\b${Regex.escape(cleanWWithoutPrefix)}\\b")

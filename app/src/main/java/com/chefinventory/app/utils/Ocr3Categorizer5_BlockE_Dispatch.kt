@@ -220,9 +220,7 @@ object Ocr3Categorizer5_BlockE_Dispatch {
                 val isKeywordAlreadySeen = checkKeywordAlreadySeen(closedState, lowerLine, vocabulary.commonIngredientsNoQty, seenIngredientKeywords)
 
                 val isCommonCandidate = isCommonIngredient && !containsAction
-                val hasActionOrBullet = isNarrativeCompound || isKeywordAlreadySeen || startsWithBullet
-                val isNotActionOrBullet = !hasActionOrBullet
-                val isCommonWithNoAction = isCommonCandidate && isNotActionOrBullet
+                val isCommonWithNoAction = isCommonCandidate && !isNarrativeCompound && !isKeywordAlreadySeen && !startsWithBullet
 
                 val isPriorityIngredient = vocabulary.priorityIngredientPhrases.any { phrase ->
                     lowerLine.contains(phrase.lowercase())
