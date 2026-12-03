@@ -358,11 +358,9 @@ object IngredientParser {
                     currentOffset += lineWords[p].length + 1
                 }
                 val start = lineAccent.indexOf(firstWordInLine, currentOffset)
-                if (start >= 0) {
-                    val endWordStart = lineAccent.indexOf(lastWordInLine, start)
-                    val end = endWordStart + lastWordInLine.length
-                    return IntRange(start, end)
-                }
+                val endWordStart = lineAccent.indexOf(lastWordInLine, start)
+                val end = endWordStart + lastWordInLine.length
+                return IntRange(start, end)
             }
         }
         return null
@@ -390,11 +388,7 @@ object IngredientParser {
         var searchOffset = nameStartInLine
         words.forEach { word ->
             var cleanW = word.trim().trim('.', ',', ';', ':', '!', '?', '•', '-', '*')
-            if (cleanW.lowercase().startsWith("d'") || cleanW.lowercase().startsWith("l'")) {
-                cleanW = cleanW.substring(2)
-            } else if (cleanW.lowercase().startsWith("de") || cleanW.lowercase().startsWith("du")) {
-                if (cleanW.length > 2) cleanW = cleanW.substring(2)
-            }
+            cleanW = cleanW.replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE, "").trim()
             val cleanWAccent = OcrLevenshteinUtils.stripAccents(cleanW.lowercase())
 
             if (cleanWAccent.length >= 3 && cleanWAccent !in ignoreModifiers) {
@@ -417,14 +411,12 @@ object IngredientParser {
         }
 
         if (spans.isEmpty()) {
-            val fallbackWord = name.split(Regex("\\s+")).firstOrNull { w ->
-                var cw = w.trim().trim('.', ',', ';', ':', '!', '?', '•', '-', '*')
-                if (cw.lowercase().startsWith("d'") || cw.lowercase().startsWith("l'")) cw = cw.substring(2)
-                val cleanCw = OcrLevenshteinUtils.stripAccents(cw.lowercase())
+            val rawFallback = name.split(Regex("\\s+")).firstOrNull { w ->
+                val cleanCw = OcrLevenshteinUtils.stripAccents(w.lowercase())
                 cleanCw.length >= 3 && cleanCw !in ignoreModifiers
             } ?: name
-            var cleanTarget = fallbackWord.trim().trim('.', ',', ';', ':', '!', '?', '•', '-', '*')
-            if (cleanTarget.lowercase().startsWith("d'") || cleanTarget.lowercase().startsWith("l'")) cleanTarget = cleanTarget.substring(2)
+            val trimmedTarget = rawFallback.trim().trim('.', ',', ';', ':', '!', '?', '•', '-', '*')
+            val cleanTarget = OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE.replaceFirst(trimmedTarget, "").trim()
             val start = line.indexOf(cleanTarget, nameStartInLine, ignoreCase = true)
             if (start >= nameStartInLine) {
                 spans.add(IntRange(start, start + cleanTarget.length))
@@ -448,8 +440,7 @@ object IngredientParser {
         val wineColors = vocabulary.wineColorQualifiers.map { OcrLevenshteinUtils.stripAccents(it.lowercase()) }
         if (wineColors.isNotEmpty()) {
             val colorRegex = Regex("^\\s+(?:" + wineColors.joinToString("|") { Regex.escape(it) } + ")\\b", RegexOption.IGNORE_CASE)
-            val colorMatch = colorRegex.find(remainingAfterBase)
-            if (colorMatch != null) {
+            colorRegex.find(remainingAfterBase)?.let { colorMatch ->
                 return currentEnd + colorMatch.value.length
             }
         }
@@ -457,7 +448,12 @@ object IngredientParser {
         val appMatch = OcrRegexes.Ingredients.WINE_APPELLATION_CONNECTOR.find(remainingAfterBase)
         if (appMatch != null) {
             val appWord = OcrLevenshteinUtils.stripAccents(appMatch.groupValues[1].trim().lowercase())
-            val isValidApp = wineAppellationsSet.any { app -> app == appWord || appWord.startsWith(app) || app.startsWith(appWord) }
+            val isValidApp = wineAppellationsSet.any { app ->
+                val matchesExact = app == appWord
+                val matchesPrefix = appWord.startsWith(app)
+                val matchesSuffix = app.startsWith(appWord)
+                matchesExact || matchesPrefix || matchesSuffix
+            }
             if (isValidApp) {
                 return currentEnd + appMatch.value.length
             }
@@ -521,8 +517,6 @@ object IngredientParser {
             .map { OcrLevenshteinUtils.stripAccents(it.lowercase()) }
             .toSet()
 
-        if (name.isBlank()) return emptyList()
-
         val cleanNameWords = name.split(Regex("\\s+")).filter { 
             val w = OcrLevenshteinUtils.stripAccents(it.lowercase())
             w.length >= 3 && w !in ignoreModifiers && w !in unitWords
@@ -556,13 +550,15 @@ object IngredientParser {
                     val upperNoPrefix = cleanItemNoPrefix.uppercase()
                     // HARDCODED CONSERVÉ EN COMMENTAIRE : if (upperNoPrefix in setOf("VINAIGRE", "HUILE", "SIROP", "COULIS", "GELEE")) {
                     val mandatoryBases = vocabulary.mandatoryComplementIngredients.map { OcrLevenshteinUtils.stripAccents(it.trim().uppercase()) }.toSet()
-                    if (upperNoPrefix in mandatoryBases) {
+                    val isMandatoryBase = upperNoPrefix in mandatoryBases
+                    if (isMandatoryBase) {
                         val remainingAfterBase = lineAccent.substring(minOf(end, lineAccent.length))
                         end = extendLiquidCompoundEnd(remainingAfterBase, end, fullDict)
                     } else {
                         // HARDCODED CONSERVÉ EN COMMENTAIRE : else if (upperNoPrefix in setOf("PORTO", "RHUM", "VERMOUTH", "MARTINI", "VIN", "VINS", "CIDRE")) {
                         val alcoholicBases = vocabulary.alcoholicBaseWords.map { OcrLevenshteinUtils.stripAccents(it.trim().uppercase()) }.toSet()
-                        if (upperNoPrefix in alcoholicBases) {
+                        val isAlcoholicBase = upperNoPrefix in alcoholicBases
+                        if (isAlcoholicBase) {
                             val remainingAfterBase = lineAccent.substring(minOf(end, lineAccent.length))
                             end = extendWineAppellationEnd(remainingAfterBase, end, vocabulary)
                         }

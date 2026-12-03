@@ -18,12 +18,12 @@ object Ocr3CategorizerOneColumnOnlyInstructions {
     private val STEP_NUMBER_REGEX = Regex("^\\d{1,2}(?:\\s+[\\p{Lu}]|[.)\\-])")
 
     internal fun isNarrativeMetaLine(line: String, lower: String, metaPrefixes: List<String>): Boolean {
-        if (lower.contains("cuisson")) return true
-        if (lower.contains("préparation")) return true
-        if (lower.contains("preparation")) return true
         if (OcrRegexes.Metadata.TIME_COMBINED.containsMatchIn(line)) return true
         if (OcrRegexes.Metadata.TIME_PREFIX.containsMatchIn(line)) return true
         if (OcrRegexes.Metadata.TIME_SUFFIX.containsMatchIn(line)) return true
+        if (lower.contains("cuisson")) return true
+        if (lower.contains("préparation")) return true
+        if (lower.contains("preparation")) return true
         if (OcrRegexes.Metadata.DIFFICULTY.containsMatchIn(line)) return true
         if (OcrRegexes.Metadata.SERVINGS.containsMatchIn(line)) return true
         if (OcrRegexes.Metadata.KCAL.containsMatchIn(line)) return true
@@ -33,9 +33,8 @@ object Ocr3CategorizerOneColumnOnlyInstructions {
     }
 
     internal fun isNutritionTableLine(lower: String): Boolean {
-        if (lower.contains("valeurs") || lower.contains("nutrition")) return true
-        if (lower.contains("protcines") || lower.contains("protéines")) return true
-        return lower.contains("glucides") || lower.contains("satures")
+        val keywords = setOf("valeurs", "nutrition", "protcines", "protéines", "glucides", "satures")
+        return keywords.any { lower.contains(it) }
     }
 
     internal fun isFirstInstructionCandidate(
@@ -52,7 +51,8 @@ object Ocr3CategorizerOneColumnOnlyInstructions {
         if (OcrInstructionUtils.hasActionVerb(line, vocabulary.stepActionKeywords)) return true
         if (Ocr3CategorizerInstructionTriggerDetector.hasInstructionTrigger(line, vocabulary.instructionSwitchKeywords)) return true
         if (STEP_NUMBER_REGEX.containsMatchIn(line)) return true
-        return line.startsWith("•") || line.startsWith("-")
+        val firstChar = line.firstOrNull()
+        return firstChar == '•' || firstChar == '-'
     }
 
     /**

@@ -156,4 +156,62 @@ class Ocr3CategorizerOneColumnOnlyInstructionsTest {
         val result = Ocr3CategorizerOneColumnOnlyInstructions.categorizeNarrativeRecipe(linesCat, customVocab)
         assertThat(result.detectedSourceList).containsExactly("Par le chef Yilmaz")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testIsNarrativeMetaLine_Coverage() {
+        val metaPrefixes = listOf("durée")
+        // 1. TIME_COMBINED
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeMetaLine("15 min + 45 min de cuisson", "15 min + 45 min de cuisson", metaPrefixes)).isTrue()
+        // 2. TIME_PREFIX
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeMetaLine("Repos : 15 min", "repos : 15 min", metaPrefixes)).isTrue()
+        // 3. TIME_SUFFIX
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeMetaLine("15 min de repos", "15 min de repos", metaPrefixes)).isTrue()
+        // 4. cuisson
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeMetaLine("Sans cuisson", "sans cuisson", metaPrefixes)).isTrue()
+        // 5. préparation
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeMetaLine("Mode de préparation", "mode de préparation", metaPrefixes)).isTrue()
+        // 6. preparation
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeMetaLine("Mode de preparation", "mode de preparation", metaPrefixes)).isTrue()
+        // 7. DIFFICULTY
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeMetaLine("Facile", "facile", metaPrefixes)).isTrue()
+        // 8. SERVINGS
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeMetaLine("4 personnes", "4 personnes", metaPrefixes)).isTrue()
+        // 9. KCAL
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeMetaLine("350 kcal", "350 kcal", metaPrefixes)).isTrue()
+        // 10. NUTRI_SCORE
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeMetaLine("Nutri-Score A", "nutri-score a", metaPrefixes)).isTrue()
+        // 11. metaPrefixes.any
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeMetaLine("Durée : 10 min", "durée : 10 min", metaPrefixes)).isTrue()
+        // 12. pour
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeMetaLine("pour la famille", "pour la famille", metaPrefixes)).isTrue()
+        // 13. None
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeMetaLine("Mélanger la pâte", "mélanger la pâte", metaPrefixes)).isFalse()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testIsNarrativeInstructionOnlyRecipe_StandaloneAndBottomList_Coverage() {
+        // Meta header lines before instructions -> return@any false in step 2 -> detected as narrative
+        val linesWithMetaHeaders = listOf("Préparation : 15 min", "Cuisson : 20 min", "Faites revenir les légumes")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeInstructionOnlyRecipe(linesWithMetaHeaders, vocabulary)).isTrue()
+
+        // Line with quantity, short name < 3, but valid unit (e.g. "2 cl a") -> triggers standalone ingredient -> returns false
+        val linesShortNameWithUnit = listOf("2 cl a", "Faites revenir les légumes")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeInstructionOnlyRecipe(linesShortNameWithUnit, vocabulary)).isFalse()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testCategorizeNarrativeRecipe_NoiseAfterWineClosed_Coverage() {
+        // Line without action verb after wine section closed -> rejected as noise
+        val linesWineNoise = listOf(
+            "Notre vin conseillé : Bordeaux 1996 75 cl",
+            "Mélanger le vin avec la viande",
+            "12% vol 75cl",
+            "Servez chaud."
+        )
+        val result = Ocr3CategorizerOneColumnOnlyInstructions.categorizeNarrativeRecipe(linesWineNoise, vocabulary)
+        assertThat(result.rawInstructionsList).containsExactly("Mélanger le vin avec la viande", "Servez chaud.")
+    }
 }

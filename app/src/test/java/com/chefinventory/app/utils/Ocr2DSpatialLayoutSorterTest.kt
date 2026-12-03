@@ -179,6 +179,30 @@ class Ocr2DSpatialLayoutSorterTest {
 
     @Test
     @CoveredRequirement("6.1.1.9")
+    fun testAnalyzeSpatialDensity_Col3Only_Returns2Cols() {
+        // Col1 (left < 330) = 1, Col2 (330..660) = 0, Col3 (>= 660) = 1 -> col2Count < 2 && col3Count >= 1 -> returns 2
+        val linesCol3Only = listOf(
+            OcrTextLine("Col 1 line", top = 100, left = 50, right = 200),
+            OcrTextLine("Col 3 line", top = 100, left = 750, right = 950)
+        )
+        val density = Ocr2DSpatialLayoutSorter.analyzeSpatialDensity(linesCol3Only)
+        assertWithMessage("Col 3 only layout returns 2 cols").that(density.columnCount).isEqualTo(2)
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testExtractTitleBanners_VinHeader_Coverage() {
+        // Wide line starting with 'vin' (width >= 500) -> isNotBodyHeader is false -> added to body
+        val linesVin = listOf(
+            OcrTextLine("Vin conseillé : Merlot 2018 avec des notes de fruits rouges", top = 50, left = 50, right = 600)
+        )
+        val (bannersVin, bodyVin) = Ocr2DSpatialLayoutSorter.extractTitleBanners(linesVin)
+        assertWithMessage("'vin' header is not title banner").that(bannersVin).isEmpty()
+        assertWithMessage("'vin' header added to body").that(bodyVin).hasSize(1)
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
     fun testExtractTitleBanners_FormeDeAndAssiette_Coverage() {
         val linesFormeDe = listOf(OcrTextLine("Présentation en forme de fleur", top = 50, left = 50, right = 600))
         val (bannersFormeDe, bodyFormeDe) = Ocr2DSpatialLayoutSorter.extractTitleBanners(linesFormeDe)

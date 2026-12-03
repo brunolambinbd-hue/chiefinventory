@@ -258,23 +258,73 @@ class IngredientParserTest {
         // 3. Words do not match -> returns null
         val span3 = IngredientParser.findPluralTolerantSpan("200g de tomates", "graine de sesame")
         assertThat(span3).isNull()
+
+        // 4. Partial plural mismatch on last word (matches 'graines de', fails on 'courges' vs 'sesame') -> returns null
+        val span4 = IngredientParser.findPluralTolerantSpan("200g de graines de courges", "graine de sesame")
+        assertThat(span4).isNull()
+
+        // 5. Partial plural mismatch on middle word (matches 'graines', fails on 'du' vs 'de') -> returns null
+        val span5 = IngredientParser.findPluralTolerantSpan("200g de graines du sesame", "graine de sesame")
+        assertThat(span5).isNull()
     }
 
     @Test
     @CoveredRequirement("6.1.1.9")
     fun testFindWordByWordFallbackSpans_DirectIsolationCoverage() {
         val spans1 = mutableListOf<IntRange>()
-        val fullDict = listOf("tomate", "pomme")
+        val fullDict = listOf("tomate", "pomme", "beurre")
         val ignoreModifiers = setOf("frais")
 
-        // 1. Matches dict word in line
-        IngredientParser.findWordByWordFallbackSpans("200g de tomates fraiches", "tomates", 8, fullDict, ignoreModifiers, spans1)
+        // 1. Matches dict word in line (including word starting with 'du')
+        IngredientParser.findWordByWordFallbackSpans("200g dubeurre fraiches", "dubeurre", 5, fullDict, ignoreModifiers, spans1)
         assertThat(spans1).isNotEmpty()
 
-        // 2. Fallback word when dict match is empty
+        // 2. Fallback word when dict match is empty (including fallback starting with l')
         val spans2 = mutableListOf<IntRange>()
-        IngredientParser.findWordByWordFallbackSpans("200g de carottes", "carottes", 8, emptyList(), ignoreModifiers, spans2)
+        IngredientParser.findWordByWordFallbackSpans("200g l'oignon", "l'oignon", 5, emptyList(), ignoreModifiers, spans2)
         assertThat(spans2).isNotEmpty()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testIngredientParser_MissingBranches_ExhaustiveCoverage() {
+        // 1. Fallback word starting with l' in findWordByWordFallbackSpans
+        val spansL = mutableListOf<IntRange>()
+        IngredientParser.findWordByWordFallbackSpans("100 g l'inconnu", "l'inconnu", 5, emptyList(), emptySet(), spansL)
+        assertThat(spansL).isNotEmpty()
+
+        // 2. Fallback word when cleanTarget has article prefix vs no prefix (L404)
+        val spansFallbackTargetWithPrefix = mutableListOf<IntRange>()
+        IngredientParser.findWordByWordFallbackSpans("100 g de l'inconnu", "de l'inconnu", 6, emptyList(), setOf("de"), spansFallbackTargetWithPrefix)
+        assertThat(spansFallbackTargetWithPrefix).isNotEmpty()
+
+        val spansFallbackTargetNoPrefix = mutableListOf<IntRange>()
+        IngredientParser.findWordByWordFallbackSpans("100 g de truc", "de truc", 6, emptyList(), setOf("de"), spansFallbackTargetNoPrefix)
+        assertThat(spansFallbackTargetNoPrefix).isNotEmpty()
+
+        // 3. findCoreIngredientSpans on wine with empty wineColorQualifiers (exercises wineColors.isNotEmpty() == false)
+        val emptyColorVocab = OcrVocabularyLoader.loadFromProjectResources().copy(
+            wineColorQualifiers = emptyList(),
+            wineAppellations = listOf("bordeaux"),
+            alcoholicBaseWords = listOf("vin")
+        )
+        val spansEmptyColorWine = IngredientParser.findCoreIngredientSpans("1 bouteille de vin de bordeaux", emptyColorVocab)
+        assertThat(spansEmptyColorWine).isNotEmpty()
+
+        // 3b. matchesPrefix in extendWineAppellationEnd ("vin de bordeaux superieur" vs app "bordeaux")
+        val extPrefix = IngredientParser.extendWineAppellationEnd(" de bordeaux superieur", 3, emptyColorVocab)
+        assertThat(extPrefix).isGreaterThan(3)
+
+        // 3c. matchesSuffix in extendWineAppellationEnd ("vin de borde" vs app "bordeaux")
+        val extSuffix = IngredientParser.extendWineAppellationEnd(" de borde", 3, emptyColorVocab)
+        assertThat(extSuffix).isGreaterThan(3)
+
+        // 4. Item that is neither mandatory base nor alcoholic base
+        val vocabGeneral = OcrVocabularyLoader.loadFromProjectResources().copy(
+            commonIngredientsNoQty = listOf("pomme")
+        )
+        val spansGeneral = IngredientParser.findCoreIngredientSpans("200 g de pomme", vocabGeneral)
+        assertThat(spansGeneral).isNotEmpty()
     }
 
     @Test
