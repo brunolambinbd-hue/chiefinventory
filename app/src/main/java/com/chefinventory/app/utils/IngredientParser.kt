@@ -195,6 +195,17 @@ object IngredientParser {
     }
 
     /**
+     * Assainit et purge un nom d'ingrédient des scories typographiques OCR
+     * (espaces multiples, puces initiales, lettres parasites et ponctuation terminale).
+     *
+     * @param rawName Le nom brut d'ingrédient à assainir.
+     * @return Le nom d'ingrédient nettoyé.
+     */
+    internal fun sanitizeIngredientName(rawName: String): String {
+        return OcrRegexes.Ingredients.sanitizeIngredientName(rawName)
+    }
+
+    /**
      * Fabrique un objet [ParsedIngredient] en nettoyant et normalisant les espaces superflus du nom de l'aliment.
      *
      * @param name Le nom brut ou intermédiaire de l'aliment (ex: "  surimi   ou de crabe  ").
@@ -203,17 +214,13 @@ object IngredientParser {
      * @param supplementalInfo Les précisions de préparation ou qualificatifs secondaires (ou null si absents).
      * @return L'objet [ParsedIngredient] instancié avec le nom d'aliment purgé des espaces multiples.
      */
-    private fun createParsedIngredient(
+    internal fun createParsedIngredient(
         name: String,
         quantity: Double?,
         unit: String?,
         supplementalInfo: String?,
     ): ParsedIngredient {
-        var cleanName = name.replace(Regex("\\s+"), " ").trim()
-        cleanName = cleanName.replace(Regex("^\\s*[.\\-,•*!;:?\\s]+"), "").trim()
-        cleanName = cleanName.replace(Regex("\\s+[.\\-,•*!:;?]$"), "").trim()
-        cleanName = cleanName.replace(Regex("\\s+[b-fB-Fh-kH-Km-zM-Z]$"), "").trim()
-        cleanName = cleanName.replace(Regex("[,:;\\s.]+$"), "").trim()
+        val cleanName = sanitizeIngredientName(name)
         return ParsedIngredient(cleanName, quantity, unit, supplementalInfo)
     }
 

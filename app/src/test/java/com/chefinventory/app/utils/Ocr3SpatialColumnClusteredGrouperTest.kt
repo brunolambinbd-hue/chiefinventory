@@ -127,17 +127,43 @@ class Ocr3SpatialColumnClusteredGrouperTest {
         val nullVocabGroup = Ocr3SpatialColumnClusteredGrouper.groupLinesByXColumns(singleColCandidates, null)
         assertThat(nullVocabGroup.leftSignature.type).isEqualTo(Ocr3SpatialColumnClusteredGrouper.ColumnType.UNKNOWN)
 
-        // Bullet prefixes '-', '.', '*', '•', hasUnit without qty, and hasAction vs hasStartVerb
+        // Bullet prefixes '-', '.', '*', '•', hasUnit without qty, hasAction vs hasStartVerb, and blank lines
         val bulletLines = listOf(
+            OcrTextLine("   "),
             OcrTextLine("- Farine"),
             OcrTextLine(". 200 g de farine"),
             OcrTextLine("* 200 g de sucre"),
             OcrTextLine("• Lait"),
             OcrTextLine("Une pincée d'épices"),
             OcrTextLine("Mélanger le tout"),
-            OcrTextLine("Puis les pommes")
+            OcrTextLine("Etape 1 : préparation")
         )
         val bulletSig = Ocr3SpatialColumnClusteredGrouper.evaluateColumnSignature(bulletLines, vocabulary)
         assertThat(bulletSig.type).isNotNull()
+
+        // Test SpatialTwoColumnsResult rightSignature default argument getter explicitly
+        val twoColDef = Ocr3SpatialColumnClusteredGrouper.SpatialTwoColumnsResult(emptyList(), emptyList())
+        assertThat(twoColDef.rightSignature.type).isEqualTo(Ocr3SpatialColumnClusteredGrouper.ColumnType.UNKNOWN)
+
+        // Multiple candidates with left values for fold comparison
+        val multiLeft = listOf(
+            OcrTextLine("• Line A", top = 100, left = 100),
+            OcrTextLine("• Line B", top = 200, left = 500)
+        )
+        val groupMulti = Ocr3SpatialColumnClusteredGrouper.groupLinesByXColumns(multiLeft, vocabulary)
+        assertThat(groupMulti.columnLeft).isNotEmpty()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testEvaluateColumnSignature_HasStartVerbWithoutActionVerb() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources().copy(
+            stepActionKeywords = listOf("couper"),
+            stepStartVerbs = listOf("répartissez")
+        )
+        // "Répartissez la pâte": hasAction = false, hasStartVerb = true -> exercises false || true on L88
+        val lines = listOf(OcrTextLine("Répartissez la pâte"))
+        val sig = Ocr3SpatialColumnClusteredGrouper.evaluateColumnSignature(lines, vocab)
+        assertThat(sig.type).isEqualTo(Ocr3SpatialColumnClusteredGrouper.ColumnType.INSTRUCTIONS)
     }
 }

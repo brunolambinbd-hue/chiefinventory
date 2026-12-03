@@ -416,4 +416,21 @@ class OcrRegexesTest {
             .that(match!!.value)
             .isEqualTo("1 2 3 ")
     }
+
+    @Test
+    fun testIngredientsRegexes_SanitizeIngredientName() {
+        assertWithMessage("MULTI_SPACES").that(OcrRegexes.Ingredients.MULTI_SPACES).isNotNull()
+        assertWithMessage("LEADING_PUNCTUATION").that(OcrRegexes.Ingredients.LEADING_PUNCTUATION).isNotNull()
+        assertWithMessage("TRAILING_ISOLATED_LETTER_NOISE").that(OcrRegexes.Ingredients.TRAILING_ISOLATED_LETTER_NOISE).isNotNull()
+        assertWithMessage("TRAILING_PUNCTUATION").that(OcrRegexes.Ingredients.TRAILING_PUNCTUATION).isNotNull()
+
+        val clean1 = OcrRegexes.Ingredients.sanitizeIngredientName("   •  . -  surimi   ou de crabe  ")
+        assertWithMessage("Sanitize doit décapér les espaces et puces").that(clean1).isEqualTo("surimi ou de crabe")
+
+        val clean2 = OcrRegexes.Ingredients.sanitizeIngredientName("farine de blé x")
+        assertWithMessage("Sanitize doit décaper le bruit de lettre isolée").that(clean2).isEqualTo("farine de blé")
+
+        val clean3 = OcrRegexes.Ingredients.sanitizeIngredientName("farine .")
+        assertWithMessage("Sanitize doit décaper la ponctuation terminale").that(clean3).isEqualTo("farine")
+    }
 }

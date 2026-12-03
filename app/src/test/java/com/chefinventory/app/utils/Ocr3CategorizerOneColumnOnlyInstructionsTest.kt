@@ -214,4 +214,269 @@ class Ocr3CategorizerOneColumnOnlyInstructionsTest {
         val result = Ocr3CategorizerOneColumnOnlyInstructions.categorizeNarrativeRecipe(linesWineNoise, vocabulary)
         assertThat(result.rawInstructionsList).containsExactly("Mélanger le vin avec la viande", "Servez chaud.")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testOcr3CategorizerOneColumnOnlyInstructions_ExhaustiveBranchCoverage_JaCoCo() {
+        // 1. L55: isFirstInstructionCandidate with '-' and empty string
+        val metaPrefixes = listOf("durée")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.isFirstInstructionCandidate("- consigne sans verbe", "- consigne sans verbe", metaPrefixes, vocabulary)).isTrue()
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.isFirstInstructionCandidate("", "", metaPrefixes, vocabulary)).isFalse()
+
+        // 2. L86 & L98: Instruction header with duration unit ("Préparation : 15 min") & duration unit line ("15 min")
+        val linesDurationHeader = listOf("Préparation : 15 min", "Faites cuire la pâte")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeInstructionOnlyRecipe(linesDurationHeader, vocabulary)).isTrue()
+
+        // 3. L111: Separated bottom list ("pour" on line i, "4 personnes" on line i+1)
+        val linesSeparatedPour = listOf("Gâteau", "Consigne 1", "Consigne 2", "pour", "4 personnes", "200 g de farine")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeInstructionOnlyRecipe(linesSeparatedPour, vocabulary)).isFalse()
+
+        // 4. L122: Standalone ingredient line with short name < 3 but valid unit ("2 cl ab") and short name < 3 without unit ("2 ab")
+        val linesShortUnit = listOf("2 cl ab", "Faites cuire la pâte")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeInstructionOnlyRecipe(linesShortUnit, vocabulary)).isFalse()
+
+        val linesShortNoUnit = listOf("2 ab", "Faites cuire la pâte")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeInstructionOnlyRecipe(linesShortNoUnit, vocabulary)).isTrue()
+
+        // 5. L158, L168: Duplicate source line & instruction line after wine closed
+        val linesWineInstruction = listOf(
+            "Notre vin conseillé : Bordeaux 1996 75 cl",
+            "Par le chef Yilmaz",
+            "Par le chef Yilmaz",
+            "12% vol 75cl",
+            "Faites cuire la pâte."
+        )
+        val result = Ocr3CategorizerOneColumnOnlyInstructions.categorizeNarrativeRecipe(linesWineInstruction, vocabulary)
+        assertThat(result.detectedSourceList).containsExactly("Par le chef Yilmaz")
+        assertThat(result.rawInstructionsList).contains("Faites cuire la pâte.")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testHasExplicitIngredientOrInstructionConflicts_DirectIsolationCoverage() {
+        // 1. Explicit ingredients header -> true
+        val lines1 = listOf("INGRÉDIENTS", "200 g de poulet")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.hasExplicitIngredientOrInstructionConflicts(lines1, vocabulary)).isTrue()
+
+        // 2. Instruction header + quantified ingredient -> true
+        val lines2 = listOf("INSTRUCTIONS", "200 g de poulet")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.hasExplicitIngredientOrInstructionConflicts(lines2, vocabulary)).isTrue()
+
+        // 2b. Instruction header without quantified ingredient -> false
+        val lines2b = listOf("INSTRUCTIONS", "Faites cuire la pâte")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.hasExplicitIngredientOrInstructionConflicts(lines2b, vocabulary)).isFalse()
+
+        // 2c. Instruction header + line with duration ending ("15 minutes") then quantified ingredient -> true
+        val lines2c = listOf("INSTRUCTIONS", "15 minutes", "200 g de poulet")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.hasExplicitIngredientOrInstructionConflicts(lines2c, vocabulary)).isTrue()
+
+        // 3. Bottom ingredient list -> true
+        val lines3 = listOf("L1", "L2", "POUR 4 PERSONNES", "200 g de poulet")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.hasExplicitIngredientOrInstructionConflicts(lines3, vocabulary)).isTrue()
+
+        // 3b. "pour" as last line in list -> i + 1 < lines.size is false
+        val linesPourLast = listOf("L1", "L2", "L3", "pour")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.hasExplicitIngredientOrInstructionConflicts(linesPourLast, vocabulary)).isFalse()
+
+        // 4. No explicit conflict -> false
+        val lines4 = listOf("Mélanger la farine", "Faites cuire")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.hasExplicitIngredientOrInstructionConflicts(lines4, vocabulary)).isFalse()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testHasExplicitIngredientHeader_DirectIsolationCoverage() {
+        val linesExplicit = listOf("INGRÉDIENTS", "200 g de poulet")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.hasExplicitIngredientHeader(linesExplicit, vocabulary)).isTrue()
+
+        val linesNone = listOf("Faites cuire la pâte")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.hasExplicitIngredientHeader(linesNone, vocabulary)).isFalse()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testHasType1InstructionHeaderConflict_DirectIsolationCoverage() {
+        val linesConflict = listOf("INSTRUCTIONS", "200 g de poulet")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.hasType1InstructionHeaderConflict(linesConflict, vocabulary)).isTrue()
+
+        val linesNoConflict = listOf("INSTRUCTIONS", "Faites cuire la pâte")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.hasType1InstructionHeaderConflict(linesNoConflict, vocabulary)).isFalse()
+
+        val linesNoHeader = listOf("200 g de poulet", "Faites cuire la pâte")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.hasType1InstructionHeaderConflict(linesNoHeader, vocabulary)).isFalse()
+
+        val linesDurationEnding = listOf("INSTRUCTIONS", "15 min de cuisson")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.hasType1InstructionHeaderConflict(linesDurationEnding, vocabulary)).isFalse()
+
+        // 2d. Instruction header + pure number line ("200") -> parsed.name.isNotEmpty() is false
+        val linesPureNumber = listOf("INSTRUCTIONS", "200")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.hasType1InstructionHeaderConflict(linesPureNumber, vocabulary)).isFalse()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testHasType1InstructionHeaderConflict_ExhaustiveBranchCoverage() {
+        val vocabWithMin = vocabulary.copy(culinaryMeasurementUnits = vocabulary.culinaryMeasurementUnits + "min")
+
+        // 1. Line with duration by unit ("15 min de repos") -> isDurationByUnit is true (Line 101 false branch)
+        val linesDurationUnit = listOf("INSTRUCTIONS", "15 min de repos", "200 g de poulet")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.hasType1InstructionHeaderConflict(linesDurationUnit, vocabWithMin)).isTrue()
+
+        // 2. Line with duration by ending ("15 min de préparation") -> isDurationByEnding is true (Line 103 false branch)
+        val linesDurationEnding = listOf("INSTRUCTIONS", "15 min de préparation", "200 g de poulet")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.hasType1InstructionHeaderConflict(linesDurationEnding, vocabulary)).isTrue()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testProcessNonActionNarrativeLine_DirectIsolationCoverage() {
+        val results = RawSections()
+        val wineState = Ocr3CategorizerWine.WineState()
+
+        // 1. Source line -> returns true and populates detectedSourceList
+        val isSource = Ocr3CategorizerOneColumnOnlyInstructions.processNonActionNarrativeLine("Par le chef Yilmaz", results, wineState, vocabulary)
+        assertThat(isSource).isTrue()
+        assertThat(results.detectedSourceList).contains("Par le chef Yilmaz")
+
+        // 1b. Duplicate source line -> returns true without duplicating
+        val isSourceDup = Ocr3CategorizerOneColumnOnlyInstructions.processNonActionNarrativeLine("Par le chef Yilmaz", results, wineState, vocabulary)
+        assertThat(isSourceDup).isTrue()
+
+        // 2. Post-wine noise line -> returns true
+        wineState.isWineSectionClosed = true
+        val isNoise = Ocr3CategorizerOneColumnOnlyInstructions.processNonActionNarrativeLine("12% vol 75cl", results, wineState, vocabulary)
+        assertThat(isNoise).isTrue()
+
+        // 3. Regular non-action line before wine section closed -> returns false
+        wineState.isWineSectionClosed = false
+        val isRegular = Ocr3CategorizerOneColumnOnlyInstructions.processNonActionNarrativeLine("Puis la farine", results, wineState, vocabulary)
+        assertThat(isRegular).isFalse()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testProcessNonActionNarrativeLineIfNeeded_DirectIsolationCoverage() {
+        val results = RawSections()
+        val wineState = Ocr3CategorizerWine.WineState()
+
+        // 1. Line with action verb -> returns false immediately
+        val isAction = Ocr3CategorizerOneColumnOnlyInstructions.processNonActionNarrativeLineIfNeeded("Faites cuire la pâte", results, wineState, vocabulary)
+        assertThat(isAction).isFalse()
+
+        // 2. Line without action verb + source line -> returns true
+        val isSource = Ocr3CategorizerOneColumnOnlyInstructions.processNonActionNarrativeLineIfNeeded("Par le chef Yilmaz", results, wineState, vocabulary)
+        assertThat(isSource).isTrue()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testProcessNarrativeLine_DirectIsolationCoverage() {
+        val results = RawSections()
+        val wineState = Ocr3CategorizerWine.WineState()
+
+        // 1. Blank line -> null
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.processNarrativeLine("   ", results, wineState, vocabulary)).isNull()
+
+        // 2. Pure metadata line -> null
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.processNarrativeLine("Préparation : 15 min", results, wineState, vocabulary)).isNull()
+
+        // 3. Wine line -> null
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.processNarrativeLine("Notre vin conseillé : Bordeaux 1996 75 cl", results, wineState, vocabulary)).isNull()
+
+        // 4. Source line -> null
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.processNarrativeLine("Par le chef Yilmaz", results, wineState, vocabulary)).isNull()
+
+        // 5. Instruction line with bullet -> returns cleaned instruction
+        val cleanInst = Ocr3CategorizerOneColumnOnlyInstructions.processNarrativeLine("• Faites cuire la pâte", results, wineState, vocabulary)
+        assertThat(cleanInst).isEqualTo("Faites cuire la pâte")
+
+        // 6. Non-action instruction line before wine section closed -> returns instruction
+        wineState.isWineSectionClosed = false
+        val cleanNonAction = Ocr3CategorizerOneColumnOnlyInstructions.processNarrativeLine("Puis la farine", results, wineState, vocabulary)
+        assertThat(cleanNonAction).isEqualTo("Puis la farine")
+
+        // 7. Line with bullet only -> cleanInstruction is blank -> returns null
+        val bulletOnly = Ocr3CategorizerOneColumnOnlyInstructions.processNarrativeLine("• ", results, wineState, vocabulary)
+        assertThat(bulletOnly).isNull()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFinalizeNarrativeResults_DirectIsolationCoverage() {
+        val results = RawSections()
+        val wineState = Ocr3CategorizerWine.WineState().apply {
+            detectedWineList.add("Bordeaux 1996")
+            detectedWineList.add("Bordeaux 1996")
+        }
+        val instructionLines = listOf("Faites revenir 200 g de poulet dans 2 c. à soupe d'huile.")
+
+        Ocr3CategorizerOneColumnOnlyInstructions.finalizeNarrativeResults(instructionLines, wineState, vocabulary, results)
+
+        assertThat(results.rawInstructionsList).containsExactly("Faites revenir 200 g de poulet dans 2 c. à soupe d'huile.")
+        assertThat(results.detectedWineList).containsExactly("Bordeaux 1996")
+        assertThat(results.rawIngredientsList).isNotEmpty()
+
+        // Finalize with empty wine list
+        val resultsEmptyWine = RawSections()
+        val emptyWineState = Ocr3CategorizerWine.WineState()
+        Ocr3CategorizerOneColumnOnlyInstructions.finalizeNarrativeResults(instructionLines, emptyWineState, vocabulary, resultsEmptyWine)
+        assertThat(resultsEmptyWine.detectedWineList).isEmpty()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testHasBottomIngredientListConflict_DirectIsolationCoverage() {
+        val linesBottom1 = listOf("L1", "L2", "POUR 4 PERSONNES", "200 g de poulet")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.hasBottomIngredientListConflict(linesBottom1)).isTrue()
+
+        val linesBottom2 = listOf("L1", "L2", "pour", "4 personnes", "200 g de poulet")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.hasBottomIngredientListConflict(linesBottom2)).isTrue()
+
+        val linesNoBottom = listOf("L1", "L2", "Faites cuire la pâte")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.hasBottomIngredientListConflict(linesNoBottom)).isFalse()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testHasStandaloneIngredientLineBeforeInstructions_DirectIsolationCoverage() {
+        val metaPrefixes = listOf("durée")
+
+        // 1. Standalone ingredient line before instructions -> true
+        val lines1 = listOf("200 g de farine", "Mélanger avec les oeufs")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.hasStandaloneIngredientLineBeforeInstructions(lines1, metaPrefixes, vocabulary)).isTrue()
+
+        // 2. Ingredient after instruction started -> false
+        val lines2 = listOf("Mélanger la farine", "200 g de sucre")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.hasStandaloneIngredientLineBeforeInstructions(lines2, metaPrefixes, vocabulary)).isFalse()
+
+        // 3. L124: Line starting with protected ingredient header ("votre marché : 200 g de farine") -> isMetaHeader is false, protected header is true -> isHeader is true -> returns false
+        val lines3 = listOf("votre marché : 200 g de farine", "Mélanger la farine")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.hasStandaloneIngredientLineBeforeInstructions(lines3, metaPrefixes, vocabulary)).isFalse()
+
+        // 4. L136: Line with quantity, short name < 3, and null unit ("2 ab") -> hasValidName is false, hasValidUnit is false -> returns false
+        val lines4 = listOf("2 ab", "Mélanger la farine")
+        assertThat(Ocr3CategorizerOneColumnOnlyInstructions.hasStandaloneIngredientLineBeforeInstructions(lines4, metaPrefixes, vocabulary)).isFalse()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindFirstInstructionLine_DirectIsolationCoverage() {
+        val metaPrefixes = listOf("durée")
+        val lines = listOf("Préparation : 15 min", "1. Couper les légumes", "2. Cuire la viande")
+        val firstLine = Ocr3CategorizerOneColumnOnlyInstructions.findFirstInstructionLine(lines, metaPrefixes, vocabulary)
+        assertThat(firstLine).isEqualTo("1. Couper les légumes")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testCategorizeNarrativeRecipe_PureMetadataAndBlankRemainingLine_DirectIsolationCoverage() {
+        val lines = listOf(
+            "15 min",
+            "Pour 4 personnes",
+            "350 kcal",
+            "Faites cuire la pâte."
+        )
+        val result = Ocr3CategorizerOneColumnOnlyInstructions.categorizeNarrativeRecipe(lines, vocabulary)
+        assertThat(result.rawInstructionsList).containsExactly("Faites cuire la pâte.")
+    }
 }

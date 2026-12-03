@@ -119,7 +119,7 @@ object Ocr3SpatialColumnClusteredGrouper {
             return SpatialTwoColumnsResult(emptyList(), emptyList())
         }
 
-        val minLeft = ingredientCandidates2D.minOf { it.left }
+        val minLeft = ingredientCandidates2D.fold(Int.MAX_VALUE) { min, line -> if (line.left < min) line.left else min }
         val rightColCandidate = ingredientCandidates2D.filter { it.left > minLeft + 200 }.minByOrNull { it.left }
         val splitX = if (rightColCandidate != null) {
             (minLeft + rightColCandidate.left) / 2

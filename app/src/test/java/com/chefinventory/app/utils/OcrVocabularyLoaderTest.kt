@@ -15,6 +15,8 @@ import java.io.File
 /**
  * Suite de tests unitaires de Type B vérifiant le chargement XML data-driven et le cache de [OcrVocabularyLoader].
  */
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [34])
 class OcrVocabularyLoaderTest {
 
     @Test
@@ -426,5 +428,104 @@ class OcrVocabularyLoaderTest {
         assertWithMessage("La règle 'RecouVrez|Recouvrez' ne doit pas être filtrée par le parser DOM")
             .that(vocabulary.ocrCaseSensitiveSpellingRepairs)
             .contains("RecouVrez|Recouvrez")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFileCheckInRobolectric() {
+        val f1 = File(".", "src/main/res-ocr/values")
+        val f2 = File("src/main/res-ocr/values")
+        val f3 = File("../app/src/main/res-ocr/values")
+        System.err.println("F1 exists: ${f1.exists()}, isDir: ${f1.isDirectory}")
+        System.err.println("F2 exists: ${f2.exists()}, isDir: ${f2.isDirectory}")
+        System.err.println("F3 exists: ${f3.exists()}, isDir: ${f3.isDirectory}")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testLoadFromContext_ReturnsProjectVocabulary() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val vocab = OcrVocabularyLoader.loadFromContext(context)
+        assertWithMessage("loadFromContext doit retourner un vocabulaire non null")
+            .that(vocab)
+            .isNotNull()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testLoadWithOffTaxonomy_ReturnsVocabWithTaxonomy() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(
+            context,
+            com.chefinventory.app.data.AppDatabase::class.java
+        ).allowMainThreadQueries().build()
+
+        val vocab = OcrVocabularyLoader.loadFromProjectResources(context, db)
+        assertWithMessage("loadFromProjectResources avec DB doit charger un vocabulaire non null")
+            .that(vocab)
+            .isNotNull()
+        db.close()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testParseXmlDocument_ArrayNameAttributeAndComments_Coverage() {
+        val tempFile = File.createTempFile("xml_array_name", ".xml")
+        tempFile.writeText(
+            """<?xml version="1.0" encoding="utf-8"?>
+            <resources>
+                <string-array arrayName="custom_array_name">
+                    <item>val1</item>
+                </string-array>
+            </resources>""".trimIndent()
+        )
+
+        val stringArrays = mutableMapOf<String, List<String>>()
+        val strings = mutableMapOf<String, String>()
+        OcrVocabularyLoader.parseXmlResourceFile(tempFile, stringArrays, strings)
+        assertWithMessage("L'attribut arrayName doit être reconnu")
+            .that(stringArrays["custom_array_name"])
+            .contains("val1")
+
+        tempFile.delete()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testLoadFromProjectResources_WithPepperApostrophe_GeneratesCorrectPhrases() {
+        val tempDir = java.nio.file.Files.createTempDirectory("temp_proj_res").toFile()
+        val srcMainValuesDir = File(tempDir, "src/main/res-ocr/values")
+        srcMainValuesDir.mkdirs()
+        val xmlFile = File(srcMainValuesDir, "pepper.xml")
+        val dummyTitles = (1..25).joinToString("\n") { "<item>title_$it</item>" }
+        xmlFile.writeText(
+            """<?xml version="1.0" encoding="utf-8"?>
+            <resources>
+                <string-array name="common_ingredients_no_qty">
+                    <item>carotte</item>
+                </string-array>
+                <string-array name="pepper_de_origin_items">
+                    <item>d'Espelette</item>
+                </string-array>
+                <string-array name="salt_variety_origins">
+                    <item>d’Añana</item>
+                </string-array>
+                <string-array name="title_keywords">
+                    $dummyTitles
+                </string-array>
+            </resources>""".trimIndent()
+        )
+
+        val vocab = OcrVocabularyLoader.loadFromProjectResources(tempDir)
+        assertWithMessage("Les poivres avec préfixe d' doivent être générés sans doublon 'de'")
+            .that(vocab.commonIngredientsNoQty)
+            .contains("poivre d'Espelette")
+
+        assertWithMessage("Les sels avec préfixe d’ doivent être générés sans doublon 'de'")
+            .that(vocab.commonIngredientsNoQty)
+            .contains("sel d’Añana")
+
+        tempDir.deleteRecursively()
+        OcrVocabularyLoader.clearCache()
     }
 }

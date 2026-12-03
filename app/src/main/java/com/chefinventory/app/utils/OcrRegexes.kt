@@ -191,6 +191,32 @@ object OcrRegexes {
          * - `"d'huile d'olive et un brin de romarin."` ➔ Match !
          */
         val NARRATIVE_COMPOUND_PATTERN: Regex = Regex("(?i)^d['’e]\\s+\\p{L}+.*\\b(?:et|plus)\\s+(?:une?|1)\\s+\\p{L}+")
+
+        /** Motif de détection des espaces multiples internes. */
+        val MULTI_SPACES: Regex = Regex("\\s+")
+
+        /** Motif de décapage de la ponctuation, puces et symboles en début de nom d'ingrédient. */
+        val LEADING_PUNCTUATION: Regex = Regex("^[.\\-,•*!;:?\\s]+")
+
+        /** Motif de suppression des lettres parasites isolées en fin de nom d'ingrédient. */
+        val TRAILING_ISOLATED_LETTER_NOISE: Regex = Regex("\\s+[b-fB-Fh-kH-Km-zM-Z]$")
+
+        /** Motif de décapage de la ponctuation terminale résiduelle. */
+        val TRAILING_PUNCTUATION: Regex = Regex("[,:;\\s.]+$")
+
+        /**
+         * Assainit et purge un nom d'ingrédient des scories typographiques OCR
+         * (espaces multiples, puces initiales, lettres parasites et ponctuation terminale).
+         *
+         * @param rawName Le nom brut d'ingrédient à assainir.
+         * @return Le nom d'ingrédient nettoyé.
+         */
+        fun sanitizeIngredientName(rawName: String): String {
+            var clean = MULTI_SPACES.replace(rawName, " ").trim()
+            clean = LEADING_PUNCTUATION.replace(clean, "").trim()
+            clean = TRAILING_ISOLATED_LETTER_NOISE.replace(clean, "").trim()
+            return TRAILING_PUNCTUATION.replace(clean, "").trim()
+        }
     }
 
     /**

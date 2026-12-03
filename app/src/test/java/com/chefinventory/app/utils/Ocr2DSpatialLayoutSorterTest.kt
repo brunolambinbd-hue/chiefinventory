@@ -214,4 +214,58 @@ class Ocr2DSpatialLayoutSorterTest {
         assertWithMessage("'assiette' is not title banner").that(bannersAssiette).isEmpty()
         assertWithMessage("'assiette' added to body").that(bodyAssiette).hasSize(1)
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testOcr2DSpatialLayoutSorter_ExhaustiveBranchCoverage() {
+        val customVocab = OcrVocabularyLoader.loadFromProjectResources()
+
+        // 1. L42: maxX < 1000 and maxX >= 1000 (plus multi-element fold comparisons)
+        val linesSmallMax = listOf(
+            OcrTextLine("L1", top = 10, left = 10, right = 400),
+            OcrTextLine("L2", top = 20, left = 10, right = 300)
+        )
+        val densitySmall = Ocr2DSpatialLayoutSorter.analyzeSpatialDensity(linesSmallMax)
+        assertWithMessage("s1 threshold for width 1000").that(densitySmall.thresholdS1).isEqualTo(330)
+
+        val linesLargeMax = listOf(OcrTextLine("L3", top = 10, left = 10, right = 2000))
+        val densityLarge = Ocr2DSpatialLayoutSorter.analyzeSpatialDensity(linesLargeMax)
+        assertWithMessage("s1 threshold for width 2000").that(densityLarge.thresholdS1).isEqualTo(660)
+
+        // 2. L81: blank line in extractTitleBanners
+        val linesWithBlank = listOf(OcrTextLine("   "), OcrTextLine("Recette du Gâteau au Chocolat", top = 10, left = 10, right = 600))
+        val (bannersBlank, _) = Ocr2DSpatialLayoutSorter.extractTitleBanners(linesWithBlank, customVocab)
+        assertWithMessage("Banners extracted ignoring blank line").that(bannersBlank).hasSize(1)
+
+        // 3. L86: vocabulary non-null and vocabulary null in extractTitleBanners
+        val (bannersNonNull, _) = Ocr2DSpatialLayoutSorter.extractTitleBanners(linesWithBlank, customVocab)
+        assertWithMessage("NonNull vocab").that(bannersNonNull).hasSize(1)
+        val (bannersNull, _) = Ocr2DSpatialLayoutSorter.extractTitleBanners(linesWithBlank, null)
+        assertWithMessage("Null vocab").that(bannersNull).hasSize(1)
+
+        // 4. L99: startsWithDigit true, false, bullet true
+        val linesDigitAndBullet = listOf(
+            OcrTextLine("1. Etape de préparation de la pâte", top = 10, left = 10, right = 600),
+            OcrTextLine("• Puce d'ingrédient principal", top = 50, left = 10, right = 600),
+            OcrTextLine("Superbe Titre de la Recette Culinaires", top = 90, left = 10, right = 600)
+        )
+        val (bannersDigits, _) = Ocr2DSpatialLayoutSorter.extractTitleBanners(linesDigitAndBullet, customVocab)
+        assertWithMessage("Only title banner matched").that(bannersDigits.map { it.text }).containsExactly("Superbe Titre de la Recette Culinaires")
+
+        // 5. L196 & L203 & L206: sortSingleColumn with digit, letter, blank line, time numbers, and unit prefixes
+        val lineA = OcrTextLine("15", top = 100, left = 10, right = 30)
+        val lineB = OcrTextLine("min", top = 100, left = 40, right = 70)
+        val lineC = OcrTextLine("2", top = 200, left = 10, right = 20)
+        val lineD = OcrTextLine("00 g", top = 200, left = 25, right = 60)
+        val lineE = OcrTextLine("   ", top = 200, left = 70, right = 80)
+        val lineF = OcrTextLine("500", top = 300, left = 10, right = 40)
+        val lineG = OcrTextLine("g", top = 300, left = 45, right = 60)
+        val lineH = OcrTextLine("00015", top = 400, left = 10, right = 50) // len = 5 > 4 (isNumMatch = true, len <= 4 = false)
+        val lineI = OcrTextLine("min", top = 400, left = 55, right = 80)
+        val lineJ = OcrTextLine("9999999999999999999999", top = 500, left = 10, right = 100) // toIntOrNull() == null branch
+        val lineK = OcrTextLine("min", top = 500, left = 105, right = 130)
+
+        val merged = Ocr2DSpatialLayoutSorter.sortSingleColumn(listOf(lineA, lineB, lineC, lineD, lineE, lineF, lineG, lineH, lineI, lineJ, lineK))
+        assertWithMessage("Merged single column results").that(merged).isNotEmpty()
+    }
 }

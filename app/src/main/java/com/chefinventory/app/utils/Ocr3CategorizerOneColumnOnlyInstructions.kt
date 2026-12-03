@@ -56,54 +56,119 @@ object Ocr3CategorizerOneColumnOnlyInstructions {
     }
 
     /**
-     * Détermine si le scan de recette correspond à une recette en 1 colonne contenant uniquement des instructions (sans section d'ingrédients).
+     * Détermine si la fiche scannée contient un en-tête d'ingrédients explicite ("INGRÉDIENTS", "COMPOSITION").
      *
-     * @param lines La liste des lignes de texte scannées nettoyées (sans le titre).
+     * @param lines La liste des lignes de texte scannées nettoyées.
      * @param vocabulary Le vocabulaire métier OCR.
-     * @return `true` s'il s'agit d'une recette avec instructions seulement, `false` sinon.
+     * @return `true` si un en-tête d'ingrédients explicite est présent, `false` sinon.
      */
-    fun isNarrativeInstructionOnlyRecipe(lines: List<String>, vocabulary: OcrVocabulary): Boolean {
-        if (lines.isEmpty()) return false
-
-        // 1. Si la fiche contient un en-tête d'ingrédients explicite ("INGRÉDIENTS", "COMPOSITION"), ce n'est PAS ce type !
-        val hasExplicitIngrHeader = lines.any { line ->
+    internal fun hasExplicitIngredientHeader(lines: List<String>, vocabulary: OcrVocabulary): Boolean {
+        for (line in lines) {
             val lower = line.lowercase().trim()
-            vocabulary.ocr1ProtectedIngredientsHeaders.any { lower.contains(it.lowercase()) }
+            if (vocabulary.ocr1ProtectedIngredientsHeaders.any { lower.contains(it.lowercase()) }) {
+                return true
+            }
         }
-        if (hasExplicitIngrHeader) return false
-
-        // 1.5 Si la fiche contient un en-tête d'instructions ET un ingrédient quantifié -> Type 1 !
-        val hasInstructionHeader = lines.any { line ->
+        return false
+    }
+    /**
+     * Détermine si la fiche scannée contient un en-tête d'instructions ET un ingrédient quantifié (Incompatibilité Type 1).
+     *
+     * @param lines La liste des lignes de texte scannées nettoyées.
+     * @param vocabulary Le vocabulaire métier OCR.
+     * @return `true` si un conflit d'en-tête d'instructions et d'ingrédient quantifié est présent, `false` sinon.
+     */
+    internal fun hasType1InstructionHeaderConflict(lines: List<String>, vocabulary: OcrVocabulary): Boolean {
+        var hasInstructionHeader = false
+        for (line in lines) {
             val lower = line.lowercase().trim().trimEnd(':', '.')
-            vocabulary.ocr1ProtectedInstructionsHeaders.any { lower.startsWith(it.lowercase()) } &&
-                    vocabulary.durationUnits.none { lower.contains(it.lowercase()) }
+            if (vocabulary.ocr1ProtectedInstructionsHeaders.any { lower.startsWith(it.lowercase()) }) {
+                if (vocabulary.durationUnits.none { lower.contains(it.lowercase()) }) {
+                    hasInstructionHeader = true
+                    break
+                }
+            }
         }
-        val durationUnits = vocabulary.culinaryMeasurementUnits.map { it.lowercase() }.toSet()
+
+        if (!hasInstructionHeader) return false
+
+        val durationUnits = vocabulary.durationUnits.map { it.lowercase() }.toSet()
         val durationEndings = vocabulary.timeHeaderKeywords.map { " ${it.trim().lowercase()}" }
 
-        val hasIngredientWithQuantity = lines.any { line ->
+        for (line in lines) {
             val parsed = IngredientParser.parse(line, vocabulary.culinaryMeasurementUnits)
-            val unitLower = parsed.unit?.lowercase()?.trim().orEmpty()
-            val isDurationUnit = unitLower in durationUnits || (parsed.quantity != null && durationEndings.any { line.endsWith(it, ignoreCase = true) })
-            parsed.quantity != null && parsed.name.isNotBlank() && !isDurationUnit
-        }
-        if (hasInstructionHeader && hasIngredientWithQuantity) return false
+            if (parsed.quantity != null && parsed.name.isNotEmpty()) {
+                val unit = parsed.unit
+                if (unit != null) {
+                    val unitLower = unit.lowercase().trim()
+                    if (durationUnits.contains(unitLower)) {
+                        continue
+                    }
+                }
 
-        // 1.6 Si la fiche contient un bloc d'ingrédients du bas ("POUR X PERSONNES") -> Type 4 Inversé !
-        val hasBottomIngredientList = lines.indices.drop(2).any { i ->
+                val isDurationByEnding = durationEndings.any { line.endsWith(it, ignoreCase = true) }
+                if (!isDurationByEnding) {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    /**
+     * Détermine si la fiche scannée contient un bloc d'ingrédients du bas de type "POUR X PERSONNES" (Incompatibilité Type 4 Inversé).
+     *
+     * @param lines La liste des lignes de texte scannées nettoyées.
+     * @return `true` si un bloc d'ingrédients du bas est présent, `false` sinon.
+     */
+    internal fun hasBottomIngredientListConflict(lines: List<String>): Boolean {
+        val maxIndex = lines.size - 1
+        var i = 2
+        while (i <= maxIndex) {
             val lower = lines[i].lowercase().trim()
-            val nextLower = if (i + 1 < lines.size) lines[i + 1].lowercase().trim() else ""
-            if (isNutritionTableLine(lower)) return@any false
-            (lower.contains("pour") && lower.contains("personnes")) ||
-            (lower == "pour" && nextLower.contains("personnes"))
+            if (!isNutritionTableLine(lower)) {
+                val nextLower = if (i + 1 < lines.size) lines[i + 1].lowercase().trim() else ""
+                if (lower.contains("pour") && lower.contains("personnes")) {
+                    return true
+                }
+                if (lower == "pour" && nextLower.contains("personnes")) {
+                    return true
+                }
+            }
+            i++
         }
-        if (hasBottomIngredientList) return false
+        return false
+    }
 
-        val metaPrefixes = (vocabulary.timeHeaderPrefixes + vocabulary.timeHeaderKeywords).map { it.lowercase().trim() }.distinct()
+    /**
+     * Détermine si la fiche scannée contient un en-tête d'ingrédients explicite, un conflit Type 1 (en-tête d'instructions + ingrédient quantifié)
+     * ou un bloc d'ingrédients du bas (Type 4 Inversé).
+     *
+     * @param lines La liste des lignes de texte scannées nettoyées.
+     * @param vocabulary Le vocabulaire métier OCR.
+     * @return `true` si un conflit de format ou d'en-tête explicite est détecté, `false` sinon.
+     */
+    internal fun hasExplicitIngredientOrInstructionConflicts(lines: List<String>, vocabulary: OcrVocabulary): Boolean {
+        if (hasExplicitIngredientHeader(lines, vocabulary)) return true
+        if (hasType1InstructionHeaderConflict(lines, vocabulary)) return true
+        return hasBottomIngredientListConflict(lines)
+    }
 
-        // 2. Si la fiche contient au moins une ligne d'ingrédient autonome AVANT le début des instructions
+    /**
+     * Détermine si la fiche scannée contient au moins une ligne d'ingrédient autonome quantifiée apparaissant AVANT le début des instructions.
+     *
+     * @param lines La liste des lignes de texte scannées nettoyées.
+     * @param metaPrefixes La liste des préfixes de méta-données.
+     * @param vocabulary Le vocabulaire métier OCR.
+     * @return `true` si une ligne d'ingrédient autonome pré-instructions est trouvée, `false` sinon.
+     */
+    internal fun hasStandaloneIngredientLineBeforeInstructions(
+        lines: List<String>,
+        metaPrefixes: List<String>,
+        vocabulary: OcrVocabulary
+    ): Boolean {
         var hasInstructionStarted = false
-        val hasStandaloneIngredientLine = lines.any { line ->
+        return lines.any { line ->
             val lower = line.lowercase().trim()
             if (isNutritionTableLine(lower)) return@any false
             val hasAction = OcrInstructionUtils.hasActionVerb(line, vocabulary.stepActionKeywords)
@@ -119,19 +184,168 @@ object Ocr3CategorizerOneColumnOnlyInstructions {
 
             val parsed = IngredientParser.parse(line, vocabulary.culinaryMeasurementUnits)
             if (parsed.quantity == null) return@any false
-            parsed.name.length >= 3 || !parsed.unit.isNullOrEmpty()
+            val hasValidName = parsed.name.length >= 3
+            val hasValidUnit = parsed.unit != null
+            hasValidName || hasValidUnit
         }
-        if (hasStandaloneIngredientLine) return false
+    }
 
-        // 3. Recherche de la première véritable ligne d'instruction (verbe d'action ou numéro d'étape)
-        val firstInstructionLine = lines.firstOrNull { line ->
+    /**
+     * Recherche la première véritable ligne d'instruction (verbe d'action ou numéro d'étape) dans la fiche scannée.
+     *
+     * @param lines La liste des lignes de texte scannées nettoyées.
+     * @param metaPrefixes La liste des préfixes de méta-données.
+     * @param vocabulary Le vocabulaire métier OCR.
+     * @return La première ligne d'instruction identifiée, ou null si aucune consigne n'est trouvée.
+     */
+    internal fun findFirstInstructionLine(
+        lines: List<String>,
+        metaPrefixes: List<String>,
+        vocabulary: OcrVocabulary
+    ): String? {
+        return lines.firstOrNull { line ->
             val lower = line.lowercase().trim()
             isFirstInstructionCandidate(line, lower, metaPrefixes, vocabulary)
         }
+    }
+
+    /**
+     * Détermine si le scan de recette correspond à une recette en 1 colonne contenant uniquement des instructions (sans section d'ingrédients).
+     *
+     * @param lines La liste des lignes de texte scannées nettoyées (sans le titre).
+     * @param vocabulary Le vocabulaire métier OCR.
+     * @return `true` s'il s'agit d'une recette avec instructions seulement, `false` sinon.
+     */
+    fun isNarrativeInstructionOnlyRecipe(lines: List<String>, vocabulary: OcrVocabulary): Boolean {
+        if (lines.isEmpty()) return false
+
+        // 1. Conflits d'en-têtes explicites ou de structures Type 1 / Type 4 Inversé
+        if (hasExplicitIngredientOrInstructionConflicts(lines, vocabulary)) return false
+
+        val metaPrefixes = (vocabulary.timeHeaderPrefixes + vocabulary.timeHeaderKeywords).map { it.lowercase().trim() }.distinct()
+
+        // 2. Si la fiche contient au moins une ligne d'ingrédient autonome AVANT le début des instructions
+        if (hasStandaloneIngredientLineBeforeInstructions(lines, metaPrefixes, vocabulary)) return false
+
+        // 3. Recherche de la première véritable ligne d'instruction (verbe d'action ou numéro d'étape)
+        val firstInstructionLine = findFirstInstructionLine(lines, metaPrefixes, vocabulary)
 
         val result = firstInstructionLine != null
         LogManager.d(TAG, String.format(vocabulary.logOcr3NarrativeIsNarrative, result, firstInstructionLine ?: ""))
         return result
+    }
+
+    /**
+     * Traite les lignes d'instructions narratives sans verbe d'action culinaire (détection des sources/établissements et du bruit post-section vin).
+     *
+     * @param workingLine La ligne de texte nettoyée.
+     * @param results L'objet [RawSections] de destination.
+     * @param wineState L'état courant de détection de vin.
+     * @param vocabulary Le vocabulaire métier OCR.
+     * @return `true` si la ligne correspond à une source ou du bruit post-vin et doit être ignorée, `false` sinon.
+     */
+    internal fun processNonActionNarrativeLine(
+        workingLine: String,
+        results: RawSections,
+        wineState: Ocr3CategorizerWine.WineState,
+        vocabulary: OcrVocabulary
+    ): Boolean {
+        // 3. Traitement des sources/établissements
+        if (Ocr3CategorizerSource.isSourceLine(workingLine, vocabulary)) {
+            val cleanedSource = Ocr3CategorizerSource.cleanSourceLine(workingLine, vocabulary)
+            if (!results.detectedSourceList.contains(cleanedSource)) {
+                results.detectedSourceList.add(cleanedSource)
+            }
+            return true
+        }
+
+        // 4. Ignorer le bruit de bas de page/étiquette de bouteille après fermeture de la section vin
+        if (wineState.isWineSectionClosed) {
+            LogManager.d(TAG, "  [NARRATIVE] Ligne de bruit rejetée après fermeture vin ➔ '$workingLine'")
+            return true
+        }
+
+        return false
+    }
+
+    /**
+     * Vérifie si une ligne ne contient pas de verbe d'action culinaire et la traite si c'est une source ou du bruit post-section vin.
+     *
+     * @param workingLine La ligne de texte nettoyée.
+     * @param results L'objet [RawSections] de destination.
+     * @param wineState L'état courant de détection de vin.
+     * @param vocabulary Le vocabulaire métier OCR.
+     * @return `true` si la ligne est sans verbe d'action et consommée comme source ou bruit, `false` sinon.
+     */
+    internal fun processNonActionNarrativeLineIfNeeded(
+        workingLine: String,
+        results: RawSections,
+        wineState: Ocr3CategorizerWine.WineState,
+        vocabulary: OcrVocabulary
+    ): Boolean {
+        if (OcrInstructionUtils.hasActionVerb(workingLine, vocabulary.stepActionKeywords)) {
+            return false
+        }
+        return processNonActionNarrativeLine(workingLine, results, wineState, vocabulary)
+    }
+
+    /**
+     * Traite une ligne individuelle de scan pour la catégorisation narrative : extrait les méta-données, le vin, la source ou le bruit, et retourne la consigne d'instruction nettoyée.
+     *
+     * @param line La ligne brute de scan à traiter.
+     * @param results L'objet [RawSections] de destination.
+     * @param wineState L'état courant de détection de vin.
+     * @param vocabulary Le vocabulaire métier OCR.
+     * @return La consigne d'instruction nettoyée, ou null si la ligne a été consommée comme méta-donnée, vin, source ou bruit.
+     */
+    internal fun processNarrativeLine(
+        line: String,
+        results: RawSections,
+        wineState: Ocr3CategorizerWine.WineState,
+        vocabulary: OcrVocabulary
+    ): String? {
+        var workingLine = line.trim()
+        if (workingLine.isEmpty()) return null
+
+        // 1. Extraction des méta-données (Portions, Temps, Kcal)
+        val metaResult = RecipeMetadataParser.extractMetadata(workingLine, results, vocabulary)
+        if (metaResult.isPureMetadata) return null
+        workingLine = metaResult.remainingLine.trim()
+
+        // 2. Traitement des recommandations de vins
+        if (Ocr3CategorizerWine.processWineLine(workingLine, 2, true, false, false, vocabulary, wineState)) {
+            return null
+        }
+
+        if (processNonActionNarrativeLineIfNeeded(workingLine, results, wineState, vocabulary)) {
+            return null
+        }
+
+        val cleanInstruction = workingLine.replace(OcrRegexes.Beautifier.BULLET_PREFIX, "").trim()
+        return if (cleanInstruction.isNotBlank()) cleanInstruction else null
+    }
+
+    /**
+     * Finalise le remplissage de l'objet [RawSections] : fusionne les consignes, les vins détectés et extrait les ingrédients implicites pour le moteur de garde-manger.
+     *
+     * @param instructionLines La liste des consignes d'instructions nettoyées.
+     * @param wineState L'état courant de détection de vin.
+     * @param vocabulary Le vocabulaire métier OCR.
+     * @param results L'objet [RawSections] de destination.
+     */
+    internal fun finalizeNarrativeResults(
+        instructionLines: List<String>,
+        wineState: Ocr3CategorizerWine.WineState,
+        vocabulary: OcrVocabulary,
+        results: RawSections
+    ) {
+        results.rawInstructionsList.addAll(instructionLines)
+        for (wine in wineState.detectedWineList) {
+            if (!results.detectedWineList.contains(wine)) {
+                results.detectedWineList.add(wine)
+            }
+        }
+        Ocr3NarrativeIngredientExtractor.extractImpliedIngredients(instructionLines, vocabulary, results)
     }
 
     /**
@@ -149,45 +363,13 @@ object Ocr3CategorizerOneColumnOnlyInstructions {
         val wineState = Ocr3CategorizerWine.WineState()
 
         for (line in lines) {
-            var workingLine = line.trim()
-            if (workingLine.isBlank()) continue
-
-            // 1. Extraction des méta-données (Portions, Temps, Kcal)
-            val metaResult = RecipeMetadataParser.extractMetadata(workingLine, results, vocabulary)
-            workingLine = metaResult.remainingLine.trim()
-            if (metaResult.isPureMetadata || workingLine.isBlank()) continue
-
-            // 2. Traitement des recommandations de vins
-            if (Ocr3CategorizerWine.processWineLine(workingLine, 2, true, false, false, vocabulary, wineState)) {
-                continue
-            }
-
-            // 3. Traitement des sources/établissements
-            if (!OcrInstructionUtils.hasActionVerb(workingLine, vocabulary.stepActionKeywords) && Ocr3CategorizerSource.isSourceLine(workingLine, vocabulary)) {
-                val cleanedSource = Ocr3CategorizerSource.cleanSourceLine(workingLine, vocabulary)
-                if (cleanedSource.isNotBlank() && cleanedSource !in results.detectedSourceList) {
-                    results.detectedSourceList.add(cleanedSource)
-                }
-                continue
-            }
-
-            // 4. Ignorer le bruit de bas de page/étiquette de bouteille après fermeture de la section vin s'il n'y a pas de verbe d'action
-            if (wineState.isWineSectionClosed && !OcrInstructionUtils.hasActionVerb(workingLine, vocabulary.stepActionKeywords)) {
-                LogManager.d(TAG, "  [NARRATIVE] Ligne de bruit rejetée après fermeture vin ➔ '$workingLine'")
-                continue
-            }
-
-            val cleanInstruction = workingLine.replace(OcrRegexes.Beautifier.BULLET_PREFIX, "").trim()
-            if (cleanInstruction.isNotBlank()) {
+            val cleanInstruction = processNarrativeLine(line, results, wineState, vocabulary)
+            if (cleanInstruction != null) {
                 instructionLines.add(cleanInstruction)
             }
         }
 
-        results.rawInstructionsList.addAll(instructionLines)
-        results.detectedWineList.addAll(wineState.detectedWineList)
-
-        // 4. Extraction d'ingrédients implicites depuis les consignes pour alimenter le moteur de recherche par garde-manger
-        Ocr3NarrativeIngredientExtractor.extractImpliedIngredients(instructionLines, vocabulary, results)
+        finalizeNarrativeResults(instructionLines, wineState, vocabulary, results)
 
         LogManager.d(TAG, vocabulary.logOcr3NarrativeEnd)
         return results

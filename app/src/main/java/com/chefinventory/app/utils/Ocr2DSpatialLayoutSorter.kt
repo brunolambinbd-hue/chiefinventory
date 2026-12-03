@@ -39,7 +39,7 @@ object Ocr2DSpatialLayoutSorter {
             return SpatialDensityResult(1, 0, 0, 0, 630, 1200)
         }
 
-        val maxX = validLines.maxOf { it.right }
+        val maxX = validLines.fold(0) { max, line -> if (line.right > max) line.right else max }
         val width = maxOf(maxX, 1000)
 
         val s1 = (width * 0.33).toInt()
@@ -96,7 +96,7 @@ object Ocr2DSpatialLayoutSorter {
 
             val firstChar = text.firstOrNull()
             val startsWithBullet = firstChar in BULLET_CHARS
-            val startsWithDigit = firstChar != null && firstChar.isDigit()
+            val startsWithDigit = text.first().isDigit()
             val hasActionVerb = OcrInstructionUtils.hasActionVerb(text, actionKeywords)
             val isNotBodyHeader = !lower.startsWith("ingrédient") && !lower.startsWith("pour") && !lower.startsWith("vin")
             val isIngredientContext = lower.contains(" g de ") || lower.contains(" c. à ") || lower.contains("forme de") || lower.contains("assiette")

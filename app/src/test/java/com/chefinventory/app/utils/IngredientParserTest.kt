@@ -877,4 +877,39 @@ class IngredientParserTest {
         IngredientParser.findWordByWordFallbackSpans("tomate 200g de tomates", "tomates", 12, fullDict, emptySet(), spansBeforeStart)
         assertThat(spansBeforeStart).isNotEmpty()
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testCreateParsedIngredient_DirectIsolationCoverage() {
+        // 1. Normalizing whitespace and leading punctuation
+        val res1 = IngredientParser.createParsedIngredient("   •  . -  surimi   ou de crabe  ", 2.0, "tranches", "frais")
+        assertThat(res1.name).isEqualTo("surimi ou de crabe")
+        assertThat(res1.quantity).isEqualTo(2.0)
+        assertThat(res1.unit).isEqualTo("tranches")
+        assertThat(res1.supplementalInfo).isEqualTo("frais")
+
+        // 2. Trailing isolated single letter noise (e.g. " x") and trailing punctuation
+        val res2 = IngredientParser.createParsedIngredient("farine de blé x", null, null, null)
+        assertThat(res2.name).isEqualTo("farine de blé")
+        assertThat(res2.quantity).isNull()
+        assertThat(res2.unit).isNull()
+        assertThat(res2.supplementalInfo).isNull()
+
+        // 3. Trailing punctuation with space (e.g. "farine .")
+        val res3 = IngredientParser.createParsedIngredient("farine .", 100.0, "g", null)
+        assertThat(res3.name).isEqualTo("farine")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testSanitizeIngredientName_DirectIsolationCoverage() {
+        val clean1 = IngredientParser.sanitizeIngredientName("   •  . -  surimi   ou de crabe  ")
+        assertThat(clean1).isEqualTo("surimi ou de crabe")
+
+        val clean2 = IngredientParser.sanitizeIngredientName("farine de blé x")
+        assertThat(clean2).isEqualTo("farine de blé")
+
+        val clean3 = IngredientParser.sanitizeIngredientName("farine .")
+        assertThat(clean3).isEqualTo("farine")
+    }
 }

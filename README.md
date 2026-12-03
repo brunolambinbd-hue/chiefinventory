@@ -13,8 +13,8 @@
 
 ### 🏷️ 2. Intégration Open Food Facts v2 & Catalogue (5 003 Ingrédients)
 - **Catalogue Officiel OFF** : Consultation et recherche dans la taxonomie française de 5 003 ingrédients.
-- **Classification Écobalyse en Français Clair** : *Fruits & Légumes, Produits Laitiers, Huiles & Graisses, Viandes Rouges, Volailles, Poissons, Épices, Céréales, Boissons, Épicerie*.
-- **Fiche Détaillée** : Affichage des caractéristiques officielles (Dénomination Ciqual/Anses, Poids unitaire moyen, Saisonnalité en France, Empreinte Carbone ADEME, Parent ontologique, Synonymes & Pluriels).
+- **Classification Écobalyse en français Clair** : *Fruits & Légumes, Produits Laitiers, Huiles & Graisses, Viandes Rouges, Volailles, Poissons, Épices, Céréales, Boissons, Épicerie*.
+- **Fiche Détaillée** : Affichage des caractéristiques officielles (Dénomination Ciqual/Anses, Poids unitaire moyen, Saisonnalité en France, "Empreinte Carbone" ADEME, Parent ontologique, Synonymes & Pluriels).
 - **Scanner Code-Barres Caméra** : Viseur caméra graphique Google Code Scanner / ML Kit avec sélecteur 2 Modes :
   - 🟢 **Mode Entrée (Rangement Courses)**
   - 🔴 **Mode Sortie (Consommation Cuisine)**
@@ -66,7 +66,6 @@ Pour garantir une clarté absolue et une étanchéité par domaine fonctionnel, 
 ### Configuration Gradle (`app/build.gradle.kts`)
 ```kotlin
 android {
-    ...
     sourceSets {
         getByName("main") {
             res.srcDirs(
