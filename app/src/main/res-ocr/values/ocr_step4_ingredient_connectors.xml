@@ -53,4 +53,26 @@
         <item>d</item>
         <item>à</item>
     </string-array>
+
+    <!-- PRÉFIXES D'ASSAISONNEMENTS ET POUDRATION À PROTÉGER CONTRE LE DÉCOUPAGE (ÉTAPE 4 MERGER) -->
+    <string-array name="protected_seasoning_prefixes">
+        <item>fleur de sel</item>
+        <item>piment de</item>
+        <item>piment du</item>
+        <item>piment d\'</item>
+        <item>poivre de</item>
+        <item>poivre du</item>
+        <item>poivre d\'</item>
+        <item>sel de</item>
+        <item>sel du</item>
+        <item>sel d\'</item>
+    </string-array>
+
+    <!-- PRÉFIXES D'ALIMENTS COMPOSÉS À PROTÉGER CONTRE LE DÉCOUPAGE (ÉTAPE 4 MERGER) -->
+    <string-array name="protected_compound_food_prefixes">
+        <item>fromage</item>
+        <item>jambon</item>
+        <item>huile</item>
+        <item>sauce</item>
+    </string-array>
 </resources>

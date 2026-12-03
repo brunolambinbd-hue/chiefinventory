@@ -146,6 +146,8 @@ object OcrVocabularyLoader {
             baseIngredientsExpectingVariety = getList(stringArrays, "base_ingredients_expecting_variety"),
             saltVarietyOrigins = getList(stringArrays, "salt_variety_origins"),
             pepperDeOriginItems = getList(stringArrays, "pepper_de_origin_items"),
+            protectedSeasoningPrefixes = getList(stringArrays, "protected_seasoning_prefixes"),
+            protectedCompoundFoodPrefixes = getList(stringArrays, "protected_compound_food_prefixes"),
             standaloneArticles = getList(stringArrays, "standalone_articles"),
             standaloneHyphenatedWords = getList(stringArrays, "standalone_hyphenated_words"),
             culinaryMeasurementUnits = getList(stringArrays, "culinary_measurement_units"),

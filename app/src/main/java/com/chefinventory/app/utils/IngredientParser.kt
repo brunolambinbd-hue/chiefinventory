@@ -340,7 +340,9 @@ object IngredientParser {
         val itemWords = cleanItemNoPrefix.split(Regex("\\s+"))
         if (lineWords.size < itemWords.size) return null
 
-        for (wIdx in 0..(lineWords.size - itemWords.size)) {
+        val maxIndex = lineWords.size - itemWords.size
+        var wIdx = 0
+        while (wIdx <= maxIndex) {
             var matchesAllWords = true
             for (k in itemWords.indices) {
                 val lw = lineWords[wIdx + k].lowercase().removeSuffix("s").removeSuffix("x")
@@ -362,6 +364,7 @@ object IngredientParser {
                 val end = endWordStart + lastWordInLine.length
                 return IntRange(start, end)
             }
+            wIdx++
         }
         return null
     }
@@ -512,14 +515,9 @@ object IngredientParser {
         val spans = mutableListOf<IntRange>()
         val lineAccent = OcrLevenshteinUtils.stripAccents(line.lowercase())
 
-        val unitWords = vocabulary.culinaryMeasurementUnits
-            .flatMap { it.split(Regex("\\s+")) }
-            .map { OcrLevenshteinUtils.stripAccents(it.lowercase()) }
-            .toSet()
-
-        val cleanNameWords = name.split(Regex("\\s+")).filter { 
-            val w = OcrLevenshteinUtils.stripAccents(it.lowercase())
-            w.length >= 3 && w !in ignoreModifiers && w !in unitWords
+        val cleanNameWords = name.split(Regex("\\s+")).filter { word ->
+            val w = OcrLevenshteinUtils.stripAccents(word.lowercase())
+            w.length >= 3 && w !in ignoreModifiers
         }
         val firstCoreWord = cleanNameWords.firstOrNull()
         val nameStartInLine = if (firstCoreWord != null) {

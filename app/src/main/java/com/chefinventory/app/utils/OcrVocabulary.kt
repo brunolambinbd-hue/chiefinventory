@@ -167,6 +167,8 @@ data class OcrVocabulary(
     val baseIngredientsExpectingVariety: List<String> = emptyList(),
     val saltVarietyOrigins: List<String> = emptyList(),
     val pepperDeOriginItems: List<String> = emptyList(),
+    val protectedSeasoningPrefixes: List<String> = emptyList(),
+    val protectedCompoundFoodPrefixes: List<String> = emptyList(),
     val standaloneArticles: List<String> = emptyList(),
     val standaloneHyphenatedWords: List<String> = emptyList(),
     val culinaryMeasurementUnits: List<String> = emptyList(),

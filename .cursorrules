@@ -171,6 +171,25 @@
 - **Reason**: This ensures that JaCoCo can accurately track and report branch coverage. Chained Elvis operators often merge multiple decision points into a single line of bytecode, making it impossible to achieve "Surgical 100%" coverage.
 - **Exception**: Simple default assignments (e.g., `val x = input ?: default`) are still encouraged.
 
+# Avoid Kotlin IntRange in Loops for 100% JaCoCo Branch Coverage
+- **Rule**: Avoid Kotlin range loops `for (i in 0..maxIndex)` or `for (i in a..b)` when `maxIndex` is guaranteed non-negative by prior guard clauses. Use a standard `while (i <= maxIndex)` loop instead.
+- **Reason**: In Kotlin Bytecode, `0..maxIndex` creates an `IntRange` whose iterator evaluates an implicit dead branch check `0 > maxIndex` (empty range check). When prior guard clauses (like `if (size < min) return`) guarantee `maxIndex >= 0`, JaCoCo reports a permanent "partially covered branch" (yellow) on the `for` loop line that cannot be exercised. Using a standard `while` loop removes this dead range-creation branch artifact and achieves 100% JaCoCo branch coverage.
+- **Example**:
+  ```kotlin
+  // Correct - 100% JaCoCo Vert
+  val maxIndex = lineWords.size - itemWords.size
+  var wIdx = 0
+  while (wIdx <= maxIndex) {
+      // loop logic
+      wIdx++
+  }
+
+  // Incorrect - Creates a JaCoCo dead range-creation branch
+  for (wIdx in 0..(lineWords.size - itemWords.size)) {
+      // loop logic
+  }
+  ```
+
 # Null Safety & String Validation
 - **Rule**: ALWAYS use `if (!msg.isNullOrBlank())` for single-call non-null and non-blank string checks instead of compound `if (msg != null && msg.isNotBlank())`.
 - **Reason**: `isNullOrBlank()` performs both checks in a single idiomatic Kotlin call and avoids creating unnecessary compound branches in bytecode.

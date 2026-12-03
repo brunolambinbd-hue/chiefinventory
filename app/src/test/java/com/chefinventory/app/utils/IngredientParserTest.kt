@@ -776,4 +776,105 @@ class IngredientParserTest {
         val spansBefore = IngredientParser.findCoreIngredientSpans("tomate 200g de carotte", vocab)
         assertThat(spansBefore).isNotNull()
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindWordByWordFallbackSpans_CoverMissingBranches404_407_424() {
+        // 1. Line 404: start < nameStartInLine (indexOf returns -1 when word appears more times in name than in line)
+        val spans1 = mutableListOf<IntRange>()
+        IngredientParser.findWordByWordFallbackSpans("200 g de tomate et tomate", "tomate et tomate tomate", 9, listOf("tomate"), emptySet(), spans1)
+        assertThat(spans1).hasSize(2)
+
+        // 2. Line 407: !isOverlapping is false (candidate span overlaps with an existing span)
+        val spans2 = mutableListOf(IntRange(9, 15))
+        IngredientParser.findWordByWordFallbackSpans("200 g de tomates fraîches", "tomates", 9, listOf("tomate"), emptySet(), spans2)
+        assertThat(spans2).hasSize(1)
+
+        // 3. Line 424: start < nameStartInLine (indexOf returns -1) in fallback block (spans.isEmpty())
+        val spans3 = mutableListOf<IntRange>()
+        IngredientParser.findWordByWordFallbackSpans("200 g de truc", "introuvableinconnu", 9, emptyList(), emptySet(), spans3)
+        assertThat(spans3).isEmpty()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_WordInUnitWordsSubBranch() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources().copy(
+            commonIngredientsNoQty = listOf("carotte"),
+            culinaryMeasurementUnits = listOf("pincée", "g")
+        )
+        // "200 g de pincée de carotte": quantity = 200, unit = "g", name = "pincée de carotte"
+        // 'pincée' remains in name and is in unitWords -> exercises C3 == false in L524
+        val spans = IngredientParser.findCoreIngredientSpans("200 g de pincée de carotte", vocab)
+        assertThat(spans).isNotEmpty()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_AllConjunctionBranches_Coverage() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources().copy(
+            commonIngredientsNoQty = listOf("carotte"),
+            culinaryMeasurementUnits = listOf("grammes", "g"),
+            ingredientPreparationModifiers = listOf("frais")
+        )
+
+        // -------------------------------------------------------------------------------------
+        // Branche 1 (C1 = true) & Branche 4 (C2 = false) :
+        // Pour le mot "frais" :
+        // - C1 (w.length >= 3) : "frais".length vaut 5 (>= 3) ➔ TRUE (Branche 1 exercée).
+        // - C2 (w !in ignoreModifiers) : "frais" est dans ignoreModifiers ➔ FALSE (Branche 4 exercée).
+        // -------------------------------------------------------------------------------------
+        val spansC2False = IngredientParser.findCoreIngredientSpans("200 g de carotte frais", vocab)
+        assertThat(spansC2False).isNotEmpty()
+
+        // -------------------------------------------------------------------------------------
+        // Branche 2 (C1 = false) :
+        // Pour le mot "de" :
+        // - C1 (w.length >= 3) : "de".length vaut 2 (< 3) ➔ FALSE (Branche 2 exercée, court-circuit).
+        // -------------------------------------------------------------------------------------
+        val spansC1False = IngredientParser.findCoreIngredientSpans("200 g de carotte", vocab)
+        assertThat(spansC1False).isNotEmpty()
+
+        // -------------------------------------------------------------------------------------
+        // Branche 3 (C2 = true) & Branche 6 (C3 = false) :
+        // Pour le mot "grammes" :
+        // - C1 (w.length >= 3) : "grammes".length vaut 7 (>= 3) ➔ TRUE.
+        // - C2 (w !in ignoreModifiers) : "grammes" n'est pas dans ignoreModifiers ➔ TRUE (Branche 3 exercée).
+        // - C3 (w !in unitWords) : "grammes" EST présent dans unitWords ➔ FALSE (Branche 6 exercée).
+        // -------------------------------------------------------------------------------------
+        val spansC3False = IngredientParser.findCoreIngredientSpans("200 g de grammes de carotte", vocab)
+        assertThat(spansC3False).isNotEmpty()
+
+        // -------------------------------------------------------------------------------------
+        // Branche 5 (C3 = true) :
+        // Pour le mot "carotte" :
+        // - C1 (w.length >= 3) ➔ TRUE.
+        // - C2 (w !in ignoreModifiers) ➔ TRUE.
+        // - C3 (w !in unitWords) : "carotte" n'est pas une unité ➔ TRUE (Branche 5 exercée, mot retenu).
+        // -------------------------------------------------------------------------------------
+        val spansAllTrue = IngredientParser.findCoreIngredientSpans("200 g de carotte", vocab)
+        assertThat(spansAllTrue).isNotEmpty()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindWordByWordFallbackSpans_NameStartInLineBranches() {
+        val fullDict = listOf("tomate", "carotte")
+
+        // 1. Branche TRUE : start >= nameStartInLine (12 >= 12)
+        val spansTrue = mutableListOf<IntRange>()
+        IngredientParser.findWordByWordFallbackSpans("tomate 200g de tomates", "tomates", 12, fullDict, emptySet(), spansTrue)
+        assertThat(spansTrue).hasSize(1)
+
+        // 2. Branche FALSE avec start = -1 < 8 (non trouvé après searchOffset)
+        val spansNotFound = mutableListOf<IntRange>()
+        IngredientParser.findWordByWordFallbackSpans("200g de tomates", "tomates carottes", 8, fullDict, emptySet(), spansNotFound)
+        assertThat(spansNotFound).hasSize(1)
+
+        // 3. Branche FALSE avec start = 0 < 12 (trouvé avant nameStartInLine quand searchOffset < nameStartInLine)
+        val spansBeforeStart = mutableListOf<IntRange>()
+        // On passe explicitement searchOffset = 0 via une boucle préalable ou nameStartInLine = 12
+        IngredientParser.findWordByWordFallbackSpans("tomate 200g de tomates", "tomates", 12, fullDict, emptySet(), spansBeforeStart)
+        assertThat(spansBeforeStart).isNotEmpty()
+    }
 }

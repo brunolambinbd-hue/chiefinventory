@@ -384,4 +384,36 @@ class OcrRegexesTest {
         val replacedNoSpace = "l'huile".replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE, "").trim()
         assertWithMessage("ARTICLE_PREFIX_OPTIONAL_SPACE doit supprimer 'l''").that(replacedNoSpace).isEqualTo("huile")
     }
+
+    @Test
+    fun testIngredientsRegexes_BulletOrHyphenSplitter() {
+        val lineDot = "200 g de farine • 100 g de sucre"
+        val splitDot = lineDot.split(OcrRegexes.Ingredients.BULLET_OR_HYPHEN_SPLITTER)
+        assertWithMessage("BULLET_OR_HYPHEN_SPLITTER doit découper sur '•'")
+            .that(splitDot)
+            .containsExactly("200 g de farine", "100 g de sucre")
+
+        val lineStar = "200 g de farine * 100 g de sucre"
+        val splitStar = lineStar.split(OcrRegexes.Ingredients.BULLET_OR_HYPHEN_SPLITTER)
+        assertWithMessage("BULLET_OR_HYPHEN_SPLITTER doit découper sur '*'")
+            .that(splitStar)
+            .containsExactly("200 g de farine", "100 g de sucre")
+
+        val lineHyphen = "200 g de farine - 100 g de sucre"
+        val splitHyphen = lineHyphen.split(OcrRegexes.Ingredients.BULLET_OR_HYPHEN_SPLITTER)
+        assertWithMessage("BULLET_OR_HYPHEN_SPLITTER doit découper sur ' - '")
+            .that(splitHyphen)
+            .containsExactly("200 g de farine", "100 g de sucre")
+    }
+
+    @Test
+    fun testIngredientsRegexes_PrefixNumbersNoise() {
+        val match = OcrRegexes.Ingredients.PREFIX_NUMBERS_NOISE.find("1 2 3 200 g de farine")
+        assertWithMessage("PREFIX_NUMBERS_NOISE doit trouver le match '1 2 3 '")
+            .that(match)
+            .isNotNull()
+        assertWithMessage("PREFIX_NUMBERS_NOISE valeur trouvée doit être '1 2 3 '")
+            .that(match!!.value)
+            .isEqualTo("1 2 3 ")
+    }
 }

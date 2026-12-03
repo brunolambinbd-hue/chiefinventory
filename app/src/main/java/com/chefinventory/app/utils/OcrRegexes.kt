@@ -173,6 +173,17 @@ object OcrRegexes {
         val ARTICLE_PREFIX_OPTIONAL_SPACE: Regex = Regex("(?i)^(?:de\\s+la|de\\s+l'|du|de|d'|des|la|le|l'|un|une)\\s*")
 
         /**
+         * Motif de découpe des puces et tirets de séparation entre ingrédients combinés.
+         * Exemples : "200 g de farine • 100 g de sucre", "200 g de farine - 100 g de sucre"
+         */
+        val BULLET_OR_HYPHEN_SPLITTER: Regex = Regex("\\s*[•*]\\s*|\\s+-\\s+")
+
+        /**
+         * Détecte et décape les séquences de 2 chiffres ou plus isolés par des espaces en début de ligne OCR (ex: "1 2 3 200 g de farine").
+         */
+        val PREFIX_NUMBERS_NOISE: Regex = Regex("^(?:\\d+\\s+){2,}(?=\\d+\\s+[a-zA-Z\\p{L}])|^(?:\\d+\\s+){2,}\\d*")
+
+        /**
          * Détecte les fragments de phrases d'instructions narratives associant deux ingrédients ("de X et une Y").
          *
          * Exemples :
