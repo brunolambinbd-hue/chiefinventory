@@ -253,7 +253,7 @@ class RecipeOcrParserTest {
             nutritionInfo = "Protéines: 5g",
             nutriScore = "A"
         )
-        RecipeOcrParser.logTddTestCodeGenerator(completeResult, listOf(line2D1, line2D2))
+        RecipeOcrParserLogger.logTddTestCodeGenerator(completeResult, listOf(line2D1, line2D2))
 
         val nullFieldsResult = RecipeOcrResult(
             title = null,
@@ -262,10 +262,10 @@ class RecipeOcrParserTest {
             wine = null,
             source = null
         )
-        RecipeOcrParser.logTddTestCodeGenerator(nullFieldsResult, listOf(line2D1, line2D2))
+        RecipeOcrParserLogger.logTddTestCodeGenerator(nullFieldsResult, listOf(line2D1, line2D2))
 
         val emptyResult = RecipeOcrResult()
-        RecipeOcrParser.logTddTestCodeGenerator(emptyResult, emptyList())
+        RecipeOcrParserLogger.logTddTestCodeGenerator(emptyResult, emptyList())
 
         // 6. Standalone prep time badge & NutriScore invalid
         val standaloneResult = RecipeOcrParser.parse(
@@ -280,6 +280,107 @@ class RecipeOcrParserTest {
             vocabulary = vocabulary
         )
         assertThat(restingTimeResult.restingTime).isEqualTo("15")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testExtractEarlyPrepTime_DirectIsolationCoverage() {
+        // 1. Valid 2D time badge ("20 min" at top=850, left=1282)
+        val line2D = OcrTextLine("20 min", top = 850, left = 1282, bottom = 870, right = 1350)
+        val prepTime = RecipeOcrParser.extractEarlyPrepTime(listOf(line2D))
+        assertThat(prepTime).isEqualTo("20")
+
+        // 2. Empty 2D lines list -> returns null
+        assertThat(RecipeOcrParser.extractEarlyPrepTime(emptyList())).isNull()
+
+        // 3. Non-time 2D line -> returns null
+        val lineNoTime = OcrTextLine("200 g de farine", top = 10, left = 10, bottom = 30, right = 200)
+        assertThat(RecipeOcrParser.extractEarlyPrepTime(listOf(lineNoTime))).isNull()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testNormalizeLines_DirectIsolationCoverage() {
+        val rawLines = listOf("Tarte aux pommes", "200 g de farine")
+        val normalized = RecipeOcrParser.normalizeLines(rawLines, vocabulary.ocrSpellingRepairs)
+        assertThat(normalized).hasSize(2)
+        assertThat(normalized[0]).contains("Tarte aux pommes")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testCleanLines_DirectIsolationCoverage() {
+        val normalizedLines = listOf("Tarte aux pommes", "200 g de farine", "Source: Marmiton")
+        val cleaningResult = RecipeOcrParser.cleanLines(normalizedLines, vocabulary)
+        assertThat(cleaningResult.cleanedLines).isNotEmpty()
+        assertThat(cleaningResult.earlyDetectedSources).contains("Marmiton")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testExtractTitleAndCategorize_DirectIsolationCoverage() {
+        val cleanedLines = listOf("Tarte aux pommes", "200 g de farine", "Faites cuire la pâte")
+        val sections = RecipeOcrParser.extractTitleAndCategorize(
+            cleanedLines, emptyList(), vocabulary, emptyList(), "15", listOf("Marmiton")
+        )
+        assertThat(sections.detectedTitle).contains("Tarte aux pommes")
+        assertThat(sections.detectedPrepTime).isEqualTo("15")
+        assertThat(sections.detectedSourceList).contains("Marmiton")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testMergeSections_DirectIsolationCoverage() {
+        val sections = RawSections().apply {
+            rawIngredientsList.addAll(listOf("200 g de farine", "100 g de sucre"))
+            rawInstructionsList.addAll(listOf("Mélanger la farine.", "Cuire au four."))
+        }
+        val (ingredients, instructions) = RecipeOcrParser.mergeSections(sections, vocabulary, emptyList())
+        assertThat(ingredients).contains("200 g de farine")
+        assertThat(instructions).contains("Mélanger la farine.")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testBeautifySections_DirectIsolationCoverage() {
+        val sections = RawSections().apply {
+            detectedTitle = "Tarte aux pommes"
+            detectedSourceList.add("Marmiton")
+            detectedWineList.add("Bordeaux 1995")
+        }
+        val mergedIngredients = listOf("200 g de farine", "100 g de sucre")
+        val mergedInstructions = listOf("Mélanger la farine.", "Cuire au four.")
+
+        val beautified = RecipeOcrParser.beautifySections(mergedIngredients, mergedInstructions, sections, vocabulary, emptyList())
+        assertThat(beautified.finalIngredients).contains("200 g de farine")
+        assertThat(beautified.finalInstructions).contains("Mélanger la farine.")
+        assertThat(beautified.finalWines).contains("Bordeaux 1995")
+        assertThat(beautified.finalSources).contains("Marmiton")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testBuildFinalResult_DirectIsolationCoverage() {
+        val beautified = BeautifiedSections(
+            finalIngredients = listOf("200 g de farine"),
+            finalInstructions = listOf("Cuire au four."),
+            finalWines = listOf("Bordeaux 1995"),
+            finalSources = listOf("Marmiton")
+        )
+        val sections = RawSections().apply {
+            detectedTitle = "tarte aux pommes"
+            detectedServings = "4"
+            detectedPrepTime = "15"
+            detectedCookTime = "20"
+            detectedNutriScore = "a"
+        }
+        val result = RecipeOcrParser.buildFinalResult(beautified, sections, "Dessert")
+
+        assertThat(result.title).isEqualTo("Tarte aux pommes")
+        assertThat(result.category).isEqualTo("Dessert")
+        assertThat(result.nutriScore).isEqualTo("A")
+        assertThat(result.wine).isEqualTo("Bordeaux 1995")
+        assertThat(result.source).isEqualTo("Marmiton")
     }
 
     @Test
@@ -306,16 +407,16 @@ class RecipeOcrParserTest {
     @CoveredRequirement("6.1.1.9")
     fun testFormatTddList_DirectIsolationCoverage() {
         // 1. null text -> emptyList()
-        assertThat(RecipeOcrParser.formatTddList(null)).isEmpty()
+        assertThat(RecipeOcrParserLogger.formatTddList(null)).isEmpty()
 
         // 2. empty text -> emptyList()
-        assertThat(RecipeOcrParser.formatTddList("")).isEmpty()
+        assertThat(RecipeOcrParserLogger.formatTddList("")).isEmpty()
 
         // 3. blank whitespace text -> emptyList()
-        assertThat(RecipeOcrParser.formatTddList("   ")).isEmpty()
+        assertThat(RecipeOcrParserLogger.formatTddList("   ")).isEmpty()
 
         // 4. text with blank lines -> filters out blank lines and trims
-        val result = RecipeOcrParser.formatTddList(" 200 g de farine \n   \n 10 cl de lait ")
+        val result = RecipeOcrParserLogger.formatTddList(" 200 g de farine \n   \n 10 cl de lait ")
         assertThat(result).containsExactly("200 g de farine", "10 cl de lait")
     }
 }

@@ -35,6 +35,7 @@ import com.chefinventory.app.utils.OcrIngredientSpannableFormatter
 import com.chefinventory.app.utils.OcrTextLine
 import com.chefinventory.app.utils.OcrVocabularyLoader
 import com.chefinventory.app.utils.RecipeOcrParser
+import com.chefinventory.app.utils.RecipeOcrParserLogger
 import com.chefinventory.app.utils.TextRecognitionHelper
 import com.parabd.lib.traceability.utils.LogManager
 import kotlinx.coroutines.Dispatchers
@@ -308,7 +309,7 @@ class EditRecipeActivity : AppCompatActivity() {
                 binding.actvPriceRating.setText(mapPriceRatingToDisplay(result.priceRating), false)
                 binding.etNutritionInfo.setText(result.nutritionInfo ?: "")
                 android.util.Log.d("OcrSpannableFormatter", "📌 [AFFICHAGE ÉCRAN EFFECTUÉ] Ingrédients injectés dans l'IHM")
-                RecipeOcrParser.logTddTestCodeGenerator(result, visionTextLines2D)
+                RecipeOcrParserLogger.logTddTestCodeGenerator(result, visionTextLines2D)
             } catch (e: Exception) {
                 Log.e("EditRecipe", "OCR failed", e)
                 val stackTrace = e.stackTraceToString()
