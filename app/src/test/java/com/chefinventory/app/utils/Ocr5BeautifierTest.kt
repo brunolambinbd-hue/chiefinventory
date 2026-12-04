@@ -1,6 +1,8 @@
 package com.chefinventory.app.utils
 
+import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import com.parabd.lib.traceability.CoveredRequirement
 import org.junit.Test
 
 /**
@@ -126,5 +128,21 @@ class Ocr5BeautifierTest {
         // 4. Default parameters call for sanitizeLine (Line 109 default vocab)
         val defaultSanitized = Ocr5Beautifier.sanitizeLine("200 g de farine")
         assertWithMessage("SanitizeLine avec paramètres par défaut").that(defaultSanitized).isEqualTo("200 g de farine")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testBeautifyNutriScore_DirectIsolationCoverage() {
+        // 1. Valid uppercase & lowercase letters ('a' to 'e')
+        assertThat(Ocr5Beautifier.beautifyNutriScore("a")).isEqualTo("A")
+        assertThat(Ocr5Beautifier.beautifyNutriScore(" b ")).isEqualTo("B")
+        assertThat(Ocr5Beautifier.beautifyNutriScore("C")).isEqualTo("C")
+        assertThat(Ocr5Beautifier.beautifyNutriScore("D")).isEqualTo("D")
+        assertThat(Ocr5Beautifier.beautifyNutriScore("E")).isEqualTo("E")
+
+        // 2. Invalid Nutri-Score letters or null -> returns null
+        assertThat(Ocr5Beautifier.beautifyNutriScore("Z")).isNull()
+        assertThat(Ocr5Beautifier.beautifyNutriScore(null)).isNull()
+        assertThat(Ocr5Beautifier.beautifyNutriScore("   ")).isNull()
     }
 }

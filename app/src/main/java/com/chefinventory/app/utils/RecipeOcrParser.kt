@@ -187,19 +187,25 @@ object RecipeOcrParser {
      * @param lines2D La liste des lignes de texte 2D nettoyées.
      * @return Le temps de préparation détecté sous forme de chaîne numérique (ex: "20"), ou null si aucun badge n'est trouvé.
      */
+    internal fun isValidPrepTime(num: Int): Boolean {
+        if (num < 5 || num > 180) return false
+        if (num % 5 == 0) return true
+        return num in setOf(12, 15, 30, 45, 60)
+    }
+
     internal fun extractEarlyPrepTime(lines2D: List<OcrTextLine>): String? {
         if (lines2D.isEmpty()) return null
         val standaloneTimeLine = lines2D.firstOrNull { line2D ->
             val text = line2D.text.trim()
             val match = OcrRegexes.Metadata.STANDALONE_BADGE_TIME.find(text)
             if (match != null) {
-                val num = match.groupValues[1].toIntOrNull()
-                num != null && num in 5..180 && (num % 5 == 0 || num in setOf(12, 15, 30, 45, 60))
+                val num = match.groupValues[1].toInt()
+                isValidPrepTime(num)
             } else false
         }
         return if (standaloneTimeLine != null) {
             val match = OcrRegexes.Metadata.STANDALONE_BADGE_TIME.find(standaloneTimeLine.text.trim())
-            match?.groupValues?.getOrNull(1)
+            match!!.groupValues[1]
         } else {
             null
         }
@@ -266,7 +272,7 @@ object RecipeOcrParser {
             sections.detectedPrepTime = earlyDetectedPrepTime
         }
 
-        if (!titleResult.title.isNullOrBlank()) {
+        if (titleResult.title != null) {
             sections.detectedTitle = titleResult.title
         }
         if (sections.detectedSourceList.isEmpty() && earlyDetectedSources.isNotEmpty()) {
@@ -365,9 +371,7 @@ object RecipeOcrParser {
         earlyDetectedCategory: String?
     ): RecipeOcrResult {
         val finalTitle = Ocr5BeautifierTitle.beautifyTitle(sections.detectedTitle)
-        val finalNutriScore = sections.detectedNutriScore?.trim()?.uppercase()?.takeIf {
-            it in setOf("A", "B", "C", "D", "E")
-        }
+        val finalNutriScore = Ocr5Beautifier.beautifyNutriScore(sections.detectedNutriScore)
 
         return RecipeOcrResult(
             title = finalTitle,

@@ -274,9 +274,9 @@ class RecipeOcrParserTest {
         )
         assertThat(standaloneResult.nutriScore).isNull()
 
-        // 7. Resting time metadata log coverage (Line 287)
+        // 7. Resting time metadata log coverage & blank lines filter coverage (Line 135)
         val restingTimeResult = RecipeOcrParser.parse(
-            fullText = "Tarte aux pommes\n15 min de repos\n200 g de farine\nFaites cuire la pâte",
+            fullText = "Tarte aux pommes\n   \n15 min de repos\n200 g de farine\nFaites cuire la pâte",
             vocabulary = vocabulary
         )
         assertThat(restingTimeResult.restingTime).isEqualTo("15")
@@ -296,6 +296,22 @@ class RecipeOcrParserTest {
         // 3. Non-time 2D line -> returns null
         val lineNoTime = OcrTextLine("200 g de farine", top = 10, left = 10, bottom = 30, right = 200)
         assertThat(RecipeOcrParser.extractEarlyPrepTime(listOf(lineNoTime))).isNull()
+
+        // 4. Number < 5 min (e.g. "2 min") -> evaluates num < 5 to true
+        val lineSmallNum = OcrTextLine("2 min", top = 10, left = 10, bottom = 30, right = 200)
+        assertThat(RecipeOcrParser.extractEarlyPrepTime(listOf(lineSmallNum))).isNull()
+
+        // 5. Number > 180 min (e.g. "200 min") -> evaluates num > 180 to true
+        val lineBigNum = OcrTextLine("200 min", top = 10, left = 10, bottom = 30, right = 200)
+        assertThat(RecipeOcrParser.extractEarlyPrepTime(listOf(lineBigNum))).isNull()
+
+        // 6. Number in 5..180 in key set (e.g. "12 min") -> returns "12"
+        val lineKeyNum = OcrTextLine("12 min", top = 10, left = 10, bottom = 30, right = 200)
+        assertThat(RecipeOcrParser.extractEarlyPrepTime(listOf(lineKeyNum))).isEqualTo("12")
+
+        // 7. Number in 5..180 not multiple of 5 and not in key set (e.g. "13 min") -> returns null
+        val lineOddNum = OcrTextLine("13 min", top = 10, left = 10, bottom = 30, right = 200)
+        assertThat(RecipeOcrParser.extractEarlyPrepTime(listOf(lineOddNum))).isNull()
     }
 
     @Test
@@ -319,6 +335,7 @@ class RecipeOcrParserTest {
     @Test
     @CoveredRequirement("6.1.1.9")
     fun testExtractTitleAndCategorize_DirectIsolationCoverage() {
+        // 1. With detectable title
         val cleanedLines = listOf("Tarte aux pommes", "200 g de farine", "Faites cuire la pâte")
         val sections = RecipeOcrParser.extractTitleAndCategorize(
             cleanedLines, emptyList(), vocabulary, emptyList(), "15", listOf("Marmiton")
@@ -326,6 +343,12 @@ class RecipeOcrParserTest {
         assertThat(sections.detectedTitle).contains("Tarte aux pommes")
         assertThat(sections.detectedPrepTime).isEqualTo("15")
         assertThat(sections.detectedSourceList).contains("Marmiton")
+
+        // 2. Ingredients only without title -> evaluates !isNullOrBlank() to false
+        val sectionsNoTitle = RecipeOcrParser.extractTitleAndCategorize(
+            listOf("200 g de farine", "100 g de sucre"), emptyList(), vocabulary, emptyList(), null, emptyList()
+        )
+        assertThat(sectionsNoTitle.detectedTitle).isNull()
     }
 
     @Test

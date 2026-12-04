@@ -19,6 +19,18 @@ object Ocr5Beautifier {
     }
 
     /**
+     * Beautifie et valide la lettre du Nutri-Score (seules les lettres 'A', 'B', 'C', 'D', 'E' en majuscule sont valides).
+     *
+     * @param rawNutriScore La valeur brute du Nutri-Score détectée.
+     * @return La lettre majuscule validée ('A' à 'E') ou null si invalide/absente.
+     */
+    fun beautifyNutriScore(rawNutriScore: String?): String? {
+        if (rawNutriScore == null) return null
+        val cleanScore = rawNutriScore.trim().uppercase()
+        return if (cleanScore in setOf("A", "B", "C", "D", "E")) cleanScore else null
+    }
+
+    /**
      * Effectue la beautification et le recollage sémantique final des consignes d'instructions.
      *
      * @param instructions La liste des lignes d'instructions fusionnées issues de [Ocr4Merger].
