@@ -273,6 +273,13 @@ class RecipeOcrParserTest {
             vocabulary = vocabulary
         )
         assertThat(standaloneResult.nutriScore).isNull()
+
+        // 7. Resting time metadata log coverage (Line 287)
+        val restingTimeResult = RecipeOcrParser.parse(
+            fullText = "Tarte aux pommes\n15 min de repos\n200 g de farine\nFaites cuire la pâte",
+            vocabulary = vocabulary
+        )
+        assertThat(restingTimeResult.restingTime).isEqualTo("15")
     }
 
     @Test
@@ -293,5 +300,22 @@ class RecipeOcrParserTest {
         // 3. Line 58: parse(visionText: Text, vocabulary: OcrVocabulary, bitmap: Bitmap?)
         val res3 = RecipeOcrParser.parse(mockVisionText, vocabulary, bitmap = null)
         assertThat(res3).isNotNull()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFormatTddList_DirectIsolationCoverage() {
+        // 1. null text -> emptyList()
+        assertThat(RecipeOcrParser.formatTddList(null)).isEmpty()
+
+        // 2. empty text -> emptyList()
+        assertThat(RecipeOcrParser.formatTddList("")).isEmpty()
+
+        // 3. blank whitespace text -> emptyList()
+        assertThat(RecipeOcrParser.formatTddList("   ")).isEmpty()
+
+        // 4. text with blank lines -> filters out blank lines and trims
+        val result = RecipeOcrParser.formatTddList(" 200 g de farine \n   \n 10 cl de lait ")
+        assertThat(result).containsExactly("200 g de farine", "10 cl de lait")
     }
 }

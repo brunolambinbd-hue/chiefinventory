@@ -185,4 +185,82 @@ class Ocr5BeautifierIngredientTest {
         assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("10 cl de lait", 10.0, vocabulary)).isEqualTo("10 cl de lait")
         assertThat(Ocr5BeautifierIngredient.applyFrenchPluralIfQuantityGreaterThanOne("2 kg de pommes", 2.0, vocabulary)).isEqualTo("2 kg de pommes")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testCorrectMusselContextWord_DirectIsolationCoverage() {
+        // 1. Mussel context with 'boules' -> converts 'boules' to 'moules'
+        val corrected1 = Ocr5BeautifierIngredient.correctMusselContextWord("1 kg de boules de zélande", vocabulary)
+        assertThat(corrected1).isEqualTo("1 kg de moules de zélande")
+
+        // 2. Dessert/Fruit context -> preserves 'boules'
+        val corrected2 = Ocr5BeautifierIngredient.correctMusselContextWord("3 boules de glace au melon", vocabulary)
+        assertThat(corrected2).isEqualTo("3 boules de glace au melon")
+
+        // 3. Mussel context WITHOUT 'boules' -> evaluates (isMusselContext = true, Regex.containsMatchIn = false)
+        val corrected3 = Ocr5BeautifierIngredient.correctMusselContextWord("1 kg de moules de zélande", vocabulary)
+        assertThat(corrected3).isEqualTo("1 kg de moules de zélande")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testCorrectWordWithLevenshtein_DirectIsolationCoverage() {
+        val fullDict = listOf("poulet", "farine", "tomate")
+        val dictHashSet = fullDict.map { OcrLevenshteinUtils.stripAccents(it) }.toSet()
+        val trash = setOf("de", "du", "la")
+        val adj = setOf("frais", "bio")
+
+        // 1. Word already in dict -> unchanged
+        val res1 = Ocr5BeautifierIngredient.correctWordWithLevenshtein("200 g de poulet", "poulet", fullDict, dictHashSet, trash, adj)
+        assertThat(res1).isEqualTo("200 g de poulet")
+
+        // 2. Misspelled word with straight apostrophe ("d'pouleut" -> "d'poulet")
+        val res2 = Ocr5BeautifierIngredient.correctWordWithLevenshtein("200 g d'pouleut", "d'pouleut", fullDict, dictHashSet, trash, adj)
+        assertThat(res2).isEqualTo("200 g d'poulet")
+
+        // 3. Misspelled word with curly apostrophe ’ (U+2019) -> evaluates cleanLower[1] == '’'
+        val res3 = Ocr5BeautifierIngredient.correctWordWithLevenshtein("200 g d’pouleut", "d’pouleut", fullDict, dictHashSet, trash, adj)
+        assertThat(res3).isEqualTo("200 g d’poulet")
+
+        // 4. Plural difference only -> evaluates !isPluralDiffOnly to false
+        val res4 = Ocr5BeautifierIngredient.correctWordWithLevenshtein("200 g de poulets", "poulets", listOf("poulet"), setOf("poulet"), trash, adj)
+        assertThat(res4).isEqualTo("200 g de poulets")
+
+        // 5. Misspelled word (dist = 1) not matching in cleanedLine -> evaluates pattern.containsMatchIn to false
+        val res5 = Ocr5BeautifierIngredient.correctWordWithLevenshtein("200 g de tomate", "pouleut", fullDict, dictHashSet, trash, adj)
+        assertThat(res5).isEqualTo("200 g de tomate")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testBeautifySingleIngredientLine_DirectIsolationCoverage() {
+        val fullDict = listOf("poulet", "farine")
+        val dictHashSet = fullDict.map { OcrLevenshteinUtils.stripAccents(it) }.toSet()
+        val trash = setOf("de", "du")
+        val adj = setOf("frais")
+
+        // Cleans bullet and capitalizes first letter
+        val res = Ocr5BeautifierIngredient.beautifySingleIngredientLine("• 200 g de poulet.", vocabulary, fullDict, dictHashSet, trash, adj)
+        assertThat(res).isEqualTo("200 g de poulet")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testApplyLevenshteinReplacement_DirectIsolationCoverage() {
+        // 1. Valid replacement ("pouleut" -> "poulet")
+        val res1 = Ocr5BeautifierIngredient.applyLevenshteinReplacement("200 g de pouleut", "pouleut", "pouleut", "poulet", "")
+        assertThat(res1).isEqualTo("200 g de poulet")
+
+        // 2. Distance exceeds max allowed ("xyz" -> "poulet" distance 6 > 1) -> returns cleanedLine
+        val res2 = Ocr5BeautifierIngredient.applyLevenshteinReplacement("200 g de xyz", "xyz", "xyz", "poulet", "")
+        assertThat(res2).isEqualTo("200 g de xyz")
+
+        // 3. Plural difference only ("poulets" -> "poulet") -> returns cleanedLine
+        val res3 = Ocr5BeautifierIngredient.applyLevenshteinReplacement("200 g de poulets", "poulets", "poulets", "poulet", "")
+        assertThat(res3).isEqualTo("200 g de poulets")
+
+        // 4. Pattern not matching in cleanedLine ("pouleut" not in "200 g de tomate") -> returns cleanedLine
+        val res4 = Ocr5BeautifierIngredient.applyLevenshteinReplacement("200 g de tomate", "pouleut", "pouleut", "poulet", "")
+        assertThat(res4).isEqualTo("200 g de tomate")
+    }
 }

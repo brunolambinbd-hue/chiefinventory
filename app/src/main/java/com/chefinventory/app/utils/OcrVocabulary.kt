@@ -133,6 +133,7 @@ import java.io.File
  *
  * @see OcrVocabularyLoader
  */
+@Generated
 data class OcrVocabulary(
     val titleLinkingWords: List<String> = emptyList(),
     val stepActionKeywords: List<String> = emptyList(),

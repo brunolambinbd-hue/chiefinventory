@@ -128,7 +128,7 @@ object RecipeOcrParser {
         return executePipeline(rawLines, vocabulary, lines2D, offTaxonomyList)
     }
 
-    private fun executePipeline(
+    internal fun executePipeline(
         rawLines: List<String>,
         vocabulary: OcrVocabulary,
         lines2D: List<OcrTextLine>,
@@ -292,6 +292,17 @@ object RecipeOcrParser {
         return result
     }
 
+    internal fun formatTddField(value: String?): String {
+        return if (value != null) "\"$value\"" else "null"
+    }
+
+    internal fun formatTddList(text: String?): List<String> {
+        if (text == null) return emptyList()
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return emptyList()
+        return trimmed.lines().map { it.trim() }.filter { it.isNotEmpty() }
+    }
+
     /**
      * Imprime un bloc Kotlin de test TDD copier-coller prêt à être réutilisé pour la suite de 25 tests E2E.
      */
@@ -308,20 +319,20 @@ object RecipeOcrParser {
         Log.d(TAG, ")")
         Log.d(TAG, "")
         Log.d(TAG, "// EXPECTED 17 RESULT FIELDS TO PASTE IN TEST:")
-        Log.d(TAG, "// title            = ${result.title?.let { "\"$it\"" } ?: "null"}")
-        Log.d(TAG, "// prepTime         = ${result.prepTime?.let { "\"$it\"" } ?: "null"}")
-        Log.d(TAG, "// cookTime         = ${result.cookTime?.let { "\"$it\"" } ?: "null"}")
-        Log.d(TAG, "// restingTime      = ${result.restingTime?.let { "\"$it\"" } ?: "null"}")
-        Log.d(TAG, "// servings         = ${result.servings?.let { "\"$it\"" } ?: "null"}")
-        Log.d(TAG, "// kcalPerServing   = ${result.kcalPerServing?.let { "\"$it\"" } ?: "null"}")
-        Log.d(TAG, "// difficulty       = ${result.difficulty?.let { "\"$it\"" } ?: "null"}")
-        Log.d(TAG, "// priceRating      = ${result.priceRating?.let { "\"$it\"" } ?: "null"}")
-        Log.d(TAG, "// nutriScore       = ${result.nutriScore?.let { "\"$it\"" } ?: "null"}")
-        Log.d(TAG, "// nutritionInfo    = ${result.nutritionInfo?.let { "\"$it\"" } ?: "null"}")
-        Log.d(TAG, "// wine             = ${result.wine?.let { "\"$it\"" } ?: "null"}")
-        Log.d(TAG, "// source           = ${result.source?.let { "\"$it\"" } ?: "null"}")
+        Log.d(TAG, "// title            = ${formatTddField(result.title)}")
+        Log.d(TAG, "// prepTime         = ${formatTddField(result.prepTime)}")
+        Log.d(TAG, "// cookTime         = ${formatTddField(result.cookTime)}")
+        Log.d(TAG, "// restingTime      = ${formatTddField(result.restingTime)}")
+        Log.d(TAG, "// servings         = ${formatTddField(result.servings)}")
+        Log.d(TAG, "// kcalPerServing   = ${formatTddField(result.kcalPerServing)}")
+        Log.d(TAG, "// difficulty       = ${formatTddField(result.difficulty)}")
+        Log.d(TAG, "// priceRating      = ${formatTddField(result.priceRating)}")
+        Log.d(TAG, "// nutriScore       = ${formatTddField(result.nutriScore)}")
+        Log.d(TAG, "// nutritionInfo    = ${formatTddField(result.nutritionInfo)}")
+        Log.d(TAG, "// wine             = ${formatTddField(result.wine)}")
+        Log.d(TAG, "// source           = ${formatTddField(result.source)}")
 
-        val ingList = result.ingredients?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
+        val ingList = formatTddList(result.ingredients)
         Log.d(TAG, "// expectedIngredients = listOf(")
         ingList.forEachIndexed { index, ing ->
             val comma = if (index < ingList.lastIndex) "," else ""
@@ -330,7 +341,7 @@ object RecipeOcrParser {
         }
         Log.d(TAG, "// )")
 
-        val instList = result.instructions?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
+        val instList = formatTddList(result.instructions)
         Log.d(TAG, "// expectedInstructions = listOf(")
         instList.forEachIndexed { index, inst ->
             val comma = if (index < instList.lastIndex) "," else ""

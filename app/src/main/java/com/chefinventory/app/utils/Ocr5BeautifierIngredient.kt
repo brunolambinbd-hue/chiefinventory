@@ -51,73 +51,11 @@ object Ocr5BeautifierIngredient {
         ).map { OcrLevenshteinUtils.stripAccents(it.trim().lowercase()) }.toSet()
 
         val mergedVarieties = Ocr5BeautifierIngredientVarietyMerger.beautifyIngredientVarieties(ingredients, baseIngredients, varietyQualifiers)
+
         return mergedVarieties.map { line ->
-            var cleaned = line.trim()
-            cleaned = cleaned.replace(Regex("^\\s*[.\\-,•*!;:?\\s]+"), "").trim()
-            cleaned = cleaned.replace(Regex("(?i)(?<=\\b\\p{L}{2,20}\\s)[a-zA-Z]$"), "").trim()
-            cleaned = cleaned.replace(Regex("[,:;\\s.]+$"), "").trim()
-
-            val parsed = IngredientParser.parse(cleaned, vocab.culinaryMeasurementUnits)
-            val name = parsed.name.trim()
-            if (name.isNotEmpty()) {
-                val nameWords = name.split(Regex("\\s+"))
-                nameWords.forEach { word ->
-                    val cleanWord = word.trim().trim('.', ',', ';', ':', '!', '?', '•', '-', '*')
-                    val cleanWordAccent = OcrLevenshteinUtils.stripAccents(cleanWord)
-                    val cleanWordSingular = cleanWordAccent.removeSuffix("S").removeSuffix("X")
-                    val isAlreadyInDict = dictHashSet.contains(cleanWordAccent) || dictHashSet.contains(cleanWordSingular)
-
-                    val cleanLower = cleanWord.lowercase()
-                    var wordToMatch = cleanWord
-                    var elisionPrefix = ""
-                    if (cleanLower.length > 2 && (cleanLower[1] == '\'' || cleanLower[1] == '’')) {
-                        val firstChar = cleanLower[0]
-                        if (firstChar == 'd' || firstChar == 'l') {
-                            elisionPrefix = cleanWord.substring(0, 2)
-                            wordToMatch = cleanWord.substring(2)
-                        }
-                    }
-
-                    if (!isAlreadyInDict && wordToMatch.length > 3 && wordToMatch.lowercase() !in standaloneTrashWords && cleanWordAccent !in allAdjectivesAndModifiers) {
-                        val bestMatch = OcrLevenshteinUtils.findBestMatch(wordToMatch, fullDictionary)
-                        if (bestMatch != null) {
-                            val dist = OcrLevenshteinUtils.distance(OcrLevenshteinUtils.stripAccents(wordToMatch), OcrLevenshteinUtils.stripAccents(bestMatch))
-                            val maxAllowed = OcrLevenshteinUtils.getMaxAllowedErrors(bestMatch.length)
-                            val isPluralDiffOnly = wordToMatch.lowercase().trim().removeSuffix("s").removeSuffix("x") == bestMatch.lowercase().trim().removeSuffix("s").removeSuffix("x")
-                            if (dist in 1..maxAllowed && !isPluralDiffOnly) {
-                                // HARDCODED CONSERVÉ EN COMMENTAIRE : val cleanBest = bestMatch.replace(Regex("(?i)^(?:du|de|d'|des|la|le|un|une)\\s+"), "").trim()
-                                val cleanBest = bestMatch.replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_FULL, "").trim()
-                                val finalReplacement = if (elisionPrefix.isNotEmpty()) "$elisionPrefix$cleanBest" else cleanBest
-                                val pattern = Regex("(?iu)(?:^|(?<=\\s|\\b))${Regex.escape(cleanWord)}(?:$|(?=\\s|\\b))")
-                                if (pattern.containsMatchIn(cleaned)) {
-                                    cleaned = pattern.replace(cleaned, java.util.regex.Matcher.quoteReplacement(finalReplacement))
-                                }
-                            }
-                        }
-                    }
-                }
-
-                val lowerLine = cleaned.lowercase()
-                // HARDCODED CONSERVÉ EN COMMENTAIRE : val dessertKeywords = setOf("melon", "glace", "mozzarella", "pain", "pate", "pâte")
-                val isFruitOrDessertContext = vocab.bouleLegitimateContextKeywords.any { lowerLine.contains(it.lowercase()) }
-
-                // HARDCODED CONSERVÉ EN COMMENTAIRE : val musselKeywords = setOf("zelande", "zélande", "mariniere", "marinière", "bouchot", "parc", "douzaine")
-                val isMusselContext = !isFruitOrDessertContext && vocab.musselContextKeywords.any { lowerLine.contains(it.lowercase()) }
-
-                if (isMusselContext && Regex("(?iu)\\bboules?\\b").containsMatchIn(cleaned)) {
-                    cleaned = cleaned.replace(Regex("(?iu)\\bboules?\\b"), "moules")
-                }
-            }
-
-            cleaned = applyFrenchPluralIfQuantityGreaterThanOne(cleaned, parsed.quantity, vocab)
-
-            if (cleaned.isNotEmpty()) {
-                val first = cleaned[0]
-                if (first.isLowerCase()) {
-                    cleaned = first.titlecase() + cleaned.substring(1)
-                }
-            }
-            cleaned
+            beautifySingleIngredientLine(
+                line, vocab, fullDictionary, dictHashSet, standaloneTrashWords, allAdjectivesAndModifiers
+            )
         }.filter { line ->
             val lower = line.lowercase().trim().removeSuffix(":").removeSuffix(".")
             val isHeaderTrash = headerTrashWords.any { header -> lower.startsWith(header) }
@@ -173,5 +111,152 @@ object Ocr5BeautifierIngredient {
 
         val pattern = Regex("(?iu)\\b${Regex.escape(targetWord)}\\b")
         return pattern.replace(cleanedLine, java.util.regex.Matcher.quoteReplacement(pluralWord))
+    }
+
+    /**
+     * Effectue la correction contextuelle spécifique du mot "boules" en "moules" lorsqu'un contexte de moules (zélande, marinière, bouchot, etc.) est détecté hors contexte dessert/fruit.
+     *
+     * @param cleanedLine La ligne d'ingrédient nettoyée en cours de traitement.
+     * @param vocab Le vocabulaire métier OCR.
+     * @return La ligne d'ingrédient corrigée si nécessaire.
+     */
+    internal fun correctMusselContextWord(cleanedLine: String, vocab: OcrVocabulary): String {
+        val lowerLine = cleanedLine.lowercase()
+        val isFruitOrDessertContext = vocab.bouleLegitimateContextKeywords.any { lowerLine.contains(it.lowercase()) }
+        val isMusselContext = !isFruitOrDessertContext && vocab.musselContextKeywords.any { lowerLine.contains(it.lowercase()) }
+
+        return if (isMusselContext && Regex("(?iu)\\bboules?\\b").containsMatchIn(cleanedLine)) {
+            cleanedLine.replace(Regex("(?iu)\\bboules?\\b"), "moules")
+        } else {
+            cleanedLine
+        }
+    }
+
+    /**
+     * Effectue la recherche de correction orthographique Levenshtein sur un mot individuel d'ingrédient s'il est inconnu du dictionnaire.
+     *
+     * @param cleanedLine La ligne d'ingrédient nettoyée en cours de traitement.
+     * @param word Le mot brut extrait du nom d'ingrédient.
+     * @param fullDictionary Le dictionnaire complet des noms d'ingrédients connus.
+     * @param dictHashSet Le dictionnaire normalisé (sans accents).
+     * @param standaloneTrashWords Les mots poubelles autonomes.
+     * @param allAdjectivesAndModifiers L'ensemble des adjectifs, modificateurs et unités.
+     * @return La ligne d'ingrédient avec le mot remplacé si une meilleure correspondance Levenshtein est trouvée, ou la ligne d'origine.
+     */
+    internal fun correctWordWithLevenshtein(
+        cleanedLine: String,
+        word: String,
+        fullDictionary: List<String>,
+        dictHashSet: Set<String>,
+        standaloneTrashWords: Set<String>,
+        allAdjectivesAndModifiers: Set<String>
+    ): String {
+        val cleanWord = word.trim().trim('.', ',', ';', ':', '!', '?', '•', '-', '*')
+        val cleanWordAccent = OcrLevenshteinUtils.stripAccents(cleanWord)
+        val cleanWordSingular = cleanWordAccent.removeSuffix("S").removeSuffix("X")
+        val isAlreadyInDict = dictHashSet.contains(cleanWordAccent) || dictHashSet.contains(cleanWordSingular)
+
+        if (isAlreadyInDict) return cleanedLine
+
+        val cleanLower = cleanWord.lowercase()
+        var wordToMatch = cleanWord
+        var elisionPrefix = ""
+        if (cleanLower.length > 2 && (cleanLower[1] == '\'' || cleanLower[1] == '’')) {
+            val firstChar = cleanLower[0]
+            if (firstChar == 'd' || firstChar == 'l') {
+                elisionPrefix = cleanWord.substring(0, 2)
+                wordToMatch = cleanWord.substring(2)
+            }
+        }
+
+        if (wordToMatch.length > 3 && wordToMatch.lowercase() !in standaloneTrashWords && cleanWordAccent !in allAdjectivesAndModifiers) {
+            val bestMatch = OcrLevenshteinUtils.findBestMatch(wordToMatch, fullDictionary)
+            if (bestMatch != null) {
+                return applyLevenshteinReplacement(cleanedLine, cleanWord, wordToMatch, bestMatch, elisionPrefix)
+            }
+        }
+        return cleanedLine
+    }
+
+    /**
+     * Applique le remplacement Levenshtein sur une ligne d'ingrédient si la distance est inférieure ou égale au maximum toléré et qu'il ne s'agit pas d'une simple différence de pluriel.
+     *
+     * @param cleanedLine La ligne d'ingrédient nettoyée en cours de traitement.
+     * @param cleanWord Le mot d'origine à remplacer dans la ligne.
+     * @param wordToMatch Le mot sans préfixe d'élision à comparer.
+     * @param bestMatch La meilleure correspondance trouvée dans le dictionnaire.
+     * @param elisionPrefix Le préfixe d'élision conservé (ex: "d'", "l'"), ou chaîne vide.
+     * @return La ligne modifiée si le remplacement Levenshtein est valide et applicable, ou la ligne d'origine.
+     */
+    internal fun applyLevenshteinReplacement(
+        cleanedLine: String,
+        cleanWord: String,
+        wordToMatch: String,
+        bestMatch: String,
+        elisionPrefix: String
+    ): String {
+        val dist = OcrLevenshteinUtils.distance(OcrLevenshteinUtils.stripAccents(wordToMatch), OcrLevenshteinUtils.stripAccents(bestMatch))
+        val maxAllowed = OcrLevenshteinUtils.getMaxAllowedErrors(bestMatch.length)
+        if (dist > maxAllowed) return cleanedLine
+
+        val isPluralDiffOnly = wordToMatch.lowercase().trim().removeSuffix("s").removeSuffix("x") == bestMatch.lowercase().trim().removeSuffix("s").removeSuffix("x")
+        if (isPluralDiffOnly) return cleanedLine
+
+        val cleanBest = bestMatch.replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_FULL, "").trim()
+        val finalReplacement = if (elisionPrefix.isNotEmpty()) "$elisionPrefix$cleanBest" else cleanBest
+        val pattern = Regex("(?iu)(?:^|(?<=\\s|\\b))${Regex.escape(cleanWord)}(?:$|(?=\\s|\\b))")
+
+        return if (pattern.containsMatchIn(cleanedLine)) {
+            pattern.replace(cleanedLine, java.util.regex.Matcher.quoteReplacement(finalReplacement))
+        } else {
+            cleanedLine
+        }
+    }
+
+    /**
+     * Effectue le nettoyage, la correction orthographique, l'accord du pluriel et la capitalisation d'une ligne d'ingrédient individuelle.
+     *
+     * @param line La ligne brute d'ingrédient issue de [Ocr4Merger].
+     * @param vocab Le vocabulaire métier OCR.
+     * @param fullDictionary Le dictionnaire complet d'ingrédients.
+     * @param dictHashSet Le dictionnaire normalisé (sans accents).
+     * @param standaloneTrashWords Les mots poubelles autonomes.
+     * @param allAdjectivesAndModifiers L'ensemble des adjectifs et modificateurs.
+     * @return La ligne d'ingrédient nettoyée et beautifiée.
+     */
+    internal fun beautifySingleIngredientLine(
+        line: String,
+        vocab: OcrVocabulary,
+        fullDictionary: List<String>,
+        dictHashSet: Set<String>,
+        standaloneTrashWords: Set<String>,
+        allAdjectivesAndModifiers: Set<String>
+    ): String {
+        var cleaned = line.trim()
+        cleaned = cleaned.replace(Regex("^\\s*[.\\-,•*!;:?\\s]+"), "").trim()
+        cleaned = cleaned.replace(Regex("(?i)(?<=\\b\\p{L}{2,20}\\s)[a-zA-Z]$"), "").trim()
+        cleaned = cleaned.replace(Regex("[,:;\\s.]+$"), "").trim()
+
+        val parsed = IngredientParser.parse(cleaned, vocab.culinaryMeasurementUnits)
+        val name = parsed.name.trim()
+        if (name.isNotEmpty()) {
+            val nameWords = name.split(Regex("\\s+"))
+            nameWords.forEach { word ->
+                cleaned = correctWordWithLevenshtein(
+                    cleaned, word, fullDictionary, dictHashSet, standaloneTrashWords, allAdjectivesAndModifiers
+                )
+            }
+            cleaned = correctMusselContextWord(cleaned, vocab)
+        }
+
+        cleaned = applyFrenchPluralIfQuantityGreaterThanOne(cleaned, parsed.quantity, vocab)
+
+        if (cleaned.isNotEmpty()) {
+            val first = cleaned[0]
+            if (first.isLowerCase()) {
+                cleaned = first.titlecase() + cleaned.substring(1)
+            }
+        }
+        return cleaned
     }
 }
