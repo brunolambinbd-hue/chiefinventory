@@ -67,7 +67,7 @@ object Ocr3CategorizerTitleExtractor {
             // 2. Détection de titre sur 2 lignes (1D contigu ou 2D côte-à-côte dans l'espace)
             var nextLine = if (i + 1 < lines.size) lines[i + 1].trim() else ""
 
-            val titleConnectors = listOf(" aux", " au", " et", " à la", " a la", " de", " d'", " du", " des", " avec", " sur ")
+            val titleConnectors = vocabulary.titleMultilineConnectors
             val currentEndsWithTitleConnector = titleConnectors.any { workingLine.lowercase().trim().endsWith(it.trim()) }
             val workingLineHasTitleKeyword = (vocabulary.titleKeywords + listOf("bllelon", "llelon", "bûchettes", "buchettes")).any { kw ->
                 OcrRegexes.getSpellingRepairPattern(kw).containsMatchIn(workingLine)
@@ -131,7 +131,7 @@ object Ocr3CategorizerTitleExtractor {
                         cleanWorkingLetters.length >= 4 && cleanNextLetters.length >= 4 &&
                         cleanWorkingLetters.all { it.isUpperCase() } && cleanNextLetters.all { it.isUpperCase() }
 
-                val titleConnectors = listOf(" aux", " au", " et", " à la", " a la", " avec", " sur ")
+                val titleConnectors = vocabulary.titleMultilineConnectors
                 val currentEndsWithTitleConnector = titleConnectors.any { workingLine.lowercase().trim().endsWith(it.trim()) }
 
                 val line22D = lines2D.find { it.text.trim().equals(nextLine, ignoreCase = true) }

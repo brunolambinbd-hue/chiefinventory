@@ -52,7 +52,7 @@ object Ocr3CategorizerTitleExtractor2_BlockB_Scoring {
         if (trimmed.length < MIN_TITLE_LENGTH_CHARS || trimmed.length > MAX_TITLE_LENGTH_CHARS) return false
         val wordList = trimmed.split(Regex("\\s+"))
         val isSingleWord = wordList.size < MIN_TITLE_WORDS_COUNT
-        val hasTitleKeyword = (vocabulary.titleKeywords + listOf("nems", "roulades", "cocktail", "carpaccio", "tartare", "gratin", "quiche", "tarte", "soupe", "mousse", "artichaut", "artichauts")).any { kw ->
+        val hasTitleKeyword = vocabulary.titleKeywords.any { kw ->
             val cleanKw = OcrLevenshteinUtils.stripAccents(kw.lowercase()).removeSuffix("s").removeSuffix("x")
             OcrLevenshteinUtils.stripAccents(trimmed.lowercase()).contains(cleanKw)
         }
@@ -72,7 +72,13 @@ object Ocr3CategorizerTitleExtractor2_BlockB_Scoring {
         if (invalidBullets.any { trimmed.startsWith(it) }) return false
 
         val categoryHeaderKeys = vocabulary.recipeCategoryHeaders.map { it.split("|")[0].trim() }
-        val hasTitleConnectors = listOf(" de ", " d'", " du ", " des ", " aux ", " au ", " à la ", " a la ", " avec ").any { lower.contains(it) }
+        val titleConnectors = vocabulary.titleScoringConnectors.ifEmpty {
+            listOf("de", "d'", "du", "des", "aux", "au", "à la", "a la", "avec")
+        }.map { conn ->
+            val clean = conn.trim()
+            if (clean.endsWith("'") || clean.endsWith("’")) " $clean" else " $clean "
+        }
+        val hasTitleConnectors = titleConnectors.any { lower.contains(it) }
         val isCategoryHeader = !hasTitleConnectors && categoryHeaderKeys.any { header ->
             val cleanHeader = OcrLevenshteinUtils.stripAccents(header.lowercase())
             val cleanTrimmed = OcrLevenshteinUtils.stripAccents(trimmed.lowercase())
@@ -154,7 +160,7 @@ object Ocr3CategorizerTitleExtractor2_BlockB_Scoring {
         val trimmed = candidate.trim()
         val lower = trimmed.lowercase()
 
-        val hasTitleKeyword = (vocabulary.titleKeywords + listOf("nems", "roulades", "cocktail", "carpaccio", "tartare", "gratin", "quiche", "tarte", "soupe", "mousse", "artichaut", "artichauts")).any { kw ->
+        val hasTitleKeyword = vocabulary.titleKeywords.any { kw ->
             val cleanKw = OcrLevenshteinUtils.stripAccents(kw.lowercase()).removeSuffix("s").removeSuffix("x")
             OcrLevenshteinUtils.stripAccents(trimmed.lowercase()).contains(cleanKw)
         }

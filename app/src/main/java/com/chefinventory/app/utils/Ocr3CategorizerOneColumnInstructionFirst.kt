@@ -46,8 +46,8 @@ object Ocr3CategorizerOneColumnInstructionFirst {
         // 3. Vérification de la présence d'un bloc d'ingrédients du bas (ex: "POUR 4 PERSONNES" ou liste quantifiée plus bas)
         val hasBottomIngredientBlock = lines.drop(2).any { line ->
             val lower = line.lowercase().trim()
-            val nutritionKeywords = setOf("valeurs", "nutrition", "protcines", "protéines", "glucides", "satures")
-            val isNutritionTableLine = nutritionKeywords.any { lower.contains(it) }
+            val nutritionKeywords = vocabulary.ocrNutritionTableKeywords
+            val isNutritionTableLine = nutritionKeywords.any { lower.contains(it.lowercase()) }
             if (isNutritionTableLine) return@any false
             val hasServingsHeader = lower.contains("pour") && lower.contains("personnes")
             val parsed = IngredientParser.parse(line, vocabulary.culinaryMeasurementUnits)

@@ -36,4 +36,16 @@
         <item>d\'</item>
         <item>l\'</item>
     </string-array>
+
+    <!-- Pronoms personnels clitiques après verbe à l'impératif à trait d'union (ex: "servez-les", "mélangez-y") -->
+    <string-array name="imperative_pronoun_clitics">
+        <item>les</item>
+        <item>la</item>
+        <item>le</item>
+        <item>en</item>
+        <item>y</item>
+        <item>moi</item>
+        <item>nous</item>
+        <item>vous</item>
+    </string-array>
 </resources>

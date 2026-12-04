@@ -32,9 +32,12 @@ object Ocr3CategorizerOneColumnOnlyInstructions {
         return lower.startsWith("pour ")
     }
 
-    internal fun isNutritionTableLine(lower: String): Boolean {
-        val keywords = setOf("valeurs", "nutrition", "protcines", "protéines", "glucides", "satures")
-        return keywords.any { lower.contains(it) }
+    internal fun isNutritionTableLine(
+        lower: String,
+        vocabulary: OcrVocabulary = OcrVocabularyLoader.loadFromProjectResources()
+    ): Boolean {
+        val keywords = vocabulary.ocrNutritionTableKeywords
+        return keywords.any { lower.contains(it.lowercase()) }
     }
 
     internal fun isFirstInstructionCandidate(
@@ -121,12 +124,15 @@ object Ocr3CategorizerOneColumnOnlyInstructions {
      * @param lines La liste des lignes de texte scannées nettoyées.
      * @return `true` si un bloc d'ingrédients du bas est présent, `false` sinon.
      */
-    internal fun hasBottomIngredientListConflict(lines: List<String>): Boolean {
+    internal fun hasBottomIngredientListConflict(
+        lines: List<String>,
+        vocabulary: OcrVocabulary = OcrVocabularyLoader.loadFromProjectResources()
+    ): Boolean {
         val maxIndex = lines.size - 1
         var i = 2
         while (i <= maxIndex) {
             val lower = lines[i].lowercase().trim()
-            if (!isNutritionTableLine(lower)) {
+            if (!isNutritionTableLine(lower, vocabulary)) {
                 val nextLower = if (i + 1 < lines.size) lines[i + 1].lowercase().trim() else ""
                 if (lower.contains("pour") && lower.contains("personnes")) {
                     return true
@@ -151,7 +157,7 @@ object Ocr3CategorizerOneColumnOnlyInstructions {
     internal fun hasExplicitIngredientOrInstructionConflicts(lines: List<String>, vocabulary: OcrVocabulary): Boolean {
         if (hasExplicitIngredientHeader(lines, vocabulary)) return true
         if (hasType1InstructionHeaderConflict(lines, vocabulary)) return true
-        return hasBottomIngredientListConflict(lines)
+        return hasBottomIngredientListConflict(lines, vocabulary)
     }
 
     /**
@@ -170,7 +176,7 @@ object Ocr3CategorizerOneColumnOnlyInstructions {
         var hasInstructionStarted = false
         return lines.any { line ->
             val lower = line.lowercase().trim()
-            if (isNutritionTableLine(lower)) return@any false
+            if (isNutritionTableLine(lower, vocabulary)) return@any false
             val hasAction = OcrInstructionUtils.hasActionVerb(line, vocabulary.stepActionKeywords)
             val isMetaHeader = isNarrativeMetaLine(line, lower, metaPrefixes)
             val isHeader = isMetaHeader || vocabulary.ocr1ProtectedIngredientsHeaders.map { it.lowercase() }.any { lower.startsWith(it) }

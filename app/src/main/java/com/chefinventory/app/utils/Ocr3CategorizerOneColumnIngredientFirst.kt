@@ -166,10 +166,21 @@ object Ocr3CategorizerOneColumnIngredientFirst {
      * @param supplementalInfo L'information supplémentaire associée.
      * @return La liste des mots-clés significatifs de longueur >= 3.
      */
-    internal fun extractKeywordsFromText(name: String, supplementalInfo: String?): List<String> {
+    internal fun extractKeywordsFromText(
+        name: String,
+        supplementalInfo: String?,
+        vocabulary: OcrVocabulary = OcrVocabularyLoader.loadFromProjectResources()
+    ): List<String> {
         val stopWords = setOf("dans", "avec", "pour", "plus", "moins", "vers", "sous", "sur", "chez", "entre", "faire", "faites", "votre", "quelques", "plusieurs")
-        val fillers = setOf("morceau", "morceaux", "tranche", "tranches", "de", "le", "la", "les", "des", "du", "un", "une")
-        val units = setOf("grammes", "kilos", "litres", "centilitres", "millilitres", "cuillere", "soupe", "cafe", "pincee", "gousse", "boite", "boites", "pot", "pots", "cl", "ml", "kg")
+        val fillers = (vocabulary.ingredientFillers + vocabulary.standaloneArticles)
+            .flatMap { listOf(it, it + "s", it + "x") }
+            .flatMap { it.trim().lowercase().split(Regex("\\s+")) }
+            .map { OcrLevenshteinUtils.stripAccents(it).lowercase() }
+            .toSet()
+        val units = vocabulary.culinaryMeasurementUnits
+            .flatMap { it.trim().lowercase().split(Regex("\\s+")) }
+            .map { OcrLevenshteinUtils.stripAccents(it).lowercase() }
+            .toSet()
         
         val combinedText = if (supplementalInfo != null) "$name $supplementalInfo" else name
         return combinedText.lowercase().split(Regex("[\\s,.'’()\\-*•/0-9]+")).filter { it.length >= MIN_KEYWORD_LENGTH && it !in stopWords && it !in units && it !in fillers }

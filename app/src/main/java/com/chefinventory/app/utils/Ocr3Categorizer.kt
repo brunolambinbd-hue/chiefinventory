@@ -18,7 +18,11 @@ object Ocr3Categorizer {
         return Ocr3CategorizerOneColumnIngredientFirst.categorize(lines, vocabulary)
     }
 
-    internal fun extractKeywordsFromText(name: String, supplementalInfo: String?): List<String> {
-        return Ocr3CategorizerOneColumnIngredientFirst.extractKeywordsFromText(name, supplementalInfo)
+    internal fun extractKeywordsFromText(
+        name: String,
+        supplementalInfo: String?,
+        vocabulary: OcrVocabulary = OcrVocabularyLoader.loadFromProjectResources()
+    ): List<String> {
+        return Ocr3CategorizerOneColumnIngredientFirst.extractKeywordsFromText(name, supplementalInfo, vocabulary)
     }
 }

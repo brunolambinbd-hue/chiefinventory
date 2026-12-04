@@ -167,7 +167,7 @@ object Ocr4Merger {
                 unit.endsWith(".") && currentBlock.trimEnd().lowercase().endsWith(" ${unit.lowercase()}")
             }
 
-            val transitiveActionVerbs = setOf("ajoutez", "incorporez", "versez", "mélangez", "joignez", "nappez", "saupoudrez", "décorez")
+            val transitiveActionVerbs = vocab.stepActionKeywords.map { it.trim().lowercase() }.toSet()
             val isTransitiveActionVerb = trailingWord in transitiveActionVerbs
             val nextStartsWithLowercaseOrDeterminer = normalizedLine.trim().firstOrNull()?.isLowerCase() == true || 
                 normalizedLine.trim().lowercase().split(Regex("\\s+")).firstOrNull() in articlesAndConnectors
@@ -206,7 +206,7 @@ object Ocr4Merger {
                     val nextWord = normalizedLine.trim().split(Regex("\\s+")).firstOrNull()?.lowercase()?.removeSuffix(".")?.removeSuffix(",") ?: ""
 
                     val isImperativeVerbEz = baseWord.endsWith("ez") || vocab.stepActionKeywords.any { it.lowercase().endsWith(baseWord) && baseWord.length >= 3 }
-                    val isPronounClitic = nextWord in setOf("les", "la", "le", "en", "y", "moi", "nous", "vous")
+                    val isPronounClitic = nextWord in vocab.imperativePronounClitics.map { it.trim().lowercase() }.toSet()
 
                     val candidateHyphenatedWord = "${baseWord}-${nextWord}".lowercase().trim()
                     val isRealCompoundWord = vocab.standaloneHyphenatedWords.any { it.trim().equals(candidateHyphenatedWord, ignoreCase = true) }

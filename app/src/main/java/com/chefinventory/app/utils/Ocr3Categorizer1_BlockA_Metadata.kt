@@ -97,21 +97,24 @@ object Ocr3Categorizer1_BlockA_Metadata {
 
         val isListNotEmpty = targetListForContinuation.isNotEmpty()
         val isEndMarker = Ocr3Categorizer5_BlockE_Dispatch.isEndMarkerLine(lastRawLine, vocabulary.ingredientEndMarkers)
-        val endsWithConnector = !isEndMarker && allConnectorsEnding.any { lastRawLine.endsWith(it) }
+        val endsWithConnector = !isEndMarker && (allConnectorsEnding.any { lastRawLine.endsWith(it) } || combinedHanging.any { lastRawLine == it.trim().lowercase() })
         val isContinuationOfHangingLine = isListNotEmpty && endsWithConnector
 
-        if (isContinuationOfHangingLine) {
-            if (!containsAction) {
-                if (!startsWithBullet) {
-                    val lastIdx = targetListForContinuation.lastIndex
-                    targetListForContinuation[lastIdx] = "${targetListForContinuation[lastIdx].trim()} $workingLine"
-                    if (currentSection == Ocr3Categorizer.SECTION_INGREDIENTS) {
-                        val keywords = Ocr3Categorizer.extractKeywordsFromText(workingLine, null)
-                        seenIngredientKeywords.addAll(keywords)
-                    }
-                    LogManager.d(TAG, String.format(vocabulary.logOcr3BlockAFusionContinuation, workingLine, targetListForContinuation[lastIdx]))
-                    return BlockAResult(true, workingLine, lowerLine, containsAction, startsWithBullet, startsWithConnector)
+        val isStandaloneArticleOnly = vocabulary.standaloneArticles.any { it.trim().equals(lastRawLine, ignoreCase = true) }
+        val nextStartsWithQty = OcrRegexes.Titles.HAS_QUANTITY.containsMatchIn(workingLine) || IngredientParser.parse(workingLine, vocabulary.culinaryMeasurementUnits).quantity != null
+
+        if (isStandaloneArticleOnly && nextStartsWithQty) {
+            targetListForContinuation.removeAt(targetListForContinuation.lastIndex)
+        } else if (isContinuationOfHangingLine) {
+            if (!containsAction && !startsWithBullet) {
+                val lastIdx = targetListForContinuation.lastIndex
+                targetListForContinuation[lastIdx] = "${targetListForContinuation[lastIdx].trim()} $workingLine"
+                if (currentSection == Ocr3Categorizer.SECTION_INGREDIENTS) {
+                    val keywords = Ocr3Categorizer.extractKeywordsFromText(workingLine, null, vocabulary)
+                    seenIngredientKeywords.addAll(keywords)
                 }
+                LogManager.d(TAG, String.format(vocabulary.logOcr3BlockAFusionContinuation, workingLine, targetListForContinuation[lastIdx]))
+                return BlockAResult(true, workingLine, lowerLine, containsAction, startsWithBullet, startsWithConnector)
             }
         }
 

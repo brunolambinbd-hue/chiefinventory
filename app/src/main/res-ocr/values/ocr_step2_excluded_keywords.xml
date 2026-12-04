@@ -107,4 +107,16 @@
         <item>sur</item>
         <item>x</item>
     </string-array>
+
+    <string-array name="ocr_nutrition_table_keywords">
+        <item>valeurs</item>
+        <item>nutrition</item>
+        <item>protcines</item>
+        <item>protéines</item>
+        <item>glucides</item>
+        <item>satures</item>
+        <item>saturés</item>
+        <item>lipides</item>
+        <item>calories</item>
+    </string-array>
 </resources>

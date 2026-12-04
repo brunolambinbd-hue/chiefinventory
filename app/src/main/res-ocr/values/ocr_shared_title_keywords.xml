@@ -64,4 +64,17 @@
         <item>façon</item>
         <item>style</item>
     </string-array>
+
+    <!-- Connecteurs de scoring de titre délimités avec espaces pour éviter les faux positifs -->
+    <string-array name="title_scoring_connectors">
+        <item> de </item>
+        <item> d\'</item>
+        <item> du </item>
+        <item> des </item>
+        <item> aux </item>
+        <item> au </item>
+        <item> à la </item>
+        <item> a la </item>
+        <item> avec </item>
+    </string-array>
 </resources>

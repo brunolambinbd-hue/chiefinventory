@@ -191,7 +191,7 @@ object Ocr3Categorizer5_BlockE_Dispatch {
                     cleanLineSub == sub.lowercase().trim()
                 }
                 if (!isSubHeader) {
-                    val keywords = Ocr3Categorizer.extractKeywordsFromText(parsed.name, parsed.supplementalInfo)
+                    val keywords = Ocr3Categorizer.extractKeywordsFromText(parsed.name, parsed.supplementalInfo, vocabulary)
                         .filter { kw -> vocabulary.ingredientPreparationModifiers.none { mod -> mod.equals(kw, ignoreCase = true) } }
                     seenIngredientKeywords.addAll(keywords)
                     LogManager.d(TAG, String.format(vocabulary.logOcr3BlockEDispatchIngrSplit, parsed.quantity, parsed.unit, parsed.name, parsed.supplementalInfo, keywords))

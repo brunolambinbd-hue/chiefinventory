@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.parabd.lib.traceability.CoveredRequirement
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,9 +24,15 @@ class Ocr3CategorizerTest {
 
     @Before
     fun setUp() {
+        OcrVocabularyLoader.clearCache()
         context = ApplicationProvider.getApplicationContext()
         context.setTheme(com.chefinventory.app.R.style.Theme_ChefInventory)
         vocabulary = OcrVocabularyLoader.loadFromProjectResources()
+    }
+
+    @After
+    fun tearDown() {
+        OcrVocabularyLoader.clearCache()
     }
 
     @Test
@@ -53,7 +60,8 @@ class Ocr3CategorizerTest {
         assertThat(keywords2).contains("beurre")
 
         // 3. Stop words, fillers, units, and short words filtered out
-        val keywords3 = Ocr3Categorizer.extractKeywordsFromText("100 grammes de farine pour faire 2 morceaux de sucre", "dans un pot de verre")
+        System.out.println("DEBUG UNITS: " + vocabulary.culinaryMeasurementUnits)
+        val keywords3 = Ocr3Categorizer.extractKeywordsFromText("100 grammes de farine pour faire 2 morceaux de sucre", "dans un pot de verre", vocabulary)
         assertThat(keywords3).contains("farine")
         assertThat(keywords3).contains("sucre")
         assertThat(keywords3).doesNotContain("grammes")

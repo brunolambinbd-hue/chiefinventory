@@ -100,6 +100,14 @@
         <item>T.</item>
         <item>th</item>
         <item>Th</item>
+        <item>grammes</item>
+        <item>gramme</item>
+        <item>kilos</item>
+        <item>kilo</item>
+        <item>centilitres</item>
+        <item>centilitre</item>
+        <item>millilitres</item>
+        <item>millilitre</item>
         <item>kg</item>
         <item>cl</item>
         <item>ml</item>
@@ -113,6 +121,7 @@
     <string-array name="countable_container_units">
         <item>gousse</item>
         <item>tranche</item>
+        <item>morceau</item>
         <item>branche</item>
         <item>pincée</item>
         <item>pincee</item>
@@ -130,5 +139,13 @@
         <item>pot</item>
         <item>pointe</item>
         <item>filet</item>
+    </string-array>
+
+    <!-- Mots de remplissage/découpe d'ingrédients exclus lors de l'extraction de mots-clés -->
+    <string-array name="ingredient_fillers">
+        <item>morceau</item>
+        <item>morceaux</item>
+        <item>tranche</item>
+        <item>tranches</item>
     </string-array>
 </resources>
