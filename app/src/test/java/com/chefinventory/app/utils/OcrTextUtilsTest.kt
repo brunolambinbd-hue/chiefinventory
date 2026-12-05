@@ -118,12 +118,32 @@ class OcrTextUtilsTest {
         assertWithMessage("Ligne vide").that(OcrTextUtils.isShortNoise("   ")).isFalse()
         assertWithMessage("Avec chiffres").that(OcrTextUtils.isShortNoise("200 g")).isFalse()
         assertWithMessage("Avec point").that(OcrTextUtils.isShortNoise("a.b")).isFalse()
-        assertWithMessage("Bruit <= 3 chars").that(OcrTextUtils.isShortNoise("abc")).isTrue()
+        assertWithMessage("Bruit <= 3 chars").that(OcrTextUtils.isShortNoise("xyz")).isTrue()
+        assertWithMessage("Lettres de grade Nutri-Score A B C D E protégées").that(OcrTextUtils.isShortNoise("B")).isFalse()
         assertWithMessage("Mot poubelle").that(OcrTextUtils.isShortNoise("pour", standaloneTrashWords = setOf("pour"))).isTrue()
         assertWithMessage("Mot long hors poubelle").that(OcrTextUtils.isShortNoise("beaucoup", standaloneTrashWords = setOf("pour"))).isFalse()
 
         // 5. isLikelyProperNameOrSource sans vocabulaire
         assertWithMessage("Nom propre sans vocabulaire").that(OcrTextUtils.isLikelyProperNameOrSource("MICHEL LAROCHE")).isTrue()
         assertWithMessage("Titre plat sans vocabulaire").that(OcrTextUtils.isLikelyProperNameOrSource("Salade de tomates")).isFalse()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun `isShortNoise should protect Nutri-Score grade letters A B C D E`() {
+        val gradeLetters = listOf("A", "B", "C", "D", "E", "a", "b", "c", "d", "e")
+        for (letter in gradeLetters) {
+            assertWithMessage("La lettre Nutri-Score '$letter' ne doit pas être considérée comme du bruit court")
+                .that(OcrTextUtils.isShortNoise(letter))
+                .isFalse()
+        }
+
+        assertWithMessage("Le bruit 'xyz' (non-grade) doit être considéré comme du bruit court")
+            .that(OcrTextUtils.isShortNoise("xyz"))
+            .isTrue()
+
+        assertWithMessage("Le mot de 4 lettres 'bleu' ne doit pas être du bruit court")
+            .that(OcrTextUtils.isShortNoise("bleu"))
+            .isFalse()
     }
 }

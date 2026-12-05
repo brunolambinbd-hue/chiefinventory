@@ -189,6 +189,10 @@ class Ocr3Categorizer0_ContextTest {
             .that(sec1.component15())
             .isEmpty()
 
+        assertWithMessage("Le seizième composant de RawSections doit être selectedReaderType")
+            .that(sec1.component16())
+            .isNull()
+
         val secNutri = sec1.copy(detectedNutriScore = "A")
         assertWithMessage("La copie avec detectedNutriScore doit conserver la valeur 'A'")
             .that(secNutri.detectedNutriScore)

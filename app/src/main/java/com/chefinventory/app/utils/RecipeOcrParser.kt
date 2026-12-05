@@ -176,7 +176,7 @@ object RecipeOcrParser {
         val result = buildFinalResult(beautified, sections, cleaningResult.earlyDetectedCategory)
 
         // LOG FINAL DES MÉTA-DONNÉES EXTRAITES
-        RecipeOcrParserLogger.logStep6Metadata(result)
+        RecipeOcrParserLogger.logStep6Metadata(result, sections.selectedReaderType)
 
         return result
     }
@@ -279,7 +279,7 @@ object RecipeOcrParser {
             sections.detectedSourceList.addAll(earlyDetectedSources)
         }
         RecipeOcrParserLogger.logStep3Categorized(
-            titleResult.title, sections.rawIngredientsList, sections.rawInstructionsList
+            titleResult.title, sections.rawIngredientsList, sections.rawInstructionsList, sections.selectedReaderType
         )
 
         return sections

@@ -453,6 +453,9 @@ object OcrRegexes {
         /** Extrait les calories/énergie (ex: "156 KCAL", "198 NCAL", "K/CAL"). */
         val NUTRITION_KCAL: Regex = Regex("(?i)(\\d+)\\s*(?:kcal|ncal|k/cal|cal)")
 
+        /** Extrait l'énergie en Kilojoules si aucune calorie KCAL n'est présente (ex: "646 KJ", "646 KI"). */
+        val NUTRITION_KJ: Regex = Regex("(?i)(\\d+)\\s*(?:kj|ki)")
+
         /** Extrait les lipides/graisses (ex: "LIPIDES 9.7 G", "IPOUS 97 0", "IPO3 9,7"). */
         val NUTRITION_FAT: Regex = Regex("(?i)(?:lipides?|ipous|ipo\\d?)\\s*:?\\s*(\\d+(?:[.,]\\d+)?|\\d{1,2}(?:\\s*0)?)")
 
@@ -487,6 +490,12 @@ object OcrRegexes {
 
         /** Supprime les puces typographiques en début de ligne (ex: "• ", "- ", "* "). */
         val BULLET_PREFIX: Regex = Regex("^[•\\-*]\\s*")
+
+        /** Ensemble des caractères de puces typographiques de numérotation. */
+        val BULLET_CHARS: Set<Char> = setOf('•', '*', '-')
+
+        /** Ensemble des représentations textuelles des puces typographiques. */
+        val BULLET_STRINGS: Set<String> = setOf("•", "*", "-")
 
         /** Nettoie les commentaires entre crochets en fin de mot-clé (ex: "mot [note]"). */
         val BRACKET_COMMENT: Regex = Regex("\\s+\\[[^\\]]+\\]$")

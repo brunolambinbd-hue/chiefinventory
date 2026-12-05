@@ -114,7 +114,7 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
         val repairs = vocabulary.ocrSpellingRepairs
 
         val firstInstructionLine = lines2D.firstOrNull { line ->
-            val trimmed = Ocr1Corrector.normalize(line.text, repairs).trim()
+            val trimmed = Ocr1Corrector.correct(line.text, repairs, vocabulary.ocrDiacriticRepairs).trim()
             val cleanInstLine = OcrInstructionUtils.stripSingleLeadingAlphaOrBulletPrefix(trimmed)
             isInstructionLineCandidate(cleanInstLine, results, vocabulary, line)
         }
@@ -141,11 +141,11 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
         val repairs = vocabulary.ocrSpellingRepairs
 
         for (line2D in lines2D) {
-            val normalizedText = Ocr1Corrector.normalize(line2D.text, repairs)
+            val correctedText = Ocr1Corrector.correct(line2D.text, repairs, vocabulary.ocrDiacriticRepairs)
             val metaResult = RecipeMetadataParser.extractMetadata(
-                normalizedText, results, vocabulary, line2D.bitmap, line2D.bounds
+                correctedText, results, vocabulary, line2D.bitmap, line2D.bounds
             )
-            val cleanText = metaResult.remainingLine.ifBlank { normalizedText }.trim()
+            val cleanText = metaResult.remainingLine.ifBlank { correctedText }.trim()
 
             if (line2D.top >= instructionTopLimit - 30) continue
             if (cleanText.isEmpty()) continue
@@ -212,10 +212,10 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
         val sorted2DLines = mainColInstLines + rightColInstLines
 
         for (instLine in sorted2DLines) {
-            val normalizedInst = Ocr1Corrector.normalize(instLine.text, repairs).trim()
-            val cleanInst = OcrInstructionUtils.stripSingleLeadingAlphaOrBulletPrefix(normalizedInst)
+            val correctedInst = Ocr1Corrector.correct(instLine.text, repairs, vocabulary.ocrDiacriticRepairs).trim()
+            val cleanInst = OcrInstructionUtils.stripSingleLeadingAlphaOrBulletPrefix(correctedInst)
             if (cleanInst.isBlank()) continue
-            if (cleanInst in setOf("•", "-", "*")) continue
+            if (cleanInst in OcrRegexes.Beautifier.BULLET_STRINGS) continue
 
             instructionLines.add(cleanInst)
         }

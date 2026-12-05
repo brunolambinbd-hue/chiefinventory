@@ -68,7 +68,7 @@ object Ocr3CategorizerTitleExtractor2_BlockB_Scoring {
         if (OcrRegexes.Titles.DISQUALIFYING_SPOON.containsMatchIn(trimmed)) return false
         if (OcrInstructionUtils.hasActionVerb(trimmed, vocabulary.stepActionKeywords)) return false
 
-        val invalidBullets = setOf("•", "-", "*")
+        val invalidBullets = OcrRegexes.Beautifier.BULLET_STRINGS
         if (invalidBullets.any { trimmed.startsWith(it) }) return false
 
         val categoryHeaderKeys = vocabulary.recipeCategoryHeaders.map { it.split("|")[0].trim() }

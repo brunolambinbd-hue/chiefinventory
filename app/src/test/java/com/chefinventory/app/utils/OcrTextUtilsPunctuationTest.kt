@@ -159,9 +159,13 @@ class OcrTextUtilsPunctuationTest {
     fun testIsShortNoise_identifiesOrphanShortFragmentLines() {
         val trashWords = setOf("le", "la", "les", "du", "des", "pour")
 
-        assertWithMessage("La lettrine seule 'E' doit être reconnue comme bruit court orphelin")
-            .that(OcrTextUtils.isShortNoise("E", trashWords))
+        assertWithMessage("La lettrine seule 'X' (hors Nutri-Score) doit être reconnue comme bruit court orphelin")
+            .that(OcrTextUtils.isShortNoise("X", trashWords))
             .isTrue()
+
+        assertWithMessage("La lettre 'E' (grade Nutri-Score protégé) ne doit pas être qualifiée de bruit court")
+            .that(OcrTextUtils.isShortNoise("E", trashWords))
+            .isFalse()
 
         assertWithMessage("Le fragment orphelin 'e t' doit être reconnu comme bruit court")
             .that(OcrTextUtils.isShortNoise("e t", trashWords))

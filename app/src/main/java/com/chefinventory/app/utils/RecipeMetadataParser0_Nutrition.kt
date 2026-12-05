@@ -244,6 +244,7 @@ object RecipeMetadataParser0_Nutrition {
 
         if (hasAnyNutMatch) {
             val kcalMatchInNut = OcrRegexes.Metadata.NUTRITION_KCAL.find(workingLine)
+                ?: OcrRegexes.Metadata.NUTRITION_KJ.find(workingLine)
             if (kcalMatchInNut != null) {
                 if (results.detectedKcal == null) {
                     results.detectedKcal = kcalMatchInNut.groupValues[1]

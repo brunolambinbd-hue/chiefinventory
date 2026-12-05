@@ -63,7 +63,7 @@ object Ocr5BeautifierInstruction {
             val cleanLine = OcrInstructionUtils.stripSingleLeadingAlphaOrBulletPrefix(line)
             val lineWithElision = fixFrenchInstructionElisions(cleanLine, vocab, offTaxonomyList)
             val hasAction = OcrInstructionUtils.hasActionVerb(lineWithElision, stepActionKeywords)
-            Ocr5Beautifier.sanitizeLine(
+            val sanitized = Ocr5Beautifier.sanitizeLine(
                 line = lineWithElision,
                 spellingRepairs = spellingRepairs,
                 prefixPatterns = prefixPatterns,
@@ -72,6 +72,10 @@ object Ocr5BeautifierInstruction {
                 headerTrashWords = headerTrashWords,
                 hasActionVerb = hasAction
             )
+            if (sanitized != null) {
+                val cleanLower = sanitized.lowercase().removeSuffix(".").removeSuffix(",").trim()
+                if (cleanLower.length == 1 && cleanLower[0].isLetter()) null else sanitized
+            } else null
         }
 
         // 2. Fusion des phrases se terminant par une conjonction (" et.", " ou.", ",.") ou une unité isolée

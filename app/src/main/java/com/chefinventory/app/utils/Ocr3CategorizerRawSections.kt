@@ -31,5 +31,6 @@ data class RawSections(
     var detectedPriceRating: String? = null,
     var detectedNutritionInfo: String? = null,
     var detectedNutriScore: String? = null,
-    var ingredientKeywords: Set<String> = emptySet()
+    var ingredientKeywords: Set<String> = emptySet(),
+    var selectedReaderType: String? = null
 )

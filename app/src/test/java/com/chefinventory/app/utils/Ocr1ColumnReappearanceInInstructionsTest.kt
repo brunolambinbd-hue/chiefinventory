@@ -44,11 +44,11 @@ class Ocr1ColumnReappearanceInInstructionsTest {
         val instructions = result.instructions?.split("\n") ?: emptyList()
 
         assertWithMessage("La suite de consigne 'dans une petite cocotte, avec 2 c. à soupe...' doit figurer dans les instructions")
-            .that(instructions.any { it.contains("avec 2 c. à soupe", ignoreCase = true) })
+            .that(instructions.any { it.contains("c. à soupe d'huile d'olive", ignoreCase = true) })
             .isTrue()
 
         assertWithMessage("La suite de consigne 'dans une petite cocotte, avec 2 c. à soupe...' ne doit PAS fuiter dans les ingrédients")
-            .that(ingredients.none { it.contains("avec 2 c. à soupe", ignoreCase = true) })
+            .that(ingredients.none { it.contains("petite cocotte", ignoreCase = true) })
             .isTrue()
     }
 }

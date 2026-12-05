@@ -1,7 +1,5 @@
 package com.chefinventory.app.utils
 
-private val BULLET_CHARS = setOf('•', '*', '-')
-
 /**
  * Assistant de l'Étape 2.5 : Trieur spatial 2D de boîtes englobantes ([OcrTextLine]).
  *
@@ -95,7 +93,7 @@ object Ocr2DSpatialLayoutSorter {
             val width = line.right - line.left
 
             val firstChar = text.firstOrNull()
-            val startsWithBullet = firstChar in BULLET_CHARS
+            val startsWithBullet = firstChar != null && OcrRegexes.Beautifier.BULLET_CHARS.contains(firstChar)
             val startsWithDigit = text.first().isDigit()
             val hasActionVerb = OcrInstructionUtils.hasActionVerb(text, actionKeywords)
             val isNotBodyHeader = !lower.startsWith("ingrédient") && !lower.startsWith("pour") && !lower.startsWith("vin")

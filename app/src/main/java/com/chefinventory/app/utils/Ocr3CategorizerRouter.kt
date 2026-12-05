@@ -56,7 +56,7 @@ object Ocr3CategorizerRouter {
         }
         LogManager.d(TAG, "[3] ➔ LECTEUR SÉLECTIONNÉ : $logName")
 
-        return when (readerType) {
+        val sections = when (readerType) {
             ReaderType.ONE_COLUMN_ONLY_INSTRUCTIONS ->
                 Ocr3CategorizerOneColumnOnlyInstructions.categorizeNarrativeRecipe(linesWithoutTitle, vocabulary)
 
@@ -69,6 +69,8 @@ object Ocr3CategorizerRouter {
             ReaderType.ONE_COLUMN_INGREDIENT_FIRST ->
                 Ocr3CategorizerOneColumnIngredientFirst.categorize(linesWithoutTitle, vocabulary)
         }
+        sections.selectedReaderType = logName
+        return sections
     }
 
     /**
@@ -109,10 +111,16 @@ object Ocr3CategorizerRouter {
         val titleBottomY = if (maxBottomY != null) maxBottomY else 0
 
         val lines2DWithoutTitleRaw = lines2D.map { line2D ->
-            line2D.copy(text = Ocr1Corrector.normalize(line2D.text, repairs))
-        }.filter { line2D ->
-            line2D.top >= titleBottomY
-        }
+            val correctedText = Ocr1Corrector.correct(line2D.text, repairs, vocabulary.ocrDiacriticRepairs).trim()
+            val cleanLower = OcrLevenshteinUtils.stripAccents(correctedText.lowercase())
+            val matchingCleanedText = linesWithoutTitle.firstOrNull { target ->
+                val targetLower = OcrLevenshteinUtils.stripAccents(target.trim().lowercase())
+                targetLower == cleanLower || targetLower.contains(cleanLower) || cleanLower.contains(targetLower)
+            }
+            if (matchingCleanedText != null && line2D.top >= titleBottomY) {
+                line2D.copy(text = matchingCleanedText)
+            } else null
+        }.filterNotNull()
 
         val col1Lines = lines2DWithoutTitleRaw.filter { it.left < 450 }
         val otherLines = lines2DWithoutTitleRaw.filter { it.left >= 450 }
@@ -123,7 +131,7 @@ object Ocr3CategorizerRouter {
         val isTwoColumns = !hasIngredientsHeader && isReal2DScan
 
         val selectedType = if (isTwoColumns) ReaderType.TWO_COLUMNS_INGREDIENT_FIRST else ReaderType.ONE_COLUMN_INGREDIENT_FIRST
-        return Pair(selectedType, lines2DWithoutTitle)
+        return Pair(selectedType, lines2DWithoutTitleRaw)
     }
 
     private fun is2DLine(line: OcrTextLine): Boolean =

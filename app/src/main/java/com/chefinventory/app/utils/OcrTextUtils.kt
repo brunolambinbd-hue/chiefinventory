@@ -102,6 +102,7 @@ object OcrTextUtils {
         if (line.any { it.isDigit() }) return false
         if (line.contains(".")) return false
         val lowerCondensed = line.lowercase().replace(" ", "")
+        if (Regex("(?i)^[a-e]$").matches(lowerCondensed)) return false
         return lowerCondensed.length <= 3 || lowerCondensed in standaloneTrashWords
     }
 

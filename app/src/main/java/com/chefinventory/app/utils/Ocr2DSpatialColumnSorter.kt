@@ -1,7 +1,5 @@
 package com.chefinventory.app.utils
 
-private val BULLET_CHARS = setOf('•', '*', '-')
-
 /**
  * Assistant de l'Étape 2.7 : Trieur spatial BoundingBox de la Colonne 1 (Ingrédients).
  *
@@ -43,7 +41,7 @@ object Ocr2DSpatialColumnSorter {
         val col1InstructionStartTop = col1Raw.filter { l2D ->
             val text = l2D.text.trim()
             val lower = text.lowercase()
-            val hasBullet = BULLET_CHARS.contains(text[0])
+            val hasBullet = OcrRegexes.Beautifier.BULLET_CHARS.contains(text[0])
             val hasStepDigit = Regex("^\\d{1,2}[.)\\-]").containsMatchIn(text)
             val hasAction = OcrInstructionUtils.hasActionVerb(text, vocab.stepActionKeywords)
             val hasProtectedHeader = vocab.ocr1ProtectedInstructionsHeaders.any { lower.startsWith(it.lowercase()) }

@@ -144,8 +144,11 @@ object RecipeOcrParserLogger {
      * @param rawIngredients Liste des lignes d'ingrédients brutes catégorisées.
      * @param rawInstructions Liste des lignes d'instructions brutes catégorisées.
      */
-    fun logStep3Categorized(detectedTitle: String?, rawIngredients: List<String>, rawInstructions: List<String>) {
+    fun logStep3Categorized(detectedTitle: String?, rawIngredients: List<String>, rawInstructions: List<String>, selectedReaderType: String? = null) {
         Log.d(TAG, "[2.5] TITRE DÉTECTÉ: ${detectedTitle ?: "Aucun"}")
+        if (selectedReaderType != null) {
+            Log.d(TAG, "[3] 🧭 TYPE DE RECETTE DÉTECTÉ / LECTEUR SÉLECTIONNÉ: $selectedReaderType")
+        }
         Log.d(TAG, "[3] CATÉGORISATION TERMINÉE")
         logKotlinList("[3] INGRÉDIENTS BRUTS CATÉGORISÉS", rawIngredients)
         logKotlinList("[3] INSTRUCTIONS BRUTES CATÉGORISÉES", rawInstructions)
@@ -197,8 +200,11 @@ object RecipeOcrParserLogger {
      *
      * @param result Le résultat d'analyse OCR [RecipeOcrResult].
      */
-    fun logStep6Metadata(result: RecipeOcrResult) {
+    fun logStep6Metadata(result: RecipeOcrResult, selectedReaderType: String? = null) {
         Log.d(TAG, "[6] MÉTA-DONNÉES EXTRAITES:")
+        if (selectedReaderType != null) {
+            Log.d(TAG, "    - 🧭 Type de Recette / Lecteur: $selectedReaderType")
+        }
         Log.d(TAG, "    - Portions: ${result.servings ?: "N/A"}")
         Log.d(TAG, "    - Kcal/por: ${result.kcalPerServing ?: "N/A"}")
         Log.d(TAG, "    - Difficulté: ${result.difficulty ?: "N/A"}")

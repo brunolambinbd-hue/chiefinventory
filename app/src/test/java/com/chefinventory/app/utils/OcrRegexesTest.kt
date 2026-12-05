@@ -1,6 +1,7 @@
 package com.chefinventory.app.utils
 
 import com.google.common.truth.Truth.assertWithMessage
+import com.parabd.lib.traceability.CoveredRequirement
 import org.junit.Test
 
 /**
@@ -432,5 +433,17 @@ class OcrRegexesTest {
 
         val clean3 = OcrRegexes.Ingredients.sanitizeIngredientName("farine .")
         assertWithMessage("Sanitize doit décaper la ponctuation terminale").that(clean3).isEqualTo("farine")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testBeautifierRegexes_BulletCharsAndStrings() {
+        assertWithMessage("BULLET_CHARS doit contenir '•', '*', '-'")
+            .that(OcrRegexes.Beautifier.BULLET_CHARS)
+            .containsExactly('•', '*', '-')
+
+        assertWithMessage("BULLET_STRINGS doit contenir '•', '*', '-'")
+            .that(OcrRegexes.Beautifier.BULLET_STRINGS)
+            .containsExactly("•", "*", "-")
     }
 }

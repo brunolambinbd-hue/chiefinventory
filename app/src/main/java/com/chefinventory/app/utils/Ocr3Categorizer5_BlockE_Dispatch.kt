@@ -237,8 +237,11 @@ object Ocr3Categorizer5_BlockE_Dispatch {
 
                 val lastRawInst = results.rawInstructionsList.lastOrNull() ?: ""
                 val hasUnclosedParenInPrevInstruction = lastRawInst.count { it == '(' } > lastRawInst.count { it == ')' }
+                val prevInstNoDot = lastRawInst.isNotBlank() && !lastRawInst.trimEnd().let { it.endsWith(".") || it.endsWith("!") || it.endsWith("?") }
+                val startsWithHangingOrLower = vocabulary.hangingConnectors.any { lowerLine.startsWith("${it.lowercase().trim()} ") } || (lowerLine.isNotEmpty() && lowerLine.first().isLowerCase())
+                val isInstSentenceContinuation = !endMarkerLine && !isPriorityIngredient && prevInstNoDot && startsWithHangingOrLower
 
-                if (isKeywordAlreadySeen || hasUnclosedParenInPrevInstruction) {
+                if (isKeywordAlreadySeen || hasUnclosedParenInPrevInstruction || isInstSentenceContinuation) {
                     shouldPullBack = false
                 }
 
