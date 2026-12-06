@@ -145,4 +145,47 @@ class Ocr5BeautifierTest {
         assertThat(Ocr5Beautifier.beautifyNutriScore(null)).isNull()
         assertThat(Ocr5Beautifier.beautifyNutriScore("   ")).isNull()
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testSanitizeLine_StripsSingleTrailingOrphanLetterInAllSections() {
+        val vocabulary = OcrVocabularyLoader.loadFromProjectResources()
+
+        // 1. Ingrédients : "huile d'olive H" -> "huile d'olive"
+        val sanitizedIngr = Ocr5Beautifier.sanitizeLine(
+            line = "huile d'olive H",
+            vocab = vocabulary
+        )
+        assertWithMessage("SanitizeLine doit décapeler la lettre orpheline finale 'H'")
+            .that(sanitizedIngr)
+            .isEqualTo("huile d'olive")
+
+        // 2. Instructions : "Dégustez chaud, éventuellement parsemé S" -> "Dégustez chaud, éventuellement parsemé"
+        val sanitizedInst = Ocr5Beautifier.sanitizeLine(
+            line = "Dégustez chaud, éventuellement parsemé S",
+            hasActionVerb = true,
+            vocab = vocabulary
+        )
+        assertWithMessage("SanitizeLine doit décapeler la lettre orpheline finale 'S' dans une instruction")
+            .that(sanitizedInst)
+            .isEqualTo("Dégustez chaud, éventuellement parsemé")
+
+        // 3. Vins : "Château Margaux B" -> "Château Margaux"
+        val sanitizedWine = Ocr5Beautifier.sanitizeLine(
+            line = "Château Margaux B",
+            vocab = vocabulary
+        )
+        assertWithMessage("SanitizeLine doit décapeler la lettre orpheline finale 'B' dans un vin")
+            .that(sanitizedWine)
+            .isEqualTo("Château Margaux")
+
+        // 4. Sources : "Maxi GB X" -> "Maxi GB"
+        val sanitizedSource = Ocr5Beautifier.sanitizeLine(
+            line = "Maxi GB X",
+            vocab = vocabulary
+        )
+        assertWithMessage("SanitizeLine doit décapeler la lettre orpheline finale 'X' dans une source")
+            .that(sanitizedSource)
+            .isEqualTo("Maxi GB")
+    }
 }

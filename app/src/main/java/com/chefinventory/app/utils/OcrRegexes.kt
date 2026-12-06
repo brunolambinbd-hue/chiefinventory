@@ -438,8 +438,8 @@ object OcrRegexes {
         /** Détecte un badge/macaron de temps isolé entre parenthèses ou bordures (ex: "(20", "(15 min)", "(30)"). */
         val STANDALONE_BADGE_TIME: Regex = Regex("(?i)^\\s*\\(?\\s*(\\d{1,3})\\s*(?:min|mn|m)?\\s*\\)?\\s*$")
 
-        /** Détecte l'en-tête et la lettre du Nutri-Score (ex: "NUTRI-SCORE B", "NUTR-SCORE A", "NUTRI-SCORE"). */
-        val NUTRI_SCORE: Regex = Regex("(?i)\\bnutri[-_\\s]*sc[o0]re\\b(?:\\s*:?\\s*([a-eA-E]))?|\\bNUTR[-_\\s]*SC[o0]RE\\b(?:\\s*:?\\s*([a-eA-E]))?")
+        /** Détecte l'en-tête et la lettre du Nutri-Score (ex: "NUTRI-SCORE B", "NUTR-SCORE A", "NUTRScORE"). */
+        val NUTRI_SCORE: Regex = Regex("(?i)\\b(?:nutri|nutr)[-_\\s]*sc[o0]re\\b(?:\\s*:?\\s*([a-eA-E]))?")
 
         /** Détecte et décape les en-têtes Nutri-Score pour l'isolation des pavés multi-lettres. */
         val NUTRI_SCORE_HEADER_STRIP: Regex = Regex("(?i)\\bnutri[-_\\s]*sc[o0]re\\b|\\bscore\\b|\\bnutri\\b")
@@ -456,8 +456,8 @@ object OcrRegexes {
         /** Extrait l'énergie en Kilojoules si aucune calorie KCAL n'est présente (ex: "646 KJ", "646 KI"). */
         val NUTRITION_KJ: Regex = Regex("(?i)(\\d+)\\s*(?:kj|ki)")
 
-        /** Extrait les lipides/graisses (ex: "LIPIDES 9.7 G", "IPOUS 97 0", "IPO3 9,7"). */
-        val NUTRITION_FAT: Regex = Regex("(?i)(?:lipides?|ipous|ipo\\d?)\\s*:?\\s*(\\d+(?:[.,]\\d+)?|\\d{1,2}(?:\\s*0)?)")
+        /** Extrait les lipides/graisses (ex: "LIPIDES 9.7 G", "IPOUS 97 0", "IPO3 9,7", "P0US 970"). */
+        val NUTRITION_FAT: Regex = Regex("(?i)(?:lipides?|ipous|ipo\\d?|p0us)\\s*:?\\s*(\\d+(?:[.,]\\d+)?|\\d{1,2}(?:\\s*0)?)")
 
         /** Extrait les acides gras saturés (ex: "ACIDES GRAS SATURÉS 1.0 G", "ACIOUS GRAS SATURES L00"). */
         val NUTRITION_SAT_FAT: Regex = Regex("(?i)(?:ac[a-z]*\\s+gras\\s+satun?r[eé]s?|satun?r[eé]s?|satur[eé]s?)\\s*:?\\s*(\\d+(?:[.,]\\d+)?|[lI1][0oO]\\d*|\\d{1,2})")
@@ -465,17 +465,17 @@ object OcrRegexes {
         /** Extrait les glucides (ex: "GLUCIDES 10.7 G", "QLUCIDES 10,70"). */
         val NUTRITION_CARBS: Regex = Regex("(?i)(?:glucides?|qlucides?)\\s*:?\\s*(\\d+(?:[.,]\\d+)?|\\d{2,3})")
 
-        /** Extrait les sucres (ex: "SUCRES 2.0 G", "SUCRIS20"). */
-        val NUTRITION_SUGAR: Regex = Regex("(?i)(?:sucres?|sucris)\\s*:?\\s*(\\d+(?:[.,]\\d+)?|\\d{2})")
+        /** Extrait les sucres (ex: "SUCRES 2.0 G", "SUCRIS20", "SUCRUS 120"). */
+        val NUTRITION_SUGAR: Regex = Regex("(?i)(?:sucres?|sucris|sucrus)\\s*:?\\s*(\\d+(?:[.,]\\d+)?|\\d{2,3})")
 
-        /** Extrait les protéines (ex: "PROTÉINES 8.8 G", "PROTCINES 880"). */
-        val NUTRITION_PROTEIN: Regex = Regex("(?i)(?:prot[eéÉc]ines?)\\s*:?\\s*(\\d+(?:[.,]\\d+)?|\\d{2,3})")
+        /** Extrait les protéines (ex: "PROTÉINES 8.8 G", "PROTCINES 880", "PROTCINUS S,S0"). */
+        val NUTRITION_PROTEIN: Regex = Regex("(?i)(?:prot[eéÉcinus]*es?|protcinus)\\s*:?\\s*(\\d+(?:[.,]\\d+)?|[sS8][.,][sS8]0?|\\d{2,3})")
 
         /** Extrait le sel (ex: "SEL 0.40 G", "SL0,40"). */
         val NUTRITION_SALT: Regex = Regex("(?i)\\b(?:sel|sl)\\s*:?\\s*(\\d+(?:[.,]\\d+)?|0,\\d{2}|\\d{2})")
 
-        /** Extrait les fibres (ex: "FIBRES 1.0 G", "toRES LO0", "tIRES"). */
-        val NUTRITION_FIBER: Regex = Regex("(?i)(?:fibres?|tores|tires)\\s*:?\\s*(\\d+(?:[.,]\\d+)?|[lI1][0oO]\\d*)")
+        /** Extrait les fibres (ex: "FIBRES 1.0 G", "toRES LO0", "tIRES", "fioRUS 1L90"). */
+        val NUTRITION_FIBER: Regex = Regex("(?i)(?:fibres?|fiorus|fior3|tores|tires)\\s*:?\\s*(\\d+(?:[.,]\\d+)?|[lI1][0oO]\\d*|1[lI]\\d+)")
     }
 
     /**

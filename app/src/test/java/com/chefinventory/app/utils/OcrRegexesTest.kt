@@ -446,4 +446,21 @@ class OcrRegexesTest {
             .that(OcrRegexes.Beautifier.BULLET_STRINGS)
             .containsExactly("•", "*", "-")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testMetadataRegexes_NutriScoreCaseInsensitiveNutrScore() {
+        val matchWithoutGrade = OcrRegexes.Metadata.NUTRI_SCORE.find("NUTRScORE")
+        assertWithMessage("NUTRI_SCORE doit détecter la variante 'NUTRScORE' sans grade")
+            .that(matchWithoutGrade)
+            .isNotNull()
+
+        val matchWithGrade = OcrRegexes.Metadata.NUTRI_SCORE.find("NUTRScORE B")
+        assertWithMessage("NUTRI_SCORE doit détecter la variante 'NUTRScORE B'")
+            .that(matchWithGrade)
+            .isNotNull()
+        assertWithMessage("Le grade extrait de 'NUTRScORE B' doit valoir 'B'")
+            .that(matchWithGrade!!.groupValues[1])
+            .isEqualTo("B")
+    }
 }

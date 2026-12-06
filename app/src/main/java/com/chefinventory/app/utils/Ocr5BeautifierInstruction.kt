@@ -63,6 +63,9 @@ object Ocr5BeautifierInstruction {
             val cleanLine = OcrInstructionUtils.stripSingleLeadingAlphaOrBulletPrefix(line)
             val lineWithElision = fixFrenchInstructionElisions(cleanLine, vocab, offTaxonomyList)
             val hasAction = OcrInstructionUtils.hasActionVerb(lineWithElision, stepActionKeywords)
+            val isPureNoiseInstruction = !hasAction && lineWithElision.none { it.isDigit() } && lineWithElision.replace(Regex("[^\\p{L}]"), "").length <= 4
+            if (isPureNoiseInstruction) return@mapNotNull null
+
             val sanitized = Ocr5Beautifier.sanitizeLine(
                 line = lineWithElision,
                 spellingRepairs = spellingRepairs,

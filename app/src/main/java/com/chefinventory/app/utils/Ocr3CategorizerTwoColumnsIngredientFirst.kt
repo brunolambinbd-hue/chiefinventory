@@ -35,7 +35,19 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
         val reorderedInstructions = extractInstructionLines(instructionLines2D, instructionTopLimit, vocabulary)
 
         val fullStream = reorderedIngredientsStream + reorderedInstructions
-        return Ocr3CategorizerOneColumnIngredientFirst.categorizeDirect(fullStream, vocabulary)
+        val finalSections = Ocr3CategorizerOneColumnIngredientFirst.categorizeDirect(fullStream, vocabulary)
+
+        if (finalSections.detectedNutriScore == null) finalSections.detectedNutriScore = results.detectedNutriScore
+        if (finalSections.detectedPrepTime == null) finalSections.detectedPrepTime = results.detectedPrepTime
+        if (finalSections.detectedCookTime == null) finalSections.detectedCookTime = results.detectedCookTime
+        if (finalSections.detectedRestingTime == null) finalSections.detectedRestingTime = results.detectedRestingTime
+        if (finalSections.detectedServings == null) finalSections.detectedServings = results.detectedServings
+        if (finalSections.detectedKcal == null) finalSections.detectedKcal = results.detectedKcal
+        if (finalSections.detectedDifficulty == null) finalSections.detectedDifficulty = results.detectedDifficulty
+        if (finalSections.detectedPriceRating == null) finalSections.detectedPriceRating = results.detectedPriceRating
+        if (finalSections.detectedNutritionInfo == null) finalSections.detectedNutritionInfo = results.detectedNutritionInfo
+
+        return finalSections
     }
 
     /**

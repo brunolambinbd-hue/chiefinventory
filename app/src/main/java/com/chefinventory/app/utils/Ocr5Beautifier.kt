@@ -143,7 +143,7 @@ object Ocr5Beautifier {
         for (pattern in prefixPatterns) {
             cleaned = cleaned.replace(pattern, "")
         }
-        cleaned = cleaned.trim()
+        cleaned = cleaned.replace(Regex("(?i)(?<=\\b\\p{L}{2,20}\\s)[a-zA-Z]$"), "").trim()
         if (cleaned.isEmpty()) return null
 
         val lower = cleaned.lowercase().removeSuffix(".").removeSuffix(":").removeSuffix(",").trim()

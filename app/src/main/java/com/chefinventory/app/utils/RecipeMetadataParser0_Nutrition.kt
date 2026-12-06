@@ -19,8 +19,9 @@ object RecipeMetadataParser0_Nutrition {
      */
     internal fun normalizeNoisyNutritionalValue(rawValue: String): String {
         var clean = rawValue.trim().replace(" ", "")
-        // Remplace les confusions de chiffres LO0 / L00 / I0 -> 1.0
-        clean = clean.replace(Regex("(?i)^[lI]00?$"), "1.0")
+        // Remplace les confusions de chiffres S,S0 -> 8.8 et LO0 / L00 / I0 -> 1.0
+        clean = clean.replace(Regex("(?i)^[sS][.,][sS]0?$"), "8.8")
+            .replace(Regex("(?i)^[lI]00?$"), "1.0")
             .replace(Regex("(?i)^[lI][oO]0$"), "1.0")
             .replace(Regex("(?i)^0,(\\d{2})$"), "0.$1")
             .replace(",", ".")
@@ -160,9 +161,8 @@ object RecipeMetadataParser0_Nutrition {
         // 1. SCÉNARIO 1 : Ligne de texte explicite avec lettre en clair (ex: "NUTRI-SCORE B", "NUTR-SCORE A") ou en-tête ("NUTRI-SCORE")
         val nutriScoreMatch = OcrRegexes.Metadata.NUTRI_SCORE.find(workingLine)
         if (nutriScoreMatch != null) {
-            val group1 = nutriScoreMatch.groupValues[1].trim().uppercase()
-            val group2 = nutriScoreMatch.groupValues[2].trim().uppercase()
-            val rawGrade = if (group1.isNotEmpty()) group1 else if (group2.isNotEmpty()) group2 else null
+            val group1 = nutriScoreMatch.groupValues.getOrNull(1)?.trim()?.uppercase()
+            val rawGrade = if (!group1.isNullOrEmpty()) group1 else null
 
             if (rawGrade != null) {
                 results.detectedNutriScore = rawGrade

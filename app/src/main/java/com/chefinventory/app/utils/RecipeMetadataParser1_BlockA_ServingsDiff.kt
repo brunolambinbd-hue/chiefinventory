@@ -39,28 +39,32 @@ object RecipeMetadataParser1_BlockA_ServingsDiff {
 
         val sMatch = OcrRegexes.Metadata.SERVINGS.find(workingLine)
         if (sMatch != null) {
-            if (results.detectedServings == null) {
-                results.detectedServings = sMatch.groupValues.drop(1).firstOrNull { it.isNotEmpty() }
-            } else {
-                Log.d(TAG, "  [INFO] Portions déjà détectées (${results.detectedServings})")
-            }
-            workingLine = workingLine.replace(sMatch.value, "").trim()
-            val lowerLine = line.lowercase()
-            val hasIngrAcc = lowerLine.contains("ingrédients")
-            val hasIngrNoAcc = lowerLine.contains("ingredients")
-            val hasIngrHeader = if (hasIngrAcc) true else hasIngrNoAcc
-
-            val hasPrepAcc = lowerLine.contains("préparation")
-            val hasInstrWord = lowerLine.contains("instructions")
-            val hasInstrHeader = if (hasPrepAcc) true else hasInstrWord
-
-            if (workingLine.isBlank()) {
-                if (hasIngrHeader) {
-                    workingLine = "ingrédients"
-                } else if (hasInstrHeader) {
-                    workingLine = "préparation"
+            val matchedNum = sMatch.groupValues.drop(1).firstOrNull { it.isNotEmpty() }?.toIntOrNull()
+            if (matchedNum != null && matchedNum in 1..24) {
+                if (results.detectedServings == null) {
+                    results.detectedServings = matchedNum.toString()
                 } else {
-                    Log.d(TAG, "  [INFO] Portions seules sans en-tête")
+                    Log.d(TAG, "  [INFO] Portions déjà détectées (${results.detectedServings})")
+                }
+                workingLine = workingLine.replace(sMatch.value, "").trim()
+
+                val lowerLine = line.lowercase()
+                val hasIngrAcc = lowerLine.contains("ingrédients")
+                val hasIngrNoAcc = lowerLine.contains("ingredients")
+                val hasIngrHeader = if (hasIngrAcc) true else hasIngrNoAcc
+
+                val hasPrepAcc = lowerLine.contains("préparation")
+                val hasInstrWord = lowerLine.contains("instructions")
+                val hasInstrHeader = if (hasPrepAcc) true else hasInstrWord
+
+                if (workingLine.isBlank()) {
+                    if (hasIngrHeader) {
+                        workingLine = "ingrédients"
+                    } else if (hasInstrHeader) {
+                        workingLine = "préparation"
+                    } else {
+                        Log.d(TAG, "  [INFO] Portions seules sans en-tête")
+                    }
                 }
             }
         }

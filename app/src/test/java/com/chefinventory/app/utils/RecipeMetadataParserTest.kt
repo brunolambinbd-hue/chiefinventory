@@ -223,6 +223,69 @@ class RecipeMetadataParserTest {
 
     @Test
     @CoveredRequirement("6.1.1.9")
+    fun testExtractMetadata_NutriScorePendingHeaderAndTwoLinesResolutionB() {
+        val results = RawSections()
+
+        val resHeader = RecipeMetadataParser.extractMetadata("NUTRScORE", results)
+        assertWithMessage("L'en-tête 'NUTRScORE' seul doit être qualifié de méta-donnée pure")
+            .that(resHeader.isPureMetadata)
+            .isTrue()
+
+        assertWithMessage("L'en-tête 'NUTRScORE' seul doit basculer le Nutri-Score en statut PENDING")
+            .that(results.detectedNutriScore)
+            .isEqualTo("PENDING")
+
+        val resGrade = RecipeMetadataParser.extractMetadata("B", results)
+        assertWithMessage("La ligne suivante 'B' sous l'en-tête PENDING doit être qualifiée de méta-donnée pure")
+            .that(resGrade.isPureMetadata)
+            .isTrue()
+
+        assertWithMessage("La ligne suivante 'B' doit résoudre le Nutri-Score à la valeur 'B'")
+            .that(results.detectedNutriScore)
+            .isEqualTo("B")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testExtractMetadata_ServingsThresholdBoundaryValidation() {
+        // Valide les limites exactes du seuil : 1..24
+        val validBoundaryCases = mapOf(
+            "pour 1 personne" to "1",
+            "pour 2 personnes" to "2",
+            "pour 4 personnes" to "4",
+            "pour 12 personnes" to "12",
+            "pour 24 personnes" to "24"
+        )
+
+        for ((input, expectedServings) in validBoundaryCases) {
+            val res = RawSections()
+            RecipeMetadataParser.extractMetadata(input, res)
+            assertWithMessage("Portions valides au seuil pour '$input'")
+                .that(res.detectedServings)
+                .isEqualTo(expectedServings)
+        }
+
+        // Valide les rejets aux bornes extérieures : < 1 ou > 24
+        val invalidBoundaryCases = listOf(
+            "pour 0 personne",
+            "pour 25 personnes",
+            "pour 50 personnes",
+            "POUR 97",
+            "POUR 100",
+            "POUR 970"
+        )
+
+        for (invalidInput in invalidBoundaryCases) {
+            val res = RawSections()
+            RecipeMetadataParser.extractMetadata(invalidInput, res)
+            assertWithMessage("Portions hors-seuil pour '$invalidInput' doivent être rejetées")
+                .that(res.detectedServings)
+                .isNull()
+        }
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
     fun testExtractMetadata_OcrVariationsA4PersOr4Pers() {
         val results1 = RawSections()
         RecipeMetadataParser.extractMetadata("A4PERS", results1)
@@ -342,6 +405,56 @@ class RecipeMetadataParserTest {
         assertWithMessage("L'information nutritionnelle doit contenir 'Sel: 0.40g'")
             .that(results.detectedNutritionInfo)
             .contains("Sel: 0.40g")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testExtractMetadata_NoisyTortillaQuinoaNutritionTable() {
+        val results = RawSections()
+
+        val lines = listOf(
+            "VALEURS NUTRITIONNELLES PAR 100 0",
+            "(NERGIL 646 KI/ 185 KCAL | P0US 970",
+            "ACIOES ORAS SATURES 1,0",
+            "GLUCIDES 10,70 | SUCRUS 120",
+            "fioRUS 1L90 | PROTCINUS S,S0 SEL040"
+        )
+
+        lines.forEach { line ->
+            RecipeMetadataParser.extractMetadata(line, results)
+        }
+
+        assertWithMessage("Les kilocalories '185' doivent être extraites")
+            .that(results.detectedKcal)
+            .isEqualTo("185")
+
+        assertWithMessage("L'information nutritionnelle doit contenir '185 kcal'")
+            .that(results.detectedNutritionInfo)
+            .contains("185 kcal")
+
+        assertWithMessage("L'information nutritionnelle doit contenir 'Lipides: 9.7g (dont saturés: 1.0g)'")
+            .that(results.detectedNutritionInfo)
+            .contains("Lipides: 9.7g (dont saturés: 1.0g)")
+
+        assertWithMessage("L'information nutritionnelle doit contenir 'Glucides: 10.70g'")
+            .that(results.detectedNutritionInfo)
+            .contains("Glucides: 10.70g")
+
+        assertWithMessage("L'information nutritionnelle doit contenir 'dont sucres: 12.0g'")
+            .that(results.detectedNutritionInfo)
+            .contains("dont sucres: 12.0g")
+
+        assertWithMessage("L'information nutritionnelle doit contenir 'Protéines: 8.8g'")
+            .that(results.detectedNutritionInfo)
+            .contains("Protéines: 8.8g")
+
+        assertWithMessage("L'information nutritionnelle doit contenir 'Fibres: 1g'")
+            .that(results.detectedNutritionInfo)
+            .contains("Fibres: 1g")
+
+        assertWithMessage("L'information nutritionnelle doit contenir 'Sel: 0.4g'")
+            .that(results.detectedNutritionInfo)
+            .contains("Sel: 0.4g")
     }
 
     @Test

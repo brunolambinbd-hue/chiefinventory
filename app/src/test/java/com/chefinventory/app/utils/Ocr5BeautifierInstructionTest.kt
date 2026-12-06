@@ -363,4 +363,19 @@ class Ocr5BeautifierInstructionTest {
         assertWithMessage("prefix match").that(Ocr5BeautifierInstruction.isNounMatch("oignon rouge", "oignon")).isTrue()
         assertWithMessage("no match").that(Ocr5BeautifierInstruction.isNounMatch("farine", "oignon")).isFalse()
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testBeautifyInstructions_PurgesPureNoiseOrphanInstructionHeaders() {
+        val input = listOf(
+            "OEE A.",
+            "Faites revenir l'oignon haché à feu doux dans une petite cocotte."
+        )
+
+        val result = Ocr5BeautifierInstruction.beautifyInstructions(input)
+
+        assertWithMessage("Le bruit d'en-tête orphelin 'OEE A.' doit être éliminé de la liste d'instructions")
+            .that(result)
+            .containsExactly("Faites revenir l'oignon haché à feu doux dans une petite cocotte.")
+    }
 }
