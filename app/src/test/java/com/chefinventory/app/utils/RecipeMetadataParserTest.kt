@@ -286,6 +286,43 @@ class RecipeMetadataParserTest {
 
     @Test
     @CoveredRequirement("6.1.1.9")
+    fun testExtractMetadata_HeaderIconsTimes4040Min4Personnes() {
+        val results = RawSections()
+
+        val lines = listOf(
+            "raisonnable",
+            "facile",
+            "40 40 min 4 personnes"
+        )
+
+        val vocabulary = OcrVocabularyLoader.loadFromProjectResources()
+        lines.forEach { line ->
+            RecipeMetadataParser.extractMetadata(line, results, vocabulary)
+        }
+
+        assertWithMessage("Le niveau de prix '2' (raisonnable) doit être extrait")
+            .that(results.detectedPriceRating)
+            .isEqualTo("2")
+
+        assertWithMessage("La difficulté 'facile' doit être extraite")
+            .that(results.detectedDifficulty)
+            .isEqualTo("facile")
+
+        assertWithMessage("Le nombre de personnes '4' doit être extrait")
+            .that(results.detectedServings)
+            .isEqualTo("4")
+
+        assertWithMessage("Le temps de préparation '40' doit être extrait")
+            .that(results.detectedPrepTime)
+            .isEqualTo("40")
+
+        assertWithMessage("Le temps de cuisson '40' doit être extrait")
+            .that(results.detectedCookTime)
+            .isEqualTo("40")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
     fun testExtractMetadata_OcrVariationsA4PersOr4Pers() {
         val results1 = RawSections()
         RecipeMetadataParser.extractMetadata("A4PERS", results1)

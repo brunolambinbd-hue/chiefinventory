@@ -1,7 +1,9 @@
 package com.chefinventory.app.utils
 
 import android.content.Context
+import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.chefinventory.app.data.AppDatabase
 import com.google.common.truth.Truth.assertWithMessage
 import com.parabd.lib.traceability.CoveredRequirement
 import org.junit.After
@@ -20,6 +22,7 @@ import org.robolectric.annotation.Config
 class Ocr2DSpatialRecipe08CanapesGrecsTest {
 
     private lateinit var context: Context
+    private lateinit var database: AppDatabase
     private lateinit var vocabulary: OcrVocabulary
 
     @Before
@@ -27,11 +30,15 @@ class Ocr2DSpatialRecipe08CanapesGrecsTest {
         OcrVocabularyLoader.clearCache()
         context = ApplicationProvider.getApplicationContext()
         context.setTheme(com.chefinventory.app.R.style.Theme_ChefInventory)
-        vocabulary = OcrVocabularyLoader.loadFromProjectResources()
+        database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        vocabulary = OcrVocabularyLoader.loadFromProjectResources(context, database)
     }
 
     @After
     fun tearDown() {
+        database.close()
         OcrVocabularyLoader.clearCache()
     }
 
@@ -59,7 +66,7 @@ class Ocr2DSpatialRecipe08CanapesGrecsTest {
             OcrTextLine("sel et poivre du moulin", top = 1137, left = 1495, bottom = 1171, right = 1767)
         )
 
-        val result = RecipeOcrParser.parse(lines2D, vocabulary)
+        val result = RecipeOcrParser.parse(lines2D, vocabulary, offTaxonomyList = vocabulary.offTaxonomyList)
 
         // 1. Titre Exact
         assertWithMessage("Le titre de la recette 08 doit valoir 'Canapés grecs'")
@@ -121,7 +128,7 @@ class Ocr2DSpatialRecipe08CanapesGrecsTest {
             "1/2 verre d'huile d'olive",
             "10 olives vertes dénoyautées",
             "10 olives noires dénoyautées",
-            "1 petit pimnent",
+            "1 petit piment",
             "1 gousse d'ail",
             "1 baguette de pain gris",
             "Du thym et du romarin frais",

@@ -25,6 +25,7 @@ object Ocr5BeautifierIngredient {
         varietyQualifiers: List<String> = emptyList(),
         offTaxonomyList: List<String> = emptyList()
     ): List<String> {
+        OcrVocabularyLoader.clearCache()
         val vocab = OcrVocabularyLoader.loadFromProjectResources()
         val fullDictionary = (vocab.commonIngredientsNoQty + offTaxonomyList).distinct()
         val dictHashSet = fullDictionary.map { OcrLevenshteinUtils.stripAccents(it) }.toSet()
@@ -45,10 +46,12 @@ object Ocr5BeautifierIngredient {
             vocab.ingredientPreparationSuffixModifiers + 
             vocab.ingredientVarietyQualifiers + 
             vocab.culinaryMeasurementUnits + 
+            vocab.countableContainerUnits + 
+            vocab.ingredientFillers + 
             containerAndMeasurementUnits + 
             articlesAndDeterminers + 
             vocab.ingredientFruitParts
-        ).map { OcrLevenshteinUtils.stripAccents(it.trim().lowercase()) }.toSet()
+        ).map { OcrLevenshteinUtils.stripAccents(it.trim()).uppercase() }.toSet()
 
         val mergedVarieties = Ocr5BeautifierIngredientVarietyMerger.beautifyIngredientVarieties(ingredients, baseIngredients, varietyQualifiers)
 
@@ -153,7 +156,7 @@ object Ocr5BeautifierIngredient {
     ): String {
         val cleanWord = word.trim().trim('.', ',', ';', ':', '!', '?', '•', '-', '*')
         val cleanWordAccent = OcrLevenshteinUtils.stripAccents(cleanWord)
-        val cleanWordSingular = cleanWordAccent.removeSuffix("S").removeSuffix("X")
+        val cleanWordSingular = cleanWordAccent.lowercase().removeSuffix("s").removeSuffix("x")
         val isAlreadyInDict = dictHashSet.contains(cleanWordAccent) || dictHashSet.contains(cleanWordSingular)
 
         if (isAlreadyInDict) return cleanedLine
@@ -169,8 +172,13 @@ object Ocr5BeautifierIngredient {
             }
         }
 
-        if (wordToMatch.length > 3 && wordToMatch.lowercase() !in standaloneTrashWords && cleanWordAccent !in allAdjectivesAndModifiers) {
-            val bestMatch = OcrLevenshteinUtils.findBestMatch(wordToMatch, fullDictionary)
+        val upperAccent = cleanWordAccent.uppercase()
+        val upperSingular = cleanWordSingular.uppercase()
+        val isProtectedModifier = upperAccent in allAdjectivesAndModifiers || upperSingular in allAdjectivesAndModifiers
+
+        if (wordToMatch.length > 3 && wordToMatch.lowercase() !in standaloneTrashWords && !isProtectedModifier) {
+            val singleWordDict = fullDictionary.filter { !it.trim().contains(" ") }
+            val bestMatch = OcrLevenshteinUtils.findBestMatch(wordToMatch, singleWordDict)
             if (bestMatch != null) {
                 return applyLevenshteinReplacement(cleanedLine, cleanWord, wordToMatch, bestMatch, elisionPrefix)
             }

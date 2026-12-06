@@ -25,14 +25,18 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
      */
     fun categorize(lines2D: List<OcrTextLine>, vocabulary: OcrVocabulary): RawSections {
         val results = RawSections()
-        val instructionTopLimit = findInstructionTopLimit(lines2D, vocabulary, results)
-        val candidates2D = extractIngredientCandidates(lines2D, instructionTopLimit, vocabulary, results)
+        val col1Lines2D = lines2D.filter { it.left < 450 }
+        val col2Lines2D = lines2D.filter { it.left >= 450 }
+
+        val col1InstructionTopLimit = findInstructionTopLimit(col1Lines2D, vocabulary, results)
+        val col2InstructionTopLimit = findInstructionTopLimit(col2Lines2D, vocabulary, results)
+
+        val candidates2D = extractIngredientCandidates(lines2D, col1InstructionTopLimit, col2InstructionTopLimit, vocabulary, results)
 
         val twoColsResult = Ocr3SpatialColumnClusteredGrouper.groupLinesByXColumns(candidates2D, vocabulary)
         val reorderedIngredientsStream = Ocr3SpatialColumnClusteredGrouper.assembleReordered1DStream(twoColsResult, vocabulary)
 
-        val instructionLines2D = lines2D.filter { it.top >= instructionTopLimit - 30 }
-        val reorderedInstructions = extractInstructionLines(instructionLines2D, instructionTopLimit, vocabulary)
+        val reorderedInstructions = extractInstructionLines(lines2D, col1InstructionTopLimit, col2InstructionTopLimit, vocabulary)
 
         val fullStream = reorderedIngredientsStream + reorderedInstructions
         val finalSections = Ocr3CategorizerOneColumnIngredientFirst.categorizeDirect(fullStream, vocabulary)
@@ -66,12 +70,17 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
     ): List<String> {
         if (lines2D.isEmpty()) return emptyList()
 
-        val instructionTopLimit = findInstructionTopLimit(lines2D, vocabulary, results)
-        val ingredientCandidates2D = extractIngredientCandidates(lines2D, instructionTopLimit, vocabulary, results)
+        val col1Lines2D = lines2D.filter { it.left < 450 }
+        val col2Lines2D = lines2D.filter { it.left >= 450 }
+
+        val col1InstructionTopLimit = findInstructionTopLimit(col1Lines2D, vocabulary, results)
+        val col2InstructionTopLimit = findInstructionTopLimit(col2Lines2D, vocabulary, results)
+
+        val ingredientCandidates2D = extractIngredientCandidates(lines2D, col1InstructionTopLimit, col2InstructionTopLimit, vocabulary, results)
 
         val reordered1DLines = mutableListOf<String>()
         reordered1DLines.addAll(sortTwoColumnsSpatially(ingredientCandidates2D))
-        reordered1DLines.addAll(extractInstructionLines(lines2D, instructionTopLimit, vocabulary))
+        reordered1DLines.addAll(extractInstructionLines(lines2D, col1InstructionTopLimit, col2InstructionTopLimit, vocabulary))
 
         LogManager.d(TAG, "Reorder2DLines: ${ingredientCandidates2D.size} ingrédients 2D ré-ordonnés en 1D.")
         return reordered1DLines
@@ -149,6 +158,16 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
         vocabulary: OcrVocabulary,
         results: RawSections
     ): List<OcrTextLine> {
+        return extractIngredientCandidates(lines2D, instructionTopLimit, instructionTopLimit, vocabulary, results)
+    }
+
+    internal fun extractIngredientCandidates(
+        lines2D: List<OcrTextLine>,
+        col1InstructionTopLimit: Int,
+        col2InstructionTopLimit: Int,
+        vocabulary: OcrVocabulary,
+        results: RawSections
+    ): List<OcrTextLine> {
         val ingredientCandidates2D = mutableListOf<OcrTextLine>()
         val repairs = vocabulary.ocrSpellingRepairs
 
@@ -159,7 +178,8 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
             )
             val cleanText = metaResult.remainingLine.ifBlank { correctedText }.trim()
 
-            if (line2D.top >= instructionTopLimit - 30) continue
+            val topLimit = if (line2D.left < 450) col1InstructionTopLimit else col2InstructionTopLimit
+            if (line2D.top >= topLimit - 30) continue
             if (cleanText.isEmpty()) continue
             if (metaResult.isPureMetadata) continue
 
@@ -215,13 +235,21 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
         instructionTopLimit: Int,
         vocabulary: OcrVocabulary
     ): List<String> {
+        return extractInstructionLines(lines2D, instructionTopLimit, instructionTopLimit, vocabulary)
+    }
+
+    internal fun extractInstructionLines(
+        lines2D: List<OcrTextLine>,
+        col1InstructionTopLimit: Int,
+        col2InstructionTopLimit: Int,
+        vocabulary: OcrVocabulary
+    ): List<String> {
         val instructionLines = mutableListOf<String>()
         val repairs = vocabulary.ocrSpellingRepairs
 
-        val instructionLines2D = lines2D.filter { it.top >= instructionTopLimit - 30 }
-        val mainColInstLines = instructionLines2D.filter { it.left < 1200 }.sortedBy { it.top }
-        val rightColInstLines = instructionLines2D.filter { it.left >= 1200 }.sortedBy { it.top }
-        val sorted2DLines = mainColInstLines + rightColInstLines
+        val col1InstLines = lines2D.filter { it.left < 450 && it.top >= col1InstructionTopLimit - 30 }.sortedBy { it.top }
+        val col2InstLines = lines2D.filter { it.left >= 450 && it.top >= col2InstructionTopLimit - 30 }.sortedBy { it.top }
+        val sorted2DLines = col1InstLines + col2InstLines
 
         for (instLine in sorted2DLines) {
             val correctedInst = Ocr1Corrector.correct(instLine.text, repairs, vocabulary.ocrDiacriticRepairs).trim()

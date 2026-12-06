@@ -1,7 +1,9 @@
 package com.chefinventory.app.utils
 
 import android.content.Context
+import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.chefinventory.app.data.AppDatabase
 import com.google.common.truth.Truth.assertWithMessage
 import com.parabd.lib.traceability.CoveredRequirement
 import org.junit.After
@@ -20,6 +22,7 @@ import org.robolectric.annotation.Config
 class Ocr2DSpatialRecipe14ConcombreOeufsTruiteTest {
 
     private lateinit var context: Context
+    private lateinit var database: AppDatabase
     private lateinit var vocabulary: OcrVocabulary
 
     @Before
@@ -28,11 +31,16 @@ class Ocr2DSpatialRecipe14ConcombreOeufsTruiteTest {
         OcrRegexesDynamicHelpers.clearCache()
         context = ApplicationProvider.getApplicationContext()
         context.setTheme(com.chefinventory.app.R.style.Theme_ChefInventory)
-        vocabulary = OcrVocabularyLoader.loadFromProjectResources()
+        database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        vocabulary = OcrVocabularyLoader.loadFromProjectResources(context, database)
     }
 
     @After
     fun tearDown() {
+        database.close()
+        OcrVocabularyLoader.clearCache()
         OcrVocabularyLoader.clearCache()
     }
 
@@ -98,7 +106,7 @@ class Ocr2DSpatialRecipe14ConcombreOeufsTruiteTest {
             OcrTextLine("LUIre TOugp MO 100s", top = 1465, left = 1391, bottom = 1485, right = 1747),
         )
 
-        val result = RecipeOcrParser.parse(lines2D, vocabulary)
+        val result = RecipeOcrParser.parse(lines2D, vocabulary, offTaxonomyList = vocabulary.offTaxonomyList)
 
         // 1. Titre Exact
         assertWithMessage("Le titre de la recette 14 doit valoir 'Puits de concombre aux œufs de truite'")

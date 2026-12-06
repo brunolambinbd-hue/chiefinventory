@@ -241,7 +241,12 @@ object Ocr3Categorizer5_BlockE_Dispatch {
                 val startsWithHangingOrLower = vocabulary.hangingConnectors.any { lowerLine.startsWith("${it.lowercase().trim()} ") } || (lowerLine.isNotEmpty() && lowerLine.first().isLowerCase())
                 val isInstSentenceContinuation = !endMarkerLine && !isPriorityIngredient && prevInstNoDot && startsWithHangingOrLower
 
-                if (isKeywordAlreadySeen || hasUnclosedParenInPrevInstruction || isInstSentenceContinuation) {
+                val isDurationLine = OcrRegexes.Metadata.TIME_COMBINED.containsMatchIn(workingLine) ||
+                        OcrRegexes.Metadata.TIME_PREFIX.containsMatchIn(workingLine) ||
+                        OcrRegexes.Metadata.TIME_SUFFIX.containsMatchIn(workingLine) ||
+                        Regex("(?i)\\b\\d+\\s*(?:h|heure|heures|min|mn|minute|minutes)\\b").containsMatchIn(workingLine)
+
+                if (isKeywordAlreadySeen || hasUnclosedParenInPrevInstruction || isInstSentenceContinuation || isDurationLine) {
                     shouldPullBack = false
                 }
 

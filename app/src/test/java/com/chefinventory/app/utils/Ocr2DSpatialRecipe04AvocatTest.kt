@@ -1,7 +1,9 @@
 package com.chefinventory.app.utils
 
 import android.content.Context
+import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.chefinventory.app.data.AppDatabase
 import com.google.common.truth.Truth.assertWithMessage
 import com.parabd.lib.traceability.CoveredRequirement
 import org.junit.After
@@ -20,6 +22,7 @@ import org.robolectric.annotation.Config
 class Ocr2DSpatialRecipe04AvocatTest {
 
     private lateinit var context: Context
+    private lateinit var database: AppDatabase
     private lateinit var vocabulary: OcrVocabulary
 
     @Before
@@ -27,11 +30,15 @@ class Ocr2DSpatialRecipe04AvocatTest {
         OcrVocabularyLoader.clearCache()
         context = ApplicationProvider.getApplicationContext()
         context.setTheme(com.chefinventory.app.R.style.Theme_ChefInventory)
-        vocabulary = OcrVocabularyLoader.loadFromProjectResources()
+        database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        vocabulary = OcrVocabularyLoader.loadFromProjectResources(context, database)
     }
 
     @After
     fun tearDown() {
+        database.close()
         OcrVocabularyLoader.clearCache()
     }
 
@@ -84,7 +91,7 @@ class Ocr2DSpatialRecipe04AvocatTest {
             OcrTextLine("M.0., 1995,75 cl", top = 1355, left = 1489, bottom = 1394, right = 1763)
         )
 
-        val result = RecipeOcrParser.parse(lines2D, vocabulary)
+        val result = RecipeOcrParser.parse(lines2D, vocabulary, offTaxonomyList = vocabulary.offTaxonomyList)
 
         // 1. Titre Exact
         assertWithMessage("Le titre de la recette 04 doit valoir 'Salade d'avocat et princesses'")

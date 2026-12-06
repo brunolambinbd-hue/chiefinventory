@@ -206,9 +206,12 @@ object Ocr4MergerIngredientSplitter {
         var offset = 0
         potentialSplits.findAll(cleanedLine).forEach { match ->
             LogManager.d(TAG, "DEBUG SPLIT MATCH = '" + match.value + "' at " + match.range + " in '" + cleanedLine + "'")
+            val prefixText = cleanedLine.substring(0, match.range.first + 1).trimEnd()
             val matchEndText = cleanedLine.substring(match.range.last + 1).trimStart()
             val isInsideParen = OcrTextUtils.isInsideParentheses(cleanedLine, match.range.first)
-            if (!isInsideParen && !matchEndText.startsWith("(")) { // NOSONAR - Artefact bytecode court-circuit JaCoCo / Sonar
+            val isSpoonUnitCafe = Regex("(?i)(?:c\\.?|cuill[èe]res?)\\s*[àa]\\s*$").containsMatchIn(prefixText) && matchEndText.lowercase().startsWith("café")
+
+            if (!isInsideParen && !matchEndText.startsWith("(") && !isSpoonUnitCafe) { // NOSONAR - Artefact bytecode court-circuit JaCoCo / Sonar
                 val splitPos = match.range.first + offset
                 sb.insert(splitPos + 1, "##SPLIT##")
                 offset += "##SPLIT##".length

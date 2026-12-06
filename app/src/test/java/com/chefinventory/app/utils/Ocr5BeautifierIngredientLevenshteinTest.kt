@@ -62,4 +62,17 @@ class Ocr5BeautifierIngredientLevenshteinTest {
             .that(result)
             .containsExactly("1 petit piment")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testBeautifyIngredients_ProtectsMorceauxFromLevenshteinOrmeauxSubstitution() {
+        val input = listOf("200 g de poivrons rouges en conserve en gros morceaux")
+        val offTaxonomy = listOf("ormeaux", "poivrons", "poivrons rouges")
+
+        val result = Ocr5BeautifierIngredient.beautifyIngredients(input, offTaxonomyList = offTaxonomy)
+
+        assertWithMessage("Le mot 'morceaux' doit être protégé contre la substitution Levenshtein vers 'ormeaux'")
+            .that(result)
+            .containsExactly("200 g de poivrons rouges en conserve en gros morceaux")
+    }
 }

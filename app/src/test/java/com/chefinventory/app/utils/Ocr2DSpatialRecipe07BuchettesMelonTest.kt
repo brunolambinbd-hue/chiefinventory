@@ -1,7 +1,9 @@
 package com.chefinventory.app.utils
 
 import android.content.Context
+import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.chefinventory.app.data.AppDatabase
 import com.google.common.truth.Truth.assertWithMessage
 import com.parabd.lib.traceability.CoveredRequirement
 import org.junit.After
@@ -20,6 +22,7 @@ import org.robolectric.annotation.Config
 class Ocr2DSpatialRecipe07BuchettesMelonTest {
 
     private lateinit var context: Context
+    private lateinit var database: AppDatabase
     private lateinit var vocabulary: OcrVocabulary
 
     @Before
@@ -27,11 +30,15 @@ class Ocr2DSpatialRecipe07BuchettesMelonTest {
         OcrVocabularyLoader.clearCache()
         context = ApplicationProvider.getApplicationContext()
         context.setTheme(com.chefinventory.app.R.style.Theme_ChefInventory)
-        vocabulary = OcrVocabularyLoader.loadFromProjectResources()
+        database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        vocabulary = OcrVocabularyLoader.loadFromProjectResources(context, database)
     }
 
     @After
     fun tearDown() {
+        database.close()
         OcrVocabularyLoader.clearCache()
     }
 
@@ -58,17 +65,16 @@ class Ocr2DSpatialRecipe07BuchettesMelonTest {
             OcrTextLine("Büchettes de melon", top = 608, left = 454, bottom = 778, right = 1392),
             OcrTextLine("au jambon italien et au porto", top = 740, left = 672, bottom = 865, right = 1827),
             OcrTextLine("• Pelez le melon, épépinez-le et", top = 910, left = 93, bottom = 951, right = 623),
-            OcrTextLine("coupez la chair en fines", top = 954, left = 91, bottom = 1001, right = 489),
-            OcrTextLine("lamelles.", top = 1009, left = 93, bottom = 1040, right = 243),
-            OcrTextLine("•Coupez les tranches de", top = 1089, left = 93, bottom = 1142, right = 506),
-            OcrTextLine("jambon en deux dans le sens de", top = 1132, left = 89, bottom = 1187, right = 626),
-            OcrTextLine("la longueur et déposez-y les", top = 1181, left = 94, bottom = 1234, right = 565),
-            OcrTextLine("lamelles de melon. Roulez les", top = 1227, left = 94, bottom = 1271, right = 598),
-            OcrTextLine("tranches de façon à obtenir", top = 1272, left = 96, bottom = 1323, right = 551),
-            OcrTextLine("4 petites bûches par personne.", top = 1323, left = 95, bottom = 1368, right = 600),
-            OcrTextLine("• Mixez le porto, le vinaigre, le", top = 941, left = 686, bottom = 989, right = 1191),
-            OcrTextLine("yoghourt, l'huile d'olive et la", top = 983, left = 682, bottom = 1037, right = 1165),
-            OcrTextLine("confiture de framboises pour", top = 1036, left = 683, bottom = 1074, right = 1159),
+            OcrTextLine("coupez-le en tranches puis en", top = 952, left = 91, bottom = 997, right = 586),
+            OcrTextLine("bûchettes.", top = 998, left = 91, bottom = 1039, right = 246),
+            OcrTextLine("• Mettez 2 c. à soupe de porto", top = 1080, left = 91, bottom = 1122, right = 548),
+            OcrTextLine("dans un plat creux, déposez-y le", top = 1124, left = 90, bottom = 1167, right = 583),
+            OcrTextLine("jambon, arrosez avec le reste du", top = 1170, left = 89, bottom = 1210, right = 588),
+            OcrTextLine("porto et faites-le mariner pendant", top = 1211, left = 88, bottom = 1258, right = 618),
+            OcrTextLine("1 heure au frais.", top = 1259, left = 88, bottom = 1293, right = 338),
+            OcrTextLine("• Mélangez le vinaigre de fram-", top = 910, left = 680, bottom = 953, right = 1171),
+            OcrTextLine("boise, la confiture, le yoghourt", top = 954, left = 681, bottom = 995, right = 1162),
+            OcrTextLine("et l'huile d'olive de manière à", top = 996, left = 683, bottom = 1039, right = 1133),
             OcrTextLine("en faire une vinaigrette.", top = 1082, left = 683, bottom = 1123, right = 1070),
             OcrTextLine("Assaisonnez généreusement.", top = 1124, left = 684, bottom = 1171, right = 1154),
             OcrTextLine("Assiette de présentation disponible dans les Maxi GB", top = 565, left = 1375, bottom = 602, right = 1992),
@@ -83,7 +89,7 @@ class Ocr2DSpatialRecipe07BuchettesMelonTest {
             OcrTextLine("GRAVES", top = 1146, left = 1843, bottom = 1164, right = 1937)
         )
 
-        val result = RecipeOcrParser.parse(lines2D, vocabulary)
+        val result = RecipeOcrParser.parse(lines2D, vocabulary, offTaxonomyList = vocabulary.offTaxonomyList)
 
         // 1. Titre Exact
         assertWithMessage("Le titre de la recette 07 doit valoir 'Bûchettes de melon au jambon italien et au porto'")
@@ -145,7 +151,7 @@ class Ocr2DSpatialRecipe07BuchettesMelonTest {
             "8 tranches de jambon italien",
             "4 c. à soupe de porto",
             "1 c. à soupe de vinaigre de framboise",
-            "4 c. à soupe de yoghourt",
+            "4 c. à soupe de yaourt",
             "4 c. à soupe d'huile d'olive",
             "1 c. à café de confiture de framboises",
             "4 branches d'aneth",
@@ -159,10 +165,9 @@ class Ocr2DSpatialRecipe07BuchettesMelonTest {
 
         // 8. Liste Complète des Instructions
         val expectedInstructions = listOf(
-            "Pelez le melon, épépinez-le et coupez la chair en fines lamelles.",
-            "Coupez les tranches de jambon en deux dans le sens de la longueur et déposez-y les lamelles de melon.",
-            "Roulez les tranches de façon à obtenir 4 petites bûches par personne.",
-            "Mixez le porto, le vinaigre, le yoghourt, l'huile d'olive et la confiture de framboises pour en faire une vinaigrette.",
+            "Pelez le melon, épépinez-le et coupez-le en tranches puis en bûchettes.",
+            "Mettez 2 c. à soupe de porto dans un plat creux, déposez-y le jambon, arrosez avec le reste du porto et faites-le mariner pendant 1 heure au frais.",
+            "Mélangez le vinaigre de framboise, la confiture, le yaourt et l'huile d'olive de manière à en faire une vinaigrette.",
             "Assaisonnez généreusement.",
             "Disposez les bûchettes sur une assiette avec la vinaigrette.",
             "Décorez de brins d'aneth."

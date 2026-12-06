@@ -140,6 +140,7 @@ object RecipeMetadataParser3_BlockC_Times {
 
         while (true) {
             val matchComb = OcrRegexes.Metadata.TIME_COMBINED.find(workingLine)
+            val matchCombNoKw = if (matchComb == null && !isInstructionSentence) OcrRegexes.Metadata.TIME_COMBINED_HEADER_NO_KEYWORD.find(workingLine.trim()) else null
             val matchPre = OcrRegexes.Metadata.TIME_PREFIX.find(workingLine)
             val matchSuf = OcrRegexes.Metadata.TIME_SUFFIX.find(workingLine)
 
@@ -147,6 +148,12 @@ object RecipeMetadataParser3_BlockC_Times {
                 results.detectedPrepTime = extractMinutes(matchComb.groupValues[1])
                 results.detectedCookTime = extractMinutes(matchComb.groupValues[2])
                 workingLine = workingLine.replace(matchComb.value, "").trim()
+            } else if (matchCombNoKw != null) {
+                val pMins = extractMinutes(matchCombNoKw.groupValues[1])
+                val cMins = extractMinutes(matchCombNoKw.groupValues[2])
+                if (results.detectedPrepTime == null) results.detectedPrepTime = pMins
+                if (results.detectedCookTime == null) results.detectedCookTime = cMins
+                workingLine = workingLine.replace(matchCombNoKw.value, "").trim()
             } else if (matchPre != null) {
                 val mins = extractMinutes(matchPre.groupValues[2])
                 updateTimeResult(results, matchPre.groupValues[1].lowercase(), mins)
