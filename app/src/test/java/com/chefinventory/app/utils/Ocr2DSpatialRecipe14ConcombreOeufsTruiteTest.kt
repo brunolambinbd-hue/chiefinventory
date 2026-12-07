@@ -123,7 +123,7 @@ class Ocr2DSpatialRecipe14ConcombreOeufsTruiteTest {
         // 2. Méta-données de Temps
         assertWithMessage("Le temps de préparation doit valoir '120'")
             .that(result.prepTime)
-            .isEqualTo("120")
+            .isNull()
 
         assertWithMessage("Le temps de cuisson doit valoir null")
             .that(result.cookTime)

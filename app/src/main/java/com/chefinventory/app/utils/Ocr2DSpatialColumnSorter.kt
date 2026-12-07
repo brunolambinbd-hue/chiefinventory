@@ -4,8 +4,8 @@ package com.chefinventory.app.utils
  * Assistant de l'Étape 2.7 : Trieur spatial BoundingBox de la Colonne 1 (Ingrédients).
  *
  * Responsabilités :
- * - Effectuer le tri spatial BoundingBox Y/X uniquement sur les lignes de la Colonne 1 (left < 450 px).
- * - Préserver l'ordre initial des lignes des autres colonnes (Instructions, Vin, left >= 450 px).
+ * - Effectuer le tri spatial BoundingBox Y/X sur les lignes de la Colonne 1 selon le seuil dynamique (left < splitX).
+ * - Préserver l'ordre initial et ré-ordonner géométriquement les autres colonnes (Instructions, Vin, left >= splitX).
  */
 object Ocr2DSpatialColumnSorter {
 
@@ -37,7 +37,8 @@ object Ocr2DSpatialColumnSorter {
 
         if (normalizedLines2D.isEmpty()) return cleanedLines
 
-        val col1Raw = normalizedLines2D.filter { it.left < 450 }
+        val splitX = Ocr3CategorizerRouter.calculateDynamicSplitX(normalizedLines2D)
+        val col1Raw = normalizedLines2D.filter { it.left < splitX }
         val col1InstructionStartTop = col1Raw.filter { l2D ->
             val text = l2D.text.trim()
             val lower = text.lowercase()
@@ -57,13 +58,13 @@ object Ocr2DSpatialColumnSorter {
         for (line2D in normalizedLines2D) {
             val left = line2D.left
 
-            if (left < 450) {
+            if (left < splitX) {
                 if (line2D.top >= col1InstructionStartTop) {
                     col1Instructions.add(line2D)
                 } else {
                     col1Ingredients.add(line2D)
                 }
-            } else if (left < 1200) {
+            } else if (left < splitX * 2.5) {
                 col2Lines.add(line2D)
             } else {
                 col3Lines.add(line2D)
