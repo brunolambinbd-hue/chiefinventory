@@ -89,7 +89,7 @@ class Ocr3CategorizerRouterTest {
     fun testEvaluateReaderType_TwoColumnsWithoutIngredientsHeader_RoutesToTwoColumns() {
         val lines2D = listOf(
             OcrTextLine("4 tomates", top = 100, left = 100, bottom = 400, right = 400),
-            OcrTextLine("Coupez les tomates", top = 100, left = 500, bottom = 400, right = 800)
+            OcrTextLine("2 c. à soupe d'huile", top = 100, left = 500, bottom = 400, right = 800)
         )
         val linesWithoutTitle = lines2D.map { it.text }
 
@@ -157,6 +157,54 @@ class Ocr3CategorizerRouterTest {
 
     @Test
     @CoveredRequirement("6.1.1.9")
+    fun testRouter_MetadataSidebarOnLeftInstructionsOnRight_RoutesToNarrativeOnlyInstructions() {
+        val lines2D = listOf(
+            OcrTextLine("20 MIN", top = 100, left = 50, bottom = 130, right = 200),
+            OcrTextLine("4 PERS.", top = 140, left = 50, bottom = 170, right = 200),
+            OcrTextLine("FACILE", top = 180, left = 50, bottom = 210, right = 200),
+            OcrTextLine("1) Faites chauffer l'huile d'olive dans une sauteuse.", top = 100, left = 500, bottom = 130, right = 950),
+            OcrTextLine("Ajoutez 200 g de poulet et faites rissoler pendant 10 minutes.", top = 140, left = 500, bottom = 170, right = 950),
+            OcrTextLine("Versez la crème et laissez mijoter à feu doux.", top = 180, left = 500, bottom = 210, right = 950)
+        )
+        val linesWithoutTitle = lines2D.map { it.text }
+
+        val (readerType, _) = Ocr3CategorizerRouter.evaluateReaderType(linesWithoutTitle, lines2D, vocabulary)
+
+        assertWithMessage("Une recette avec bandeau de méta-données à gauche et instructions à droite doit être routée vers le Type 3 (Instructions Seules)")
+            .that(readerType)
+            .isEqualTo(Ocr3CategorizerRouter.ReaderType.ONE_COLUMN_ONLY_INSTRUCTIONS)
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testRouter_SoupeGlaceePoivrons_MetadataLeftInstructionsRight_RoutesToNarrativeOnlyInstructions() {
+        val lines2D = listOf(
+            OcrTextLine("Soupe glacée de poivrons", top = 74, left = 56, bottom = 191, right = 1137),
+            OcrTextLine("Bon mardhé", top = 232, left = 56, bottom = 275, right = 252),
+            OcrTextLine("Préparation: 10 mn", top = 287, left = 72, bottom = 337, right = 383),
+            OcrTextLine("Cuisson: 15 mn", top = 343, left = 56, bottom = 394, right = 313),
+            OcrTextLine("Repos: 3 h", top = 404, left = 58, bottom = 460, right = 226),
+            OcrTextLine("1 Egouttez et taillez 200 g de poivrons rouges", top = 209, left = 438, bottom = 265, right = 1276),
+            OcrTextLine("en conserve en gros morceaux.", top = 270, left = 431, bottom = 327, right = 997),
+            OcrTextLine("2 Faites-les revenir avec 1 oignon rouge haché", top = 322, left = 468, bottom = 377, right = 1290),
+            OcrTextLine("dans 1 cà sd'huile d'olive, 5 mn à feu moyen,", top = 380, left = 434, bottom = 434, right = 1268),
+            OcrTextLine("le temps quil devienne transparent.", top = 440, left = 436, bottom = 497, right = 1074),
+            OcrTextLine("3 Ajoutez-y 50 cl de bouillon, portez à ébullition", top = 493, left = 473, bottom = 555, right = 1328),
+            OcrTextLine("et laissez mijoter, 5 mn, à feu moyen. Mixez en", top = 551, left = 436, bottom = 611, right = 1278),
+            OcrTextLine("velouté fin. Laissez refroidir puis réservez, 3 h,", top = 610, left = 447, bottom = 667, right = 1274),
+            OcrTextLine("au frigo. Servez avec des pistaches rôties.", top = 671, left = 438, bottom = 729, right = 1182)
+        )
+        val linesWithoutTitle = lines2D.drop(1).map { it.text }
+
+        val (readerType, _) = Ocr3CategorizerRouter.evaluateReaderType(linesWithoutTitle, lines2D, vocabulary)
+
+        assertWithMessage("La recette 'Soupe glacée de poivrons' (bandeau méta à gauche, consignes à droite) doit être routée vers le Type 3 (Instructions Seules)")
+            .that(readerType)
+            .isEqualTo(Ocr3CategorizerRouter.ReaderType.ONE_COLUMN_ONLY_INSTRUCTIONS)
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
     fun testEvaluateReaderType_OneColumnSmallCoordinatesNoHeader_SelectsOneColumn() {
         val lines2D = listOf(
             OcrTextLine("sel", left = 10, right = 50, top = 10, bottom = 20)
@@ -175,20 +223,33 @@ class Ocr3CategorizerRouterTest {
     @CoveredRequirement("6.1.1.9")
     fun testEvaluateReaderType_Real2DScanSubConditions_SelectsTwoColumns() {
         // Sub-condition 1: right > 300
-        val linesRight = listOf(OcrTextLine("sel", left = 10, right = 350, top = 10, bottom = 20))
-        val (resRight, _) = Ocr3CategorizerRouter.evaluateReaderType(listOf("sel"), linesRight, vocabulary)
+        val linesRight = listOf(
+            OcrTextLine("100 g de farine", left = 10, right = 200, top = 10, bottom = 20),
+            OcrTextLine("200 g de sucre", left = 350, right = 550, top = 10, bottom = 20)
+        )
+        val (resRight, _) = Ocr3CategorizerRouter.evaluateReaderType(listOf("100 g de farine", "200 g de sucre"), linesRight, vocabulary)
         assertThat(resRight).isEqualTo(Ocr3CategorizerRouter.ReaderType.TWO_COLUMNS_INGREDIENT_FIRST)
 
         // Sub-condition 2: left > 300
-        val linesLeft = listOf(OcrTextLine("sel", left = 350, right = 400, top = 10, bottom = 20))
-        val (resLeft, _) = Ocr3CategorizerRouter.evaluateReaderType(listOf("sel"), linesLeft, vocabulary)
+        val linesLeft = listOf(
+            OcrTextLine("100 g de farine", left = 10, right = 200, top = 10, bottom = 20),
+            OcrTextLine("200 g de sucre", left = 350, right = 550, top = 10, bottom = 20)
+        )
+        val (resLeft, _) = Ocr3CategorizerRouter.evaluateReaderType(listOf("100 g de farine", "200 g de sucre"), linesLeft, vocabulary)
         assertThat(resLeft).isEqualTo(Ocr3CategorizerRouter.ReaderType.TWO_COLUMNS_INGREDIENT_FIRST)
 
         // Sub-condition 3: bottom > 300
-        val linesBottom = listOf(OcrTextLine("sel", left = 10, right = 50, top = 10, bottom = 350))
-        val (resBottom, _) = Ocr3CategorizerRouter.evaluateReaderType(listOf("sel"), linesBottom, vocabulary)
+        val linesBottom = listOf(
+            OcrTextLine("100 g de farine", left = 10, right = 200, top = 10, bottom = 20),
+            OcrTextLine("200 g de sucre", left = 350, right = 550, top = 10, bottom = 350)
+        )
+        val (resBottom, _) = Ocr3CategorizerRouter.evaluateReaderType(listOf("100 g de farine", "200 g de sucre"), linesBottom, vocabulary)
         assertThat(resBottom).isEqualTo(Ocr3CategorizerRouter.ReaderType.TWO_COLUMNS_INGREDIENT_FIRST)
+    }
 
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testEvaluateReaderType_EmptyLines2D_SelectsOneColumn() {
         // Empty lines2D -> ONE_COLUMN_INGREDIENT_FIRST
         val (resEmpty, _) = Ocr3CategorizerRouter.evaluateReaderType(listOf("sel"), emptyList(), vocabulary)
         assertThat(resEmpty).isEqualTo(Ocr3CategorizerRouter.ReaderType.ONE_COLUMN_INGREDIENT_FIRST)

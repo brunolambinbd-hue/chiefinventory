@@ -174,9 +174,12 @@ object Ocr3CategorizerOneColumnOnlyInstructions {
         vocabulary: OcrVocabulary
     ): Boolean {
         var hasInstructionStarted = false
+        val tempResults = RawSections()
         return lines.any { line ->
             val lower = line.lowercase().trim()
             if (isNutritionTableLine(lower, vocabulary)) return@any false
+            val meta = RecipeMetadataParser.extractMetadata(line, tempResults, vocabulary)
+            if (meta.isPureMetadata) return@any false
             val hasAction = OcrInstructionUtils.hasActionVerb(line, vocabulary.stepActionKeywords)
             val isMetaHeader = isNarrativeMetaLine(line, lower, metaPrefixes)
             val isHeader = isMetaHeader || vocabulary.ocr1ProtectedIngredientsHeaders.map { it.lowercase() }.any { lower.startsWith(it) }

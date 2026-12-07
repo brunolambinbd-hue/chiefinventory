@@ -175,16 +175,18 @@ class Ocr3CategorizerTwoColumnsIngredientFirstTest {
         // 5. extractIngredientCandidates with line.top >= instructionTopLimit - 30, pure metadata line, and blank cleanText
         val candidatesLines = listOf(
             OcrTextLine("200 g de farine", top = 200, left = 100),
+            OcrTextLine("200 g de sucre", top = 200, left = 500),
             OcrTextLine("Préparation : 15 min", top = 250, left = 100),
             OcrTextLine("   ", top = 260, left = 100),
-            OcrTextLine("Cuire au four", top = 800, left = 100)
+            OcrTextLine("1) Cuire au four pendant 20 minutes.", top = 800, left = 100)
         )
         val candResults = RawSections()
         val candidatesRes = Ocr3CategorizerTwoColumnsIngredientFirst.extractIngredientCandidates(candidatesLines, 500, vocabulary, candResults)
-        assertWithMessage("Seul l'ingrédient valide au-dessus de la limite doit être retenu").that(candidatesRes).hasSize(1)
+        assertWithMessage("Seuls les ingrédients valides au-dessus de la limite doivent être retenus").that(candidatesRes).hasSize(2)
 
         // 6. categorize direct call
         val catResults = Ocr3CategorizerTwoColumnsIngredientFirst.categorize(candidatesLines, vocabulary)
-        assertWithMessage("categorize direct call").that(catResults.rawIngredientsList).containsExactly("200 g de farine")
+        assertWithMessage("categorize direct call - ingrédients").that(catResults.rawIngredientsList).containsExactly("200 g de farine", "200 g de sucre")
+        assertWithMessage("categorize direct call - instructions").that(catResults.rawInstructionsList).containsExactly("1) Cuire au four pendant 20 minutes.")
     }
 }

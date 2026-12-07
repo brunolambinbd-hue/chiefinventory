@@ -89,25 +89,6 @@ object Ocr3CategorizerRouter {
         val repairs = vocabulary.ocrSpellingRepairs
 
         val isInstructionFirst = Ocr3CategorizerOneColumnInstructionFirst.isInvertedRecipe(linesWithoutTitle, vocabulary)
-        if (isInstructionFirst) return Pair(ReaderType.ONE_COLUMN_INSTRUCTION_FIRST, emptyList())
-
-        val splitX = calculateDynamicSplitX(lines2D)
-        val col1Lines2D = lines2D.filter { it.left < splitX && it.left > 0 }
-        val col2Lines2D = lines2D.filter { it.left >= splitX }
-        val isTwoColumns2D = col1Lines2D.size >= 2 && col2Lines2D.size >= 2
-
-        if (!isTwoColumns2D) {
-            val isOnlyInstructions = Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeInstructionOnlyRecipe(linesWithoutTitle, vocabulary)
-            if (isOnlyInstructions) return Pair(ReaderType.ONE_COLUMN_ONLY_INSTRUCTIONS, emptyList())
-        }
-
-        val hasIngredientsHeader = vocabulary.ocr1ProtectedIngredientsHeaders.any { header ->
-            val cleanHeader = header.trim().lowercase()
-            linesWithoutTitle.any { line ->
-                val lowerLine = line.trim().lowercase().removeSuffix(":").removeSuffix(".")
-                lowerLine == cleanHeader || lowerLine.startsWith("$cleanHeader ") || lowerLine.startsWith("$cleanHeader:")
-            }
-        }
 
         val titleLines2D = lines2D.filter { line2D ->
             val cleanText = Ocr1Corrector.correct(line2D.text, repairs).trim().lowercase()
@@ -129,13 +110,63 @@ object Ocr3CategorizerRouter {
             } else null
         }.filterNotNull()
 
+        val splitX = calculateDynamicSplitX(lines2DWithoutTitleRaw)
+        val col1Lines2D = lines2DWithoutTitleRaw.filter { it.left < splitX && it.left > 0 }
+        val col2Lines2D = lines2DWithoutTitleRaw.filter { it.left >= splitX }
+
+        val tempResults = RawSections()
+        val col1HasIngredients = col1Lines2D.any { line ->
+            val text = line.text.trim()
+            val lower = text.lowercase()
+            if (lower.contains("marché") || lower.contains("marche") || lower.contains("mardh") || lower.contains("budget") || lower.contains("prix") || lower.contains("facile")) return@any false
+            val meta = RecipeMetadataParser.extractMetadata(text, tempResults, vocabulary, line.bitmap, line.bounds)
+            if (meta.isPureMetadata) return@any false
+            val hasAction = OcrInstructionUtils.hasActionVerb(text, vocabulary.stepActionKeywords)
+            if (hasAction) return@any false
+            val parsed = IngredientParser.parse(text, vocabulary.culinaryMeasurementUnits)
+            val hasQtyOrUnit = parsed.quantity != null || parsed.unit != null
+            val isCommon = vocabulary.commonIngredientsNoQty.any { Regex("(?i)\\b${Regex.escape(it)}\\b").containsMatchIn(text) }
+            val isComplementOrSalt = vocabulary.mandatoryComplementIngredients.any { Regex("(?i)\\b${Regex.escape(it)}\\b").containsMatchIn(text) } || vocabulary.saltVarietyOrigins.any { Regex("(?i)\\b${Regex.escape(it)}\\b").containsMatchIn(text) }
+            hasQtyOrUnit || isCommon || isComplementOrSalt || text.length <= 15
+        }
+        val col2HasIngredients = col2Lines2D.any { line ->
+            val text = line.text.trim()
+            val lower = text.lowercase()
+            if (lower.contains("marché") || lower.contains("marche") || lower.contains("mardh") || lower.contains("budget") || lower.contains("prix") || lower.contains("facile")) return@any false
+            val meta = RecipeMetadataParser.extractMetadata(text, tempResults, vocabulary, line.bitmap, line.bounds)
+            if (meta.isPureMetadata) return@any false
+            val hasAction = OcrInstructionUtils.hasActionVerb(text, vocabulary.stepActionKeywords)
+            if (hasAction) return@any false
+            val parsed = IngredientParser.parse(text, vocabulary.culinaryMeasurementUnits)
+            val hasQtyOrUnit = parsed.quantity != null || parsed.unit != null
+            val isCommon = vocabulary.commonIngredientsNoQty.any { Regex("(?i)\\b${Regex.escape(it)}\\b").containsMatchIn(text) }
+            val isComplementOrSalt = vocabulary.mandatoryComplementIngredients.any { Regex("(?i)\\b${Regex.escape(it)}\\b").containsMatchIn(text) } || vocabulary.saltVarietyOrigins.any { Regex("(?i)\\b${Regex.escape(it)}\\b").containsMatchIn(text) }
+            hasQtyOrUnit || isCommon || isComplementOrSalt || text.length <= 15
+        }
+        val isTrueTwoColumns = col1Lines2D.isNotEmpty() && col2Lines2D.isNotEmpty() && col1HasIngredients && col2HasIngredients
+
+        if (!isTrueTwoColumns) {
+            val isOnlyInstructions = Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeInstructionOnlyRecipe(linesWithoutTitle, vocabulary)
+            if (isOnlyInstructions) return Pair(ReaderType.ONE_COLUMN_ONLY_INSTRUCTIONS, emptyList())
+
+            if (isInstructionFirst) return Pair(ReaderType.ONE_COLUMN_INSTRUCTION_FIRST, emptyList())
+        }
+
+        val hasIngredientsHeader = vocabulary.ocr1ProtectedIngredientsHeaders.any { header ->
+            val cleanHeader = header.trim().lowercase()
+            linesWithoutTitle.any { line ->
+                val lowerLine = line.trim().lowercase().removeSuffix(":").removeSuffix(".")
+                lowerLine == cleanHeader || lowerLine.startsWith("$cleanHeader ") || lowerLine.startsWith("$cleanHeader:")
+            }
+        }
+
         val col1Lines = lines2DWithoutTitleRaw.filter { it.left < splitX }
         val otherLines = lines2DWithoutTitleRaw.filter { it.left >= splitX }
         val sortedCol1Lines = Ocr2DSpatialLayoutSorter.sortSpatially(col1Lines)
         val lines2DWithoutTitle = sortedCol1Lines + otherLines
 
         val isReal2DScan = lines2DWithoutTitle.any { is2DLine(it) }
-        val isTwoColumns = !hasIngredientsHeader && isReal2DScan
+        val isTwoColumns = !hasIngredientsHeader && isReal2DScan && isTrueTwoColumns
 
         val selectedType = if (isTwoColumns) ReaderType.TWO_COLUMNS_INGREDIENT_FIRST else ReaderType.ONE_COLUMN_INGREDIENT_FIRST
         return Pair(selectedType, lines2DWithoutTitleRaw)
