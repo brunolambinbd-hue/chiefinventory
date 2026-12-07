@@ -106,8 +106,10 @@ class Ocr2DSpatialRecipe14ConcombreOeufsTruiteTest {
             OcrTextLine("LUIre TOugp MO 100s", top = 1465, left = 1391, bottom = 1485, right = 1747),
         )
 
+        val cleanedLines = Ocr2Cleaner.cleanWithVocabulary(lines2D.map { it.text }, vocabulary).cleanedLines
+        val titleResult = Ocr3CategorizerTitleExtractor.extractTitle(cleanedLines, vocabulary, lines2D, vocabulary.offTaxonomyList)
         val (readerType, _) = Ocr3CategorizerRouter.evaluateReaderType(
-            lines2D.map { it.text }, lines2D, vocabulary
+            titleResult.cleanedLines, lines2D, vocabulary
         )
         assertWithMessage("Le lecteur sélectionné doit être le Lecteur Type 4 (Instructions en Premier / Inversé)")
             .that(readerType)

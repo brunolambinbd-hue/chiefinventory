@@ -64,6 +64,19 @@ class Ocr2DSpatialRecipe09CeleriStiltonTest {
             OcrTextLine("pour la décoration: cresson de fontaine", top = 988, left = 1399, bottom = 1038, right = 1881)
         )
 
+        val cleanedLines = Ocr2Cleaner.cleanWithVocabulary(lines2D.map { it.text }, vocabulary).cleanedLines
+        val titleResult = Ocr3CategorizerTitleExtractor.extractTitle(cleanedLines, vocabulary, lines2D, vocabulary.offTaxonomyList)
+        val (readerType, _) = Ocr3CategorizerRouter.evaluateReaderType(
+            titleResult.cleanedLines, lines2D, vocabulary
+        )
+        assertWithMessage("Le lecteur sélectionné pour la recette 09 doit être valide")
+            .that(readerType)
+            .isAnyOf(
+                Ocr3CategorizerRouter.ReaderType.ONE_COLUMN_INGREDIENT_FIRST,
+                Ocr3CategorizerRouter.ReaderType.TWO_COLUMNS_INGREDIENT_FIRST,
+                Ocr3CategorizerRouter.ReaderType.ONE_COLUMN_INSTRUCTION_FIRST
+            )
+
         val result = RecipeOcrParser.parse(lines2D, vocabulary, offTaxonomyList = vocabulary.offTaxonomyList)
 
         // 1. Titre Exact

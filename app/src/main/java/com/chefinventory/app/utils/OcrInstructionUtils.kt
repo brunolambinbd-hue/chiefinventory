@@ -66,21 +66,26 @@ object OcrInstructionUtils {
     fun hasActionVerb(line: String, stepActionKeywords: List<String>): Boolean {
         if (line.isBlank() || stepActionKeywords.isEmpty()) return false
 
+        val lowerLine = OcrLevenshteinUtils.stripAccents(line.lowercase().trim())
+
         val vocab = OcrVocabularyLoader.loadFromProjectResources()
         val excludedNonVerbs = (vocab.durationUnits + vocab.durationApproximationAdverbs + vocab.timeHeaderKeywords)
             .map { it.lowercase().trim() }
             .toSet()
 
         val distinctKeywords = stepActionKeywords
-            .map { it.replace(OcrRegexes.Beautifier.BRACKET_COMMENT, "").trim().lowercase() }
+            .flatMap { kw ->
+                val cleanKw = kw.replace(OcrRegexes.Beautifier.BRACKET_COMMENT, "").trim().lowercase()
+                listOf(cleanKw, OcrLevenshteinUtils.stripAccents(cleanKw))
+            }
             .filter { it.length >= 3 && it !in excludedNonVerbs }
             .distinct()
             .sortedByDescending { it.length }
 
         if (distinctKeywords.isEmpty()) return false
 
-        val regexParts = distinctKeywords.map { Pattern.quote(it) }
+        val regexParts = distinctKeywords.map { Regex.escape(it) }
         val pattern = Pattern.compile("(?<!\\p{L})(?:" + regexParts.joinToString("|") + ")(?!\\p{L})", Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE)
-        return pattern.matcher(line).find()
+        return pattern.matcher(lowerLine).find()
     }
 }
