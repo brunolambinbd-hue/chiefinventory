@@ -75,4 +75,17 @@ class Ocr5BeautifierIngredientLevenshteinTest {
             .that(result)
             .containsExactly("200 g de poivrons rouges en conserve en gros morceaux")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testBeautifyIngredients_ProtectsPeauFromLevenshteinVeauSubstitution() {
+        val input = listOf("400 g de filets de saumon sans peau")
+        val offTaxonomy = listOf("veau", "saumon", "filet de saumon")
+
+        val result = Ocr5BeautifierIngredient.beautifyIngredients(input, offTaxonomyList = offTaxonomy)
+
+        assertWithMessage("Le mot 'peau' dans 'saumon sans peau' doit être protégé contre la substitution Levenshtein vers 'veau'")
+            .that(result)
+            .containsExactly("400 g de filets de saumon sans peau")
+    }
 }

@@ -79,7 +79,7 @@ object RecipeMetadataParser3_BlockC_Times {
         results: RawSections
     ): String {
         var resultLine = workingLine
-        val standaloneTimeMatch = Regex("(?i)^(\\d+\\s*(?:mn|min|minute|h|heure|heures))\\b").find(resultLine)
+        val standaloneTimeMatch = Regex("(?i)^[^\\p{L}\\d]*(\\d+\\s*(?:mn|min|minute|h|heure|heures))\\b").find(resultLine)
         if (standaloneTimeMatch != null) {
             val isShort = resultLine.length < 12
             if (isShort) {

@@ -164,9 +164,8 @@ object Ocr4MergerIngredientSplitter {
         }
         val hacheRegex = hacheVariants.joinToString("|") { Regex.escape(it) }
 
-        val numberWords = vocab.orphanNounNumberWords.map { it.lowercase().trim() }
         val alternativeConnectors = vocab.ingredientConnectors.map { it.lowercase().trim() }
-        val defaultConnectors = (vocab.ingredientConnectors + vocab.standaloneArticles + vocab.culinaryMeasurementUnits + numberWords + alternativeConnectors).map { it.lowercase().trim() }.distinct()
+        val defaultConnectors = (vocab.ingredientConnectors + vocab.standaloneArticles + vocab.culinaryMeasurementUnits + alternativeConnectors).map { it.lowercase().trim() }.distinct()
         val baseConnectors = splitterConnectors.ifEmpty { defaultConnectors }
         val defaultUnits = vocab.culinaryMeasurementUnits.map { it.lowercase().trim() }.distinct()
         val activeUnits = culinaryUnits.ifEmpty { defaultUnits }
@@ -210,8 +209,11 @@ object Ocr4MergerIngredientSplitter {
             val matchEndText = cleanedLine.substring(match.range.last + 1).trimStart()
             val isInsideParen = OcrTextUtils.isInsideParentheses(cleanedLine, match.range.first)
             val isSpoonUnitCafe = Regex("(?i)(?:c\\.?|cuill[èe]res?)\\s*[àa]\\s*$").containsMatchIn(prefixText) && matchEndText.lowercase().startsWith("café")
+            val isPrecededByFoodPrefix = Regex("(?i)\\b(?:fromage|crème|creme|sauce|huile|vinaigre|jus|bouillon|beurre|pâte|pate)\\s+(?:de|du|d'|d\\s+|aux?|à|a)?\\s*$").containsMatchIn(prefixText)
+            val isPrecededByConnector = Regex("(?i)\\b(?:de|du|d'|des|au|aux|en|à|a)\\s*$").containsMatchIn(prefixText)
+            val isPrecededByNumberWord = Regex("(?i)\\b(?:un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix)\\s*$").containsMatchIn(prefixText)
 
-            if (!isInsideParen && !matchEndText.startsWith("(") && !isSpoonUnitCafe) { // NOSONAR - Artefact bytecode court-circuit JaCoCo / Sonar
+            if (!isInsideParen && !matchEndText.startsWith("(") && !isSpoonUnitCafe && !isPrecededByFoodPrefix && !isPrecededByConnector && !isPrecededByNumberWord) { // NOSONAR - Artefact bytecode court-circuit JaCoCo / Sonar
                 val splitPos = match.range.first + offset
                 sb.insert(splitPos + 1, "##SPLIT##")
                 offset += "##SPLIT##".length

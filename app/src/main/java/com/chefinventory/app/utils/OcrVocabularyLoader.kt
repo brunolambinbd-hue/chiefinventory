@@ -34,7 +34,7 @@ object OcrVocabularyLoader {
         context: android.content.Context,
         database: com.chefinventory.app.data.AppDatabase
     ): OcrVocabulary {
-        val baseVocab = loadFromProjectResources()
+        val baseVocab = loadFromContext(context)
         val offNames = kotlinx.coroutines.runBlocking {
             try {
                 com.chefinventory.app.data.OpenFoodFactsTaxonomyLoader.seedTaxonomyIfEmpty(context, database)
@@ -46,8 +46,24 @@ object OcrVocabularyLoader {
         return baseVocab.copy(offTaxonomyList = offNames)
     }
 
+    /**
+     * Charge le vocabulaire métier depuis le [Context] Android (APK Resources), avec mise en cache thread-safe.
+     *
+     * @param context Le contexte Android hôte.
+     * @return L'objet [OcrVocabulary] alimenté à partir des ressources XML Android `R.array` et `R.string`.
+     */
     fun loadFromContext(context: android.content.Context): OcrVocabulary {
-        return loadFromProjectResources()
+        return try {
+            val vocabFromRes = OcrVocabulary.fromResources(context.resources)
+            if (vocabFromRes.titleKeywords.isNotEmpty()) {
+                cachedDefaultVocabulary = vocabFromRes
+                vocabFromRes
+            } else {
+                loadFromProjectResources()
+            }
+        } catch (_: Exception) {
+            loadFromProjectResources()
+        }
     }
 
     /**

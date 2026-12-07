@@ -260,10 +260,10 @@ class EditRecipeActivity : AppCompatActivity() {
                         val left = box?.left ?: 0
                         val bottom = box?.bottom ?: 0
                         val right = box?.right ?: 0
-                        visionTextLines2D.add(OcrTextLine(text = line.text, top = top, left = left, bottom = bottom, right = right))
+                        visionTextLines2D.add(OcrTextLine(text = line.text, top = top, left = left, bottom = bottom, right = right, bitmap = ocrBitmap))
                     }
                 }
-                val result = RecipeOcrParser.parse(visionText, resources, offTaxonomyNames)
+                val result = RecipeOcrParser.parse(visionText, resources, ocrBitmap, offTaxonomyNames)
                 
                 // Réinitialisation explicite du titre et de la catégorie à chaque nouveau scan pour éviter toute fuite de l'ancienne recette
                 binding.etTitle.setText(result.title ?: "")

@@ -44,12 +44,16 @@ object Ocr3CategorizerUnfinishedIngredient {
 
         // 1. Analyse du nom de la dernière ligne
         val parsedLast = IngredientParser.parse(lastRawIng, vocabulary.culinaryMeasurementUnits)
+        val isUnitOnlyLine = vocabulary.culinaryMeasurementUnits.any { it.trim().equals(lastLower, ignoreCase = true) || it.trim().equals(parsedLast.name, ignoreCase = true) }
+        if (parsedLast.quantity == null && !isUnitOnlyLine) return false
 
         // S'il existe déjà un véritable nom d'ingrédient (ex: "persil" dans "2 c. à soupe de persil haché"), la ligne est complète !
         val units = vocabulary.culinaryMeasurementUnits
         val hasIngredientNoun = parsedLast.name.isNotBlank() &&
             parsedLast.name.split(Regex("[\\s,.'’()\\-*•/0-9]+")).any { word ->
-                val cleanWord = word.lowercase().replace(Regex("[^\\p{L}]"), "")
+                val cleanWord = word.lowercase()
+                    .replace(Regex("^(?:d['’]|l['’]|de|du|des|le|la|les)"), "")
+                    .replace(Regex("[^\\p{L}]"), "")
                 cleanWord.length >= 3 &&
                 units.none { unit -> unit.equals(cleanWord, ignoreCase = true) } &&
                 vocabulary.ingredientPreparationModifiers.none { mod -> mod.equals(cleanWord, ignoreCase = true) }

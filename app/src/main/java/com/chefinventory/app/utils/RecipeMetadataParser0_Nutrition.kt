@@ -166,8 +166,35 @@ object RecipeMetadataParser0_Nutrition {
 
             if (rawGrade != null) {
                 results.detectedNutriScore = rawGrade
-            } else if (results.detectedNutriScore == null) {
-                results.detectedNutriScore = "PENDING"
+            } else {
+                if (bitmap != null) {
+                    val targetBounds = if (bounds != null && bitmap.width == bounds.width() && bitmap.height <= bounds.height() + 100) {
+                        Rect(0, 0, bitmap.width, bitmap.height)
+                    } else if (bounds != null) {
+                        val cropLeft = (bounds.left - 25).coerceAtLeast(0)
+                        val cropTop = bounds.bottom.coerceAtMost(bitmap.height - 5)
+                        val cropRight = (bounds.right + 35).coerceAtMost(bitmap.width)
+                        val cropBottom = (bounds.bottom + 85).coerceAtMost(bitmap.height)
+                        Rect(cropLeft, cropTop, cropRight, cropBottom)
+                    } else {
+                        Rect(0, 0, bitmap.width, bitmap.height)
+                    }
+                    val recipeTitle = results.detectedTitle ?: "scanned_recipe"
+                    try {
+                        val downloadFolder = java.io.File("/sdcard/Download")
+                        OcrNutriScoreBitmapAnalyzer.saveNutriScoreCropForRecipe(bitmap, targetBounds, recipeTitle, downloadFolder)
+                    } catch (_: Exception) {
+                        Log.w("NutritionParser", "Impossible de sauvegarder le PNG dans /sdcard/Download")
+                    }
+                    val evaluatedGrade = OcrNutriScoreBitmapAnalyzer.analyzeNutriScoreFromBitmap(bitmap, targetBounds, workingLine)
+                    if (evaluatedGrade != null) {
+                        results.detectedNutriScore = evaluatedGrade
+                    } else if (results.detectedNutriScore == null) {
+                        results.detectedNutriScore = "PENDING"
+                    }
+                } else if (results.detectedNutriScore == null) {
+                    results.detectedNutriScore = "PENDING"
+                }
             }
             val remaining = workingLine.replace(nutriScoreMatch.value, "").trim()
             return MetadataResult(true, remaining)

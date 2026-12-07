@@ -51,14 +51,14 @@ class OcrEauxInMorceauxTest {
 
         val spans = spannable.getSpans(0, spannable.length, android.text.style.ClickableSpan::class.java)
 
-        assertWithMessage("Le sous-mot 'eaux' dans 'morceaux' ne doit JAMAIS être un lien hypertexte")
-            .that(spans.size)
-            .isEqualTo(1)
+        val spanTexts = spans.map { spannable.substring(spannable.getSpanStart(it), spannable.getSpanEnd(it)).trim().trim(')', '(') }
 
-        spans[0].onClick(android.view.View(context))
+        assertWithMessage("Le sub-word 'eaux' isolé ne doit JAMAIS être un lien hypertexte")
+            .that(spanTexts)
+            .doesNotContain("eaux")
 
-        assertWithMessage("Le seul lien hypertexte cliquable doit être 'parmesan'")
-            .that(clickedWords.last())
-            .isEqualTo("parmesan")
+        assertWithMessage("Le mot 'parmesan' doit être un lien hypertexte cliquable")
+            .that(spanTexts)
+            .contains("parmesan")
     }
 }

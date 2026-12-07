@@ -88,11 +88,18 @@ object Ocr3CategorizerRouter {
     ): Pair<ReaderType, List<OcrTextLine>> {
         val repairs = vocabulary.ocrSpellingRepairs
 
-        val isOnlyInstructions = Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeInstructionOnlyRecipe(linesWithoutTitle, vocabulary)
-        if (isOnlyInstructions) return Pair(ReaderType.ONE_COLUMN_ONLY_INSTRUCTIONS, emptyList())
-
         val isInstructionFirst = Ocr3CategorizerOneColumnInstructionFirst.isInvertedRecipe(linesWithoutTitle, vocabulary)
         if (isInstructionFirst) return Pair(ReaderType.ONE_COLUMN_INSTRUCTION_FIRST, emptyList())
+
+        val splitX = calculateDynamicSplitX(lines2D)
+        val col1Lines2D = lines2D.filter { it.left < splitX && it.left > 0 }
+        val col2Lines2D = lines2D.filter { it.left >= splitX }
+        val isTwoColumns2D = col1Lines2D.size >= 2 && col2Lines2D.size >= 2
+
+        if (!isTwoColumns2D) {
+            val isOnlyInstructions = Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeInstructionOnlyRecipe(linesWithoutTitle, vocabulary)
+            if (isOnlyInstructions) return Pair(ReaderType.ONE_COLUMN_ONLY_INSTRUCTIONS, emptyList())
+        }
 
         val hasIngredientsHeader = vocabulary.ocr1ProtectedIngredientsHeaders.any { header ->
             val cleanHeader = header.trim().lowercase()
@@ -122,8 +129,8 @@ object Ocr3CategorizerRouter {
             } else null
         }.filterNotNull()
 
-        val col1Lines = lines2DWithoutTitleRaw.filter { it.left < 450 }
-        val otherLines = lines2DWithoutTitleRaw.filter { it.left >= 450 }
+        val col1Lines = lines2DWithoutTitleRaw.filter { it.left < splitX }
+        val otherLines = lines2DWithoutTitleRaw.filter { it.left >= splitX }
         val sortedCol1Lines = Ocr2DSpatialLayoutSorter.sortSpatially(col1Lines)
         val lines2DWithoutTitle = sortedCol1Lines + otherLines
 
@@ -132,6 +139,28 @@ object Ocr3CategorizerRouter {
 
         val selectedType = if (isTwoColumns) ReaderType.TWO_COLUMNS_INGREDIENT_FIRST else ReaderType.ONE_COLUMN_INGREDIENT_FIRST
         return Pair(selectedType, lines2DWithoutTitleRaw)
+    }
+
+    /**
+     * Calcule dynamiquement le seuil de séparation X (splitX) entre la Colonne Gauche et la Colonne Droite
+     * d'après les coordonnées BoundingBox 2D réelles des lignes [lines2D].
+     *
+     * @param lines2D La liste des lignes 2D scannées.
+     * @return La valeur de seuil X (splitX) adaptée à la largeur active de la page.
+     */
+    fun calculateDynamicSplitX(lines2D: List<OcrTextLine>): Int {
+        if (lines2D.isEmpty()) return 450
+        val minLeft = lines2D.fold(Int.MAX_VALUE) { min, line -> if (line.left > 0 && line.left < min) line.left else min }
+        val maxRight = lines2D.maxOfOrNull { it.right } ?: 1000
+        val activeWidth = maxRight - minLeft
+        if (activeWidth <= 0) return 450
+
+        val rightColCandidate = lines2D.filter { it.left > minLeft + (activeWidth * 0.30).toInt() }.minByOrNull { it.left }
+        return if (rightColCandidate != null) {
+            (minLeft + rightColCandidate.left) / 2
+        } else {
+            minLeft + activeWidth / 2
+        }
     }
 
     private fun is2DLine(line: OcrTextLine): Boolean =

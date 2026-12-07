@@ -505,10 +505,12 @@ object IngredientParser {
             vocabulary.ingredientPreparationSuffixModifiers + 
             vocabulary.ingredientVarietyQualifiers + 
             vocabulary.culinaryMeasurementUnits + 
+            vocabulary.countableContainerUnits + 
+            vocabulary.ingredientFillers + 
             containerAndMeasurementUnits + 
             articlesAndDeterminers + 
             vocabulary.ingredientFruitParts
-        ).map { OcrLevenshteinUtils.stripAccents(it.trim().lowercase()) }.toSet()
+        ).map { OcrLevenshteinUtils.stripAccents(it.trim()).uppercase() }.toSet()
 
         val parsed = parse(line, vocabulary.culinaryMeasurementUnits)
         val name = parsed.name.trim()
@@ -523,7 +525,8 @@ object IngredientParser {
         val lineAccent = OcrLevenshteinUtils.stripAccents(line.lowercase())
 
         val cleanNameWords = name.split(Regex("\\s+")).filter { word ->
-            val w = OcrLevenshteinUtils.stripAccents(word.lowercase())
+            val cleanWord = word.trim().trim('.', ',', ';', ':', '!', '?', '•', '-', '*', '(', ')')
+            val w = OcrLevenshteinUtils.stripAccents(cleanWord.lowercase())
             w.length >= 3 && w !in ignoreModifiers
         }
         val firstCoreWord = cleanNameWords.firstOrNull()

@@ -131,6 +131,32 @@ class Ocr3CategorizerRouterTest {
 
     @Test
     @CoveredRequirement("6.1.1.9")
+    fun testCalculateDynamicSplitX_NarrowAndWideImages_AdaptsSplitThreshold() {
+        // Image étroite (largeur active de 10 à 500 px) : Colonne 1 (left=20), Colonne 2 (left=280)
+        val narrowLines2D = listOf(
+            OcrTextLine("500 g d'épinards", left = 20, right = 200, top = 100, bottom = 130),
+            OcrTextLine("2 gousses d'ail", left = 20, right = 180, top = 140, bottom = 170),
+            OcrTextLine("250 g de ricotta", left = 280, right = 480, top = 100, bottom = 130),
+            OcrTextLine("200 g de parmesan", left = 280, right = 490, top = 140, bottom = 170)
+        )
+        val narrowSplitX = Ocr3CategorizerRouter.calculateDynamicSplitX(narrowLines2D)
+        assertWithMessage("Sur une image étroite de 500 px, splitX doit s'adapter dynamiquement à la moitié (ex: ~150 px)")
+            .that(narrowSplitX)
+            .isEqualTo(150)
+
+        // Image large/standard (largeur active de 50 à 1000 px) : Colonne 1 (left=50), Colonne 2 (left=550)
+        val wideLines2D = listOf(
+            OcrTextLine("500 g d'épinards", left = 50, right = 400, top = 100, bottom = 130),
+            OcrTextLine("250 g de ricotta", left = 550, right = 950, top = 100, bottom = 130)
+        )
+        val wideSplitX = Ocr3CategorizerRouter.calculateDynamicSplitX(wideLines2D)
+        assertWithMessage("Sur une image standard/large, splitX doit valoir 300 px")
+            .that(wideSplitX)
+            .isEqualTo(300)
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
     fun testEvaluateReaderType_OneColumnSmallCoordinatesNoHeader_SelectsOneColumn() {
         val lines2D = listOf(
             OcrTextLine("sel", left = 10, right = 50, top = 10, bottom = 20)

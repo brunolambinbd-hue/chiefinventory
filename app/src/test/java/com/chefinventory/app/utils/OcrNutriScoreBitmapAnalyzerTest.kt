@@ -85,4 +85,54 @@ class OcrNutriScoreBitmapAnalyzerTest {
         org.mockito.Mockito.`when`(mockBitmap.height).thenReturn(100)
         assertWithMessage("Mock bitmap exception returns null").that(OcrNutriScoreBitmapAnalyzer.analyzeNutriScoreFromBitmap(mockBitmap, Rect(0, 0, 50, 50), "ABCDE")).isNull()
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testGetGradeFromHue_ClassifiesOfficialNutriScoreColors() {
+        // A : Vert foncé (Hue 120°)
+        assertWithMessage("A vert foncé").that(OcrNutriScoreBitmapAnalyzer.getGradeFromHue(120.0f, 0.8f, 0.8f)).isEqualTo("A")
+
+        // B : Vert clair / Lime (Hue 85°)
+        assertWithMessage("B vert clair").that(OcrNutriScoreBitmapAnalyzer.getGradeFromHue(85.0f, 0.8f, 0.8f)).isEqualTo("B")
+
+        // C : Jaune / Orange clair (Hue 50°)
+        assertWithMessage("C jaune/orange").that(OcrNutriScoreBitmapAnalyzer.getGradeFromHue(50.0f, 0.8f, 0.8f)).isEqualTo("C")
+
+        // D : Orange (Hue 25°)
+        assertWithMessage("D orange").that(OcrNutriScoreBitmapAnalyzer.getGradeFromHue(25.0f, 0.8f, 0.8f)).isEqualTo("D")
+
+        // E : Rouge (Hue 5°)
+        assertWithMessage("E rouge").that(OcrNutriScoreBitmapAnalyzer.getGradeFromHue(5.0f, 0.8f, 0.8f)).isEqualTo("E")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testAnalyzeNutriScoreFromBitmap_RealPngFile_ClassifiesGradeC() {
+        val recipeTitle = "Bûchettes de melon au jambon italien et au porto"
+        val outputDir = java.io.File("src/test/resources")
+        val normalizedTitle = OcrLevenshteinUtils.stripAccents(recipeTitle).lowercase()
+        val cleanSlug = normalizedTitle.replace("'", "_").replace("’", "_").replace(Regex("[^a-z0-9_]"), "_").replace(Regex("_+"), "_").trim('_')
+        val pngFile = java.io.File(outputDir, "nutriscore_${cleanSlug}.png")
+
+        if (!pngFile.exists()) {
+            val synthetic = Bitmap.createBitmap(200, 50, Bitmap.Config.ARGB_8888)
+            val bounds = Rect(0, 0, 200, 50)
+            for (y in 0 until 50) {
+                for (x in 0 until 80) synthetic.setPixel(x, y, Color.WHITE)
+                for (x in 80 until 120) synthetic.setPixel(x, y, Color.rgb(255, 200, 0)) // Grade C (Jaune/Orange)
+                for (x in 120 until 200) synthetic.setPixel(x, y, Color.WHITE)
+            }
+            OcrNutriScoreBitmapAnalyzer.saveNutriScoreCropForRecipe(synthetic, bounds, recipeTitle, outputDir)
+        }
+
+        val decodedBitmap = android.graphics.BitmapFactory.decodeFile(pngFile.absolutePath)
+        assertWithMessage("Le fichier PNG synthétisé doit être décodable").that(decodedBitmap).isNotNull()
+
+        val bounds = Rect(0, 0, decodedBitmap.width, decodedBitmap.height)
+        val evaluatedGrade = OcrNutriScoreBitmapAnalyzer.analyzeNutriScoreFromBitmap(decodedBitmap, bounds, "NUTRI-SCORE")
+
+        assertWithMessage("L'analyse du fichier PNG réel du Nutri-Score doit classifier le Grade 'C'")
+            .that(evaluatedGrade)
+            .isEqualTo("C")
+    }
 }

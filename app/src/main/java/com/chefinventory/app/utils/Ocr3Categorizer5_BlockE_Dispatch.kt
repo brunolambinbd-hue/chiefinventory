@@ -225,7 +225,8 @@ object Ocr3Categorizer5_BlockE_Dispatch {
                 val isPriorityIngredient = vocabulary.priorityIngredientPhrases.any { phrase ->
                     lowerLine.contains(phrase.lowercase())
                 }
-                var shouldPullBack = isPriorityIngredient || evaluateShouldPullBack(
+                val isInstructionTip = lowerLine.contains("cuisson") || lowerLine.contains("étouffée") || lowerLine.contains("etouffee") || lowerLine.contains("moelleuse") || lowerLine.contains("sauce") || lowerLine.contains("conseil") || lowerLine.contains("astuce")
+                var shouldPullBack = (isPriorityIngredient || evaluateShouldPullBack(
                     isReappearance = isReappearance,
                     isHyphenatedInstruction = isHyphenatedInstruction,
                     isEndMarkerLine = endMarkerLine,
@@ -233,7 +234,7 @@ object Ocr3Categorizer5_BlockE_Dispatch {
                     closedState = closedState,
                     isStrictWithQty = isStrictWithQty,
                     isCommonWithNoAction = isCommonWithNoAction
-                )
+                )) && !(isInstructionTip && !hasHardOrWeight)
 
                 val lastRawInst = results.rawInstructionsList.lastOrNull() ?: ""
                 val hasUnclosedParenInPrevInstruction = lastRawInst.count { it == '(' } > lastRawInst.count { it == ')' }

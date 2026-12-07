@@ -124,8 +124,10 @@ object Ocr3CategorizerTitleExtractor {
                         OcrRegexes.Metadata.DIFFICULTY.containsMatchIn(nextLine) ||
                         Regex("(?i)\\b\\d+\\s*(?:mn|min|minute|h|pers|kcal)\\b").containsMatchIn(nextLine)
 
-                val line1OriginalHasQuantity = OcrRegexes.Titles.HAS_QUANTITY.containsMatchIn(lines[i]) || OcrRegexes.Titles.DISQUALIFYING_NUMBER_START.containsMatchIn(lines[i]) || IngredientParser.parse(lines[i]).quantity != null
-                val line2OriginalHasQuantity = OcrRegexes.Titles.HAS_QUANTITY.containsMatchIn(nextLine) || OcrRegexes.Titles.DISQUALIFYING_NUMBER_START.containsMatchIn(nextLine) || IngredientParser.parse(nextLine).quantity != null
+                val line1Cleaned = Ocr3CategorizerTitleExtractor3_BlockC_PostProcess.stripRecipeNumber(lines[i])
+                val line2Cleaned = Ocr3CategorizerTitleExtractor3_BlockC_PostProcess.stripRecipeNumber(nextLine)
+                val line1OriginalHasQuantity = OcrRegexes.Titles.HAS_QUANTITY.containsMatchIn(line1Cleaned) || IngredientParser.parse(line1Cleaned).quantity != null
+                val line2OriginalHasQuantity = OcrRegexes.Titles.HAS_QUANTITY.containsMatchIn(line2Cleaned) || IngredientParser.parse(line2Cleaned).quantity != null
 
                 val isUppercaseTitlePair = !isWorkingLineProtectedHeader && !isNextProtectedHeader && !hasMetadataTimeOrServings && !line1OriginalHasQuantity && !line2OriginalHasQuantity &&
                         cleanWorkingLetters.length >= 4 && cleanNextLetters.length >= 4 &&

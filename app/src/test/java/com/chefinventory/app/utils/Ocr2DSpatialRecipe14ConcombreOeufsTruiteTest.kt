@@ -106,6 +106,13 @@ class Ocr2DSpatialRecipe14ConcombreOeufsTruiteTest {
             OcrTextLine("LUIre TOugp MO 100s", top = 1465, left = 1391, bottom = 1485, right = 1747),
         )
 
+        val (readerType, _) = Ocr3CategorizerRouter.evaluateReaderType(
+            lines2D.map { it.text }, lines2D, vocabulary
+        )
+        assertWithMessage("Le lecteur sélectionné doit être le Lecteur Type 4 (Instructions en Premier / Inversé)")
+            .that(readerType)
+            .isEqualTo(Ocr3CategorizerRouter.ReaderType.ONE_COLUMN_INSTRUCTION_FIRST)
+
         val result = RecipeOcrParser.parse(lines2D, vocabulary, offTaxonomyList = vocabulary.offTaxonomyList)
 
         // 1. Titre Exact

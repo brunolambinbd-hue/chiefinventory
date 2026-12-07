@@ -418,7 +418,7 @@ object OcrRegexes {
         val TIME_COMBINED: Regex = Regex("(?i)$DURATION_STR\\s*\\+?\\s*$DURATION_STR\\s+(?:de\\s+)?cuisson")
 
         /** Détecte deux durées/nombres consécutifs en en-tête d'icônes sans mot-clé cuisson (ex: "40 40 min", "15 30 min", "20 min 45 min"). */
-        val TIME_COMBINED_HEADER_NO_KEYWORD: Regex = Regex("(?i)^\\s*(\\d{1,3}(?:\\s*(?:min|mn|m|h|heure|heures))?)\\s*\\+?\\s*(\\d{1,3}\\s*(?:min|mn|m|h|heure|heures))\\b")
+        val TIME_COMBINED_HEADER_NO_KEYWORD: Regex = Regex("(?i)^\\s*(\\d{1,3}\\s*(?:min|mn|m|h|heure|heures)?)\\s+(?:\\+\\s*)?(\\d{1,3}\\s*(?:min|mn|m|h|heure|heures))\\b")
 
         /** Détecte et purge les parenthèses de temps secondaires sans champ dédié (ex: "(+ REFROIDISSEMENT)", "(+ MARINADE)"). */
         val TIME_EXTRA_PARENTHETICAL: Regex = Regex("(?i)\\(\\s*\\+\\s*(?:refroidissement|marinade|marinage|mac[eé]ration)\\s*\\)")

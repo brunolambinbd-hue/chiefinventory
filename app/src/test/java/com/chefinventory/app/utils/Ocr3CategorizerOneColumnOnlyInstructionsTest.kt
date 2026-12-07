@@ -479,4 +479,45 @@ class Ocr3CategorizerOneColumnOnlyInstructionsTest {
         val result = Ocr3CategorizerOneColumnOnlyInstructions.categorizeNarrativeRecipe(lines, vocabulary)
         assertThat(result.rawInstructionsList).containsExactly("Faites cuire la pâte.")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testCategorizeNarrativeRecipe_SoupeGlaceePoivrons_PreservesProtectedModifiers() {
+        val lines2D = listOf(
+            OcrTextLine("Soupe glacée de poivrons", top = 74, left = 56, bottom = 191, right = 1137),
+            OcrTextLine("Bon mardhé", top = 232, left = 56, bottom = 275, right = 252),
+            OcrTextLine("Préparation: 10 mn", top = 287, left = 72, bottom = 337, right = 383),
+            OcrTextLine("Cuisson: 15 mn", top = 343, left = 56, bottom = 394, right = 313),
+            OcrTextLine("Repos: 3 h", top = 404, left = 58, bottom = 460, right = 226),
+            OcrTextLine("1 Egouttez et taillez 200 g de poivrons rouges", top = 209, left = 438, bottom = 265, right = 1276),
+            OcrTextLine("en conserve en gros morceaux.", top = 270, left = 431, bottom = 327, right = 997),
+            OcrTextLine("2 Faites-les revenir avec 1 oignon rouge haché", top = 322, left = 468, bottom = 377, right = 1290),
+            OcrTextLine("dans 1 cà sd'huile d'olive, 5 mn à feu moyen,", top = 380, left = 434, bottom = 434, right = 1268),
+            OcrTextLine("le temps quil devienne transparent.", top = 440, left = 436, bottom = 497, right = 1074),
+            OcrTextLine("3 Ajoutez-y 50 cl de bouillon, portez à ébullition", top = 493, left = 473, bottom = 555, right = 1328),
+            OcrTextLine("et laissez mijoter, 5 mn, à feu moyen. Mixez en", top = 551, left = 436, bottom = 611, right = 1278),
+            OcrTextLine("velouté fin. Laissez refroidir puis réservez, 3 h,", top = 610, left = 447, bottom = 667, right = 1274),
+            OcrTextLine("au frigo. Servez avec des pistaches rôties.", top = 671, left = 438, bottom = 729, right = 1182)
+        )
+
+        val result = RecipeOcrParser.parse(lines2D, vocabulary)
+
+        val ingredientsList = result.ingredients?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
+
+        assertWithMessage("L'ingrédient poivrons rouges ne doit pas contenir la substitution Levenshtein 'ormeaux' ou 'rougets'")
+            .that(ingredientsList.any { it.contains("ormeaux") || it.contains("rougets") })
+            .isFalse()
+
+        assertWithMessage("L'ingrédient poivrons rouges doit conserver 'poivrons' et 'morceaux'")
+            .that(ingredientsList.any { it.contains("poivrons") && it.contains("morceaux") })
+            .isTrue()
+
+        assertWithMessage("L'ingrédient huile d'olive ne doit pas contenir 'saupe'")
+            .that(ingredientsList.any { it.contains("saupe") })
+            .isFalse()
+
+        assertWithMessage("L'ingrédient oignon rouge ne doit pas contenir 'mâche'")
+            .that(ingredientsList.any { it.contains("mâche") })
+            .isFalse()
+    }
 }

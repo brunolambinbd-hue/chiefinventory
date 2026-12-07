@@ -968,4 +968,39 @@ class Ocr3Categorizer5_BlockE_DispatchTest {
             .that(resNarrativeCommon.rawInstructionsList)
             .containsExactly("de jus d'orange et une pincée de sel.")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testBlockE_ChefTipWithDashAndCookingKeywords_StaysInInstructions() {
+        val resTip = RawSections()
+        val keySet = mutableSetOf<String>()
+
+        // Une astuce/note du chef avec un tiret "-" en début de ligne ("-La première partie de la cuisson...")
+        // Ne doit PAS basculer vers les ingrédients s'il n'y a pas de quantité explicite (hasHardQuantity = false, hasWeight = false)
+        Ocr3Categorizer5_BlockE_Dispatch.processBlockE_SectionDispatch(
+            workingLine = "-La première partie de la cuisson, à l'étouffée, vous permettra d'obtenir une lasagne moelleuse",
+            lowerLine = "-la première partie de la cuisson, à l'étouffée, vous permettra d'obtenir une lasagne moelleuse",
+            currentSection = Ocr3Categorizer.SECTION_INSTRUCTIONS,
+            isIngredientListClosed = false,
+            containsAction = false,
+            startsWithBullet = true,
+            startsWithConnector = false,
+            hasWeight = false,
+            hasHardQuantity = false,
+            isReappearance = false,
+            hasInstructionTrigger = false,
+            looksLikeIngredient = true,
+            vocabulary = vocabulary,
+            results = resTip,
+            seenIngredientKeywords = keySet
+        )
+
+        assertWithMessage("L'astuce de cuisson avec tiret ne doit PAS basculer vers les ingrédients")
+            .that(resTip.rawIngredientsList)
+            .isEmpty()
+
+        assertWithMessage("L'astuce de cuisson doit rester dans la liste des instructions")
+            .that(resTip.rawInstructionsList)
+            .containsExactly("La première partie de la cuisson, à l'étouffée, vous permettra d'obtenir une lasagne moelleuse")
+    }
 }

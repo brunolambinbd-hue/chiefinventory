@@ -25,7 +25,6 @@ object Ocr5BeautifierIngredient {
         varietyQualifiers: List<String> = emptyList(),
         offTaxonomyList: List<String> = emptyList()
     ): List<String> {
-        OcrVocabularyLoader.clearCache()
         val vocab = OcrVocabularyLoader.loadFromProjectResources()
         val fullDictionary = (vocab.commonIngredientsNoQty + offTaxonomyList).distinct()
         val dictHashSet = fullDictionary.map { OcrLevenshteinUtils.stripAccents(it) }.toSet()

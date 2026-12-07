@@ -51,6 +51,10 @@ object RecipeOcrParser {
         return parse(visionText, OcrVocabulary.fromResources(res), bitmap = null, offTaxonomyList = offTaxonomyList)
     }
 
+    fun parse(visionText: Text, res: Resources, bitmap: Bitmap?, offTaxonomyList: List<String>): RecipeOcrResult {
+        return parse(visionText, OcrVocabulary.fromResources(res), bitmap = bitmap, offTaxonomyList = offTaxonomyList)
+    }
+
     /**
      * Point d'entrée recommandé utilisant l'objet [Text] de ML Kit et le vocabulaire métier [OcrVocabulary].
      *

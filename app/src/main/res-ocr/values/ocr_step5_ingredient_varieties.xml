@@ -28,6 +28,7 @@
 <item>serrano</item>
 <item>bayonne</item>
 <item>parme</item>
+<item>stilton</item>
     </string-array>
 
     <!-- Noms d'ingrédients de base appelant très souvent une variété ou précision -->
@@ -43,6 +44,7 @@
 <item>pâtes</item>
 <item>chou</item>
 <item>riz</item>
+<item>fromage</item>
     </string-array>
 
     <!-- Origines et variétés de sel autorisées pour la fusion "sel de ..." -->

@@ -25,8 +25,9 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
      */
     fun categorize(lines2D: List<OcrTextLine>, vocabulary: OcrVocabulary): RawSections {
         val results = RawSections()
-        val col1Lines2D = lines2D.filter { it.left < 450 }
-        val col2Lines2D = lines2D.filter { it.left >= 450 }
+        val splitX = Ocr3CategorizerRouter.calculateDynamicSplitX(lines2D)
+        val col1Lines2D = lines2D.filter { it.left < splitX }
+        val col2Lines2D = lines2D.filter { it.left >= splitX }
 
         val col1InstructionTopLimit = findInstructionTopLimit(col1Lines2D, vocabulary, results)
         val col2InstructionTopLimit = findInstructionTopLimit(col2Lines2D, vocabulary, results)
@@ -38,20 +39,10 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
 
         val reorderedInstructions = extractInstructionLines(lines2D, col1InstructionTopLimit, col2InstructionTopLimit, vocabulary)
 
-        val fullStream = reorderedIngredientsStream + reorderedInstructions
-        val finalSections = Ocr3CategorizerOneColumnIngredientFirst.categorizeDirect(fullStream, vocabulary)
+        results.rawIngredientsList.addAll(reorderedIngredientsStream)
+        results.rawInstructionsList.addAll(reorderedInstructions)
 
-        if (finalSections.detectedNutriScore == null) finalSections.detectedNutriScore = results.detectedNutriScore
-        if (finalSections.detectedPrepTime == null) finalSections.detectedPrepTime = results.detectedPrepTime
-        if (finalSections.detectedCookTime == null) finalSections.detectedCookTime = results.detectedCookTime
-        if (finalSections.detectedRestingTime == null) finalSections.detectedRestingTime = results.detectedRestingTime
-        if (finalSections.detectedServings == null) finalSections.detectedServings = results.detectedServings
-        if (finalSections.detectedKcal == null) finalSections.detectedKcal = results.detectedKcal
-        if (finalSections.detectedDifficulty == null) finalSections.detectedDifficulty = results.detectedDifficulty
-        if (finalSections.detectedPriceRating == null) finalSections.detectedPriceRating = results.detectedPriceRating
-        if (finalSections.detectedNutritionInfo == null) finalSections.detectedNutritionInfo = results.detectedNutritionInfo
-
-        return finalSections
+        return results
     }
 
     /**
@@ -70,8 +61,9 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
     ): List<String> {
         if (lines2D.isEmpty()) return emptyList()
 
-        val col1Lines2D = lines2D.filter { it.left < 450 }
-        val col2Lines2D = lines2D.filter { it.left >= 450 }
+        val splitX = Ocr3CategorizerRouter.calculateDynamicSplitX(lines2D)
+        val col1Lines2D = lines2D.filter { it.left < splitX }
+        val col2Lines2D = lines2D.filter { it.left >= splitX }
 
         val col1InstructionTopLimit = findInstructionTopLimit(col1Lines2D, vocabulary, results)
         val col2InstructionTopLimit = findInstructionTopLimit(col2Lines2D, vocabulary, results)
@@ -102,12 +94,13 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
      */
     internal fun isInstructionLineCandidate(
         cleanInstLine: String,
-        results: RawSections,
+        results: RawSections = RawSections(),
         vocabulary: OcrVocabulary,
         line2D: OcrTextLine
     ): Boolean {
         val lower = cleanInstLine.lowercase()
-        val metaCheck = RecipeMetadataParser.extractMetadata(cleanInstLine, results, vocabulary, line2D.bitmap, line2D.bounds)
+        val tempResults = RawSections()
+        val metaCheck = RecipeMetadataParser.extractMetadata(cleanInstLine, tempResults, vocabulary, line2D.bitmap, line2D.bounds)
         if (metaCheck.isPureMetadata) return false
         if (isTimeMetadataLine(cleanInstLine, lower)) return false
 
@@ -171,6 +164,7 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
         val ingredientCandidates2D = mutableListOf<OcrTextLine>()
         val repairs = vocabulary.ocrSpellingRepairs
 
+        val splitX = Ocr3CategorizerRouter.calculateDynamicSplitX(lines2D)
         for (line2D in lines2D) {
             val correctedText = Ocr1Corrector.correct(line2D.text, repairs, vocabulary.ocrDiacriticRepairs)
             val metaResult = RecipeMetadataParser.extractMetadata(
@@ -178,10 +172,10 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
             )
             val cleanText = metaResult.remainingLine.ifBlank { correctedText }.trim()
 
-            val topLimit = if (line2D.left < 450) col1InstructionTopLimit else col2InstructionTopLimit
+            if (metaResult.isPureMetadata || cleanText.isEmpty()) continue
+
+            val topLimit = if (line2D.left < splitX) col1InstructionTopLimit else col2InstructionTopLimit
             if (line2D.top >= topLimit - 30) continue
-            if (cleanText.isEmpty()) continue
-            if (metaResult.isPureMetadata) continue
 
             ingredientCandidates2D.add(line2D.copy(text = cleanText))
         }
@@ -247,9 +241,8 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
         val instructionLines = mutableListOf<String>()
         val repairs = vocabulary.ocrSpellingRepairs
 
-        val col1InstLines = lines2D.filter { it.left < 450 && it.top >= col1InstructionTopLimit - 30 }.sortedBy { it.top }
-        val col2InstLines = lines2D.filter { it.left >= 450 && it.top >= col2InstructionTopLimit - 30 }.sortedBy { it.top }
-        val sorted2DLines = col1InstLines + col2InstLines
+        val topLimit = minOf(col1InstructionTopLimit, col2InstructionTopLimit)
+        val sorted2DLines = lines2D.filter { it.top >= topLimit - 30 }.sortedBy { it.top }
 
         for (instLine in sorted2DLines) {
             val correctedInst = Ocr1Corrector.correct(instLine.text, repairs, vocabulary.ocrDiacriticRepairs).trim()

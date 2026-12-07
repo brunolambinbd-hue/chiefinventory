@@ -32,5 +32,10 @@
         <item>bille</item>
         <item>ailes</item>
         <item>aile</item>
+        <item>sans peau</item>
+        <item>avec peau</item>
+        <item>peau</item>
+        <item>filets</item>
+        <item>filet</item>
     </string-array>
 </resources>

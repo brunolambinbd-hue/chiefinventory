@@ -195,5 +195,8 @@
 <item>grande pole|grande poêle</item>
 <item>yoghourt|yaourt</item>
 <item>yogurt|yaourt</item>
+<item>avecla|avec la</item>
+<item>Avecla|Avec la</item>
+<item>(?i)\bYs\b|y</item>
     </string-array>
 </resources>
