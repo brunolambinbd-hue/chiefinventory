@@ -147,9 +147,9 @@ object Ocr3CategorizerRouter {
 
         if (!isTrueTwoColumns) {
             val isOnlyInstructions = Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeInstructionOnlyRecipe(linesWithoutTitle, vocabulary)
-            if (isOnlyInstructions) return Pair(ReaderType.ONE_COLUMN_ONLY_INSTRUCTIONS, emptyList())
+            if (isOnlyInstructions) return Pair(ReaderType.ONE_COLUMN_ONLY_INSTRUCTIONS, lines2DWithoutTitleRaw)
 
-            if (isInstructionFirst) return Pair(ReaderType.ONE_COLUMN_INSTRUCTION_FIRST, emptyList())
+            if (isInstructionFirst) return Pair(ReaderType.ONE_COLUMN_INSTRUCTION_FIRST, lines2DWithoutTitleRaw)
         }
 
         val hasIngredientsHeader = vocabulary.ocr1ProtectedIngredientsHeaders.any { header ->
