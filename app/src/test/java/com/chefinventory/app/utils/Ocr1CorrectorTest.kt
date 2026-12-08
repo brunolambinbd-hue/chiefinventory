@@ -28,6 +28,18 @@ class Ocr1CorrectorTest {
             .that(Ocr1Corrector.correct("1/2 l de lait"))
             .isEqualTo("1/2 l de lait")
 
+        assertWithMessage("Le nombre 12 devant une unité 'po' doit être conservé en '12 po'")
+            .that(Ocr1Corrector.correct("lasagne aux œufs (12 po)"))
+            .contains("12 po")
+
+        assertWithMessage("Le nombre 12 devant une unité 'pc' doit être conservé en '12 pc'")
+            .that(Ocr1Corrector.correct("12 pc"))
+            .contains("12 pc")
+
+        assertWithMessage("Le nombre 12 devant un nom d'ingrédient au singulier 'citron' doit être corrigé en '1/2 citron'")
+            .that(Ocr1Corrector.correct("12 citron"))
+            .contains("1/2 citron")
+
         // Spelling repairs from dictionary
         val result1 = Ocr1Corrector.correct("poisson au goit de crabe", vocabulary.ocrSpellingRepairs)
         assertWithMessage("La réparation orthographique 'goit' -> 'goût' doit être appliquée")

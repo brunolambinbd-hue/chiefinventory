@@ -68,7 +68,7 @@ object OcrRegexes {
             Regex("^1\\s*12\\b") to "1/2",
             Regex("^1\\s*14\\b") to "1/4",
             Regex("(?i)\\b[uw]2\\b") to "1/2",
-            Regex("(?i)\\b11?2\\s+([\\p{L}]+)\\b(?!s)") to "1/2 $1"
+            Regex("(?i)\\b11?2\\s+(?!(?:po|pc|pce|pces|cm|mm|g|cl|ml|oz|kg)\\b)([\\p{L}]+)\\b(?!s)") to "1/2 $1"
         )
 
         /** Corrections des erreurs de chiffres et d'articles (ex: "|c" -> "1 c", "l d'eau" -> "1 l d'eau"). */

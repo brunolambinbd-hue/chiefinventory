@@ -192,7 +192,7 @@ class Ocr2DSpatialRecipe14ConcombreOeufsTruiteTest {
 
         // 8. Liste Complète des Instructions
         val expectedInstructions = listOf(
-            "Découpez deux grands tronÇons de 1/2 cm dans le concombre.",
+            "Découpez deux grands tronÇons de 12 cm dans le concombre.",
             "Creusez des sillons tout autour à l'aide d'un zesteur.",
             "Découpez chaque tronçon en 4 vous obtenez 8 petits tronçons d'3 cm de haut.",
             "Creusez-les à l'aide d'une petite cuillère salez l'intérieur et retournez-les sur une grille pour les faire dégorger.",
