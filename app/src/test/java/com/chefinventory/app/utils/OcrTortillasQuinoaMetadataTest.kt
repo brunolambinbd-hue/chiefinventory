@@ -55,6 +55,10 @@ class OcrTortillasQuinoaMetadataTest {
             .ignoringCase()
             .isEqualTo("facile")
 
+        assertWithMessage("Les Kcal/portion extraites doivent valoir '745' (sans le zéro inutile '0745')")
+            .that(result.kcalPerServing)
+            .isEqualTo("745")
+
         val instructions = result.instructions.orEmpty()
         assertWithMessage("Les instructions ne doivent PAS contenir le temps résiduel 'O25 MIN'")
             .that(instructions)

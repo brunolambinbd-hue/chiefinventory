@@ -11,8 +11,6 @@ import com.parabd.lib.traceability.utils.LogManager
  */
 object OcrNutriScoreBitmapAnalyzer {
 
-    private const val DARK_LUMINANCE_THRESHOLD = 180
-
     /**
      * Analyse l'image Bitmap rognée aux coordonnées 2D [bounds] et identifie la lettre de grade Nutri-Score active.
      *
@@ -47,47 +45,43 @@ object OcrNutriScoreBitmapAnalyzer {
             return null
         }
 
-        val slotWidth = cropWidth / 5
         val gradeLetters = listOf("A", "B", "C", "D", "E")
-        var bestGrade: String? = null
-        var maxDarkRatio = -1.0
+        val minMap = mutableMapOf<String, Int>()
+        val maxMap = mutableMapOf<String, Int>()
         val hsv = FloatArray(3)
 
-        for (slotIdx in 0..4) {
-            val slotStart = slotIdx * slotWidth
-            val slotEnd = if (slotIdx == 4) cropWidth else (slotIdx + 1) * slotWidth
+        for (y in 0 until cropHeight) {
+            for (x in 0 until cropWidth) {
+                val pixel = croppedBitmap.getPixel(x, y)
+                Color.colorToHSV(pixel, hsv)
+                val colorGrade = getGradeFromHue(hsv[0], hsv[1], hsv[2])
 
-            var totalPixels = 0
-            var darkPixels = 0
+                if (colorGrade != null) {
+                    val currentMin = minMap[colorGrade] ?: cropHeight
+                    if (y < currentMin) minMap[colorGrade] = y
 
-            for (y in 0 until cropHeight) {
-                for (x in slotStart until slotEnd) {
-                    val pixel = croppedBitmap.getPixel(x, y)
-                    val r = Color.red(pixel)
-                    val g = Color.green(pixel)
-                    val b = Color.blue(pixel)
-
-                    val luminance = (0.299 * r + 0.587 * g + 0.114 * b)
-                    if (luminance < DARK_LUMINANCE_THRESHOLD) {
-                        darkPixels++
-                    } else {
-                        Color.colorToHSV(pixel, hsv)
-                        val colorGrade = getGradeFromHue(hsv[0], hsv[1], hsv[2])
-                        if (colorGrade == gradeLetters[slotIdx]) {
-                            darkPixels++
-                        }
-                    }
-                    totalPixels++
+                    val currentMax = maxMap[colorGrade] ?: -1
+                    if (y > currentMax) maxMap[colorGrade] = y
                 }
-            }
-
-            val darkRatio = darkPixels.toDouble() / totalPixels
-            if (darkRatio > maxDarkRatio && darkRatio > 0.05) {
-                maxDarkRatio = darkRatio
-                bestGrade = gradeLetters[slotIdx]
             }
         }
 
+        var bestGrade: String? = null
+        var maxBadgeHeight = -1
+
+        for (grade in gradeLetters) {
+            val minY = minMap[grade]
+            val maxY = maxMap[grade]
+            if (minY != null && maxY != null && maxY >= minY) {
+                val height = maxY - minY + 1
+                if (height > maxBadgeHeight && height >= (cropHeight * 0.20).toInt()) {
+                    maxBadgeHeight = height
+                    bestGrade = grade
+                }
+            }
+        }
+
+        LogManager.d("NutriScoreBitmap", "📊 [BITMAP ANALYZER] Grade détecté depuis l'image Bitmap : '$bestGrade' (Hauteur macaron max : ${maxBadgeHeight}px sur crop ${cropWidth}x${cropHeight}px)")
         return bestGrade
     }
 
@@ -104,10 +98,10 @@ object OcrNutriScoreBitmapAnalyzer {
         if (saturation < 0.15f || value < 0.15f) return null
         return when (hue) {
             in 100.0f..150.0f -> "A"
-            in 70.0f..99.9f -> "B"
-            in 40.0f..69.9f -> "C"
-            in 15.0f..39.9f -> "D"
-            else -> if (hue in 0.0f..14.9f || hue in 345.0f..360.0f) "E" else null
+            in 65.0f..99.9f -> "B"
+            in 30.0f..64.9f -> "C"
+            in 12.0f..29.9f -> "D"
+            else -> if (hue in 0.0f..11.9f || hue in 340.0f..360.0f) "E" else null
         }
     }
 

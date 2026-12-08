@@ -168,12 +168,12 @@ object RecipeMetadataParser0_Nutrition {
                 results.detectedNutriScore = rawGrade
             } else {
                 if (bitmap != null) {
-                    val targetBounds = if (bounds != null && bitmap.width == bounds.width() && bitmap.height <= bounds.height() + 100) {
+                    val targetBounds = if (bounds != null && bitmap.width == bounds.width() && bitmap.height == bounds.height()) {
                         Rect(0, 0, bitmap.width, bitmap.height)
                     } else if (bounds != null) {
-                        val cropLeft = (bounds.left - 25).coerceAtLeast(0)
+                        val cropLeft = (bounds.left - 10).coerceAtLeast(0)
                         val cropTop = bounds.bottom.coerceAtMost(bitmap.height - 5)
-                        val cropRight = (bounds.right + 35).coerceAtMost(bitmap.width)
+                        val cropRight = (bounds.right + 10).coerceAtMost(bitmap.width)
                         val cropBottom = (bounds.bottom + 85).coerceAtMost(bitmap.height)
                         Rect(cropLeft, cropTop, cropRight, cropBottom)
                     } else {
@@ -187,6 +187,7 @@ object RecipeMetadataParser0_Nutrition {
                         Log.w("NutritionParser", "Impossible de sauvegarder le PNG dans /sdcard/Download")
                     }
                     val evaluatedGrade = OcrNutriScoreBitmapAnalyzer.analyzeNutriScoreFromBitmap(bitmap, targetBounds, workingLine)
+                    Log.d(TAG, "📊 [METADATA] NutriScore évalué par Bitmap : '$evaluatedGrade' (Texte brut : '$workingLine')")
                     if (evaluatedGrade != null) {
                         results.detectedNutriScore = evaluatedGrade
                     } else if (results.detectedNutriScore == null) {
@@ -230,11 +231,13 @@ object RecipeMetadataParser0_Nutrition {
             return processMultiLetterNutriScoreCandidate(workingLine, textWithoutHeader, results, bitmap, bounds)
         }
 
-        // Ligne d'attente à lettre unique sous l'en-tête (ex: "B", "A" après "PENDING")
-        if (Regex("(?i)^[a-e]$").matches(workingLine.trim()) && (results.detectedNutriScore == "PENDING" || results.detectedNutriScore != null)) {
-            if (results.detectedNutriScore == "PENDING") {
-                results.detectedNutriScore = workingLine.trim().uppercase()
-            }
+        // Ligne d'attente à lettre unique sous l'en-tête (ex: "B", "A" après "PENDING" ou estimation Bitmap)
+        val isSingleGradeLetter = Regex("(?i)^[a-e]$").matches(workingLine.trim())
+        val isNutriContextActive = results.detectedNutriScore != null
+        if (isSingleGradeLetter && isNutriContextActive) {
+            val explicitGrade = workingLine.trim().uppercase()
+            Log.d(TAG, "  [NUTRI-SCORE] La lettre OCR explicite '$explicitGrade' remplace l'évaluation précédente (${results.detectedNutriScore})")
+            results.detectedNutriScore = explicitGrade
             return MetadataResult(true, "")
         }
         val isNutritionHeader = OcrRegexes.Metadata.NUTRITION_HEADER.containsMatchIn(workingLine)
@@ -274,7 +277,8 @@ object RecipeMetadataParser0_Nutrition {
                 ?: OcrRegexes.Metadata.NUTRITION_KJ.find(workingLine)
             if (kcalMatchInNut != null) {
                 if (results.detectedKcal == null) {
-                    results.detectedKcal = kcalMatchInNut.groupValues[1]
+                    val cleanedKcal = kcalMatchInNut.groupValues[1].trimStart('0').ifEmpty { "0" }
+                    results.detectedKcal = cleanedKcal
                 } else {
                     Log.d(TAG, "  [INFO] Kcal déjà détecté")
                 }

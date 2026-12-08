@@ -37,7 +37,7 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
         val twoColsResult = Ocr3SpatialColumnClusteredGrouper.groupLinesByXColumns(candidates2D, vocabulary)
         val reorderedIngredientsStream = Ocr3SpatialColumnClusteredGrouper.assembleReordered1DStream(twoColsResult, vocabulary)
 
-        val reorderedInstructions = extractInstructionLines(lines2D, col1InstructionTopLimit, col2InstructionTopLimit, vocabulary)
+        val reorderedInstructions = extractInstructionLines(lines2D, col1InstructionTopLimit, col2InstructionTopLimit, vocabulary, results)
 
         results.rawIngredientsList.addAll(reorderedIngredientsStream)
         results.rawInstructionsList.addAll(reorderedInstructions)
@@ -72,7 +72,7 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
 
         val reordered1DLines = mutableListOf<String>()
         reordered1DLines.addAll(sortTwoColumnsSpatially(ingredientCandidates2D))
-        reordered1DLines.addAll(extractInstructionLines(lines2D, col1InstructionTopLimit, col2InstructionTopLimit, vocabulary))
+        reordered1DLines.addAll(extractInstructionLines(lines2D, col1InstructionTopLimit, col2InstructionTopLimit, vocabulary, results))
 
         LogManager.d(TAG, "Reorder2DLines: ${ingredientCandidates2D.size} ingrédients 2D ré-ordonnés en 1D.")
         return reordered1DLines
@@ -227,16 +227,18 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
     internal fun extractInstructionLines(
         lines2D: List<OcrTextLine>,
         instructionTopLimit: Int,
-        vocabulary: OcrVocabulary
+        vocabulary: OcrVocabulary,
+        results: RawSections = RawSections()
     ): List<String> {
-        return extractInstructionLines(lines2D, instructionTopLimit, instructionTopLimit, vocabulary)
+        return extractInstructionLines(lines2D, instructionTopLimit, instructionTopLimit, vocabulary, results)
     }
 
     internal fun extractInstructionLines(
         lines2D: List<OcrTextLine>,
         col1InstructionTopLimit: Int,
         col2InstructionTopLimit: Int,
-        vocabulary: OcrVocabulary
+        vocabulary: OcrVocabulary,
+        results: RawSections = RawSections()
     ): List<String> {
         val instructionLines = mutableListOf<String>()
         val repairs = vocabulary.ocrSpellingRepairs
@@ -246,9 +248,17 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
 
         for (instLine in sorted2DLines) {
             val correctedInst = Ocr1Corrector.correct(instLine.text, repairs, vocabulary.ocrDiacriticRepairs).trim()
-            val cleanInst = OcrInstructionUtils.stripSingleLeadingAlphaOrBulletPrefix(correctedInst)
-            if (cleanInst.isBlank()) continue
+            val metaResult = RecipeMetadataParser.extractMetadata(
+                correctedInst, results, vocabulary, instLine.bitmap, instLine.bounds
+            )
+            val cleanInst = OcrInstructionUtils.stripSingleLeadingAlphaOrBulletPrefix(metaResult.remainingLine.ifBlank { correctedInst }).trim()
+            if (metaResult.isPureMetadata || cleanInst.isBlank()) continue
             if (cleanInst in OcrRegexes.Beautifier.BULLET_STRINGS) continue
+
+            val lower = cleanInst.lowercase()
+            val isNutritionLine = vocabulary.ocrNutritionTableKeywords.any { lower.contains(it.lowercase()) } ||
+                    OcrRegexes.Metadata.NUTRITION_HEADER.containsMatchIn(cleanInst)
+            if (isNutritionLine) continue
 
             instructionLines.add(cleanInst)
         }

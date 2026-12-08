@@ -40,6 +40,18 @@ class RecipeMetadataParser1_BlockA_ServingsDiffTest {
 
     @Test
     @CoveredRequirement("6.1.1.9")
+    fun testProcessServingsAndDifficulty_StripsLeadingZerosFromKcal() {
+        val results = RawSections()
+        val rawLine = "0745 KCAL/POR."
+        RecipeMetadataParser1_BlockA_ServingsDiff.processServingsAndDifficulty(rawLine, rawLine, results)
+
+        assertWithMessage("Les zéros inutiles en début de valeur Kcal '0745' doivent être nettoyés en '745'")
+            .that(results.detectedKcal)
+            .isEqualTo("745")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
     fun testProcessServingsAndDifficulty_BlankWorkingLineWithIngrOrInstrHeaderInLine() {
         val resultsIngr = RawSections()
         val remainingIngr = RecipeMetadataParser1_BlockA_ServingsDiff.processServingsAndDifficulty(

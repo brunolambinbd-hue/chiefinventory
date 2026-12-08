@@ -20,7 +20,8 @@ object RecipeMetadataParser1_BlockA_ServingsDiff {
         val kcalMatch = OcrRegexes.Metadata.KCAL.find(workingLine)
         if (kcalMatch != null) {
             if (results.detectedKcal == null) {
-                results.detectedKcal = kcalMatch.groupValues[1]
+                val cleanedKcal = kcalMatch.groupValues[1].trimStart('0').ifEmpty { "0" }
+                results.detectedKcal = cleanedKcal
             } else {
                 Log.d(TAG, "  [INFO] Kcal déjà détecté (${results.detectedKcal})")
             }

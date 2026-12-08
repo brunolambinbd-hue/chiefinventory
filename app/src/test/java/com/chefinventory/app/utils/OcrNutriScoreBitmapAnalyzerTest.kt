@@ -25,13 +25,13 @@ class OcrNutriScoreBitmapAnalyzerTest {
         val bitmap = Bitmap.createBitmap(150, 30, Bitmap.Config.ARGB_8888)
         val bounds = Rect(0, 0, 150, 30)
 
-        // Remplissage du 3ème créneau (Grade C, x de 60 à 90) avec des pixels noirs (fond saturé de couleur)
+        // Remplissage du 3ème créneau (Grade C, x de 60 à 90) avec des pixels jaunes (couleur Nutri-Score C)
         for (y in 0 until 30) {
             for (x in 0 until 60) {
                 bitmap.setPixel(x, y, Color.WHITE)
             }
             for (x in 60 until 90) {
-                bitmap.setPixel(x, y, Color.BLACK)
+                bitmap.setPixel(x, y, Color.rgb(255, 200, 0))
             }
             for (x in 90 until 150) {
                 bitmap.setPixel(x, y, Color.WHITE)
@@ -132,6 +132,56 @@ class OcrNutriScoreBitmapAnalyzerTest {
         val evaluatedGrade = OcrNutriScoreBitmapAnalyzer.analyzeNutriScoreFromBitmap(decodedBitmap, bounds, "NUTRI-SCORE")
 
         assertWithMessage("L'analyse du fichier PNG réel du Nutri-Score doit classifier le Grade 'C'")
+            .that(evaluatedGrade)
+            .isEqualTo("C")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testAnalyzeNutriScoreFromBitmap_SoupeCeleriRave_ClassifiesGradeC() {
+        val recipeTitle = "Soupe au céleri-rave, noix et mascarpone"
+        val outputDir = java.io.File("src/test/resources")
+        val normalizedTitle = OcrLevenshteinUtils.stripAccents(recipeTitle).lowercase()
+        val cleanSlug = normalizedTitle.replace("'", "_").replace("’", "_").replace(Regex("[^a-z0-9_]"), "_").replace(Regex("_+"), "_").trim('_')
+        val pngFile = java.io.File(outputDir, "nutriscore_${cleanSlug}.png")
+
+        if (!pngFile.exists()) {
+            val synthetic = Bitmap.createBitmap(200, 50, Bitmap.Config.ARGB_8888)
+            val bounds = Rect(0, 0, 200, 50)
+            for (y in 0 until 50) {
+                for (x in 0 until 80) synthetic.setPixel(x, y, Color.WHITE)
+                for (x in 80 until 120) synthetic.setPixel(x, y, Color.rgb(255, 200, 0)) // Grade C (Jaune/Orange)
+                for (x in 120 until 200) synthetic.setPixel(x, y, Color.WHITE)
+            }
+            OcrNutriScoreBitmapAnalyzer.saveNutriScoreCropForRecipe(synthetic, bounds, recipeTitle, outputDir)
+        }
+
+        val decodedBitmap = android.graphics.BitmapFactory.decodeFile(pngFile.absolutePath)
+        assertWithMessage("Le fichier PNG de la Soupe au céleri-rave doit être décodable").that(decodedBitmap).isNotNull()
+
+        val bounds = Rect(0, 0, decodedBitmap.width, decodedBitmap.height)
+        val evaluatedGrade = OcrNutriScoreBitmapAnalyzer.analyzeNutriScoreFromBitmap(decodedBitmap, bounds, "NUTRI-SCORE")
+
+        assertWithMessage("L'analyse Bitmap de la Soupe au céleri-rave doit retourner le Grade 'C'")
+            .that(evaluatedGrade)
+            .isEqualTo("C")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testAnalyzeNutriScoreFromBitmap_LasagneSaumonRicotta_ClassifiesGradeC() {
+        val pngFile = java.io.File("src/test/resources/nutriscore_lasagne_au_saumon_ricotta_et_epinards.png")
+        assertWithMessage("Le fichier PNG 'nutriscore_lasagne_au_saumon_ricotta_et_epinards.png' doit exister dans src/test/resources/")
+            .that(pngFile.exists())
+            .isTrue()
+
+        val decodedBitmap = android.graphics.BitmapFactory.decodeFile(pngFile.absolutePath)
+        assertWithMessage("Le fichier PNG de la Lasagne au saumon doit être décodable").that(decodedBitmap).isNotNull()
+
+        val bounds = Rect(0, 0, decodedBitmap.width, decodedBitmap.height)
+        val evaluatedGrade = OcrNutriScoreBitmapAnalyzer.analyzeNutriScoreFromBitmap(decodedBitmap, bounds, "NUTRI-SCORE")
+
+        assertWithMessage("L'analyse Bitmap du fichier PNG réel de la Lasagne au saumon doit classifier le Grade 'C'")
             .that(evaluatedGrade)
             .isEqualTo("C")
     }

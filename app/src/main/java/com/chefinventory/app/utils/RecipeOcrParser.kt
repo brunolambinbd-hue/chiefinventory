@@ -377,6 +377,21 @@ object RecipeOcrParser {
         val finalTitle = Ocr5BeautifierTitle.beautifyTitle(sections.detectedTitle)
         val finalNutriScore = Ocr5Beautifier.beautifyNutriScore(sections.detectedNutriScore)
 
+        if (finalTitle != null) {
+            try {
+                val downloadFolder = java.io.File("/sdcard/Download")
+                val oldFile = java.io.File(downloadFolder, "nutriscore_scanned_recipe.png")
+                if (oldFile.exists()) {
+                    val normalizedTitle = OcrLevenshteinUtils.stripAccents(finalTitle).lowercase()
+                    val cleanSlug = normalizedTitle.replace("'", "_").replace("’", "_").replace(Regex("[^a-z0-9_]"), "_").replace(Regex("_+"), "_").trim('_')
+                    val newFile = java.io.File(downloadFolder, "nutriscore_${cleanSlug}.png")
+                    oldFile.renameTo(newFile)
+                }
+            } catch (_: Exception) {
+                // Non-critical file rename
+            }
+        }
+
         return RecipeOcrResult(
             title = finalTitle,
             category = earlyDetectedCategory,
