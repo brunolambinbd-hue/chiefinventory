@@ -28,9 +28,9 @@ class Ocr1CorrectorTest {
             .that(Ocr1Corrector.correct("1/2 l de lait"))
             .isEqualTo("1/2 l de lait")
 
-        assertWithMessage("Le nombre 12 devant une unité 'po' doit être conservé en '12 po'")
+        assertWithMessage("L'abréviation 'po' précédée d'un nombre doit être corrigée en '12 pc'")
             .that(Ocr1Corrector.correct("lasagne aux œufs (12 po)"))
-            .contains("12 po")
+            .contains("12 pc")
 
         assertWithMessage("Le nombre 12 devant une unité 'pc' doit être conservé en '12 pc'")
             .that(Ocr1Corrector.correct("12 pc"))
@@ -59,6 +59,25 @@ class Ocr1CorrectorTest {
         assertWithMessage("Les règles de réparations sans pipe '|' doivent être ignorées de manière sécurisée")
             .that(Ocr1Corrector.applySpellingRepairs("test", listOf("invalid_no_pipe", "wrong|correct")))
             .isEqualTo("test")
+    }
+
+    @Test
+    fun testCorrect_TransformsPoToPcAfterQuantity() {
+        assertWithMessage("Ocr1Corrector doit transformer '12 po' en '12 pc'")
+            .that(Ocr1Corrector.correct("200 g de feuilles de lasagne aux œufs (12 po)"))
+            .isEqualTo("200 g de feuilles de lasagne aux œufs (12 pc)")
+
+        assertWithMessage("Ocr1Corrector doit transformer '8 po.' en '8 pc.'")
+            .that(Ocr1Corrector.correct("8 po."))
+            .isEqualTo("8 pc.")
+
+        assertWithMessage("Ocr1Corrector ne doit PAS modifier les mots contenant 'po' comme 'poivre'")
+            .that(Ocr1Corrector.correct("200 g de poivre noir"))
+            .isEqualTo("200 g de poivre noir")
+
+        assertWithMessage("Ocr1Corrector ne doit PAS modifier les mots contenant 'po' comme 'pommes'")
+            .that(Ocr1Corrector.correct("1 kg de pommes de terre"))
+            .isEqualTo("1 kg de pommes de terre")
     }
 
     @Test

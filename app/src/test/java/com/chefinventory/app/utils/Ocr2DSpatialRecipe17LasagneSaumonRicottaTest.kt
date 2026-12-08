@@ -129,7 +129,7 @@ class Ocr2DSpatialRecipe17LasagneSaumonRicottaTest {
             "400 g de filets de saumon sans peau",
             "500 g d'épinards en branches",
             "2 gousses d'ail",
-            "200 g de feuilles de lasagne aux œufs (12 po)",
+            "200 g de feuilles de lasagne aux œufs (12 pc)",
             "250 g de ricotta S",
             "5 dl de crème culinaire à 20% de M.G. S",
             "200 g de parmesan",

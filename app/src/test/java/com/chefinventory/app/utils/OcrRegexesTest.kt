@@ -50,6 +50,34 @@ class OcrRegexesTest {
     }
 
     @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testNumberCorrections_TransformsPoToPcWhenPrecededByDigit() {
+        var text1 = "lasagne aux œufs (12 po)"
+        OcrRegexes.Quantities.NUMBER_CORRECTIONS.forEach { (regex, replacement) -> text1 = text1.replace(regex, replacement) }
+        assertWithMessage("L'abréviation '12 po' entre parenthèses doit être corrigée en '12 pc'")
+            .that(text1)
+            .isEqualTo("lasagne aux œufs (12 pc)")
+
+        var text2 = "8 po."
+        OcrRegexes.Quantities.NUMBER_CORRECTIONS.forEach { (regex, replacement) -> text2 = text2.replace(regex, replacement) }
+        assertWithMessage("L'abréviation '8 po.' avec un point doit être corrigée en '8 pc.'")
+            .that(text2)
+            .isEqualTo("8 pc.")
+
+        var text3 = "12 poivres"
+        OcrRegexes.Quantities.NUMBER_CORRECTIONS.forEach { (regex, replacement) -> text3 = text3.replace(regex, replacement) }
+        assertWithMessage("Le mot 'poivres' ne doit PAS être altéré")
+            .that(text3)
+            .isEqualTo("12 poivres")
+
+        var text4 = "6 pommes de terre"
+        OcrRegexes.Quantities.NUMBER_CORRECTIONS.forEach { (regex, replacement) -> text4 = text4.replace(regex, replacement) }
+        assertWithMessage("Le mot 'pommes' ne doit PAS être altéré")
+            .that(text4)
+            .isEqualTo("6 pommes de terre")
+    }
+
+    @Test
     fun `Quantities RANGE should match quantity ranges`() {
         val match = OcrRegexes.Quantities.RANGE.find("10 à 15 minutes")
 

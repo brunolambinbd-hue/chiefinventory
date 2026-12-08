@@ -82,7 +82,8 @@ object OcrRegexes {
             Regex("(?i)^[|il!]\\s*(?=\\d)") to "1",
             Regex("(?i)(?<!\\p{L})[|il!](?=/)") to "1",
             Regex("\\s+\\|\\s+") to " 1 ",
-            Regex("(?i)\\bdel\\b") to "de 1"
+            Regex("(?i)\\bdel\\b") to "de 1",
+            Regex("(?i)(\\b\\d{1,3}\\s*\\(?\\s*)po\\b(?=[\\s.),]|$)(?![a-z])") to "$1pc"
         )
     }
 
