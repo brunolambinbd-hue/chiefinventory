@@ -322,4 +322,23 @@ class Ocr3CategorizerTitleExtractorTest {
             .that(resNoSel.title)
             .contains("Tarte Tatin")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testExtractTitle_IgnoresTopPriceRatingWordRaisonnable_ExtractsAspergesAuxCrevettesGrises() {
+        val lines2D = listOf(
+            OcrTextLine("raisonnable", top = 66, left = 119, bottom = 99, right = 282),
+            OcrTextLine("facile", top = 65, left = 403, bottom = 90, right = 477),
+            OcrTextLine("40 40 min 4 personnes", top = 45, left = 607, bottom = 93, right = 1026),
+            OcrTextLine("Asperges", top = 147, left = 410, bottom = 217, right = 719),
+            OcrTextLine("aux crevettes grises", top = 199, left = 231, bottom = 277, right = 897)
+        )
+        val cleanedLines = lines2D.map { it.text }
+
+        val titleResult = Ocr3CategorizerTitleExtractor.extractTitle(cleanedLines, vocabulary, lines2D)
+
+        assertWithMessage("Le mot de prix 'raisonnable' en haut de page ne doit pas polluer le titre, qui doit valoir 'Asperges aux crevettes grises'")
+            .that(titleResult.title)
+            .isEqualTo("Asperges aux crevettes grises")
+    }
 }

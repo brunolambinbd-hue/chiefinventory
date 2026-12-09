@@ -52,6 +52,32 @@ class RecipeMetadataParser1_BlockA_ServingsDiffTest {
 
     @Test
     @CoveredRequirement("6.1.1.9")
+    fun testProcessServingsAndDifficulty_PreservesDifficultyWordInInstructionSentences() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val results = RawSections()
+        val continuationLine = "couteau bien aiguisé, c'est relativement facile mais il faut de la patience !"
+
+        val remainingLine = RecipeMetadataParser1_BlockA_ServingsDiff.processServingsAndDifficulty(continuationLine, continuationLine, results, vocab)
+
+        assertWithMessage("La difficulté 'facile' doit être extraite dans detectedDifficulty")
+            .that(results.detectedDifficulty)
+            .isEqualTo("facile")
+
+        assertWithMessage("Le mot 'facile' ne doit PAS être supprimé de la ligne de continuation d'instruction")
+            .that(remainingLine)
+            .contains("facile")
+
+        val resultsStandalone = RawSections()
+        val metadataLine = "O 20 MIN + 30 MIN DE CUISSON FACILE O EEE"
+        val remainingMetadataLine = RecipeMetadataParser1_BlockA_ServingsDiff.processServingsAndDifficulty(metadataLine, metadataLine, resultsStandalone, vocab)
+
+        assertWithMessage("Sur un badge méta autonome, le mot 'FACILE' doit être supprimé de la ligne")
+            .that(remainingMetadataLine)
+            .doesNotContain("FACILE")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
     fun testProcessServingsAndDifficulty_BlankWorkingLineWithIngrOrInstrHeaderInLine() {
         val resultsIngr = RawSections()
         val remainingIngr = RecipeMetadataParser1_BlockA_ServingsDiff.processServingsAndDifficulty(

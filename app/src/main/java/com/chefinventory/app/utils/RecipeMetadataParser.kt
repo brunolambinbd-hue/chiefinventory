@@ -52,7 +52,7 @@ object RecipeMetadataParser {
         }
 
         // 2. EXTRACTION KCAL, DIFFICULTÉ, PORTIONS
-        workingLine = RecipeMetadataParser1_BlockA_ServingsDiff.processServingsAndDifficulty(workingLine, line, results)
+        workingLine = RecipeMetadataParser1_BlockA_ServingsDiff.processServingsAndDifficulty(workingLine, line, results, vocabulary)
 
         // 2.5 EXTRACTION DU PRIX / BUDGET
         workingLine = RecipeMetadataParser2_BlockB_Price.processPriceBlock(workingLine, vocabulary, results)

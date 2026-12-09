@@ -263,4 +263,27 @@ class Ocr5BeautifierIngredientTest {
         val res4 = Ocr5BeautifierIngredient.applyLevenshteinReplacement("200 g de tomate", "pouleut", "pouleut", "poulet", "")
         assertThat(res4).isEqualTo("200 g de tomate")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testBeautifyIngredient_CleansLeadingAndTrailing3sScoria() {
+        val fullDict = listOf("oignon", "pomme de terre")
+        val dictHashSet = setOf("oignon", "pommedeterre")
+        val trash = setOf<String>()
+        val adj = setOf<String>()
+
+        val res1 = Ocr5BeautifierIngredient.beautifySingleIngredientLine(
+            "3s oignons 3s", vocabulary, fullDict, dictHashSet, trash, adj
+        )
+        assertWithMessage("Le préfixe '3s' en début de ligne doit devenir la quantité '3' et le '3s' final supprimé")
+            .that(res1)
+            .isEqualTo("3 oignons")
+
+        val res2 = Ocr5BeautifierIngredient.beautifySingleIngredientLine(
+            "2 pommes de terre multiUsages (+ 215 g) 3", vocabulary, fullDict, dictHashSet, trash, adj
+        )
+        assertWithMessage("Le chiffre parasite '3' isolé en fin de ligne doit être supprimé")
+            .that(res2)
+            .isEqualTo("2 pommes de terre multiUsages (+ 215 g)")
+    }
 }

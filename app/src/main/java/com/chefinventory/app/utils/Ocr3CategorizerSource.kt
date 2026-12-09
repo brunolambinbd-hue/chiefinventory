@@ -57,6 +57,15 @@ object Ocr3CategorizerSource {
      */
     fun isSourceLine(line: String, resources: SourceResources): Boolean {
         val lowerLine = line.lowercase()
+        val isRecipeMetadata = OcrRegexes.Metadata.KCAL.containsMatchIn(line) ||
+                OcrRegexes.Metadata.SERVINGS.containsMatchIn(line) ||
+                OcrRegexes.Metadata.TIME_COMBINED.containsMatchIn(line) ||
+                OcrRegexes.Metadata.TIME_PREFIX.containsMatchIn(line) ||
+                OcrRegexes.Metadata.TIME_SUFFIX.containsMatchIn(line) ||
+                lowerLine.contains("kcal") || lowerLine.contains("pers.") || lowerLine.contains("personnes")
+
+        if (isRecipeMetadata) return false
+
         return OcrRegexes.Sources.PHONE_NUMBER.containsMatchIn(line) ||
                 resources.sourceKeywords.any { lowerLine.contains(it) } ||
                 (OcrRegexes.Sources.ZIP_CODE.containsMatchIn(line) && line.length < 50)

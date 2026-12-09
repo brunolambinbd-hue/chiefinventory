@@ -71,6 +71,17 @@ object Ocr3CategorizerTitleExtractor2_BlockB_Scoring {
         val invalidBullets = OcrRegexes.Beautifier.BULLET_STRINGS
         if (invalidBullets.any { trimmed.startsWith(it) }) return false
 
+        val priceCategories = (vocabulary.priceCategoriesLow + vocabulary.priceCategoriesMedium + vocabulary.priceCategoriesHigh + vocabulary.priceTitleKeywords)
+            .flatMap { listOf(it, OcrLevenshteinUtils.stripAccents(it)) }
+            .map { it.lowercase().trim() }
+            .filter { it.isNotBlank() }
+
+        val cleanTrimmedLower = OcrLevenshteinUtils.stripAccents(lower)
+        val isPriceRatingWord = priceCategories.any { priceKw ->
+            cleanTrimmedLower == priceKw || cleanTrimmedLower.startsWith("$priceKw ") || cleanTrimmedLower.endsWith(" $priceKw")
+        }
+        if (isPriceRatingWord) return false
+
         val categoryHeaderKeys = vocabulary.recipeCategoryHeaders.map { it.split("|")[0].trim() }
         val titleConnectors = vocabulary.titleScoringConnectors.ifEmpty {
             listOf("de", "d'", "du", "des", "aux", "au", "à la", "a la", "avec")

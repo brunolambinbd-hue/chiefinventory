@@ -239,7 +239,7 @@ object Ocr5BeautifierIngredient {
         standaloneTrashWords: Set<String>,
         allAdjectivesAndModifiers: Set<String>
     ): String {
-        var cleaned = line.trim()
+        var cleaned = clean3sIngredientScoria(line)
         cleaned = cleaned.replace(Regex("^\\s*[.\\-,•*!;:?\\s]+"), "").trim()
         cleaned = cleaned.replace(Regex("(?i)(?<=\\b\\p{L}{2,20}\\s)[a-zA-Z]$"), "").trim()
         cleaned = cleaned.replace(Regex("[,:;\\s.]+$"), "").trim()
@@ -264,6 +264,16 @@ object Ocr5BeautifierIngredient {
                 cleaned = first.titlecase() + cleaned.substring(1)
             }
         }
+        return cleaned
+    }
+
+    /**
+     * Nettoie les puces et pictogrammes d'édition parasites '3s', 'S3', '3' en début ou fin de ligne d'ingrédient.
+     */
+    internal fun clean3sIngredientScoria(line: String): String {
+        var cleaned = line.trim()
+        cleaned = cleaned.replace(Regex("(?i)\\s+\\b(3s|s3|S3|3S|3)\\b$"), "").trim()
+        cleaned = cleaned.replace(Regex("(?i)^[•*\\-\\s]*3s\\s+(?=[\\p{L}])"), "3 ").trim()
         return cleaned
     }
 }

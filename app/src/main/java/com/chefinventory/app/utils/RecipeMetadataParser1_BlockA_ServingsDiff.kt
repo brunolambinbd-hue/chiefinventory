@@ -14,7 +14,7 @@ object RecipeMetadataParser1_BlockA_ServingsDiff {
      *
      * @return La ligne nettoyée de ces éléments.
      */
-    internal fun processServingsAndDifficulty(rawWorkingLine: String, line: String, results: RawSections): String {
+    internal fun processServingsAndDifficulty(rawWorkingLine: String, line: String, results: RawSections, vocabulary: OcrVocabulary? = null): String {
         var workingLine = rawWorkingLine
 
         val kcalMatch = OcrRegexes.Metadata.KCAL.find(workingLine)
@@ -28,6 +28,13 @@ object RecipeMetadataParser1_BlockA_ServingsDiff {
             workingLine = workingLine.replace(kcalMatch.value, "").trim()
         }
 
+        val actionKeywords = if (vocabulary != null) vocabulary.stepActionKeywords else emptyList()
+        val hasVerb = OcrInstructionUtils.hasActionVerb(line, actionKeywords)
+        val startsBullet = line.trim().startsWith("•")
+        val startsNumber = Regex("^\\s*\\d{1,2}\\s*[.)\\-]").containsMatchIn(line)
+        val isSentenceStructure = isNarrativeSentenceContext(line, vocabulary)
+        val isInstructionSentence = hasVerb || startsBullet || startsNumber || isSentenceStructure
+
         val diffMatch = OcrRegexes.Metadata.DIFFICULTY.find(workingLine)
         if (diffMatch != null) {
             if (results.detectedDifficulty == null) {
@@ -35,7 +42,9 @@ object RecipeMetadataParser1_BlockA_ServingsDiff {
             } else {
                 Log.d(TAG, "  [INFO] Difficulté déjà détectée (${results.detectedDifficulty})")
             }
-            workingLine = workingLine.replace(diffMatch.value, "").trim()
+            if (!isInstructionSentence) {
+                workingLine = workingLine.replace(diffMatch.value, "").trim()
+            }
         }
 
         val sMatch = OcrRegexes.Metadata.SERVINGS.find(workingLine)
@@ -84,6 +93,21 @@ object RecipeMetadataParser1_BlockA_ServingsDiff {
             lower.contains("moyen") -> "moyen"
             lower.contains("difficile") || lower.contains("diffcile") -> "difficile"
             else -> lower
+        }
+    }
+
+    /**
+     * Détermine si la ligne [line] s'insère dans un contexte de phrase narrative à l'aide des listes XML
+     * de conjonctions, prépositions, clitiques et mots de contexte.
+     */
+    internal fun isNarrativeSentenceContext(line: String, vocabulary: OcrVocabulary?): Boolean {
+        if (vocabulary == null || line.isBlank()) return false
+        val lower = line.lowercase().trim()
+        val narrativeSentenceMarkers = (vocabulary.ocrSentenceConjunctions + vocabulary.stepContextWords + listOf("c'est", "relativement", "très", "tres", "assez", "plus", "moins", "particulièrement"))
+            .map { it.lowercase().trim() }
+            .filter { it.length >= 2 }
+        return narrativeSentenceMarkers.any { marker ->
+            Regex("(?iu)\\b${Regex.escape(marker)}\\b").containsMatchIn(lower)
         }
     }
 }

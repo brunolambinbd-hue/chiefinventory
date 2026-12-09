@@ -3,6 +3,7 @@ package com.chefinventory.app.utils
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import com.parabd.lib.traceability.CoveredRequirement
 import org.junit.Before
 import org.junit.Test
@@ -99,5 +100,21 @@ class Ocr3CategorizerSourceTest {
     fun testCleanSourceLine_DoesNotBreakWords() {
         assertThat(Ocr3CategorizerSource.cleanSourceLine("Hôtel 012345", vocabulary)).isEqualTo("Hôtel 012345")
         assertThat(Ocr3CategorizerSource.cleanSourceLine("Chantel 012345", vocabulary)).isEqualTo("Chantel 012345")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testIsSourceLine_DisqualifiesKcalAndServingsMetadataLines() {
+        assertWithMessage("La ligne de méta-données 'A2 PERS. 0745 KCALPOR' ne doit JAMAIS être détectée comme une source")
+            .that(Ocr3CategorizerSource.isSourceLine("A2 PERS. 0745 KCALPOR", vocabulary))
+            .isFalse()
+
+        assertWithMessage("La ligne de méta-données 'Pour 4 personnes - 250 kcal' ne doit pas être une source")
+            .that(Ocr3CategorizerSource.isSourceLine("Pour 4 personnes - 250 kcal", vocabulary))
+            .isFalse()
+
+        assertWithMessage("Une vraie adresse de source avec code postal doit continuer à être reconnue comme source")
+            .that(Ocr3CategorizerSource.isSourceLine("75001 Paris, Tél: 01 23 45 67 89", vocabulary))
+            .isTrue()
     }
 }
