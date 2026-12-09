@@ -95,6 +95,24 @@ class RecipeMetadataParser0_NutritionTest {
 
     @Test
     @CoveredRequirement("6.1.1.9")
+    fun testProcessNutritionBlock_WhenNutriScoreAlreadyResolved_MultiLetterLineIsStillConsumedAsPureMetadata() {
+        val results = RawSections()
+        results.detectedNutriScore = "C"
+
+        val line = "ABC"
+        val res = RecipeMetadataParser0_Nutrition.processNutritionBlock(line, line.lowercase(), results)
+
+        assertWithMessage("La ligne multi-lettres 'ABC' doit être consommée comme méta-donnée pure même si Nutri-Score est déjà résolu")
+            .that(res?.isPureMetadata)
+            .isTrue()
+
+        assertWithMessage("Le Nutri-Score 'C' déjà résolu doit être conservé intact")
+            .that(results.detectedNutriScore)
+            .isEqualTo("C")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
     fun testProcessNutritionBlock_WithFatSatCarbsSugarProteinsAndPer100g() {
         val results = RawSections()
         val line = "Valeurs nutritionnelles pour 100g : Lipides 12g dont saturés 3g Glucides 45g dont sucres 10g Protéines 8g Sel 1g Fibres 2g 250 kcal"
@@ -423,9 +441,9 @@ class RecipeMetadataParser0_NutritionTest {
         assertThat(resFiber).isNotNull()
         assertThat(resultsFiber.detectedNutritionInfo).contains("Fibres: 5g")
 
-        // 2. Pure "ABCDE" without PENDING and without "nutri"/"score" keyword
+        // 2. Pure "ABCDE" multi-letter banner is consumed as pure metadata to prevent leaking
         val resultsPure = RawSections()
         val resPure = RecipeMetadataParser0_Nutrition.processNutritionBlock("ABCDE", "abcde", resultsPure)
-        assertThat(resPure).isNull()
+        assertThat(resPure?.isPureMetadata).isTrue()
     }
 }

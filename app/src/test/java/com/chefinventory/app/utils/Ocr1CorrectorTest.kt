@@ -28,6 +28,10 @@ class Ocr1CorrectorTest {
             .that(Ocr1Corrector.correct("1/2 l de lait"))
             .isEqualTo("1/2 l de lait")
 
+        assertWithMessage("L'artefact OCR 'll d'eau' doit être réparé en '1 l d'eau'")
+            .that(Ocr1Corrector.correct("de ll d'eau", vocabulary.ocrSpellingRepairs))
+            .isEqualTo("de 1 l d'eau")
+
         assertWithMessage("L'abréviation 'po' précédée d'un nombre doit être corrigée en '12 pc'")
             .that(Ocr1Corrector.correct("lasagne aux œufs (12 po)"))
             .contains("12 pc")

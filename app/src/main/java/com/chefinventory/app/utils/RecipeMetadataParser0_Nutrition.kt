@@ -213,18 +213,13 @@ object RecipeMetadataParser0_Nutrition {
                 OcrRegexes.Metadata.NUTRITION_FIBER.containsMatchIn(workingLine)
 
         val textWithoutHeader = workingLine.replace(OcrRegexes.Metadata.NUTRI_SCORE_HEADER_STRIP, "").trim()
-        val hasNutri = lower.contains("nutri")
-        val hasScore = lower.contains("score")
-        val hasNutriKeyword = if (hasNutri) true else hasScore
-        val isPendingOrKeyword = results.detectedNutriScore == "PENDING" || hasNutriKeyword
+        val isMultiLetterMatch = OcrRegexes.Metadata.NUTRI_SCORE_MULTI_LETTER.matches(textWithoutHeader) && !hasNutritionMacros
 
-        val isMultiLetterCandidate = !isNutriScoreResolved &&
-                !hasNutritionMacros &&
-                OcrRegexes.Metadata.NUTRI_SCORE_MULTI_LETTER.matches(textWithoutHeader.trim()) &&
-                isPendingOrKeyword
-
-        if (isMultiLetterCandidate) {
-            return processMultiLetterNutriScoreCandidate(workingLine, textWithoutHeader, results, bitmap, bounds)
+        if (isMultiLetterMatch) {
+            if (!isNutriScoreResolved) {
+                return processMultiLetterNutriScoreCandidate(workingLine, textWithoutHeader, results, bitmap, bounds)
+            }
+            return MetadataResult(true, "")
         }
 
         // Ligne d'attente à lettre unique sous l'en-tête (ex: "B", "A" après "PENDING" ou estimation Bitmap)
