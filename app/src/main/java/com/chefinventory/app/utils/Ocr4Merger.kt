@@ -94,8 +94,19 @@ object Ocr4Merger {
                     val endsWithLetter = charBeforeDash?.let { Regex("\\p{L}").matches(it.toString()) } ?: false
                     val startsWithLetter = normalizedLine.firstOrNull()?.let { Regex("\\p{L}").matches(it.toString()) } ?: false
 
-                    val isStandaloneWordHyphenated = currentClean.dropLast(1).trim().split(Regex("\\s+")).lastOrNull()?.lowercase() in setOf("et", "ou")
-                    if (endsWithLetter && startsWithLetter && !isStandaloneWordHyphenated) {
+                    val rawLastWord = currentClean.dropLast(1).trim().split(Regex("\\s+")).lastOrNull()?.lowercase() ?: ""
+                    val baseWord = rawLastWord.replace(Regex("^[^\\p{L}]+"), "").trim()
+                    val nextWord = normalizedLine.trim().split(Regex("\\s+")).firstOrNull()?.lowercase()?.removeSuffix(".")?.removeSuffix(",")?.replace(Regex("[^\\p{L}] +$"), "") ?: ""
+
+                    val candidateHyphenatedWord = "${baseWord}-${nextWord}".lowercase().trim()
+                    val isRealCompoundWord = vocab.standaloneHyphenatedWords.any { it.trim().equals(candidateHyphenatedWord, ignoreCase = true) }
+                    val isHyphenatedPrefix = baseWord in vocab.hyphenatedPrefixes.map { it.lowercase().trim() }.toSet()
+                    val isStandaloneWordHyphenated = isRealCompoundWord || isHyphenatedPrefix || baseWord in setOf("et", "ou")
+
+                    if (isHyphenatedPrefix || isRealCompoundWord) {
+                        val base = if (currentClean.endsWith("-")) currentClean.dropLast(1) else currentClean
+                        current = "${base.trim()}-${normalizedLine.trim()}"
+                    } else if (endsWithLetter && startsWithLetter && !isStandaloneWordHyphenated) {
                         val base = if (currentClean.endsWith("-")) currentClean.dropLast(1) else currentClean
                         current = base.trim() + normalizedLine.trim()
                     } else {
@@ -210,12 +221,13 @@ object Ocr4Merger {
 
                     val candidateHyphenatedWord = "${baseWord}-${nextWord}".lowercase().trim()
                     val isRealCompoundWord = vocab.standaloneHyphenatedWords.any { it.trim().equals(candidateHyphenatedWord, ignoreCase = true) }
-                    val isStandaloneWordHyphenated = isRealCompoundWord || baseWord in setOf("et", "ou")
+                    val isHyphenatedPrefix = baseWord in vocab.hyphenatedPrefixes.map { it.lowercase().trim() }.toSet()
+                    val isStandaloneWordHyphenated = isRealCompoundWord || isHyphenatedPrefix || baseWord in setOf("et", "ou")
 
                     if (isImperativeVerbEz && isPronounClitic) {
                         val base = if (blockClean.endsWith("-")) blockClean else "$blockClean-"
                         currentBlock = "${base.trim()}${normalizedLine.trim()}"
-                    } else if (isRealCompoundWord) {
+                    } else if (isRealCompoundWord || isHyphenatedPrefix) {
                         val base = if (blockClean.endsWith("-")) blockClean else "$blockClean-"
                         currentBlock = "${base.trim()}${normalizedLine.trim()}"
                     } else if (currentHasUnclosedParenthesis) {

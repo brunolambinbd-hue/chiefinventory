@@ -162,7 +162,7 @@ class Ocr2DSpatialRecipe16RillettesSaumonChiconsTest {
             "Hachez à la moulinette les 200 g de saumon fumé.",
             "Ajoutez-y ensuite la crème fraîche fouettée avec le jus de citron.",
             "Assaisonnez.",
-            "Mélangez le tout et laissez reposer l heure au réfrigérateur.",
+            "Mélangez le tout et laissez reposer 1 heure au réfrigérateur.",
             "Prenez les feuilles des chicons et farcissez-les des rillettes de saumon.",
             "Assemblez le tout de manière à obtenir de nouveau la forme des chicons et entourez-les de tranches de saumon fumé.",
             "Trempez ensuite l'extrémité la plus large des chicons dans le persil.",

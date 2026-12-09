@@ -142,6 +142,13 @@ object Ocr1Corrector {
         OcrRegexes.Normalizer.ARTICLE_CORRECTIONS.forEach { (regex, replacement) -> text = text.replace(regex, replacement) }
         OcrRegexes.Normalizer.LINGUISTIC_CORRECTIONS.forEach { (regex, replacement) -> text = text.replace(regex, replacement) }
 
+        // 11.4 Correction dynamique "verbe + l heure" -> "verbe + 1 heure" basée sur les verbes d'action XML
+        val actionVerbs = vocab.stepActionKeywords.filter { it.length >= 3 }
+        if (actionVerbs.isNotEmpty()) {
+            val verbsPattern = Regex("(?i)\\b(${actionVerbs.joinToString("|") { Regex.escape(it) }})\\s+l\\s+(?=heures?\\b)")
+            text = text.replace(verbsPattern) { match -> "${match.groupValues[1]} 1 " }
+        }
+
         // 11.5 Séparation générale d'un mot/verbe collé à un chiffre (ex: "Ajoutez2" -> "Ajoutez 2")
         text = text.replace(Regex("(?i)\\b(\\p{L}{2,})(\\d+)\\b"), "$1 $2")
 

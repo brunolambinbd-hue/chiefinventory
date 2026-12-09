@@ -126,6 +126,8 @@ object Ocr5BeautifierInstruction {
                 }
             }
 
+            current = cleanImpossibleHyphens(current, vocab)
+
             // Capitalisation initiale et ponctuation finale
             val first = current[0]
             if (first.isLowerCase()) {
@@ -222,5 +224,31 @@ object Ocr5BeautifierInstruction {
             } else word
         }
         return corrected.joinToString(" ")
+    }
+
+    /**
+     * Purge les césures et tirets parasites impossibles en fin de mot (ex: "blanche-" -> "blanche").
+     */
+    internal fun cleanImpossibleHyphens(text: String, vocab: OcrVocabulary): String {
+        if (!text.contains('-')) return text
+
+        val hyphenatedPrefixesSet = vocab.hyphenatedPrefixes.map { it.lowercase().trim() }.toSet()
+        val cliticsSet = vocab.imperativePronounClitics.map { it.lowercase().trim() }.toSet()
+
+        return Regex("(?i)\\b(\\p{L}{2,})-+(?=\\s+|[,.;:!?]|$)").replace(text) { match ->
+            val baseWord = match.groupValues[1]
+            val baseLower = baseWord.lowercase()
+
+            val isPrefix = baseLower in hyphenatedPrefixesSet
+            val isCliticVerb = baseLower.endsWith("ez") || vocab.stepActionKeywords.any { it.lowercase().endsWith(baseLower) && baseLower.length >= 3 }
+            val isImperativeClitic = isCliticVerb || baseLower in cliticsSet
+            val isCompoundStart = vocab.standaloneHyphenatedWords.any { it.lowercase().startsWith("$baseLower-") }
+
+            if (isPrefix || isImperativeClitic || isCompoundStart) {
+                match.value
+            } else {
+                baseWord
+            }
+        }
     }
 }

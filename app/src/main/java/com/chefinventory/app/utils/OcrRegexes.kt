@@ -277,6 +277,7 @@ object OcrRegexes {
 
         /** Normalisation des abréviations de cuillères (ex: "cas" -> "c. à soupe", "cac" -> "c. à café"). */
         val SPOON_NORMALIZATION: List<Pair<Regex, String>> = listOf(
+            Regex("(?i)(^|[a-zà-ÿ]+)\\s+[IiLl|!]\\s+(?=c\\.?\\s*à)") to "$1 1 ",
             Regex("(?i)\\bc\\s+[àa]\\s+f[eé](?![a-z])") to "c. à café",
             Regex("(?i)\\b(supe|sope)(s?)\\b") to "soupe$2",
             Regex("(?i)c\\.?\\s*[àa]\\s*(s|soupe)\\b") to "c. à soupe",

@@ -177,7 +177,7 @@ class Ocr2DSpatialRecipe12CrevettesEpinardsTest {
         val expectedInstructions = listOf(
             "Lavez et coupez les épinards en fines bandelettes.",
             "Mettez-les dans une assiette creuse.",
-            "RecouVrez les épinards avec les crevettes.",
+            "Recouvrez les épinards avec les crevettes.",
             "Salez et poivrez.",
             "Faites la mousseline aux herbes: battez les jaunes d'œufs avec l'eau et le vinaigre à feu doux pour en faire une mousse.",
             "Dans un autre poêlon, faites fondre le beurre à feu doux et Incorporez-le progressivement aux jaunes d'œufs battus.",

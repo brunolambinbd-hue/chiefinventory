@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Préfixes de mots composés culinaires à trait d'union (ex: "demi-", "mini-", "extra-") -->
+    <!-- Utilisés par Étape 4 (Ocr4Merger) pour préserver le trait d'union lors de la fusion de césure -->
+    <string-array name="hyphenated_prefixes">
+        <item>demi</item>
+        <item>quart</item>
+        <item>tiers</item>
+        <item>mi</item>
+        <item>semi</item>
+        <item>mini</item>
+        <item>maxi</item>
+        <item>extra</item>
+        <item>super</item>
+        <item>ultra</item>
+        <item>sous</item>
+        <item>sur</item>
+        <item>haut</item>
+        <item>bas</item>
+        <item>entre</item>
+        <item>avant</item>
+        <item>arrière</item>
+        <item>non</item>
+        <item>anti</item>
+        <item>micro</item>
+        <item>macro</item>
+    </string-array>
+</resources>

@@ -378,4 +378,24 @@ class Ocr5BeautifierInstructionTest {
             .that(result)
             .containsExactly("Faites revenir l'oignon haché à feu doux dans une petite cocotte.")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testCleanImpossibleHyphens_RemovesParasiteHyphenAfterCompleteWord() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+
+        val input = "Pelez les oranges en enlevant aussi la membrane blanche- avec un couteau."
+        val result = Ocr5BeautifierInstruction.cleanImpossibleHyphens(input, vocab)
+
+        assertWithMessage("Le tiret parasite en fin de mot complet 'blanche-' doit être supprimé ('blanche')")
+            .that(result)
+            .isEqualTo("Pelez les oranges en enlevant aussi la membrane blanche avec un couteau.")
+
+        val legitimateInput = "Mettez-les au-dessus des demi-feuilles."
+        val legitimateResult = Ocr5BeautifierInstruction.cleanImpossibleHyphens(legitimateInput, vocab)
+
+        assertWithMessage("Les tirets légitimes d'impératif clitique, de mots composés et de préfixes doivent être préservés")
+            .that(legitimateResult)
+            .isEqualTo("Mettez-les au-dessus des demi-feuilles.")
+    }
 }

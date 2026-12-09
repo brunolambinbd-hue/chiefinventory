@@ -33,6 +33,20 @@ class Ocr4MergerTest {
 
     @Test
     @CoveredRequirement("6.1.1.9")
+    fun testMergeIngredients_PreservesHyphenForPrefixesFromResources() {
+        val input = listOf(
+            "200 g de feuilles de lasagne aux œufs (demi-",
+            "feuille)"
+        )
+        val result = Ocr4Merger.mergeIngredients(input, mockModifiers, emptyList())
+
+        assertWithMessage("Le préfixe culinaire 'demi-' de la liste XML doit préserver le trait d'union lors de la fusion de césure")
+            .that(result)
+            .containsExactly("200 g de feuilles de lasagne aux œufs (demi-feuille)")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
     fun testMergeIngredients_OrphanModifier() {
         val input = listOf(
             "1 oignon",

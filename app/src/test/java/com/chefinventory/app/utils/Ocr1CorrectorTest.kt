@@ -1,6 +1,7 @@
 package com.chefinventory.app.utils
 
 import com.google.common.truth.Truth.assertWithMessage
+import com.parabd.lib.traceability.CoveredRequirement
 import org.junit.Before
 import org.junit.Test
 
@@ -32,6 +33,14 @@ class Ocr1CorrectorTest {
             .that(Ocr1Corrector.correct("de ll d'eau", vocabulary.ocrSpellingRepairs))
             .isEqualTo("de 1 l d'eau")
 
+        assertWithMessage("L'artefact OCR 'lemps de preparation' doit être réparé en 'temps de preparation'")
+            .that(Ocr1Corrector.correct("lemps de preparation", vocabulary.ocrSpellingRepairs))
+            .contains("temps de preparation")
+
+        assertWithMessage("L'artefact de casse OCR 'RecouVrez' doit être réparé en 'Recouvrez'")
+            .that(Ocr1Corrector.correct("•RecouVrez les épinards avec"))
+            .contains("Recouvrez les épinards")
+
         assertWithMessage("L'abréviation 'po' précédée d'un nombre doit être corrigée en '12 pc'")
             .that(Ocr1Corrector.correct("lasagne aux œufs (12 po)"))
             .contains("12 pc")
@@ -43,6 +52,18 @@ class Ocr1CorrectorTest {
         assertWithMessage("Le nombre 12 devant un nom d'ingrédient au singulier 'citron' doit être corrigé en '1/2 citron'")
             .that(Ocr1Corrector.correct("12 citron"))
             .contains("1/2 citron")
+
+        assertWithMessage("L'artefact OCR 'reposer l heure' après un verbe d'action doit être corrigé en 'reposer 1 heure'")
+            .that(Ocr1Corrector.correct("reposer l heure au frigo"))
+            .isEqualTo("reposer 1 heure au frigo")
+
+        assertWithMessage("L'artefact OCR 'laisser l heure' après un verbe d'action doit être corrigé en 'laisser 1 heure'")
+            .that(Ocr1Corrector.correct("laisser l heure à feu doux"))
+            .isEqualTo("laisser 1 heure à feu doux")
+
+        assertWithMessage("Une expression linguistique ordinaire comme 'à l'heure du repas' ne doit pas être altérée")
+            .that(Ocr1Corrector.correct("à l'heure du repas"))
+            .isEqualTo("à l'heure du repas")
 
         // Spelling repairs from dictionary
         val result1 = Ocr1Corrector.correct("poisson au goit de crabe", vocabulary.ocrSpellingRepairs)
@@ -63,6 +84,26 @@ class Ocr1CorrectorTest {
         assertWithMessage("Les règles de réparations sans pipe '|' doivent être ignorées de manière sécurisée")
             .that(Ocr1Corrector.applySpellingRepairs("test", listOf("invalid_no_pipe", "wrong|correct")))
             .isEqualTo("test")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testCorrect_TransformsLBeforeSpoonTo1() {
+        assertWithMessage("L'artefact OCR 'à l c. à' devant 'soupe' doit être corrigé en 'à 1 c. à'")
+            .that(Ocr1Corrector.correct("Continuez à faire mijoter pour réduire le jus de cuisson à l c. à soupe."))
+            .isEqualTo("Continuez à faire mijoter pour réduire le jus de cuisson à 1 c. à soupe.")
+
+        assertWithMessage("L'artefact OCR 'à I c. à café' doit être corrigé en 'à 1 c. à café'")
+            .that(Ocr1Corrector.correct("à I c. à café de sucre"))
+            .isEqualTo("à 1 c. à café de sucre")
+
+        assertWithMessage("L'artefact OCR 'l c. à soupe' en début de ligne doit être corrigé en '1 c. à soupe'")
+            .that(Ocr1Corrector.correct("l c. à soupe de farine"))
+            .isEqualTo("1 c. à soupe de farine")
+
+        assertWithMessage("Une expression avec apostrophe comme 'à l'eau' ne doit pas être altérée")
+            .that(Ocr1Corrector.correct("à l'eau"))
+            .isEqualTo("à l'eau")
     }
 
     @Test

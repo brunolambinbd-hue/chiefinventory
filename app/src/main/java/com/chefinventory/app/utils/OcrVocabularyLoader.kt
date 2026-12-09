@@ -166,6 +166,7 @@ object OcrVocabularyLoader {
             protectedCompoundFoodPrefixes = getList(stringArrays, "protected_compound_food_prefixes"),
             standaloneArticles = getList(stringArrays, "standalone_articles"),
             standaloneHyphenatedWords = getList(stringArrays, "standalone_hyphenated_words"),
+            hyphenatedPrefixes = getList(stringArrays, "hyphenated_prefixes"),
             culinaryMeasurementUnits = getList(stringArrays, "culinary_measurement_units"),
             countableContainerUnits = getList(stringArrays, "countable_container_units"),
             ingredientMeatCuts = getList(stringArrays, "ingredient_meat_cuts"),
