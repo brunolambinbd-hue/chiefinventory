@@ -51,6 +51,48 @@ class OcrRegexesDynamicHelpersTest {
     }
 
     @Test
+    fun testGetAFractionToQuarterPattern_CompilesAndCachesPattern() {
+        val verbs = listOf("étalez", "ajoutez", "versez")
+        val pattern1 = OcrRegexesDynamicHelpers.getAFractionToQuarterPattern(verbs)
+        val pattern2 = OcrRegexesDynamicHelpers.getAFractionToQuarterPattern(verbs)
+
+        assertWithMessage("Le motif dynamique doit être mis en cache et réutiliser la même instance")
+            .that(pattern1)
+            .isSameInstanceAs(pattern2)
+
+        assertWithMessage("Le motif de la fraction 'A' doit matcher 'Étalez A de la'")
+            .that(pattern1.containsMatchIn("Étalez A de la préparation"))
+            .isTrue()
+
+        assertWithMessage("Le motif de la fraction 'A' doit matcher 'Ajoutez A d'eau'")
+            .that(pattern1.containsMatchIn("Ajoutez A d'eau"))
+            .isTrue()
+
+        assertWithMessage("Le motif ne doit pas matcher 'Ajoutez à la préparation'")
+            .that(pattern1.containsMatchIn("Ajoutez à la préparation"))
+            .isFalse()
+    }
+
+    @Test
+    fun testGetThirdFractionPattern_CompilesAndCachesPattern() {
+        val verbs = listOf("répartissez", "versez", "mettez")
+        val pattern1 = OcrRegexesDynamicHelpers.getThirdFractionPattern(verbs)
+        val pattern2 = OcrRegexesDynamicHelpers.getThirdFractionPattern(verbs)
+
+        assertWithMessage("Le motif dynamique de la fraction 1/3 doit être mis en cache et réutiliser la même instance")
+            .that(pattern1)
+            .isSameInstanceAs(pattern2)
+
+        assertWithMessage("Le motif de la fraction 'Ys' doit matcher 'Répartissez Ys du saumon'")
+            .that(pattern1.containsMatchIn("Répartissez Ys du saumon par-dessus"))
+            .isTrue()
+
+        assertWithMessage("Le motif de la fraction 'Y' doit matcher 'Versez Y de la crème'")
+            .that(pattern1.containsMatchIn("Versez Y de la crème"))
+            .isTrue()
+    }
+
+    @Test
     fun testGetInstructionPrefixPattern_MatchesActionVerbs() {
         val keywords = listOf("Coupez", "Plongez", "Mélangez")
         val pattern = OcrRegexesDynamicHelpers.getInstructionPrefixPattern(keywords)

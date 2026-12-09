@@ -270,6 +270,81 @@ class IngredientParserTest {
 
     @Test
     @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_ExcludesPercentageAndFatSpecifier() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val offTaxonomy = listOf("fromage", "chocolat")
+        val line = "200 g de fromage à 20% de M.G"
+
+        val spans = IngredientParser.findCoreIngredientSpans(line, vocab, offTaxonomy)
+
+        assertWithMessage("Les spans cliquables doivent être trouvés pour le fromage")
+            .that(spans)
+            .isNotEmpty()
+
+        val spanTexts = spans.map { line.substring(it.first, minOf(it.last, line.length)) }
+
+        assertWithMessage("Le span cliquable doit couvrir 'fromage'")
+            .that(spanTexts.any { it.contains("fromage", ignoreCase = true) })
+            .isTrue()
+
+        assertWithMessage("Le pourcentage '20%' ne doit JAMAIS être cliquable comme un nom d'ingrédient")
+            .that(spanTexts.none { it.contains("20%") })
+            .isTrue()
+
+        assertWithMessage("Le sigle 'M.G' ne doit JAMAIS être cliquable comme un nom d'ingrédient")
+            .that(spanTexts.none { it.contains("M.G", ignoreCase = true) })
+            .isTrue()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_RecognizesCremeCulinaireAsSingleIngredient() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val offTaxonomy = listOf("crème culinaire", "crème")
+        val line = "5 dl de crème culinaire à 20% de M.G"
+
+        val spans = IngredientParser.findCoreIngredientSpans(line, vocab, offTaxonomy)
+
+        assertWithMessage("Les spans cliquables doivent être trouvés pour crème culinaire")
+            .that(spans)
+            .isNotEmpty()
+
+        val spanTexts = spans.map { line.substring(it.first, minOf(it.last, line.length)) }
+
+        assertWithMessage("Le span cliquable doit couvrir 'crème culinaire'")
+            .that(spanTexts.any { it.contains("crème culinaire", ignoreCase = true) || it.contains("crème", ignoreCase = true) })
+            .isTrue()
+
+        assertWithMessage("Le mot adjectif 'culinaire' ne doit JAMAIS être cliquable isolément comme un ingrédient autonome")
+            .that(spanTexts.none { it.trim().equals("culinaire", ignoreCase = true) })
+            .isTrue()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_RecognizesLasagneAuxOeufsAsSingleIngredient() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val line = "200 g de feuilles de lasagne aux œufs"
+
+        val spans = IngredientParser.findCoreIngredientSpans(line, vocab)
+
+        assertWithMessage("Les spans cliquables doivent être trouvés pour lasagne aux œufs")
+            .that(spans)
+            .isNotEmpty()
+
+        assertWithMessage("Il ne doit y avoir QU'UN SEUL span cliquable unifié pour 'lasagne aux œufs'")
+            .that(spans.size)
+            .isEqualTo(1)
+
+        val spanText = line.substring(spans[0].first, minOf(spans[0].last, line.length))
+
+        assertWithMessage("Le span unifié doit couvrir l'expression composée 'lasagne aux œufs' ou 'feuilles de lasagne aux œufs'")
+            .that(spanText.contains("lasagne aux œufs", ignoreCase = true) || spanText.contains("lasagne aux oeufs", ignoreCase = true))
+            .isTrue()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
     fun testFindWordByWordFallbackSpans_DirectIsolationCoverage() {
         val spans1 = mutableListOf<IntRange>()
         val fullDict = listOf("tomate", "pomme", "beurre")

@@ -136,6 +136,10 @@ class Ocr2DSpatialRecipe17LasagneSaumonRicottaTest {
             .that(actualIngredients)
             .containsAtLeastElementsIn(expectedIngredients)
 
+        assertWithMessage("L'ingrédient lasagne doit contenir exactement '200 g de feuilles de lasagne aux œufs'")
+            .that(actualIngredients)
+            .contains("200 g de feuilles de lasagne aux œufs")
+
         assertWithMessage("Les ingrédients ne doivent pas contenir la phrase d'astuce du chef en bas de page")
             .that(actualIngredients.any { it.contains("première partie") || it.contains("noyer de sauce") })
             .isFalse()

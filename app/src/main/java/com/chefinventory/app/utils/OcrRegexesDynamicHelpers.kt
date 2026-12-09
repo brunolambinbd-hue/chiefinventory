@@ -20,6 +20,42 @@ object OcrRegexesDynamicHelpers {
     private val spellingRepairCache = mutableMapOf<String, Regex>()
     private val stemWordCache = mutableMapOf<String, Regex>()
     private val wholeWordCache = mutableMapOf<String, Regex>()
+    private val aFractionCache = mutableMapOf<String, Regex>()
+    private val thirdFractionCache = mutableMapOf<String, Regex>()
+
+    /**
+     * Retourne le motif Regex pré-compilé et mis en cache pour la conversion de la fraction 'A' en '1/4' après un verbe d'action culinaire.
+     *
+     * @param verbs Liste des verbes d'action culinaires issus des ressources XML.
+     * @return L'expression régulière Regex compilée correspondante.
+     */
+    fun getAFractionToQuarterPattern(verbs: List<String>): Regex {
+        val verbsKey = verbs.joinToString(",")
+        return aFractionCache.getOrPut(verbsKey) {
+            val allVerbs = verbs.filter { it.isNotBlank() && it.length >= 3 }
+                .flatMap { listOf(it, OcrLevenshteinUtils.stripAccents(it)) }
+                .distinct()
+                .joinToString("|") { Regex.escape(it) }
+            Regex("(?iu)(?:^|\\b)($allVerbs)\\s+[AÀÂÅaàâ]\\s+(?=de\\b|d'|d’|du\\b|des\\b)")
+        }
+    }
+
+    /**
+     * Retourne le motif Regex pré-compilé et mis en cache pour la conversion de la fraction 'Ys'/'Y' en '1/3' après un verbe d'action culinaire.
+     *
+     * @param verbs Liste des verbes d'action culinaires issus des ressources XML.
+     * @return L'expression régulière Regex compilée correspondante.
+     */
+    fun getThirdFractionPattern(verbs: List<String>): Regex {
+        val verbsKey = verbs.joinToString(",")
+        return thirdFractionCache.getOrPut(verbsKey) {
+            val allVerbs = verbs.filter { it.isNotBlank() && it.length >= 3 }
+                .flatMap { listOf(it, OcrLevenshteinUtils.stripAccents(it)) }
+                .distinct()
+                .joinToString("|") { Regex.escape(it) }
+            Regex("(?iu)(?:^|\\b)($allVerbs)\\s+(?:[Yy][Ss]?|[Vv][Ss])\\s+(?=de\\b|d'|d’|du\\b|des\\b)")
+        }
+    }
 
     /**
      * Retourne le motif Regex pré-compilé et mis en cache pour les unités de mesure culinaires ([IngredientParser]).
@@ -147,5 +183,7 @@ object OcrRegexesDynamicHelpers {
         spellingRepairCache.clear()
         stemWordCache.clear()
         wholeWordCache.clear()
+        aFractionCache.clear()
+        thirdFractionCache.clear()
     }
 }

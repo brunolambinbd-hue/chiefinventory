@@ -278,4 +278,17 @@ class Ocr4MergerIngredientSplitterTest {
         val splits = Ocr4MergerIngredientSplitter.parseAndCleanSplits(markedNormal)
         assertThat(splits).containsExactly("200 g de farine", "100 g de sucre").inOrder()
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testSplitCombinedIngredients_PreservesContainerUnitWithDePreposition() {
+        val commonItems = listOf("lasagne aux œufs", "lasagne", "farine", "sucre")
+        val input = "200 g de feuilles de lasagne aux œufs"
+
+        val result = Ocr4MergerIngredientSplitter.splitCombinedIngredients(input, commonItems)
+
+        assertWithMessage("La ligne contenant une unité/forme suivie de 'de ' ne doit pas être scindée et doit conserver 'de'")
+            .that(result)
+            .containsExactly("200 g de feuilles de lasagne aux œufs")
+    }
 }

@@ -401,7 +401,10 @@ object IngredientParser {
             cleanW = cleanW.replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE, "").trim()
             val cleanWAccent = OcrLevenshteinUtils.stripAccents(cleanW.lowercase())
 
-            if (cleanWAccent.length >= 3 && cleanWAccent !in ignoreModifiers) {
+            val isSpecifier = OcrRegexes.Ingredients.PERCENTAGE_SPECIFIER.containsMatchIn(word) ||
+                    OcrRegexes.Ingredients.FAT_OR_VOLUME_SPECIFIER.containsMatchIn(word)
+
+            if (cleanWAccent.length >= 3 && cleanWAccent !in ignoreModifiers && !isSpecifier) {
                 val matchesDict = fullDict.any { dictItem ->
                     val cleanItem = OcrLevenshteinUtils.stripAccents(dictItem.lowercase())
                     cleanItem.contains(cleanWAccent) || cleanWAccent.contains(cleanItem)
@@ -423,7 +426,9 @@ object IngredientParser {
         if (spans.isEmpty()) {
             val rawFallback = name.split(Regex("\\s+")).firstOrNull { w ->
                 val cleanCw = OcrLevenshteinUtils.stripAccents(w.lowercase())
-                cleanCw.length >= 3 && cleanCw !in ignoreModifiers
+                val isSpec = OcrRegexes.Ingredients.PERCENTAGE_SPECIFIER.containsMatchIn(w) ||
+                        OcrRegexes.Ingredients.FAT_OR_VOLUME_SPECIFIER.containsMatchIn(w)
+                cleanCw.length >= 3 && cleanCw !in ignoreModifiers && !isSpec
             } ?: name
             val trimmedTarget = rawFallback.trim().trim('.', ',', ';', ':', '!', '?', '•', '-', '*')
             val cleanTarget = OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE.replaceFirst(trimmedTarget, "").trim()
@@ -527,7 +532,9 @@ object IngredientParser {
         val cleanNameWords = name.split(Regex("\\s+")).filter { word ->
             val cleanWord = word.trim().trim('.', ',', ';', ':', '!', '?', '•', '-', '*', '(', ')')
             val w = OcrLevenshteinUtils.stripAccents(cleanWord.lowercase())
-            w.length >= 3 && w !in ignoreModifiers
+            val isSpecifier = OcrRegexes.Ingredients.PERCENTAGE_SPECIFIER.containsMatchIn(word) ||
+                    OcrRegexes.Ingredients.FAT_OR_VOLUME_SPECIFIER.containsMatchIn(word)
+            w.length >= 3 && w !in ignoreModifiers && !isSpecifier
         }
         val firstCoreWord = cleanNameWords.firstOrNull()
         val nameStartInLine = if (firstCoreWord != null) {

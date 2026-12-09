@@ -3,6 +3,12 @@
     <!-- Ingrédients courants sans quantité (Longest Match First) -->
     <string-array name="common_ingredients_no_qty">
 <item>feuilles de chicon</item>
+<item>feuilles de lasagne aux œufs</item>
+<item>feuilles de lasagne aux oeufs</item>
+<item>lasagnes aux œufs</item>
+<item>lasagne aux œufs</item>
+<item>lasagnes aux oeufs</item>
+<item>lasagne aux oeufs</item>
 <item>boules de melon au sirop</item>
 <item>boules de melon</item>
 <item>billes de melon</item>

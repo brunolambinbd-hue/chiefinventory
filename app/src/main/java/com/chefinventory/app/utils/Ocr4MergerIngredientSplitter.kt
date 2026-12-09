@@ -103,6 +103,9 @@ object Ocr4MergerIngredientSplitter {
         effectiveCommon: List<String>,
         vocab: OcrVocabulary
     ): Boolean {
+        val hasMultipleQuantities = Regex("(?i)\\b\\d+(?:[.,]\\d+)?\\s*(?:g|kg|cl|ml|dl|l|c\\.|càs|càc|gousses?|tranches?|bottes?)\\b.*\\b\\d+(?:[.,]\\d+)?\\s*(?:g|kg|cl|ml|dl|l|c\\.|càs|càc|gousses?|tranches?|bottes?)\\b").containsMatchIn(cleanedLine)
+        if (hasMultipleQuantities) return false
+
         val lower = java.text.Normalizer.normalize(cleanedLine.lowercase(), java.text.Normalizer.Form.NFC)
         val seasoningPrefixes = vocab.protectedSeasoningPrefixes.map { it.lowercase().trim() }
         val isSeasoningPhrase = seasoningPrefixes.any { lower.startsWith("$it ") || lower.startsWith(it) }
@@ -212,8 +215,9 @@ object Ocr4MergerIngredientSplitter {
             val isPrecededByFoodPrefix = Regex("(?i)\\b(?:fromage|crème|creme|sauce|huile|vinaigre|jus|bouillon|beurre|pâte|pate)\\s+(?:de|du|d'|d\\s+|aux?|à|a)?\\s*$").containsMatchIn(prefixText)
             val isPrecededByConnector = Regex("(?i)\\b(?:de|du|d'|des|au|aux|en|à|a)\\s*$").containsMatchIn(prefixText)
             val isPrecededByNumberWord = Regex("(?i)\\b(?:un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix)\\s*$").containsMatchIn(prefixText)
+            val isFollowedByDePreposition = Regex("(?i)^(?:de\\s+|d['’]\\s*|du\\s+|des\\s+)").containsMatchIn(matchEndText)
 
-            if (!isInsideParen && !matchEndText.startsWith("(") && !isSpoonUnitCafe && !isPrecededByFoodPrefix && !isPrecededByConnector && !isPrecededByNumberWord) { // NOSONAR - Artefact bytecode court-circuit JaCoCo / Sonar
+            if (!isInsideParen && !matchEndText.startsWith("(") && !isSpoonUnitCafe && !isPrecededByFoodPrefix && !isPrecededByConnector && !isPrecededByNumberWord && !isFollowedByDePreposition) { // NOSONAR - Artefact bytecode court-circuit JaCoCo / Sonar
                 val splitPos = match.range.first + offset
                 sb.insert(splitPos + 1, "##SPLIT##")
                 offset += "##SPLIT##".length

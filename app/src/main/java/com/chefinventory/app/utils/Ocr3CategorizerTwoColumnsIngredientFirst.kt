@@ -259,8 +259,12 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
             val isNoise = noiseExclusions.any { lower == it }
             if (isNoise) continue
 
-            // 4. Purger les scories de fin de ligne (ex: "Poivre H" -> "Poivre", "Sel S" -> "Sel", "Sel St" -> "Sel")
-            trimmed = trimmed.replace(Regex("(?i)\\s+\\b[a-z]{1,2}\\b$"), "").trim()
+            // 4. Purger les scories de fin de ligne (ex: "Poivre H" -> "Poivre", "Sel S" -> "Sel", "Sel St" -> "Sel") sauf les connecteurs suspendus ("de", "d'")
+            val trailingWord = trimmed.split(Regex("\\s+")).lastOrNull()?.lowercase()?.removeSuffix(".")?.trim() ?: ""
+            val hangingSet = vocabulary.hangingConnectors.map { it.lowercase().trim() }.toSet()
+            if (trailingWord !in hangingSet) {
+                trimmed = trimmed.replace(Regex("(?i)\\s+\\b[a-z]{1,2}\\.?$"), "").trim()
+            }
             trimmed = Ocr3CategorizerIngredientDetector.cleanIngredientSemantics(trimmed, vocabulary.excludedOcrKeywords, vocabulary.ingredientSemanticExclusions)
             if (trimmed.isBlank()) continue
 

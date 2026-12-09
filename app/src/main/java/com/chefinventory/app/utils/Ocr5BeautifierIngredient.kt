@@ -239,7 +239,7 @@ object Ocr5BeautifierIngredient {
         standaloneTrashWords: Set<String>,
         allAdjectivesAndModifiers: Set<String>
     ): String {
-        var cleaned = clean3sIngredientScoria(line)
+        var cleaned = clean3sIngredientScoria(line, vocab)
         cleaned = cleaned.replace(Regex("^\\s*[.\\-,•*!;:?\\s]+"), "").trim()
         cleaned = cleaned.replace(Regex("(?i)(?<=\\b\\p{L}{2,20}\\s)[a-zA-Z]$"), "").trim()
         cleaned = cleaned.replace(Regex("[,:;\\s.]+$"), "").trim()
@@ -268,11 +268,19 @@ object Ocr5BeautifierIngredient {
     }
 
     /**
-     * Nettoie les puces et pictogrammes d'édition parasites '3s', 'S3', '3' en début ou fin de ligne d'ingrédient.
+     * Nettoie les puces, pictogrammes d'édition parasites '3s', 'S3', '3' et lettres orphelines (S, H, St) en début ou fin de ligne d'ingrédient,
+     * tout en préservant les connecteurs de liaison suspendus ("de", "d'").
      */
-    internal fun clean3sIngredientScoria(line: String): String {
+    internal fun clean3sIngredientScoria(line: String, vocab: OcrVocabulary? = null): String {
         var cleaned = line.trim()
-        cleaned = cleaned.replace(Regex("(?i)\\s+\\b(3s|s3|S3|3S|3)\\b$"), "").trim()
+        val hangingSet = vocab?.hangingConnectors?.map { it.lowercase().trim() }?.toSet() ?: setOf("de", "du", "d'", "des", "au", "aux", "en", "à", "a")
+        val trailingWord = cleaned.split(Regex("\\s+")).lastOrNull()?.lowercase()?.removeSuffix(".")?.trim() ?: ""
+
+        if (trailingWord !in hangingSet) {
+            cleaned = cleaned.replace(Regex("(?i)\\s+\\b(?:3s|s3|S3|3S|3|[a-z]{1,2})\\.?$"), "").trim()
+        } else {
+            cleaned = cleaned.replace(Regex("(?i)\\s+\\b(?:3s|s3|S3|3S|3)\\b$"), "").trim()
+        }
         cleaned = cleaned.replace(Regex("(?i)^[•*\\-\\s]*3s\\s+(?=[\\p{L}])"), "3 ").trim()
         return cleaned
     }

@@ -173,6 +173,12 @@ object OcrRegexes {
         /** Efface les articles et prépositions de liaison avec espace optionnel en début de mot. */
         val ARTICLE_PREFIX_OPTIONAL_SPACE: Regex = Regex("(?i)^(?:de\\s+la|de\\s+l'|du|de|d'|des|la|le|l'|un|une)\\s*")
 
+        /** Détecte les pourcentages de concentration, cacao ou matière grasse (ex: "20%", "15 %", "70%"). */
+        val PERCENTAGE_SPECIFIER: Regex = Regex("(?i)\\b\\d+\\s*%")
+
+        /** Détecte les mentions de matière grasse, degré ou volume (ex: "M.G.", "M.G", "mg", "vol.", "vol", "matière grasse"). */
+        val FAT_OR_VOLUME_SPECIFIER: Regex = Regex("(?i)\\b(?:m\\.g\\.?|mg|vol\\.?|mati[eè]re\\s+grasse)\\b")
+
         /**
          * Motif de découpe des puces et tirets de séparation entre ingrédients combinés.
          * Exemples : "200 g de farine • 100 g de sucre", "200 g de farine - 100 g de sucre"

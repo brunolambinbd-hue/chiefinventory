@@ -59,6 +59,22 @@ class Ocr4MergerTest {
     }
 
     @Test
+    fun testMergeIngredients_LasagneDe() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val result = Ocr4Merger.mergeIngredients(
+            listOf("200 g de feuilles de", "lasagne aux eufs"),
+            vocab.ingredientPreparationModifiers,
+            vocab.commonIngredientsNoQty,
+            vocab.mandatoryComplementIngredients,
+            vocab.ingredientConnectors,
+            vocab.saltVarietyOrigins,
+            vocab.pepperDeOriginItems,
+            vocab.offTaxonomyList
+        )
+        assertWithMessage("Merge result for feuilles de lasagne").that(result).containsExactly("200 g de feuilles de lasagne aux oeufs")
+    }
+
+    @Test
     @CoveredRequirement("6.1.1.9")
     fun testMergeIngredients_CustomConnectorsAndEmptyInput() {
         assertWithMessage("Une liste d'ingrédients vide doit retourner une liste vide")

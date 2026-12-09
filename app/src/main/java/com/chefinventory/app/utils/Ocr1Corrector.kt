@@ -147,6 +147,14 @@ object Ocr1Corrector {
         if (actionVerbs.isNotEmpty()) {
             val verbsPattern = Regex("(?i)\\b(${actionVerbs.joinToString("|") { Regex.escape(it) }})\\s+l\\s+(?=heures?\\b)")
             text = text.replace(verbsPattern) { match -> "${match.groupValues[1]} 1 " }
+
+            // 11.4b Correction dynamique de la fraction 'A' en '1/4' après un verbe d'action XML devant 'de/d'' (ex: "Étalez A de la" -> "Étalez 1/4 de la")
+            val aFractionPattern = OcrRegexesDynamicHelpers.getAFractionToQuarterPattern(actionVerbs)
+            text = text.replace(aFractionPattern) { match -> "${match.groupValues[1]} 1/4 " }
+
+            // 11.4c Correction dynamique de la fraction 'Ys'/'Y' en '1/3' après un verbe d'action XML devant 'de/d'' (ex: "Répartissez Ys du" -> "Répartissez 1/3 du")
+            val thirdFractionPattern = OcrRegexesDynamicHelpers.getThirdFractionPattern(actionVerbs)
+            text = text.replace(thirdFractionPattern) { match -> "${match.groupValues[1]} 1/3 " }
         }
 
         // 11.5 Séparation générale d'un mot/verbe collé à un chiffre (ex: "Ajoutez2" -> "Ajoutez 2")

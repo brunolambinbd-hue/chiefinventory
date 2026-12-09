@@ -107,6 +107,38 @@ class Ocr1CorrectorTest {
     }
 
     @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testCorrect_TransformsAFractionToQuarterAfterActionVerbFromXml() {
+        assertWithMessage("L'artefact OCR 'Étalez A de la' après un verbe d'action XML doit être corrigé en 'Étalez 1/4 de la'")
+            .that(Ocr1Corrector.correct("Étalez A de la préparation"))
+            .isEqualTo("Étalez 1/4 de la préparation")
+
+        assertWithMessage("L'artefact OCR 'Ajoutez A d'eau' après un verbe d'action XML doit être corrigé en 'Ajoutez 1/4 d'eau'")
+            .that(Ocr1Corrector.correct("Ajoutez A d'eau"))
+            .isEqualTo("Ajoutez 1/4 d'eau")
+
+        assertWithMessage("L'artefact OCR 'Incorporez A du mélange' doit être corrigé en 'Incorporez 1/4 du mélange'")
+            .that(Ocr1Corrector.correct("Incorporez A du mélange"))
+            .isEqualTo("Incorporez 1/4 du mélange")
+
+        assertWithMessage("Une vraie préposition comme 'Ajoutez à la préparation' ne doit pas être altérée")
+            .that(Ocr1Corrector.correct("Ajoutez à la préparation"))
+            .isEqualTo("Ajoutez à la préparation")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testCorrect_TransformsThirdFractionAfterActionVerbFromXml() {
+        assertWithMessage("L'artefact OCR 'répartissez Ys du saumon' après un verbe d'action XML doit être corrigé en 'répartissez 1/3 du saumon'")
+            .that(Ocr1Corrector.correct("Répartissez Ys du saumon par-dessus"))
+            .isEqualTo("Répartissez 1/3 du saumon par-dessus")
+
+        assertWithMessage("L'artefact OCR 'versez Y de la crème' après un verbe d'action XML doit être corrigé en 'versez 1/3 de la crème'")
+            .that(Ocr1Corrector.correct("Versez Y de la crème"))
+            .isEqualTo("Versez 1/3 de la crème")
+    }
+
+    @Test
     fun testCorrect_TransformsPoToPcAfterQuantity() {
         assertWithMessage("Ocr1Corrector doit transformer '12 po' en '12 pc'")
             .that(Ocr1Corrector.correct("200 g de feuilles de lasagne aux œufs (12 po)"))

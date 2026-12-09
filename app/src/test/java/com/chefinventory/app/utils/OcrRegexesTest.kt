@@ -103,6 +103,24 @@ class OcrRegexesTest {
 
     @Test
     @CoveredRequirement("6.1.1.9")
+    fun testIngredients_PercentageAndFatSpecifierRegexes() {
+        val pctRegex = OcrRegexes.Ingredients.PERCENTAGE_SPECIFIER
+        val fatRegex = OcrRegexes.Ingredients.FAT_OR_VOLUME_SPECIFIER
+
+        assertWithMessage("20% doit être détecté comme un pourcentage").that(pctRegex.containsMatchIn("20%")).isTrue()
+        assertWithMessage("15 % doit être détecté comme un pourcentage").that(pctRegex.containsMatchIn("15 %")).isTrue()
+        assertWithMessage("70% doit être détecté comme un pourcentage").that(pctRegex.containsMatchIn("70%")).isTrue()
+
+        assertWithMessage("M.G. doit être détecté comme un spécificateur de matière grasse").that(fatRegex.containsMatchIn("M.G.")).isTrue()
+        assertWithMessage("M.G doit être détecté comme un spécificateur de matière grasse").that(fatRegex.containsMatchIn("M.G")).isTrue()
+        assertWithMessage("mg doit être détecté comme un spécificateur de matière grasse").that(fatRegex.containsMatchIn("mg")).isTrue()
+
+        assertWithMessage("Les mots ordinaires d'ingrédients ne doivent pas matcher").that(pctRegex.containsMatchIn("crème")).isFalse()
+        assertWithMessage("Les mots ordinaires d'ingrédients ne doivent pas matcher").that(fatRegex.containsMatchIn("crème")).isFalse()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
     fun testMetadataRegex_ExtractsCombinedTimesAndDifficulty_FromLineWithSpaceAfterIconPrefix() {
         val line = "O 20 MIN + 30 MIN DE CUISSON FACILE O EEE"
         val timeMatch = OcrRegexes.Metadata.TIME_COMBINED.find(line)

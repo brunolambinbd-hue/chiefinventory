@@ -285,5 +285,19 @@ class Ocr5BeautifierIngredientTest {
         assertWithMessage("Le chiffre parasite '3' isolé en fin de ligne doit être supprimé")
             .that(res2)
             .isEqualTo("2 pommes de terre multiUsages (+ 215 g)")
+
+        val res3 = Ocr5BeautifierIngredient.beautifySingleIngredientLine(
+            "250 g de ricotta S", vocabulary, fullDict, dictHashSet, trash, adj
+        )
+        assertWithMessage("La lettre parasite 'S' orpheline en fin de ligne doit être supprimée")
+            .that(res3)
+            .isEqualTo("250 g de ricotta")
+
+        val res4 = Ocr5BeautifierIngredient.beautifySingleIngredientLine(
+            "Poivre H", vocabulary, fullDict, dictHashSet, trash, adj
+        )
+        assertWithMessage("La lettre parasite 'H' orpheline en fin de ligne doit être supprimée")
+            .that(res4)
+            .isEqualTo("Poivre")
     }
 }
