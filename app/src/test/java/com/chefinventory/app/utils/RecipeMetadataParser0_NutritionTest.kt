@@ -57,6 +57,44 @@ class RecipeMetadataParser0_NutritionTest {
 
     @Test
     @CoveredRequirement("6.1.1.9")
+    fun testProcessNutritionBlock_MultiLetterBanner_KeepsPendingStateForSingleLetterFallback() {
+        val results = RawSections()
+
+        // Ligne 1 : En-tête Nutri-Score
+        val line1 = "NUTRI-SCORE"
+        RecipeMetadataParser0_Nutrition.processNutritionBlock(line1, line1.lowercase(), results)
+
+        assertWithMessage("Après la ligne 1 'NUTRI-SCORE', le Nutri-Score doit être PENDING")
+            .that(results.detectedNutriScore)
+            .isEqualTo("PENDING")
+
+        // Ligne 2 : Bannière multi-lettres "ABCDE" (Bitmap absent en test unitaire)
+        val line2 = "ABCDE"
+        val res2 = RecipeMetadataParser0_Nutrition.processNutritionBlock(line2, line2.lowercase(), results)
+
+        assertWithMessage("La ligne multi-lettres 'ABCDE' doit être consommée comme méta-donnée pure")
+            .that(res2?.isPureMetadata)
+            .isTrue()
+
+        assertWithMessage("La ligne multi-lettres 'ABCDE' ne doit JAMAIS être stockée comme valeur de Nutri-Score et doit conserver l'état PENDING")
+            .that(results.detectedNutriScore)
+            .isEqualTo("PENDING")
+
+        // Ligne 3 : Fallback Lettre Unique "B"
+        val line3 = "B"
+        val res3 = RecipeMetadataParser0_Nutrition.processNutritionBlock(line3, line3.lowercase(), results)
+
+        assertWithMessage("La lettre unique 'B' de fallback doit consommer la ligne")
+            .that(res3?.isPureMetadata)
+            .isTrue()
+
+        assertWithMessage("Le Nutri-Score final de fallback doit valoir 'B'")
+            .that(results.detectedNutriScore)
+            .isEqualTo("B")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
     fun testProcessNutritionBlock_WithFatSatCarbsSugarProteinsAndPer100g() {
         val results = RawSections()
         val line = "Valeurs nutritionnelles pour 100g : Lipides 12g dont saturés 3g Glucides 45g dont sucres 10g Protéines 8g Sel 1g Fibres 2g 250 kcal"

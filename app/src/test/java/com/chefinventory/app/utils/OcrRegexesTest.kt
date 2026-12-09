@@ -78,6 +78,64 @@ class OcrRegexesTest {
     }
 
     @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testNutriScoreMultiLetterRegex_MatchesBannersAndExcludesSingleLettersAndWords() {
+        val regex = OcrRegexes.Metadata.NUTRI_SCORE_MULTI_LETTER
+
+        // Multi-letter banners must match
+        assertWithMessage("ABC must match multi-letter regex").that(regex.matches("ABC")).isTrue()
+        assertWithMessage("ACD must match multi-letter regex").that(regex.matches("ACD")).isTrue()
+        assertWithMessage("ABCDE must match multi-letter regex").that(regex.matches("ABCDE")).isTrue()
+        assertWithMessage("CD must match multi-letter regex").that(regex.matches("CD")).isTrue()
+        assertWithMessage("A B C must match multi-letter regex").that(regex.matches("A B C")).isTrue()
+        assertWithMessage("A-B-C must match multi-letter regex").that(regex.matches("A-B-C")).isTrue()
+
+        // Single grade letters must NOT match (so they retain fallback behavior)
+        assertWithMessage("Single letter 'B' must NOT match multi-letter regex").that(regex.matches("B")).isFalse()
+        assertWithMessage("Single letter 'A' must NOT match multi-letter regex").that(regex.matches("A")).isFalse()
+        assertWithMessage("Single letter 'C' must NOT match multi-letter regex").that(regex.matches("C")).isFalse()
+
+        // Dictionary words or numbers must NOT match
+        assertWithMessage("BEURRE must NOT match multi-letter regex").that(regex.matches("BEURRE")).isFalse()
+        assertWithMessage("SOUPE must NOT match multi-letter regex").that(regex.matches("SOUPE")).isFalse()
+        assertWithMessage("12345 must NOT match multi-letter regex").that(regex.matches("12345")).isFalse()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testMetadataRegex_ExtractsCombinedTimesAndDifficulty_FromLineWithSpaceAfterIconPrefix() {
+        val line = "O 20 MIN + 30 MIN DE CUISSON FACILE O EEE"
+        val timeMatch = OcrRegexes.Metadata.TIME_COMBINED.find(line)
+
+        assertWithMessage("Le temps combiné avec espace après préfixe 'O 20 MIN + 30 MIN DE CUISSON' doit être trouvé")
+            .that(timeMatch)
+            .isNotNull()
+
+        val prepMinutes = RecipeMetadataParser3_BlockC_Times.extractMinutes(timeMatch!!.groupValues[1])
+        val cookMinutes = RecipeMetadataParser3_BlockC_Times.extractMinutes(timeMatch.groupValues[2])
+
+        assertWithMessage("Le temps de préparation extrait doit valoir '20'")
+            .that(prepMinutes)
+            .isEqualTo("20")
+
+        assertWithMessage("Le temps de cuisson extrait doit valoir '30'")
+            .that(cookMinutes)
+            .isEqualTo("30")
+
+        val remainingLine = line.replace(timeMatch.value, "").trim()
+        val diffMatch = OcrRegexes.Metadata.DIFFICULTY.find(remainingLine)
+
+        assertWithMessage("La difficulté 'FACILE' sur la ligne nettoyée doit être trouvée")
+            .that(diffMatch)
+            .isNotNull()
+
+        val normalizedDiff = RecipeMetadataParser1_BlockA_ServingsDiff.normalizeDifficulty(diffMatch!!.value)
+        assertWithMessage("La difficulté normalisée doit valoir 'facile'")
+            .that(normalizedDiff)
+            .isEqualTo("facile")
+    }
+
+    @Test
     fun `Quantities RANGE should match quantity ranges`() {
         val match = OcrRegexes.Quantities.RANGE.find("10 à 15 minutes")
 

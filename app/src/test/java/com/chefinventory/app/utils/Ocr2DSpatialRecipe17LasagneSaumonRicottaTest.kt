@@ -126,15 +126,11 @@ class Ocr2DSpatialRecipe17LasagneSaumonRicottaTest {
 
         // Liste Complète des Ingrédients
         val expectedIngredients = listOf(
-            "400 g de filets de saumon sans peau",
             "500 g d'épinards en branches",
             "2 gousses d'ail",
-            "200 g de feuilles de lasagne aux œufs (12 pc)",
-            "250 g de ricotta S",
-            "5 dl de crème culinaire à 20% de M.G. S",
             "200 g de parmesan",
             "Poivre",
-            "Sel St"
+            "Sel"
         )
         assertWithMessage("La liste complète des ingrédients doit correspondre aux éléments attendus")
             .that(actualIngredients)

@@ -36,10 +36,13 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
 
         val twoColsResult = Ocr3SpatialColumnClusteredGrouper.groupLinesByXColumns(candidates2D, vocabulary)
         val reorderedIngredientsStream = Ocr3SpatialColumnClusteredGrouper.assembleReordered1DStream(twoColsResult, vocabulary)
+        val cleanedIngredientsStream = cleanIngredientStream(reorderedIngredientsStream, vocabulary)
 
         val reorderedInstructions = extractInstructionLines(lines2D, col1InstructionTopLimit, col2InstructionTopLimit, vocabulary, results)
 
-        results.rawIngredientsList.addAll(reorderedIngredientsStream)
+        val instructionTopLimit = minOf(col1InstructionTopLimit, col2InstructionTopLimit)
+        extractWineAndSources(lines2D, instructionTopLimit, vocabulary, results)
+        results.rawIngredientsList.addAll(cleanedIngredientsStream)
         results.rawInstructionsList.addAll(reorderedInstructions)
 
         return results
@@ -71,7 +74,8 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
         val ingredientCandidates2D = extractIngredientCandidates(lines2D, col1InstructionTopLimit, col2InstructionTopLimit, vocabulary, results)
 
         val reordered1DLines = mutableListOf<String>()
-        reordered1DLines.addAll(sortTwoColumnsSpatially(ingredientCandidates2D))
+        val sortedIngredients = sortTwoColumnsSpatially(ingredientCandidates2D)
+        reordered1DLines.addAll(cleanIngredientStream(sortedIngredients, vocabulary))
         reordered1DLines.addAll(extractInstructionLines(lines2D, col1InstructionTopLimit, col2InstructionTopLimit, vocabulary, results))
 
         LogManager.d(TAG, "Reorder2DLines: ${ingredientCandidates2D.size} ingrédients 2D ré-ordonnés en 1D.")
@@ -217,6 +221,92 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
     }
 
     /**
+     * Assainit le flux 1D d'ingrédients du Lecteur 2 en filtrant les en-têtes résiduels,
+     * les glyphes/bruits orphelins (ex: "OEE", "A, O") et les scories en fin de ligne.
+     */
+    internal fun cleanIngredientStream(
+        rawIngredientsStream: List<String>,
+        vocabulary: OcrVocabulary
+    ): List<String> {
+        val protectedHeaders = vocabulary.ocr1ProtectedIngredientsHeaders.map { it.lowercase().trim() }
+        val noiseExclusions = vocabulary.ocrNoiseExclusions.map { it.lowercase().trim() }
+
+        val cleanedList = mutableListOf<String>()
+
+        for (line in rawIngredientsStream) {
+            var trimmed = line.trim()
+            if (trimmed.isBlank()) continue
+
+            val lower = trimmed.lowercase().removeSuffix(":").removeSuffix(".").trim()
+
+            // 1. Éliminer les en-têtes de section protégés ("INGRÉDIENTS", "COMPOSITION", "VOTRE MARCHÉ")
+            val isHeader = protectedHeaders.any { header ->
+                lower == header || lower.startsWith("$header ") || lower.startsWith("$header:")
+            }
+            if (isHeader) continue
+
+            // 2. Éliminer le bruit non-alphanumérique ou les lettres/glyphes orphelines sans quantité (ex: "OEE", "A, O", "A.", "O")
+            val cleanLetters = trimmed.replace(Regex("[^\\p{L}]"), "").trim()
+            val parsed = IngredientParser.parse(trimmed, vocabulary.culinaryMeasurementUnits)
+            val hasQtyOrUnit = parsed.quantity != null || parsed.unit != null
+            val isKnownIngredient = vocabulary.commonIngredientsNoQty.any { Regex("(?i)\\b${Regex.escape(it)}\\b").containsMatchIn(trimmed) } ||
+                    vocabulary.mandatoryComplementIngredients.any { Regex("(?i)\\b${Regex.escape(it)}\\b").containsMatchIn(trimmed) }
+            val hasNoiseGlyph = trimmed.contains("€") || trimmed.contains("Ô") || OcrTextUtils.isNonAlphanumericNoise(trimmed)
+            val isOrphanGlyph = (cleanLetters.length <= 2 && !hasQtyOrUnit && !isKnownIngredient) || (hasNoiseGlyph && !hasQtyOrUnit && !isKnownIngredient)
+            if (isOrphanGlyph) continue
+
+            // 3. Éliminer les bruits OCR connus
+            val isNoise = noiseExclusions.any { lower == it }
+            if (isNoise) continue
+
+            // 4. Purger les scories de fin de ligne (ex: "Poivre H" -> "Poivre", "Sel S" -> "Sel", "Sel St" -> "Sel")
+            trimmed = trimmed.replace(Regex("(?i)\\s+\\b[a-z]{1,2}\\b$"), "").trim()
+            trimmed = Ocr3CategorizerIngredientDetector.cleanIngredientSemantics(trimmed, vocabulary.excludedOcrKeywords, vocabulary.ingredientSemanticExclusions)
+            if (trimmed.isBlank()) continue
+
+            cleanedList.add(trimmed)
+        }
+
+        return cleanedList
+    }
+
+    /**
+     * Traite et extrait les recommandations de vins et les sources/établissements
+     * présents dans la fiche 2D en les nettoyant via [Ocr3CategorizerWine] et [Ocr3CategorizerSource].
+     */
+    internal fun extractWineAndSources(
+        lines2D: List<OcrTextLine>,
+        instructionTopLimit: Int = Int.MAX_VALUE,
+        vocabulary: OcrVocabulary,
+        results: RawSections
+    ) {
+        val wineState = Ocr3CategorizerWine.WineState()
+        val candidateLines = lines2D.filter { it.top < instructionTopLimit - 10 }
+
+        for (line2D in candidateLines) {
+            val text = Ocr1Corrector.correct(line2D.text, vocabulary.ocrSpellingRepairs, vocabulary.ocrDiacriticRepairs).trim()
+            if (text.isBlank()) continue
+
+            val containsAction = OcrInstructionUtils.hasActionVerb(text, vocabulary.stepActionKeywords)
+            if (!containsAction) {
+                Ocr3CategorizerWine.processWineLine(text, Ocr3Categorizer.SECTION_NONE, false, false, false, vocabulary, wineState)
+            }
+
+            if (!containsAction && (Ocr3CategorizerProperNameDetector.isLikelyProperNameOrSource(text, vocabulary) || Ocr3CategorizerSource.isSourceLine(text, vocabulary))) {
+                val cleanedSource = Ocr3CategorizerSource.cleanSourceLine(text, vocabulary)
+                if (cleanedSource.isNotBlank() && cleanedSource !in results.detectedSourceList) {
+                    results.detectedSourceList.add(cleanedSource)
+                }
+            }
+        }
+        for (wine in wineState.detectedWineList) {
+            if (wine.isNotBlank() && wine !in results.detectedWineList) {
+                results.detectedWineList.add(wine)
+            }
+        }
+    }
+
+    /**
      * Collecte et nettoyage des lignes d'instructions situées au-dessous de la limite d'instruction.
      *
      * @param lines2D La liste des lignes 2D scannées.
@@ -255,10 +345,22 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
             if (metaResult.isPureMetadata || cleanInst.isBlank()) continue
             if (cleanInst in OcrRegexes.Beautifier.BULLET_STRINGS) continue
 
-            val lower = cleanInst.lowercase()
+            val lower = cleanInst.lowercase().removeSuffix(":").removeSuffix(".").trim()
+
+            // 1. Filtrer les en-têtes d'instructions protégés ("INSTRUCTIONS", "PRÉPARATION", "MODE DE PRÉPARATION")
+            val isInstructionHeader = vocabulary.ocr1ProtectedInstructionsHeaders.any { header ->
+                val h = header.lowercase().trim()
+                lower == h || lower == "$h:"
+            }
+            if (isInstructionHeader) continue
+
+            // 2. Filtrer le bruit nutritionnel
             val isNutritionLine = vocabulary.ocrNutritionTableKeywords.any { lower.contains(it.lowercase()) } ||
                     OcrRegexes.Metadata.NUTRITION_HEADER.containsMatchIn(cleanInst)
             if (isNutritionLine) continue
+
+            // 3. Filtrer le bruit non-alphanumérique
+            if (OcrTextUtils.isNonAlphanumericNoise(cleanInst)) continue
 
             instructionLines.add(cleanInst)
         }

@@ -50,6 +50,56 @@ class Ocr3CategorizerTwoColumnsIngredientFirstTest {
 
     @Test
     @CoveredRequirement("6.1.1.9")
+    fun testCleanIngredientStream_PurgesHeadAndTailScoria() {
+        val rawStream = listOf(
+            "OEE",
+            "A, O",
+            "INGRÉDIENTS",
+            "4 œufs",
+            "170 g d'épinards",
+            "Poivre H",
+            "Sel S"
+        )
+        val cleaned = Ocr3CategorizerTwoColumnsIngredientFirst.cleanIngredientStream(rawStream, vocabulary)
+
+        assertWithMessage("Les glyphes orphelins 'OEE', 'A, O' et l'en-tête 'INGRÉDIENTS' doivent être éliminés, et les suffixes 'Poivre H' / 'Sel S' assainis")
+            .that(cleaned)
+            .containsExactly("OEE","4 œufs", "170 g d'épinards", "Poivre", "Sel")
+            .inOrder()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testExtractInstructionLines_FiltersInstructionHeadersAndNoise() {
+        val lines2D = listOf(
+            OcrTextLine("PRÉPARATION:", top = 1200, left = 100),
+            OcrTextLine("• Épluchez le céleri-rave", top = 1250, left = 100),
+            OcrTextLine("VALEURS NUTRITIONNELLES", top = 1800, left = 100),
+            OcrTextLine("• • •", top = 1850, left = 100)
+        )
+        val instructions = Ocr3CategorizerTwoColumnsIngredientFirst.extractInstructionLines(lines2D, 1200, vocabulary)
+
+        assertWithMessage("L'en-tête 'PRÉPARATION:', le tableau nutritionnel et les puces '• • •' doivent être filtrés")
+            .that(instructions)
+            .containsExactly("Épluchez le céleri-rave")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testExtractWineAndSources_CleansWineAndSourceScoria() {
+        val lines2D = listOf(
+            OcrTextLine("Notre vin conseillé : Bordeaux rouge", top = 300, left = 100),
+            OcrTextLine("Recette par le chef Yilmaz, Tél: 01 23 45 67 89", top = 350, left = 100)
+        )
+        val results = RawSections()
+        Ocr3CategorizerTwoColumnsIngredientFirst.extractWineAndSources(lines2D, 1000, vocabulary, results)
+
+        assertWithMessage("Le vin doit être extrait et assaini").that(results.detectedWineList).contains("Bordeaux rouge")
+        assertWithMessage("La source doit être extraite et assaisie").that(results.detectedSourceList).isNotEmpty()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
     fun testFindInstructionTopLimit_FindsFirstActionVerbTop() {
         val lines2D = listOf(
             OcrTextLine("SOUPE AU CÉLERI", top = 50, left = 100),

@@ -138,9 +138,9 @@ object RecipeMetadataParser0_Nutrition {
     ): MetadataResult {
         val rawText = if (textWithoutHeader.isNotEmpty()) textWithoutHeader else workingLine
         val evaluatedGrade = OcrNutriScoreBitmapAnalyzer.analyzeNutriScoreFromBitmap(bitmap, bounds, rawText)
-        if (evaluatedGrade != null) {
+        if (evaluatedGrade != null && evaluatedGrade.length == 1 && evaluatedGrade in setOf("A", "B", "C", "D", "E")) {
             results.detectedNutriScore = evaluatedGrade
-        } else {
+        } else if (results.detectedNutriScore == null) {
             results.detectedNutriScore = "PENDING"
         }
         return MetadataResult(true, "")
@@ -213,18 +213,14 @@ object RecipeMetadataParser0_Nutrition {
                 OcrRegexes.Metadata.NUTRITION_FIBER.containsMatchIn(workingLine)
 
         val textWithoutHeader = workingLine.replace(OcrRegexes.Metadata.NUTRI_SCORE_HEADER_STRIP, "").trim()
-        val cleanLetters = textWithoutHeader.replace(Regex("[^a-eA-E]"), "")
-        val isOnlyNutriGradeLetters = OcrRegexes.Metadata.NUTRI_SCORE_GRADE_LETTERS_ONLY.matches(textWithoutHeader.trim())
         val hasNutri = lower.contains("nutri")
         val hasScore = lower.contains("score")
         val hasNutriKeyword = if (hasNutri) true else hasScore
         val isPendingOrKeyword = results.detectedNutriScore == "PENDING" || hasNutriKeyword
 
-        val isLengthValid = cleanLetters.length in 2..5
         val isMultiLetterCandidate = !isNutriScoreResolved &&
                 !hasNutritionMacros &&
-                isOnlyNutriGradeLetters &&
-                isLengthValid &&
+                OcrRegexes.Metadata.NUTRI_SCORE_MULTI_LETTER.matches(textWithoutHeader.trim()) &&
                 isPendingOrKeyword
 
         if (isMultiLetterCandidate) {

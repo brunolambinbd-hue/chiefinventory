@@ -403,7 +403,7 @@ object OcrRegexes {
      * Motifs d'expressions régulières liés à l'Analyseur de Méta-Données ([RecipeMetadataParser]).
      */
     object Metadata {
-        private const val DURATION_STR = "([OoC]?\\d+\\s*[hH](?:\\s*\\d+)?|[OoC]?\\d+\\s*(?:mn|min|minute|u|h|heure))"
+        private const val DURATION_STR = "([OoC]?\\s*\\d+\\s*[hH](?:\\s*\\d+)?|[OoC]?\\s*\\d+\\s*(?:mn|min|minute|u|h|heure))"
         private const val TIME_TYPE_STR = "(préparation|cuisson|repos|prép\\.?|prep\\.?|cuis\\.?|rest\\.?)"
 
         /** Détecte le nombre de portions ou personnes (ex: "pour 4 personnes", "6 personnes", "4 PERS", "A4PERS"). */
@@ -450,6 +450,9 @@ object OcrRegexes {
 
         /** Valide qu'une chaîne est constituée uniquement de lettres de grade Nutri-Score (A à E) et de séparateurs. */
         val NUTRI_SCORE_GRADE_LETTERS_ONLY: Regex = Regex("(?i)^[a-e\\s,.\\-*•:_]+$")
+
+        /** Valide une bannière/chaîne multi-lettres de Nutri-Score (longueur de 2 à 5 lettres A à E, ex: "ABC", "ABCDE", "CD"). */
+        val NUTRI_SCORE_MULTI_LETTER: Regex = Regex("(?i)^[a-e\\s,.\\-*•:_]{2,5}$")
 
         /** Détecte la présence d'un en-tête de valeurs nutritionnelles (ex: "VALEURS NUTRITIONNELLES", "PAR 1000", "POUR 100G"). */
         val NUTRITION_HEADER: Regex = Regex("(?i)\\bvaleurs?\\s*nutritionn?elles?\\b|\\bpar\\s*100\\s*[g0o]\\b|\\bpour\\s*100\\s*[g0o]\\b")

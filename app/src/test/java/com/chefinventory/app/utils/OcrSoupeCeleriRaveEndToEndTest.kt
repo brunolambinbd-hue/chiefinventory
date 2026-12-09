@@ -80,6 +80,22 @@ class OcrSoupeCeleriRaveEndToEndTest {
             .ignoringCase()
             .contains("soupe au céleri-rave")
 
+        assertWithMessage("La source doit être null (pas de fuite d'astuce de chef dans le champ source)")
+            .that(result.source)
+            .isNull()
+
+        assertWithMessage("Le temps de préparation doit valoir 'null'")
+            .that(result.prepTime)
+            .isNull()
+
+        assertWithMessage("Le temps de cuisson doit valoir 'null'")
+            .that(result.cookTime)
+            .isNull()
+
+        assertWithMessage("La difficulté doit valoir 'null'")
+            .that(result.difficulty)
+            .isNull()
+
         // Vérification des 10 ingrédients
         assertThat(ingredients.any { it.contains("céleri-rave", ignoreCase = true) }).isTrue()
         assertThat(ingredients.any { it.contains("oignons", ignoreCase = true) }).isTrue()
@@ -95,6 +111,7 @@ class OcrSoupeCeleriRaveEndToEndTest {
         // Vérification des consignes
         assertThat(instructions.any { it.contains("Épluchez le céleri-rave", ignoreCase = true) }).isTrue()
         assertThat(instructions.any { it.contains("Hachez grossièrement les oignons", ignoreCase = true) }).isTrue()
+        assertThat(instructions.any { it.contains("Faites revenir 5 min", ignoreCase = true) }).isTrue()
         assertThat(instructions.any { it.contains("Ajoutez le mascarpone", ignoreCase = true) }).isTrue()
     }
 }
