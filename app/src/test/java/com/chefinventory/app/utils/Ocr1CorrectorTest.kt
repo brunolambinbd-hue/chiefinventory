@@ -37,6 +37,14 @@ class Ocr1CorrectorTest {
             .that(Ocr1Corrector.correct("lemps de preparation", vocabulary.ocrSpellingRepairs))
             .contains("temps de preparation")
 
+        assertWithMessage("L'artefact OCR 'aeufs' et 'aeuf' doit être réparé en 'œufs' et 'œuf'")
+            .that(Ocr1Corrector.correct("lasagne aux aeufs et 1 aeuf", vocabulary.ocrSpellingRepairs))
+            .contains("lasagne aux œufs et 1 œuf")
+
+        assertWithMessage("L'artefact OCR 'cisson' doit être réparé en 'cuisson'")
+            .that(Ocr1Corrector.correct("Comptez 10 mn de cisson.", vocabulary.ocrSpellingRepairs))
+            .contains("Comptez 10 mn de cuisson.")
+
         assertWithMessage("L'artefact de casse OCR 'RecouVrez' doit être réparé en 'Recouvrez'")
             .that(Ocr1Corrector.correct("•RecouVrez les épinards avec"))
             .contains("Recouvrez les épinards")

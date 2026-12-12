@@ -398,4 +398,22 @@ class Ocr5BeautifierInstructionTest {
             .that(legitimateResult)
             .isEqualTo("Mettez-les au-dessus des demi-feuilles.")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testBeautifyInstructions_PreservesSentenceTextWithoutStrippingMidSentenceVerbs() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val input = listOf(
+            "Épluchez les pommes de terre et taillez-les en petits dés."
+        )
+
+        val result = Ocr5BeautifierInstruction.beautifyInstructions(
+            instructions = input,
+            stepActionKeywords = vocab.stepActionKeywords
+        )
+
+        assertWithMessage("La phrase contenant un deuxième verbe d'action 'et taillez-les' doit rester entière avec son 't' minuscule")
+            .that(result)
+            .containsExactly("Épluchez les pommes de terre et taillez-les en petits dés.")
+    }
 }

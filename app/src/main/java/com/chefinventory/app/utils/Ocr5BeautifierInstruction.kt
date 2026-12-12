@@ -66,10 +66,24 @@ object Ocr5BeautifierInstruction {
             val isPureNoiseInstruction = !hasAction && lineWithElision.none { it.isDigit() } && lineWithElision.replace(Regex("[^\\p{L}]"), "").length <= 4
             if (isPureNoiseInstruction) return@mapNotNull null
 
+            val startsWithActionVerb = stepActionKeywords.any { verb ->
+                val cleanVerb = verb.replace(OcrRegexes.Beautifier.BRACKET_COMMENT, "").trim().lowercase()
+                cleanVerb.length >= 3 && lineWithElision.trim().lowercase().startsWith(cleanVerb)
+            }
+            val activePrefixPatterns = if (startsWithActionVerb) {
+                listOf(
+                    OcrRegexes.Beautifier.BULLET_PREFIX,
+                    OcrRegexes.Beautifier.STEP_DIGIT_PREFIX,
+                    OcrRegexes.Beautifier.STEP_NUMBER_BEFORE_CAPITAL
+                )
+            } else {
+                prefixPatterns
+            }
+
             val sanitized = Ocr5Beautifier.sanitizeLine(
                 line = lineWithElision,
                 spellingRepairs = spellingRepairs,
-                prefixPatterns = prefixPatterns,
+                prefixPatterns = activePrefixPatterns,
                 vocab = vocab,
                 standaloneTrashWords = standaloneTrashWords,
                 headerTrashWords = headerTrashWords,

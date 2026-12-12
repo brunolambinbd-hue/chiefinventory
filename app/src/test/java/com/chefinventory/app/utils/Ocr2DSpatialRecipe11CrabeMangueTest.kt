@@ -132,7 +132,7 @@ class Ocr2DSpatialRecipe11CrabeMangueTest {
             "2 mangues",
             "1 c. à café de moutarde",
             "2 c. à soupe de yaourt grec",
-            "1 jaune d'oeuf",
+            "1 jaune d'œuf",
             "5 cl d'huile",
             "1 pincée de curcuma",
             "1 c. à dessert de rhum",
