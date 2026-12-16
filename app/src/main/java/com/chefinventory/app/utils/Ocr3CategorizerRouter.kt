@@ -95,55 +95,27 @@ object Ocr3CategorizerRouter {
             isTitleCandidateLine(cleanText, linesWithoutTitle)
         }
 
-        val maxBottomY = titleLines2D.maxOfOrNull { it.bottom }
-        val titleBottomY = if (maxBottomY != null) maxBottomY else 0
-
-        val lines2DWithoutTitleRaw = lines2D.map { line2D ->
-            val correctedText = Ocr1Corrector.correct(line2D.text, repairs, vocabulary.ocrDiacriticRepairs).trim()
-            val cleanLower = OcrLevenshteinUtils.stripAccents(correctedText.lowercase())
-            val matchingCleanedText = linesWithoutTitle.firstOrNull { target ->
-                val targetLower = OcrLevenshteinUtils.stripAccents(target.trim().lowercase())
-                targetLower == cleanLower || targetLower.contains(cleanLower) || cleanLower.contains(targetLower)
-            }
-            if (matchingCleanedText != null && line2D.top >= titleBottomY) {
-                line2D.copy(text = matchingCleanedText)
-            } else null
-        }.filterNotNull()
+        val lines2DWithoutTitleRaw = align2DLinesWithCleanedLines(
+            lines2D = lines2D,
+            linesWithoutTitle = linesWithoutTitle,
+            titleLines2D = titleLines2D,
+            repairs = repairs,
+            diacriticRepairs = vocabulary.ocrDiacriticRepairs
+        )
 
         val splitX = calculateDynamicSplitX(lines2DWithoutTitleRaw)
         val col1Lines2D = lines2DWithoutTitleRaw.filter { it.left < splitX && it.left > 0 }
         val col2Lines2D = lines2DWithoutTitleRaw.filter { it.left >= splitX }
 
-        val tempResults = RawSections()
-        val col1HasIngredients = col1Lines2D.any { line ->
-            val text = line.text.trim()
-            val lower = text.lowercase()
-            if (lower.contains("marché") || lower.contains("marche") || lower.contains("mardh") || lower.contains("budget") || lower.contains("prix") || lower.contains("facile")) return@any false
-            val meta = RecipeMetadataParser.extractMetadata(text, tempResults, vocabulary, line.bitmap, line.bounds)
-            if (meta.isPureMetadata) return@any false
-            val hasAction = OcrInstructionUtils.hasActionVerb(text, vocabulary.stepActionKeywords)
-            if (hasAction) return@any false
-            val parsed = IngredientParser.parse(text, vocabulary.culinaryMeasurementUnits)
-            val hasQtyOrUnit = parsed.quantity != null || parsed.unit != null
-            val isCommon = vocabulary.commonIngredientsNoQty.any { Regex("(?i)\\b${Regex.escape(it)}\\b").containsMatchIn(text) }
-            val isComplementOrSalt = vocabulary.mandatoryComplementIngredients.any { Regex("(?i)\\b${Regex.escape(it)}\\b").containsMatchIn(text) } || vocabulary.saltVarietyOrigins.any { Regex("(?i)\\b${Regex.escape(it)}\\b").containsMatchIn(text) }
-            hasQtyOrUnit || isCommon || isComplementOrSalt || text.length <= 15
+        val (col1HasIngredients, col1HasStrongIngredients) = evaluateColumnIngredientSignal(col1Lines2D, vocabulary)
+        val (col2HasIngredients, _) = evaluateColumnIngredientSignal(col2Lines2D, vocabulary)
+        val col2HasInstructions = col2Lines2D.any { line ->
+            OcrInstructionUtils.hasActionVerb(line.text, vocabulary.stepActionKeywords)
         }
-        val col2HasIngredients = col2Lines2D.any { line ->
-            val text = line.text.trim()
-            val lower = text.lowercase()
-            if (lower.contains("marché") || lower.contains("marche") || lower.contains("mardh") || lower.contains("budget") || lower.contains("prix") || lower.contains("facile")) return@any false
-            val meta = RecipeMetadataParser.extractMetadata(text, tempResults, vocabulary, line.bitmap, line.bounds)
-            if (meta.isPureMetadata) return@any false
-            val hasAction = OcrInstructionUtils.hasActionVerb(text, vocabulary.stepActionKeywords)
-            if (hasAction) return@any false
-            val parsed = IngredientParser.parse(text, vocabulary.culinaryMeasurementUnits)
-            val hasQtyOrUnit = parsed.quantity != null || parsed.unit != null
-            val isCommon = vocabulary.commonIngredientsNoQty.any { Regex("(?i)\\b${Regex.escape(it)}\\b").containsMatchIn(text) }
-            val isComplementOrSalt = vocabulary.mandatoryComplementIngredients.any { Regex("(?i)\\b${Regex.escape(it)}\\b").containsMatchIn(text) } || vocabulary.saltVarietyOrigins.any { Regex("(?i)\\b${Regex.escape(it)}\\b").containsMatchIn(text) }
-            hasQtyOrUnit || isCommon || isComplementOrSalt || text.length <= 15
-        }
-        val isTrueTwoColumns = col1Lines2D.isNotEmpty() && col2Lines2D.isNotEmpty() && col1HasIngredients && col2HasIngredients
+        val isTwoIngredientColumns = col1HasIngredients && col2HasIngredients
+        val isLeftIngredientsRightInstructions = col1HasStrongIngredients && col2HasInstructions
+        val isTrueTwoColumns = col1Lines2D.isNotEmpty() && col2Lines2D.isNotEmpty() &&
+            (isTwoIngredientColumns || isLeftIngredientsRightInstructions)
 
         if (!isTrueTwoColumns) {
             val isOnlyInstructions = Ocr3CategorizerOneColumnOnlyInstructions.isNarrativeInstructionOnlyRecipe(linesWithoutTitle, vocabulary)
@@ -196,6 +168,115 @@ object Ocr3CategorizerRouter {
 
     private fun is2DLine(line: OcrTextLine): Boolean =
         (line.right > 300) or (line.left > 300) or (line.bottom > 300)
+
+    /**
+     * Évalue si une colonne 2D contient des ingrédients avant le début de ses instructions.
+     *
+     * @return Paire `(hasAnyIngredient, hasStrongIngredient)` où `hasStrongIngredient` exige un signal explicite
+     * d'ingrédient (quantité/unité, ingrédient commun ou complément/sel) sans repli permissif sur `text.length <= 15`.
+     */
+    internal fun evaluateColumnIngredientSignal(
+        columnLines: List<OcrTextLine>,
+        vocabulary: OcrVocabulary
+    ): Pair<Boolean, Boolean> {
+        val tempResults = RawSections()
+        val instructionHeaders = vocabulary.ocr1ProtectedInstructionsHeaders.map { it.lowercase().trim() }
+        var hasAnyIngredient = false
+        var hasStrongIngredient = false
+        for (line in columnLines.sortedBy { it.top }) {
+            val text = line.text.trim()
+            if (text.isBlank()) continue
+            val lower = text.lowercase()
+            if (lower.contains("marché") || lower.contains("marche") || lower.contains("mardh") || lower.contains("budget") || lower.contains("prix") || lower.contains("facile")) {
+                continue
+            }
+            val meta = RecipeMetadataParser.extractMetadata(text, tempResults, vocabulary, line.bitmap, line.bounds)
+            if (meta.isPureMetadata) continue
+
+            val cleanLowerHeader = lower.removeSuffix(":").removeSuffix(".").trim()
+            val isInstructionHeader = instructionHeaders.any { h ->
+                cleanLowerHeader == h || cleanLowerHeader.startsWith("$h ") || cleanLowerHeader.startsWith("$h:")
+            }
+            val isStepNumber = Regex("^\\s*\\d{1,2}\\s*[.)\\-]").containsMatchIn(text)
+            val hasAction = OcrInstructionUtils.hasActionVerb(text, vocabulary.stepActionKeywords)
+            if (isInstructionHeader || isStepNumber || hasAction) {
+                break
+            }
+
+            val parsed = IngredientParser.parse(text, vocabulary.culinaryMeasurementUnits)
+            val hasQtyOrUnit = parsed.quantity != null || parsed.unit != null
+            val isCommon = vocabulary.commonIngredientsNoQty.any { Regex("(?i)\\b${Regex.escape(it)}\\b").containsMatchIn(text) }
+            val isComplementOrSalt = vocabulary.mandatoryComplementIngredients.any { Regex("(?i)\\b${Regex.escape(it)}\\b").containsMatchIn(text) } ||
+                vocabulary.saltVarietyOrigins.any { Regex("(?i)\\b${Regex.escape(it)}\\b").containsMatchIn(text) }
+
+            if (hasQtyOrUnit || isCommon || isComplementOrSalt) {
+                hasStrongIngredient = true
+                hasAnyIngredient = true
+                break
+            }
+            if (text.length <= 15) {
+                hasAnyIngredient = true
+            }
+        }
+        return Pair(hasAnyIngredient, hasStrongIngredient)
+    }
+
+    /**
+     * Aligne les lignes 2D [lines2D] sur [linesWithoutTitle] en 2 passes 1-à-1 (correspondances exactes d'abord,
+     * puis correspondances partielles sur les cibles restantes) afin qu'une ligne de titre retirée (ex: `"FONDUE"`)
+     * ne puisse jamais ré-utiliser et dupliquer une ligne déjà appariée (ex: `"FONDUE EE *"`).
+     */
+    internal fun align2DLinesWithCleanedLines(
+        lines2D: List<OcrTextLine>,
+        linesWithoutTitle: List<String>,
+        titleLines2D: List<OcrTextLine>,
+        repairs: List<String>,
+        diacriticRepairs: List<String>
+    ): List<OcrTextLine> {
+        if (lines2D.isEmpty() || linesWithoutTitle.isEmpty()) return emptyList()
+
+        val targetLowers = linesWithoutTitle.map { OcrLevenshteinUtils.stripAccents(it.trim().lowercase()) }
+        val availableTargets = linesWithoutTitle.indices.toMutableSet()
+        val matchedTextByIndex = arrayOfNulls<String>(lines2D.size)
+        val cleanLowers = lines2D.map { line2D ->
+            val correctedText = Ocr1Corrector.correct(line2D.text, repairs, diacriticRepairs).trim()
+            OcrLevenshteinUtils.stripAccents(correctedText.lowercase())
+        }
+        val isExcludedTitle = lines2D.map { line2D ->
+            titleLines2D.any { tLine -> tLine.text.trim().equals(line2D.text.trim(), ignoreCase = true) }
+        }
+
+        // Passe 1 : correspondances exactes prioritaires (consommation 1-à-1)
+        for (i in lines2D.indices) {
+            if (isExcludedTitle[i]) continue
+            val cleanLower = cleanLowers[i]
+            val exactIdx = availableTargets.firstOrNull { idx -> targetLowers[idx] == cleanLower }
+            if (exactIdx != null) {
+                matchedTextByIndex[i] = linesWithoutTitle[exactIdx]
+                availableTargets.remove(exactIdx)
+            }
+        }
+
+        // Passe 2 : correspondances partielles uniquement sur les cibles non encore consommées
+        for (i in lines2D.indices) {
+            if (isExcludedTitle[i] || matchedTextByIndex[i] != null) continue
+            val cleanLower = cleanLowers[i]
+            if (cleanLower.isBlank()) continue
+            val partialIdx = availableTargets.firstOrNull { idx ->
+                val targetLower = targetLowers[idx]
+                targetLower.isNotBlank() && (targetLower.contains(cleanLower) || cleanLower.contains(targetLower))
+            }
+            if (partialIdx != null) {
+                matchedTextByIndex[i] = linesWithoutTitle[partialIdx]
+                availableTargets.remove(partialIdx)
+            }
+        }
+
+        return lines2D.mapIndexedNotNull { i, line2D ->
+            val matched = matchedTextByIndex[i]
+            if (matched != null) line2D.copy(text = matched) else null
+        }
+    }
 
     /**
      * Détermine atomiquement si une ligne [cleanText] est un candidat titre exclu des [linesWithoutTitle].

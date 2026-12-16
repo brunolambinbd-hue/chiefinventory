@@ -331,10 +331,16 @@ class RecipeMetadataParserTest {
             .isEqualTo("4")
 
         val results2 = RawSections()
-        RecipeMetadataParser.extractMetadata("4 PERS.", results2)
+        val meta2 = RecipeMetadataParser.extractMetadata("4 PERS.", results2)
         assertWithMessage("L'abréviation '4 PERS.' doit extraire 4 portions")
             .that(results2.detectedServings)
             .isEqualTo("4")
+        assertWithMessage("L'abréviation '4 PERS.' doit être reconnue comme métadonnée pure sans résidu de point")
+            .that(meta2.isPureMetadata)
+            .isTrue()
+        assertWithMessage("Aucun caractère résiduel ne doit subsister après l'extraction de '4 PERS.'")
+            .that(meta2.remainingLine)
+            .isEmpty()
 
         val results3 = RawSections()
         RecipeMetadataParser.extractMetadata("A 6 PERS", results3)
@@ -516,5 +522,48 @@ class RecipeMetadataParserTest {
         assertWithMessage("Le nombre '45' seul doit extraire 45 minutes")
             .that(RecipeMetadataParser.extractMinutes("45"))
             .isEqualTo("45")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testExtractMetadata_PunctuationOnlyResidueAfterMetadataExtraction_IsPureMetadata() {
+        val results1 = RawSections()
+        val res1 = RecipeMetadataParser.extractMetadata("Cuisson : 10 min.", results1)
+        assertWithMessage("La durée 'Cuisson : 10 min.' doit extraire 10 minutes de cuisson")
+            .that(results1.detectedCookTime)
+            .isEqualTo("10")
+        assertWithMessage("Un point final résiduel après extraction de durée doit rester une métadonnée pure")
+            .that(res1.isPureMetadata)
+            .isTrue()
+        assertWithMessage("Aucun résidu de ponctuation ne doit subsister pour 'Cuisson : 10 min.'")
+            .that(res1.remainingLine)
+            .isEmpty()
+
+        val results2 = RawSections()
+        val res2 = RecipeMetadataParser.extractMetadata("250 kcal | Facile", results2)
+        assertWithMessage("Les séparateurs résiduels ('|') entre métadonnées doivent produire isPureMetadata = true")
+            .that(res2.isPureMetadata)
+            .isTrue()
+        assertWithMessage("Aucun résidu de séparateur ne doit subsister pour '250 kcal | Facile'")
+            .that(res2.remainingLine)
+            .isEmpty()
+
+        val results3 = RawSections()
+        val res3 = RecipeMetadataParser.extractMetadata("250 kcal - 200 g de farine", results3)
+        assertWithMessage("Une ligne mixte métadonnée + ingrédient ne doit pas être marquée comme métadonnée pure")
+            .that(res3.isPureMetadata)
+            .isFalse()
+        assertWithMessage("Le contenu non-métadonnée doit être conservé dans remainingLine")
+            .that(res3.remainingLine)
+            .contains("200 g de farine")
+
+        val results4 = RawSections()
+        val res4 = RecipeMetadataParser.extractMetadata("///", results4)
+        assertWithMessage("Une ponctuation isolée sans aucune métadonnée extraite ne doit pas devenir isPureMetadata = true")
+            .that(res4.isPureMetadata)
+            .isFalse()
+        assertWithMessage("La ponctuation non-métadonnée doit rester inchangée dans remainingLine")
+            .that(res4.remainingLine)
+            .isEqualTo("///")
     }
 }

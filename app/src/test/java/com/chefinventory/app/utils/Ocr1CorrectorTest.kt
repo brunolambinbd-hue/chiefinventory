@@ -299,4 +299,35 @@ class Ocr1CorrectorTest {
         val resultDeL = Ocr1Corrector.correct("200 g de l pommes")
         assertWithMessage("de l pommes doit être corrigé en de 1 pommes").that(resultDeL).contains("de 1 pommes")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testCorrect_FeculeDeMaisAndNoixMuscade_RepairsWithoutAffectingConjunctionMais() {
+        val repairs = vocabulary.ocrSpellingRepairs
+
+        val fecule = Ocr1Corrector.correct("de fécule de mais", repairs)
+        assertWithMessage("'de fécule de mais' doit être réparé en 'de fécule de maïs'")
+            .that(fecule)
+            .isEqualTo("de fécule de maïs")
+
+        val muscade = Ocr1Corrector.correct(".1 noix muscade", repairs)
+        assertWithMessage("'.1 noix muscade' doit contenir 'noix de muscade'")
+            .that(muscade)
+            .contains("noix de muscade")
+
+        val conjunction = Ocr1Corrector.correct("Laissez mijoter mais ne faites pas bouillir.", repairs)
+        assertWithMessage("La conjonction 'mais' dans une consigne ne doit pas être transformée en 'maïs'")
+            .that(conjunction)
+            .isEqualTo("Laissez mijoter mais ne faites pas bouillir.")
+
+        val biereGlitch = Ocr1Corrector.correct("À LA BIẾRE", repairs, vocabulary.ocrDiacriticRepairs)
+        assertWithMessage("'À LA BIẾRE' doit être réparé avec un accent grave ('bière') et non aigu")
+            .that(biereGlitch.lowercase())
+            .isEqualTo("à la bière")
+
+        val biereAigu = Ocr1Corrector.correct("biére blonde", repairs, vocabulary.ocrDiacriticRepairs)
+        assertWithMessage("'biére blonde' doit être réparé en 'bière blonde'")
+            .that(biereAigu)
+            .isEqualTo("bière blonde")
+    }
 }

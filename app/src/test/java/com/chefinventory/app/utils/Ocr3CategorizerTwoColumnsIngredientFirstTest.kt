@@ -239,4 +239,32 @@ class Ocr3CategorizerTwoColumnsIngredientFirstTest {
         assertWithMessage("categorize direct call - ingrédients").that(catResults.rawIngredientsList).containsExactly("200 g de farine", "200 g de sucre")
         assertWithMessage("categorize direct call - instructions").that(catResults.rawInstructionsList).containsExactly("1) Cuire au four pendant 20 minutes.")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testExtractInstructionLines_IngredientsLeftInstructionsRightSameAltitude_DoesNotLeakIngredientsIntoInstructions() {
+        val lines2D = listOf(
+            OcrTextLine("• 75 cl de bière blonde", top = 1560, left = 47, bottom = 1583, right = 206),
+            OcrTextLine("• 900 g d'emmental", top = 1613, left = 48, bottom = 1637, right = 187),
+            OcrTextLine("• poivre du moulin", top = 1767, left = 50, bottom = 1794, right = 182),
+            OcrTextLine("PRÉPARATION", top = 1399, left = 261, bottom = 1421, right = 409),
+            OcrTextLine("• Coupez le fromage en petits dés.", top = 1425, left = 263, bottom = 1450, right = 691),
+            OcrTextLine("• Versez la bière dans un poêlon et faites-la chauffer.", top = 1561, left = 281, bottom = 1585, right = 694)
+        )
+
+        val extracted = Ocr3CategorizerTwoColumnsIngredientFirst.extractInstructionLines(
+            lines2D = lines2D,
+            col1InstructionTopLimit = Int.MAX_VALUE,
+            col2InstructionTopLimit = 1399,
+            vocabulary = vocabulary
+        )
+
+        assertWithMessage("Seules les instructions de la colonne droite doivent être extraites, sans fuite des ingrédients de gauche")
+            .that(extracted)
+            .containsExactly(
+                "Coupez le fromage en petits dés.",
+                "Versez la bière dans un poêlon et faites-la chauffer."
+            )
+            .inOrder()
+    }
 }

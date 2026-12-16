@@ -52,4 +52,40 @@ class Ocr5BeautifierSourceNoiseHelperTest {
             .that(Ocr5BeautifierSourceNoiseHelper.isIsolatedAlphaNoise("Maxi GB"))
             .isFalse()
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testIsGarbledSourceNoise_RejectsUnbalancedAndMicroFragmentArtifacts_PreservesValidSources() {
+        assertWithMessage("Une chaîne vide doit être rejetée")
+            .that(Ocr5BeautifierSourceNoiseHelper.isGarbledSourceNoise(""))
+            .isTrue()
+
+        assertWithMessage("L'artefact de marge verticale '2 go 1923 eu)' doit être qualifié de bruit OCR")
+            .that(Ocr5BeautifierSourceNoiseHelper.isGarbledSourceNoise("2 go 1923 eu)"))
+            .isTrue()
+
+        assertWithMessage("L'artefact compact '2go1923eu)' doit être qualifié de bruit OCR")
+            .that(Ocr5BeautifierSourceNoiseHelper.isGarbledSourceNoise("2go1923eu)"))
+            .isTrue()
+
+        assertWithMessage("Un fragment sans parenthèse mais sans mot >= 3 lettres ('2 go 1923 eu') doit être rejeté")
+            .that(Ocr5BeautifierSourceNoiseHelper.isGarbledSourceNoise("2 go 1923 eu"))
+            .isTrue()
+
+        assertWithMessage("Un numéro de téléphone pur sans lettres ('02/542.42.42') doit être préservé")
+            .that(Ocr5BeautifierSourceNoiseHelper.isGarbledSourceNoise("02/542.42.42"))
+            .isFalse()
+
+        assertWithMessage("Un numéro de téléphone avec parenthèses équilibrées ('(02) 542.42.42') doit être préservé")
+            .that(Ocr5BeautifierSourceNoiseHelper.isGarbledSourceNoise("(02) 542.42.42"))
+            .isFalse()
+
+        assertWithMessage("Un sigle de marque connu ('GB') doit être préservé via isKnownSourceBrand")
+            .that(Ocr5BeautifierSourceNoiseHelper.isGarbledSourceNoise("GB", isKnownSourceBrand = true))
+            .isFalse()
+
+        assertWithMessage("Un nom d'établissement légitime ('Hôtel Hilton') doit être préservé")
+            .that(Ocr5BeautifierSourceNoiseHelper.isGarbledSourceNoise("Hôtel Hilton"))
+            .isFalse()
+    }
 }

@@ -413,8 +413,8 @@ object OcrRegexes {
         private const val DURATION_STR = "([OoC]?\\s*\\d+\\s*[hH](?:\\s*\\d+)?|[OoC]?\\s*\\d+\\s*(?:mn|min|minute|u|h|heure))"
         private const val TIME_TYPE_STR = "(préparation|cuisson|repos|prép\\.?|prep\\.?|cuis\\.?|rest\\.?)"
 
-        /** Détecte le nombre de portions ou personnes (ex: "pour 4 personnes", "6 personnes", "4 PERS", "A4PERS"). */
-        val SERVINGS: Regex = Regex("(?i)pour\\s+(\\d{1,2})\\s+personnes?|(?:pour|serves|portions?|servings?|pers\\.?|personnes?)\\s*:?\\s*(\\d+)(?:\\s*(?:personnes?|portions?|pers\\.?|servings?))?|\\bPOUR\\s+(\\d+)\\b|(?:(?<=\\p{L})|(?<=\\s)|^)(\\d{1,2})\\s*(?:personnes?|portions?|pers\\.?|servings?)\\b")
+        /** Détecte le nombre de portions ou personnes (ex: "pour 4 personnes", "6 personnes", "4 PERS.", "A4PERS"). */
+        val SERVINGS: Regex = Regex("(?i)pour\\s+(\\d{1,2})\\s+personnes?|(?:pour|serves|portions?|servings?|pers\\.?|personnes?)\\s*:?\\s*(\\d+)(?:\\s*(?:personnes?|portions?|pers\\.?|servings?))?|\\bPOUR\\s+(\\d+)\\b|(?:(?<=\\p{L})|(?<=\\s)|^)(\\d{1,2})\\s*(?:(?:personnes?|portions?|servings?)\\b|pers(?:\\.|(?=\\b)))")
 
         /** Détecte l'apport calorique par portion (ex: "250 kcal", "450 kilo calories", "233 KCALPOR."). */
         val KCAL: Regex = Regex("(?i)(\\d{2,4})\\s*(?:kcal|kilo\\s*calories?)(?:[\\s/]*por(?:tion)?\\.?)?")

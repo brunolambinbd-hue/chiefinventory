@@ -337,8 +337,11 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
         val instructionLines = mutableListOf<String>()
         val repairs = vocabulary.ocrSpellingRepairs
 
-        val topLimit = minOf(col1InstructionTopLimit, col2InstructionTopLimit)
-        val sorted2DLines = lines2D.filter { it.top >= topLimit - 30 }.sortedBy { it.top }
+        val splitX = Ocr3CategorizerRouter.calculateDynamicSplitX(lines2D)
+        val sorted2DLines = lines2D.filter { line2D ->
+            val topLimit = if (line2D.left < splitX) col1InstructionTopLimit else col2InstructionTopLimit
+            line2D.top >= topLimit - 30
+        }.sortedBy { it.top }
 
         for (instLine in sorted2DLines) {
             val correctedInst = Ocr1Corrector.correct(instLine.text, repairs, vocabulary.ocrDiacriticRepairs).trim()

@@ -61,7 +61,8 @@ object Ocr5BeautifierIngredient {
         }.filter { line ->
             val lower = line.lowercase().trim().removeSuffix(":").removeSuffix(".")
             val isHeaderTrash = headerTrashWords.any { header -> lower.startsWith(header) }
-            line.isNotBlank() && !isHeaderTrash && lower !in standaloneTrashWords
+            val hasMeaningfulWord = Regex("\\p{L}{3,}").containsMatchIn(line)
+            line.isNotBlank() && hasMeaningfulWord && !isHeaderTrash && lower !in standaloneTrashWords
         }
     }
 
@@ -273,6 +274,8 @@ object Ocr5BeautifierIngredient {
      */
     internal fun clean3sIngredientScoria(line: String, vocab: OcrVocabulary? = null): String {
         var cleaned = line.trim()
+        // Purge d'un bloc final en MAJUSCULES terminé par '*' (ex: "FONDUE EE *", "poivre du moulin FONDUE EE *")
+        cleaned = cleaned.replace(Regex("(?:^|\\s+)[\\p{Lu}]{2,}(?:\\s+[\\p{Lu}]{1,})*\\s*\\*\\s*$"), "").trim()
         val hangingSet = vocab?.hangingConnectors?.map { it.lowercase().trim() }?.toSet() ?: setOf("de", "du", "d'", "des", "au", "aux", "en", "à", "a")
         val trailingWord = cleaned.split(Regex("\\s+")).lastOrNull()?.lowercase()?.removeSuffix(".")?.trim() ?: ""
 

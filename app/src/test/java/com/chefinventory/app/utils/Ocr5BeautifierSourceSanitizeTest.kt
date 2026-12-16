@@ -88,4 +88,25 @@ class Ocr5BeautifierSourceSanitizeTest {
             .that(beautified)
             .containsExactly("Maxi GB bruxelles")
     }
+
+    /**
+     * Cas 4 : Rejet des ersatz de texte OCR de marge verticale (ex: "2 go 1923 eu)", "2go1923eu)")
+     * tout en préservant les téléphones purs et enseignes valides.
+     */
+    @Test
+    fun testBeautifySources_rejectsGarbledMarginArtifactsAndPreservesPhoneAndBrands() {
+        val rawSources = listOf(
+            "2 go 1923 eu)",
+            "2go1923eu)",
+            "02/542.42.42",
+            "Maxi GB"
+        )
+
+        val beautified = Ocr5BeautifierSource.beautifySources(rawSources)
+
+        assertWithMessage(OcrTestStrings.SOURCE_MISMATCH)
+            .that(beautified)
+            .containsExactly("02/542.42.42", "Maxi GB")
+            .inOrder()
+    }
 }

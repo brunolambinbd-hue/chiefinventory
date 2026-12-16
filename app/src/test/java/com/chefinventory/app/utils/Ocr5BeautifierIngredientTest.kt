@@ -300,4 +300,31 @@ class Ocr5BeautifierIngredientTest {
             .that(res4)
             .isEqualTo("Poivre")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testBeautifyIngredients_PurgesUppercaseAsteriskBannerAndNonWordArtifacts() {
+        val input = listOf(
+            "2",
+            "1923 eu) FONDUE EE *",
+            "2, 1923 eu) FONDUE EE *",
+            "FONDUE EE *",
+            "75 cl de bière blonde",
+            "sel",
+            "1 œuf",
+            "poivre du moulin FONDUE EE *"
+        )
+
+        val result = Ocr5BeautifierIngredient.beautifyIngredients(input)
+
+        assertWithMessage("Les chiffres isolés, résidus sans mot >= 3 lettres et bannières MAJUSCULES terminées par '*' doivent être purgés")
+            .that(result)
+            .containsExactly(
+                "75 cl de bière blonde",
+                "Sel",
+                "1 œuf",
+                "Poivre du moulin"
+            )
+            .inOrder()
+    }
 }

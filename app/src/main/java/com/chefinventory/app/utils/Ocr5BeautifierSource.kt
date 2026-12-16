@@ -52,6 +52,9 @@ object Ocr5BeautifierSource {
             // Purge du bruit de lettres alpha isolées (ex: "A. O", "O B", "A.", "O.") via Ocr5BeautifierSourceNoiseHelper
             if (Ocr5BeautifierSourceNoiseHelper.isIsolatedAlphaNoise(cleaned)) continue
 
+            // Purge des ersatz de bruit OCR corrompus (ex: "2 go 1923 eu)", "2go1923eu)")
+            if (Ocr5BeautifierSourceNoiseHelper.isGarbledSourceNoise(cleaned, isKnownSourceBrand)) continue
+
             // Majusculation initiale
             val first = cleaned[0]
             if (first.isLowerCase()) {

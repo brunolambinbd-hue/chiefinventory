@@ -32,4 +32,29 @@ object Ocr5BeautifierSourceNoiseHelper {
         val isPairSingleLetterNoise = Regex("(?i)^[a-z]\\s*[.,;:]?\\s*[a-z]\\s*[.,;:]?$").matches(clean)
         return isSingleLetterNoise || isPairSingleLetterNoise
     }
+
+    /**
+     * Détermine si une chaîne de source est un ersatz de bruit OCR (ex: crédit photo vertical lu de travers
+     * `"2 go 1923 eu)"`, `"2go1923eu)"`) caractérisé par des parenthèses non appariées ou la présence de
+     * micro-fragments de lettres sans aucun mot alphabétique d'au moins 3 lettres (hors marques/sigles connus
+     * et numéros de téléphone purs).
+     *
+     * @param sourceText Le texte de source à évaluer.
+     * @param isKnownSourceBrand `true` si la ligne correspond à une marque, un sigle ou un mot-clé de source connu.
+     * @return `true` s'il s'agit d'un bruit OCR corrompu à rejeter, `false` sinon.
+     */
+    fun isGarbledSourceNoise(sourceText: String, isKnownSourceBrand: Boolean = false): Boolean {
+        if (sourceText.isBlank()) return true
+        if (isKnownSourceBrand) return false
+
+        val hasUnbalancedParentheses = sourceText.count { it == '(' } != sourceText.count { it == ')' }
+        if (hasUnbalancedParentheses) return true
+
+        val hasLetters = sourceText.any { it.isLetter() }
+        if (hasLetters) {
+            val hasMeaningfulWord = Regex("\\p{L}{3,}").containsMatchIn(sourceText)
+            if (!hasMeaningfulWord) return true
+        }
+        return false
+    }
 }

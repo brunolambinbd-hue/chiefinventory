@@ -211,5 +211,9 @@
 <item>(?i)\bYs\b|y</item>
 <item>Bon mardhé|Bon marché</item>
 <item>bon mardhé|bon marché</item>
+<item>fécule de mais|fécule de maïs</item>
+<item>noix muscade|noix de muscade</item>
+<item>biếre|bière</item>
+<item>biére|bière</item>
     </string-array>
 </resources>

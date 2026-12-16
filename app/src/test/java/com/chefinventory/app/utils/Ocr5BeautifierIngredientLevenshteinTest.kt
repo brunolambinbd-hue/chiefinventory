@@ -88,4 +88,17 @@ class Ocr5BeautifierIngredientLevenshteinTest {
             .that(result)
             .containsExactly("400 g de filets de saumon sans peau")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testBeautifyIngredients_ProtectsCampagneFromLevenshteinChampagneSubstitution() {
+        val input = listOf("200 g de pain de campagne")
+        val offTaxonomy = listOf("champagne", "pain", "pain de campagne")
+
+        val result = Ocr5BeautifierIngredient.beautifyIngredients(input, offTaxonomyList = offTaxonomy)
+
+        assertWithMessage("Le mot 'campagne' dans 'pain de campagne' doit être protégé contre la substitution Levenshtein vers 'champagne'")
+            .that(result)
+            .containsExactly("200 g de pain de campagne")
+    }
 }

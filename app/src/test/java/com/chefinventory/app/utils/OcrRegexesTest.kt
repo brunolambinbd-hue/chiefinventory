@@ -567,4 +567,33 @@ class OcrRegexesTest {
             .that(matchWithGrade!!.groupValues[1])
             .isEqualTo("B")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testMetadataRegexes_ServingsPersWithTrailingDot_CapturesFullAbbreviationAndRejectsPersil() {
+        val matchPersDot = OcrRegexes.Metadata.SERVINGS.find("4 PERS.")
+        assertWithMessage("SERVINGS doit matcher '4 PERS.'")
+            .that(matchPersDot)
+            .isNotNull()
+        assertWithMessage("SERVINGS doit capturer le point final de '4 PERS.' sans laisser de résidu")
+            .that(matchPersDot!!.value)
+            .isEqualTo("4 PERS.")
+
+        val matchPersNoDot = OcrRegexes.Metadata.SERVINGS.find("4 PERS")
+        assertWithMessage("SERVINGS doit matcher '4 PERS' sans point")
+            .that(matchPersNoDot)
+            .isNotNull()
+        assertWithMessage("SERVINGS doit capturer '4 PERS' exactement")
+            .that(matchPersNoDot!!.value)
+            .isEqualTo("4 PERS")
+
+        val matchInline = OcrRegexes.Metadata.SERVINGS.find("4 PERS. 233 KCALPOR.")
+        assertWithMessage("SERVINGS doit capturer '4 PERS.' avec son point dans une ligne combinée")
+            .that(matchInline?.value)
+            .isEqualTo("4 PERS.")
+
+        assertWithMessage("SERVINGS ne doit pas matcher le mot d'ingrédient '4 persil'")
+            .that(OcrRegexes.Metadata.SERVINGS.containsMatchIn("4 persil"))
+            .isFalse()
+    }
 }

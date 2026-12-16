@@ -254,4 +254,129 @@ class Ocr3CategorizerRouterTest {
         val (resEmpty, _) = Ocr3CategorizerRouter.evaluateReaderType(listOf("sel"), emptyList(), vocabulary)
         assertThat(resEmpty).isEqualTo(Ocr3CategorizerRouter.ReaderType.ONE_COLUMN_INGREDIENT_FIRST)
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testRouter_MetadataSidebarWithShortNonIngredientLabelAndInstructionsOnRight_RoutesToNarrativeOnlyInstructions() {
+        val lines2D = listOf(
+            OcrTextLine("20 MIN", top = 100, left = 50, bottom = 130, right = 200),
+            OcrTextLine("4 PERS.", top = 140, left = 50, bottom = 170, right = 200),
+            OcrTextLine("NIVEAU 1", top = 180, left = 50, bottom = 210, right = 200),
+            OcrTextLine("ENTRÉE FROIDE", top = 220, left = 50, bottom = 250, right = 220),
+            OcrTextLine("1) Faites chauffer l'huile d'olive dans une sauteuse.", top = 100, left = 500, bottom = 130, right = 950),
+            OcrTextLine("Ajoutez 200 g de poulet et faites rissoler pendant 10 minutes.", top = 140, left = 500, bottom = 170, right = 950),
+            OcrTextLine("Versez la crème et laissez mijoter à feu doux.", top = 180, left = 500, bottom = 210, right = 950)
+        )
+        val linesWithoutTitle = lines2D.map { it.text }
+
+        val (readerType, _) = Ocr3CategorizerRouter.evaluateReaderType(linesWithoutTitle, lines2D, vocabulary)
+
+        assertWithMessage("Un bandeau latéral gauche contenant une mention courte non-ingrédient ('NIVEAU 1', 'ENTRÉE FROIDE') face à des instructions à droite doit router vers le Type 3 (Instructions Seules)")
+            .that(readerType)
+            .isEqualTo(Ocr3CategorizerRouter.ReaderType.ONE_COLUMN_ONLY_INSTRUCTIONS)
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testEvaluateColumnIngredientSignal_StopsAtInstructionStart_AndIgnoresWrappedContinuations() {
+        val instructionColumn = listOf(
+            OcrTextLine("1) Découpez deux grands tronçons dans le concombre.", top = 220, left = 95, bottom = 260, right = 590),
+            OcrTextLine("gorger.", top = 650, left = 95, bottom = 680, right = 190),
+            OcrTextLine("blanc avec les herbes et la salade.", top = 760, left = 95, bottom = 800, right = 590),
+            OcrTextLine("douille.", top = 1015, left = 95, bottom = 1045, right = 205)
+        )
+        val (hasAnyInst, hasStrongInst) = Ocr3CategorizerRouter.evaluateColumnIngredientSignal(instructionColumn, vocabulary)
+        assertWithMessage("Une colonne démarrant par une étape d'instruction ne doit pas être qualifiée en ingrédient (hasAny)")
+            .that(hasAnyInst)
+            .isFalse()
+        assertWithMessage("Une colonne démarrant par une étape d'instruction ne doit pas être qualifiée en ingrédient (hasStrong)")
+            .that(hasStrongInst)
+            .isFalse()
+
+        val preparationHeaderColumn = listOf(
+            OcrTextLine("PRÉPARATION", top = 200, left = 500, bottom = 230, right = 650),
+            OcrTextLine("sel", top = 250, left = 500, bottom = 280, right = 560)
+        )
+        val (hasAnyHeader, hasStrongHeader) = Ocr3CategorizerRouter.evaluateColumnIngredientSignal(preparationHeaderColumn, vocabulary)
+        assertWithMessage("Une colonne démarrant par un en-tête 'PRÉPARATION' doit stopper la détection d'ingrédients (hasAny)")
+            .that(hasAnyHeader)
+            .isFalse()
+        assertWithMessage("Une colonne démarrant par un en-tête 'PRÉPARATION' doit stopper la détection d'ingrédients (hasStrong)")
+            .that(hasStrongHeader)
+            .isFalse()
+
+        val ingredientsBeforeInstructionsColumn = listOf(
+            OcrTextLine("Préparation : 15 mn", top = 100, left = 50, bottom = 130, right = 220),
+            OcrTextLine("250 g de fromage blanc", top = 160, left = 50, bottom = 190, right = 250),
+            OcrTextLine("1) Mélangez le tout.", top = 300, left = 50, bottom = 330, right = 280)
+        )
+        val (hasAnyIngrFirst, hasStrongIngrFirst) = Ocr3CategorizerRouter.evaluateColumnIngredientSignal(ingredientsBeforeInstructionsColumn, vocabulary)
+        assertWithMessage("Une colonne ayant un ingrédient quantifié avant les instructions doit conserver hasAny = true")
+            .that(hasAnyIngrFirst)
+            .isTrue()
+        assertWithMessage("Une colonne ayant un ingrédient quantifié avant les instructions doit conserver hasStrong = true")
+            .that(hasStrongIngrFirst)
+            .isTrue()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testRouter_InstructionsOnLeftIngredientsOnRight_RoutesToOneColumnInstructionFirst() {
+        val lines2D = listOf(
+            OcrTextLine("1) Découpez le concombre en tronçons.", top = 220, left = 95, bottom = 260, right = 590),
+            OcrTextLine("gorger.", top = 650, left = 95, bottom = 680, right = 190),
+            OcrTextLine("2) Mélangez le fromage blanc avec les herbes.", top = 720, left = 95, bottom = 760, right = 590),
+            OcrTextLine("douille.", top = 1015, left = 95, bottom = 1045, right = 205),
+            OcrTextLine("POUR", top = 230, left = 1700, bottom = 260, right = 1810),
+            OcrTextLine("4 PERSONNES:", top = 270, left = 1610, bottom = 300, right = 1900),
+            OcrTextLine("1 grand concombre", top = 310, left = 1630, bottom = 355, right = 1900),
+            OcrTextLine("250 g de fromage blanc", top = 435, left = 1590, bottom = 480, right = 1930)
+        )
+        val linesWithoutTitle = lines2D.map { it.text }
+
+        val (readerType, _) = Ocr3CategorizerRouter.evaluateReaderType(linesWithoutTitle, lines2D, vocabulary)
+
+        assertWithMessage("Une fiche avec instructions en colonne gauche et ingrédients en colonne droite doit router vers le Type 4 (ONE_COLUMN_INSTRUCTION_FIRST)")
+            .that(readerType)
+            .isEqualTo(Ocr3CategorizerRouter.ReaderType.ONE_COLUMN_INSTRUCTION_FIRST)
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testAlign2DLinesWithCleanedLines_RemovedTitleFragmentDoesNotDuplicateExactMatchedLine() {
+        val lines2D = listOf(
+            OcrTextLine("FONDUE EE *", top = 1403, left = 42, bottom = 1420, right = 154),
+            OcrTextLine("•75 cl de bière blonde", top = 1561, left = 47, bottom = 1583, right = 206),
+            OcrTextLine("•poivre du moulin", top = 1767, left = 50, bottom = 1794, right = 182),
+            OcrTextLine("FONDUE", top = 1246, left = 293, bottom = 1286, right = 431),
+            OcrTextLine("À LA BIÈRE", top = 1299, left = 284, bottom = 1342, right = 442),
+            OcrTextLine("PRÉPARATION", top = 1399, left = 261, bottom = 1421, right = 409)
+        )
+        // Le titre "FONDUE À LA BIÈRE" a été extrait ; "FONDUE EE *" subsiste une seule fois dans linesWithoutTitle
+        val linesWithoutTitle = listOf(
+            "FONDUE EE *",
+            "•75 cl de bière blonde",
+            "•poivre du moulin",
+            "PRÉPARATION"
+        )
+
+        val aligned = Ocr3CategorizerRouter.align2DLinesWithCleanedLines(
+            lines2D = lines2D,
+            linesWithoutTitle = linesWithoutTitle,
+            titleLines2D = emptyList(),
+            repairs = vocabulary.ocrSpellingRepairs,
+            diacriticRepairs = vocabulary.ocrDiacriticRepairs
+        )
+
+        assertWithMessage("La ligne de titre 'FONDUE' (colonne droite) ne doit pas être réinjectée en doublon de 'FONDUE EE *'")
+            .that(aligned.count { it.text == "FONDUE EE *" })
+            .isEqualTo(1)
+        assertWithMessage("Seule la vraie ligne 'FONDUE EE *' (colonne gauche, left=42) doit être conservée")
+            .that(aligned.first { it.text == "FONDUE EE *" }.left)
+            .isEqualTo(42)
+        assertWithMessage("Les 4 lignes alignées doivent correspondre exactement à linesWithoutTitle sans fantôme de titre")
+            .that(aligned.map { it.text })
+            .containsExactly("FONDUE EE *", "•75 cl de bière blonde", "•poivre du moulin", "PRÉPARATION")
+            .inOrder()
+    }
 }

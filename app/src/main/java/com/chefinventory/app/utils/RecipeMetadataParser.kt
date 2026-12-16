@@ -51,6 +51,8 @@ object RecipeMetadataParser {
             return nutResult
         }
 
+        val lineBeforeMetadataExtraction = workingLine
+
         // 2. EXTRACTION KCAL, DIFFICULTÉ, PORTIONS
         workingLine = RecipeMetadataParser1_BlockA_ServingsDiff.processServingsAndDifficulty(workingLine, line, results, vocabulary)
 
@@ -72,10 +74,12 @@ object RecipeMetadataParser {
 
         val isPour = lower == "pour"
         val isMetadataHeader = isOrphanTimeHeader || isPour
+        val isMetadataExtracted = workingLine != lineBeforeMetadataExtraction
+        val isPunctuationOnlyResidue = isMetadataExtracted && workingLine.isNotBlank() && workingLine.none { it.isLetterOrDigit() }
 
         val sectionHeaders = setOf("ingrédients", "ingredients", "préparation", "preparation", "instructions", "consignes", "réalisation", "realisation")
         val isSectionHeader = lower in sectionHeaders
-        val isHeaderOrBlank = isMetadataHeader || workingLine.isBlank()
+        val isHeaderOrBlank = isMetadataHeader || workingLine.isBlank() || isPunctuationOnlyResidue
         val isPure = isHeaderOrBlank && !isSectionHeader
         val finalRemainingLine = if (isPure) "" else workingLine
 
