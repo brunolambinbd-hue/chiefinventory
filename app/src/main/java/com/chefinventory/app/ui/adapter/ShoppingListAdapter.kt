@@ -66,7 +66,8 @@ class ShoppingListAdapter(
         }
         binding.tvCategoryAndLocation.text = categoryStr
 
-        val isBought = currentQty > 0.0
+        val isBought = isItemBought(currentQty, targetThreshold)
+        binding.cbBought.setOnCheckedChangeListener(null)
         binding.cbBought.isChecked = isBought
 
         if (isBought) {
@@ -92,6 +93,15 @@ class ShoppingListAdapter(
     }
 
     companion object {
+        /**
+         * Détermine si l'article est considéré comme déjà acheté/reconstitué :
+         * strictement au-dessus du seuil d'alerte (évite qu'un article en Stock Faible avec `qty > 0`
+         * mais `qty <= minThreshold` n'arrive déjà coché et barré dans la liste de courses).
+         */
+        fun isItemBought(currentQty: Double, targetThreshold: Double): Boolean {
+            return currentQty > targetThreshold.coerceAtLeast(0.0)
+        }
+
         fun calculateNetMissing(currentQty: Double, targetThreshold: Double): Double {
             return if (targetThreshold > currentQty) {
                 targetThreshold - currentQty
