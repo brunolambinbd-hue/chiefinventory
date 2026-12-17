@@ -55,6 +55,12 @@ class SetupInventoryActivity : AppCompatActivity() {
                 lifecycleScope.launch(Dispatchers.IO) {
                     val db = com.chefinventory.app.data.AppDatabase.getDatabase(applicationContext)
                     val existing = db.ingredientDao().getAllSync().find { it.name.equals(item.name, ignoreCase = true) }
+                    val resolvedLocationId = if (existing == null) {
+                        val locations = db.locationDao().getAllSync()
+                        IngredientListActivity.resolveDefaultLocationIdForFilter(item.defaultLocationName, locations)
+                    } else {
+                        null
+                    }
                     withContext(Dispatchers.Main) {
                         val intent = Intent(this@SetupInventoryActivity, EditIngredientActivity::class.java).apply {
                             if (existing != null) {
@@ -65,6 +71,10 @@ class SetupInventoryActivity : AppCompatActivity() {
                                 putExtra(EditIngredientActivity.EXTRA_UNIT, item.defaultUnit)
                                 putExtra(EditIngredientActivity.EXTRA_THRESHOLD, item.minThreshold)
                                 putExtra(EditIngredientActivity.EXTRA_PACK_SIZE, item.packSize)
+                                putExtra(EditIngredientActivity.EXTRA_STOCK_POLICY, item.stockPolicy)
+                                resolvedLocationId?.let { locId ->
+                                    putExtra(EditIngredientActivity.EXTRA_LOCATION_ID, locId)
+                                }
                             }
                         }
                         startActivity(intent)

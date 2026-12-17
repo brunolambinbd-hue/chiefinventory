@@ -1,0 +1,107 @@
+package com.chefinventory.app.ui.actvity
+
+import com.chefinventory.app.model.StockPolicy
+import com.google.common.truth.Truth.assertWithMessage
+import org.junit.Test
+
+/**
+ * Tests unitaires vérifiant les valeurs par défaut de politique de stock et de seuil minimum
+ * lors de la création/sauvegarde d'un ingrédient dans [EditIngredientActivity].
+ */
+class EditIngredientDefaultsTest {
+
+    @Test
+    fun testResolveDefaultStockPolicy_FreeAddDefaultsToOnDemand_CatalogDefaultsToPermanent() {
+        assertWithMessage("Un ajout libre doit utiliser ON_DEMAND par défaut pour éviter de polluer la liste de courses")
+            .that(EditIngredientActivity.resolveDefaultStockPolicy(hasCatalogExtras = false))
+            .isEqualTo(StockPolicy.ON_DEMAND)
+
+        assertWithMessage("Un ingrédient pré-rempli depuis le catalogue doit utiliser PERMANENT par défaut")
+            .that(EditIngredientActivity.resolveDefaultStockPolicy(hasCatalogExtras = true))
+            .isEqualTo(StockPolicy.PERMANENT)
+
+        assertWithMessage("Une politique explicite valide doit toujours primer")
+            .that(EditIngredientActivity.resolveDefaultStockPolicy(hasCatalogExtras = true, explicitStockPolicy = "on_demand"))
+            .isEqualTo(StockPolicy.ON_DEMAND)
+
+        assertWithMessage("Une politique explicite GARDEN doit être respectée")
+            .that(EditIngredientActivity.resolveDefaultStockPolicy(hasCatalogExtras = false, explicitStockPolicy = "garden"))
+            .isEqualTo(StockPolicy.GARDEN)
+
+        assertWithMessage("Une politique explicite invalide doit retomber sur la valeur par défaut")
+            .that(EditIngredientActivity.resolveDefaultStockPolicy(hasCatalogExtras = false, explicitStockPolicy = "UNKNOWN"))
+            .isEqualTo(StockPolicy.ON_DEMAND)
+    }
+
+    @Test
+    fun testResolveEffectiveMinThreshold_BlankReturnsZero_SupportsCommaAndClampsNegative() {
+        assertWithMessage("Un seuil vide doit valoir 0.0 pour éviter un faux positif 'Stock bas' dès la création")
+            .that(EditIngredientActivity.resolveEffectiveMinThreshold(""))
+            .isEqualTo(0.0)
+
+        assertWithMessage("Un seuil null ou espaces doit valoir 0.0")
+            .that(EditIngredientActivity.resolveEffectiveMinThreshold("   "))
+            .isEqualTo(0.0)
+
+        assertWithMessage("Un seuil explicite entier doit être conservé")
+            .that(EditIngredientActivity.resolveEffectiveMinThreshold("2"))
+            .isEqualTo(2.0)
+
+        assertWithMessage("Un seuil décimal avec virgule française ('0,5') doit être parsé en 0.5")
+            .that(EditIngredientActivity.resolveEffectiveMinThreshold("0,5"))
+            .isEqualTo(0.5)
+
+        assertWithMessage("Un seuil négatif doit être ramené à 0.0")
+            .that(EditIngredientActivity.resolveEffectiveMinThreshold("-3"))
+            .isEqualTo(0.0)
+    }
+
+    @Test
+    fun testExpirationDateFormattingAndConversion() {
+        assertWithMessage("Une date nulle doit retourner une chaîne vide")
+            .that(EditIngredientActivity.formatExpirationDate(null))
+            .isEmpty()
+
+        val ts = EditIngredientActivity.toStartOfDayMillis(2026, 6, 15) // 15 juillet 2026 (mois 0-indexé)
+        assertWithMessage("La date doit être formatée en dd/MM/yyyy")
+            .that(EditIngredientActivity.formatExpirationDate(ts))
+            .isEqualTo("15/07/2026")
+    }
+
+    @Test
+    fun testBuildBarcodePrefill_ExtractsNameQuantityUnitAndBrand() {
+        val product = com.chefinventory.app.model.OpenFoodFactsProduct(
+            barcode = "3017620422003",
+            productName = "Petits pois extra fins",
+            brand = "Bonduelle",
+            quantityStr = "500 g"
+        )
+        val prefill = EditIngredientActivity.buildBarcodePrefill(product)
+        assertWithMessage("Le produit scanné doit générer un pré-remplissage valide")
+            .that(prefill)
+            .isNotNull()
+        assertWithMessage("Le nom du produit doit être extrait")
+            .that(prefill!!.name)
+            .isEqualTo("Petits pois extra fins")
+        assertWithMessage("La quantité doit être parsée depuis '500 g'")
+            .that(prefill.quantity)
+            .isEqualTo(500.0)
+        assertWithMessage("L'unité doit être parsée depuis '500 g'")
+            .that(prefill.unit)
+            .isEqualTo("g")
+        assertWithMessage("La marque absente du nom doit être placée en information complémentaire")
+            .that(prefill.supplementalInfo)
+            .isEqualTo("Bonduelle")
+
+        val brandInName = product.copy(productName = "Bonduelle petits pois", quantityStr = null)
+        val prefillSameBrand = EditIngredientActivity.buildBarcodePrefill(brandInName)
+        assertWithMessage("La marque déjà présente dans le nom ne doit pas être dupliquée")
+            .that(prefillSameBrand!!.supplementalInfo)
+            .isNull()
+
+        val emptyProduct = com.chefinventory.app.model.OpenFoodFactsProduct(barcode = "0000000000000")
+        assertWithMessage("Un produit sans nom ni marque doit retourner null")
+            .that(EditIngredientActivity.buildBarcodePrefill(emptyProduct))
+            .isNull()
+    }
+}

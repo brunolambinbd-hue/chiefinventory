@@ -93,4 +93,27 @@ class StandardCatalogLoaderTest {
         assertThat(items.first().defaultLocationName).isEqualTo("Frigo")
         assertThat(items.last().defaultLocationName).isEqualTo("Surgélateur")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testParseRawCatalogLine_GardenPolicyPreservedAndDefaultsMinThresholdToZero() {
+        val fullGarden = StandardCatalogLoader.parseRawCatalogLine(
+            "Haricots verts du jardin|4|sachets|Potager|GARDEN|0|1",
+            "Surgélateur"
+        )
+        assertThat(fullGarden).isNotNull()
+        assertThat(fullGarden?.stockPolicy).isEqualTo(StockPolicy.GARDEN)
+        assertThat(fullGarden?.defaultQuantity).isEqualTo(4.0)
+        assertThat(fullGarden?.defaultUnit).isEqualTo("sachets")
+        assertThat(fullGarden?.defaultLocationName).isEqualTo("Surgélateur")
+        assertThat(fullGarden?.minThreshold).isEqualTo(0.0)
+
+        val shortGarden = StandardCatalogLoader.parseRawCatalogLine(
+            "Courgettes du jardin|3|sachets|Potager|GARDEN",
+            "Surgélateur"
+        )
+        assertThat(shortGarden).isNotNull()
+        assertThat(shortGarden?.stockPolicy).isEqualTo(StockPolicy.GARDEN)
+        assertThat(shortGarden?.minThreshold).isEqualTo(0.0)
+    }
 }

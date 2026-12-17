@@ -82,13 +82,17 @@ class SetupInventoryViewModel(
                 val cleanName = entry.item.name.lowercase().trim()
                 val targetLocName = entry.item.defaultLocationName
                 val loc = locations.find { location ->
-                    location.name.contains(targetLocName, ignoreCase = true)
+                    location.type == LocationType.INGREDIENT &&
+                        location.name.contains(targetLocName, ignoreCase = true)
                 }
 
                 val targetQty = calculateTargetQuantity(
                     isSelected = entry.isSelected,
                     currentQuantity = entry.currentQuantity
                 )
+                val requiresRestock = StockPolicy.requiresRestockPolicy(entry.item.stockPolicy)
+                val targetThreshold = if (requiresRestock) entry.item.minThreshold else 0.0
+                val targetPackSize = if (requiresRestock) entry.item.packSize else 1.0
 
                 val matches = existingList.filter { it.name.lowercase().trim() == cleanName }
 
@@ -106,7 +110,9 @@ class SetupInventoryViewModel(
                         unit = entry.item.defaultUnit,
                         category = entry.item.category,
                         locationId = targetLocationId,
-                        stockPolicy = entry.item.stockPolicy
+                        stockPolicy = entry.item.stockPolicy,
+                        minThreshold = targetThreshold,
+                        packSize = targetPackSize
                     ))
 
                     for (duplicate in matches.drop(1)) {
@@ -125,7 +131,9 @@ class SetupInventoryViewModel(
                         unit = entry.item.defaultUnit,
                         category = entry.item.category,
                         locationId = targetLocationId,
-                        stockPolicy = entry.item.stockPolicy
+                        stockPolicy = entry.item.stockPolicy,
+                        minThreshold = targetThreshold,
+                        packSize = targetPackSize
                     )
                     ingredientDao.insert(ingredient)
                 }
@@ -142,7 +150,8 @@ class SetupInventoryViewModel(
             matchQuantity: Double?
         ): Boolean {
             if (isFreshSetup) {
-                return stockPolicy.equals(StockPolicy.PERMANENT, ignoreCase = true)
+                return stockPolicy.equals(StockPolicy.PERMANENT, ignoreCase = true) ||
+                    stockPolicy.equals(StockPolicy.GARDEN, ignoreCase = true)
             } else {
                 return hasMatch && matchQuantity != null && matchQuantity > 0.0
             }

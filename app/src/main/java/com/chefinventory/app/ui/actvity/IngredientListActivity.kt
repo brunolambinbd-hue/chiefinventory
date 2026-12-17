@@ -11,6 +11,9 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.chefinventory.app.ChefInventoryApplication
 import com.chefinventory.app.databinding.ActivityIngredientListBinding
 import com.chefinventory.app.model.Ingredient
+import com.chefinventory.app.model.Location
+import com.chefinventory.app.model.LocationType
+import com.chefinventory.app.model.StockPolicy
 import com.chefinventory.app.ui.adapter.IngredientAdapter
 import com.chefinventory.app.ui.viewmodel.IngredientViewModel
 import com.chefinventory.app.ui.viewmodel.ViewModelFactory
@@ -26,6 +29,7 @@ class IngredientListActivity : AppCompatActivity() {
 
     private var allIngredientsList: List<Ingredient> = emptyList()
     private var locationNamesMap: Map<Long, String> = emptyMap()
+    private var ingredientLocations: List<Location> = emptyList()
     private var selectedLocationFilter: String = FILTER_ALL
 
     private val viewModel: IngredientViewModel by viewModels {
@@ -53,6 +57,7 @@ class IngredientListActivity : AppCompatActivity() {
             val db = com.chefinventory.app.data.AppDatabase.getDatabase(applicationContext)
             val locations = db.locationDao().getAllSync()
             locationNamesMap = locations.associate { it.id to it.name }
+            ingredientLocations = locations.filter { it.type == LocationType.INGREDIENT }
             withContext(Dispatchers.Main) {
                 adapter.setLocationNamesMap(locationNamesMap)
                 applyFilters()
@@ -60,7 +65,14 @@ class IngredientListActivity : AppCompatActivity() {
         }
 
         binding.fabAddIngredient.setOnClickListener {
-            val intent = Intent(this, EditIngredientActivity::class.java)
+            val intent = Intent(this, EditIngredientActivity::class.java).apply {
+                resolveDefaultLocationIdForFilter(selectedLocationFilter, ingredientLocations)?.let { locId ->
+                    putExtra(EditIngredientActivity.EXTRA_LOCATION_ID, locId)
+                }
+                resolveDefaultStockPolicyForFilter(selectedLocationFilter)?.let { policy ->
+                    putExtra(EditIngredientActivity.EXTRA_STOCK_POLICY, policy)
+                }
+            }
             startActivity(intent)
         }
     }
@@ -99,7 +111,9 @@ class IngredientListActivity : AppCompatActivity() {
 
         adapter = IngredientAdapter(
             onClick = openEdit,
-            onEditClick = openEdit
+            onEditClick = openEdit,
+            onDecrementClick = { ingredient -> viewModel.adjustQuantity(ingredient, -1) },
+            onIncrementClick = { ingredient -> viewModel.adjustQuantity(ingredient, +1) }
         )
         binding.rvIngredientList.layoutManager = LinearLayoutManager(this)
         binding.rvIngredientList.adapter = adapter
@@ -225,6 +239,35 @@ class IngredientListActivity : AppCompatActivity() {
                 FILTER_PLACARD -> !(isFrigoLocation(lower) || isSurgeleLocation(lower) || isCaveLocation(lower))
                 else -> true
             }
+        }
+
+        /**
+         * Résout l'identifiant d'emplacement [LocationType.INGREDIENT] à pré-sélectionner lors de l'ajout
+         * d'un ingrédient depuis l'onglet actif [filter].
+         * Retourne `null` pour l'onglet [FILTER_ALL] ou si aucun emplacement ne correspond.
+         */
+        fun resolveDefaultLocationIdForFilter(filter: String, locations: List<Location>): Long? {
+            if (filter == FILTER_ALL || locations.isEmpty()) return null
+            val ingredientLocs = locations.filter { it.type == LocationType.INGREDIENT }
+            if (ingredientLocs.isEmpty()) return null
+
+            val cleanFilter = stripAccents(filter)
+            val exactRoot = ingredientLocs.firstOrNull { it.parentId == null && stripAccents(it.name) == cleanFilter }
+            if (exactRoot != null) return exactRoot.id
+
+            val matchingRoot = ingredientLocs.firstOrNull { it.parentId == null && matchesLocationFilter(it.name, filter) }
+            if (matchingRoot != null) return matchingRoot.id
+
+            return ingredientLocs.firstOrNull { matchesLocationFilter(it.name, filter) }?.id
+        }
+
+        /**
+         * Résout la politique de stock par défaut à pré-sélectionner selon l'onglet actif [filter] :
+         * - `GARDEN` (*Jardin / Maison*) sur l'onglet [FILTER_SURGELE] (produits du jardin congelés sans réassort).
+         * - `null` sur les autres onglets (laisse le défaut de [EditIngredientActivity]).
+         */
+        fun resolveDefaultStockPolicyForFilter(filter: String): String? {
+            return if (filter == FILTER_SURGELE) StockPolicy.GARDEN else null
         }
     }
 }

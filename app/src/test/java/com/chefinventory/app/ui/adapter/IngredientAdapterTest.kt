@@ -227,4 +227,114 @@ class IngredientAdapterTest {
         assertThat(IngredientAdapter.DiffCallback.areContentsTheSame(ingr1, ingr1Same)).isTrue()
         assertThat(IngredientAdapter.DiffCallback.areContentsTheSame(ingr1, ingr2)).isFalse()
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testQuickQuantityButtons_TriggerCallbacksAndDisableDecrementAtZero() {
+        var decremented: Ingredient? = null
+        var incremented: Ingredient? = null
+        val adapter = IngredientAdapter(
+            onClick = {},
+            onDecrementClick = { decremented = it },
+            onIncrementClick = { incremented = it }
+        )
+        val parent = FrameLayout(context)
+        val holder = adapter.onCreateViewHolder(parent, 0)
+
+        val inStock = Ingredient(id = 1L, name = "Steaks", quantity = 3.0, unit = "pièce", locationId = 3L)
+        adapter.submitList(listOf(inStock))
+        adapter.onBindViewHolder(holder, 0)
+
+        assertThat(holder.binding.btnQuickDecrement.visibility).isEqualTo(android.view.View.VISIBLE)
+        assertThat(holder.binding.btnQuickDecrement.isEnabled).isTrue()
+        assertThat(holder.binding.btnQuickIncrement.visibility).isEqualTo(android.view.View.VISIBLE)
+
+        holder.binding.btnQuickDecrement.performClick()
+        holder.binding.btnQuickIncrement.performClick()
+        assertThat(decremented).isEqualTo(inStock)
+        assertThat(incremented).isEqualTo(inStock)
+
+        val outOfStock = Ingredient(id = 2L, name = "Frites", quantity = 0.0, unit = "g", locationId = 3L)
+        holder.bind(outOfStock, {}, null, mapOf(3L to "Surgélateur"), {}, {})
+        assertThat(holder.binding.btnQuickDecrement.isEnabled).isFalse()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testGardenAndOnDemandPolicies_HideThresholdAndUseNeutralDepletedStatus() {
+        val adapter = IngredientAdapter(onClick = {})
+        val holder = adapter.onCreateViewHolder(parentContainer, 0)
+        val locMap = mapOf(3L to "Surgélateur")
+
+        val gardenAvailable = Ingredient(
+            id = 10L,
+            name = "Haricots verts du jardin",
+            quantity = 4.0,
+            unit = "sachet",
+            locationId = 3L,
+            stockPolicy = com.chefinventory.app.model.StockPolicy.GARDEN
+        )
+        holder.bind(gardenAvailable, {}, null, locMap)
+        assertThat(holder.binding.tvStockStatus.text.toString())
+            .isEqualTo(context.getString(R.string.stock_status_available_garden))
+        assertThat(holder.binding.tvStockPolicy.text.toString())
+            .isEqualTo(context.getString(R.string.stock_policy_badge_garden))
+
+        val gardenDepleted = gardenAvailable.copy(quantity = 0.0)
+        holder.bind(gardenDepleted, {}, null, locMap)
+        assertThat(holder.binding.tvStockStatus.text.toString())
+            .isEqualTo(context.getString(R.string.stock_status_depleted_no_restock))
+
+        val onDemandAvailable = Ingredient(
+            id = 11L,
+            name = "Épinards hachés",
+            quantity = 2.0,
+            unit = "boîte",
+            locationId = 3L,
+            stockPolicy = com.chefinventory.app.model.StockPolicy.ON_DEMAND
+        )
+        holder.bind(onDemandAvailable, {}, null, locMap)
+        assertThat(holder.binding.tvStockStatus.text.toString())
+            .isEqualTo(context.getString(R.string.stock_status_available_no_restock))
+        assertThat(holder.binding.tvStockPolicy.text.toString())
+            .isEqualTo(context.getString(R.string.stock_policy_badge_on_demand))
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testExpirationDateDisplayedOnCardForGardenAndStandardIngredients() {
+        val adapter = IngredientAdapter(onClick = {})
+        val holder = adapter.onCreateViewHolder(parentContainer, 0)
+        val locMap = mapOf(3L to "Surgélateur")
+        val dateTs = com.chefinventory.app.ui.actvity.EditIngredientActivity.toStartOfDayMillis(2026, 6, 15)
+
+        val gardenWithDate = Ingredient(
+            id = 20L,
+            name = "Courgettes du jardin",
+            quantity = 3.0,
+            unit = "sachets",
+            locationId = 3L,
+            stockPolicy = com.chefinventory.app.model.StockPolicy.GARDEN,
+            expirationDate = dateTs
+        )
+        holder.bind(gardenWithDate, {}, null, locMap)
+        assertThat(holder.binding.tvSupplementalInfo.visibility).isEqualTo(android.view.View.VISIBLE)
+        assertThat(holder.binding.tvSupplementalInfo.text.toString()).contains("15/07/2026")
+        assertThat(holder.binding.tvSupplementalInfo.text.toString())
+            .isEqualTo(context.getString(R.string.ingredient_date_frozen_format, "15/07/2026"))
+
+        val standardWithDateAndInfo = Ingredient(
+            id = 21L,
+            name = "Steaks hachés",
+            quantity = 4.0,
+            unit = "pièces",
+            locationId = 3L,
+            stockPolicy = com.chefinventory.app.model.StockPolicy.PERMANENT,
+            expirationDate = dateTs,
+            supplementalInfo = "Pur bœuf"
+        )
+        holder.bind(standardWithDateAndInfo, {}, null, locMap)
+        assertThat(holder.binding.tvSupplementalInfo.text.toString()).contains("15/07/2026")
+        assertThat(holder.binding.tvSupplementalInfo.text.toString()).contains("Pur bœuf")
+    }
 }

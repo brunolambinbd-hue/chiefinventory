@@ -154,6 +154,7 @@ class SetupInventoryViewModelTest {
     fun testCompanionHelpers_DetermineEntrySelectionAndQuantityAndTarget() {
         // determineEntrySelection
         assertThat(SetupInventoryViewModel.determineEntrySelection(isFreshSetup = true, stockPolicy = StockPolicy.PERMANENT, hasMatch = false, matchQuantity = null)).isTrue()
+        assertThat(SetupInventoryViewModel.determineEntrySelection(isFreshSetup = true, stockPolicy = StockPolicy.GARDEN, hasMatch = false, matchQuantity = null)).isTrue()
         assertThat(SetupInventoryViewModel.determineEntrySelection(isFreshSetup = true, stockPolicy = StockPolicy.ON_DEMAND, hasMatch = false, matchQuantity = null)).isFalse()
         assertThat(SetupInventoryViewModel.determineEntrySelection(isFreshSetup = false, stockPolicy = StockPolicy.PERMANENT, hasMatch = true, matchQuantity = 5.0)).isTrue()
         assertThat(SetupInventoryViewModel.determineEntrySelection(isFreshSetup = false, stockPolicy = StockPolicy.PERMANENT, hasMatch = true, matchQuantity = null)).isFalse()
@@ -168,5 +169,58 @@ class SetupInventoryViewModelTest {
         // calculateTargetQuantity
         assertThat(SetupInventoryViewModel.calculateTargetQuantity(isSelected = true, currentQuantity = 5.0)).isEqualTo(5.0)
         assertThat(SetupInventoryViewModel.calculateTargetQuantity(isSelected = false, currentQuantity = 5.0)).isEqualTo(0.0)
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testSaveSelectedIngredients_PersistsGardenPolicyWithZeroThresholdAndPermanentWithCatalogThreshold() = runTest(testDispatcher) {
+        val locSurgele = Location(id = 3L, name = "Surgélateur", parentId = null, type = LocationType.INGREDIENT)
+        val locFrigo = Location(id = 1L, name = "Frigo", parentId = null, type = LocationType.INGREDIENT)
+        whenever(mockLocDao.getAllSync()).thenReturn(listOf(locFrigo, locSurgele))
+        whenever(mockIngrDao.getAllSync()).thenReturn(emptyList())
+
+        val gardenItem = StandardCatalogItem(
+            name = "Haricots verts du jardin",
+            defaultQuantity = 4.0,
+            defaultUnit = "sachets",
+            category = "Potager",
+            defaultLocationName = "Surgélateur",
+            stockPolicy = StockPolicy.GARDEN,
+            minThreshold = 2.0,
+            packSize = 6.0
+        )
+        val permanentItem = StandardCatalogItem(
+            name = "Lait",
+            defaultQuantity = 6.0,
+            defaultUnit = "L",
+            category = "Crémerie",
+            defaultLocationName = "Frigo",
+            stockPolicy = StockPolicy.PERMANENT,
+            minThreshold = 2.0,
+            packSize = 6.0
+        )
+
+        val viewModel = SetupInventoryViewModel(app, mockIngrDao, mockLocDao, testDispatcher)
+        viewModel.saveSelectedIngredients(
+            listOf(
+                SelectedCatalogEntry(gardenItem, isSelected = true, currentQuantity = 4.0),
+                SelectedCatalogEntry(permanentItem, isSelected = true, currentQuantity = 6.0)
+            )
+        )?.join()
+
+        val captor = org.mockito.kotlin.argumentCaptor<Ingredient>()
+        verify(mockIngrDao, org.mockito.kotlin.times(2)).insert(captor.capture())
+        val savedGarden = captor.firstValue
+        val savedPermanent = captor.secondValue
+
+        assertThat(savedGarden.stockPolicy).isEqualTo(StockPolicy.GARDEN)
+        assertThat(savedGarden.locationId).isEqualTo(3L)
+        assertThat(savedGarden.minThreshold).isEqualTo(0.0)
+        assertThat(savedGarden.packSize).isEqualTo(1.0)
+
+        assertThat(savedPermanent.stockPolicy).isEqualTo(StockPolicy.PERMANENT)
+        assertThat(savedPermanent.locationId).isEqualTo(1L)
+        assertThat(savedPermanent.minThreshold).isEqualTo(2.0)
+        assertThat(savedPermanent.packSize).isEqualTo(6.0)
     }
 }

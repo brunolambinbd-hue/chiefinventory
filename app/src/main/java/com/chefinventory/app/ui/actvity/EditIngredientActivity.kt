@@ -1,11 +1,16 @@
 package com.chefinventory.app.ui.actvity
 
+import android.app.DatePickerDialog
 import android.graphics.Bitmap
 import android.os.Bundle
 import android.util.Log
 import android.view.MenuItem
 import android.widget.ArrayAdapter
 import android.widget.Toast
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -15,17 +20,25 @@ import androidx.lifecycle.lifecycleScope
 import coil.load
 import com.chefinventory.app.ChefInventoryApplication
 import com.chefinventory.app.R
+import com.chefinventory.app.data.AppDatabase
 import com.chefinventory.app.databinding.ActivityEditIngredientBinding
 import com.chefinventory.app.model.Ingredient
 import com.chefinventory.app.model.Location
+import com.chefinventory.app.model.OpenFoodFactsProduct
 import com.chefinventory.app.model.StockPolicy
+import com.chefinventory.app.repository.OpenFoodFactsRepository
 import com.chefinventory.app.ui.viewmodel.EditIngredientViewModel
 import com.chefinventory.app.ui.viewmodel.ViewModelFactory
 import com.chefinventory.app.utils.BitmapUtils
 import com.chefinventory.app.utils.ImageCaptureUtil
 import com.chefinventory.app.utils.IngredientParser
 import com.chefinventory.app.utils.TextRecognitionHelper
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class EditIngredientActivity : AppCompatActivity() {
 
@@ -38,7 +51,8 @@ class EditIngredientActivity : AppCompatActivity() {
     private var locations: List<Location> = emptyList()
     private var selectedLocationId: Long? = null
     private var extractedOcrText: String? = null
-    private var selectedStockPolicy: String = StockPolicy.PERMANENT
+    private var selectedStockPolicy: String = StockPolicy.ON_DEMAND
+    private var selectedExpirationDate: Long? = null
 
     private val viewModel: EditIngredientViewModel by viewModels {
         val app = application as ChefInventoryApplication
@@ -65,6 +79,7 @@ class EditIngredientActivity : AppCompatActivity() {
         setupImageCapture()
         setupLocationDropdown()
         setupStockPolicyDropdown()
+        setupExpirationDatePicker()
 
         if (ingredientId != -1L) {
             binding.btnDelete.isVisible = true
@@ -78,21 +93,29 @@ class EditIngredientActivity : AppCompatActivity() {
             }
         } else {
             val extraName = intent.getStringExtra(EXTRA_NAME)
-            if (!extraName.isNullOrBlank()) {
+            val hasCatalogExtras = !extraName.isNullOrBlank()
+            selectedStockPolicy = resolveDefaultStockPolicy(
+                hasCatalogExtras = hasCatalogExtras,
+                explicitStockPolicy = intent.getStringExtra(EXTRA_STOCK_POLICY)
+            )
+            updateStockPolicyDropdownText(selectedStockPolicy)
+
+            if (hasCatalogExtras) {
                 val extraQty = intent.getDoubleExtra(EXTRA_QTY, 1.0)
                 val extraUnit = intent.getStringExtra(EXTRA_UNIT) ?: ""
-                val extraThreshold = intent.getDoubleExtra(EXTRA_THRESHOLD, extraQty / 2.0)
+                val extraThreshold = intent.getDoubleExtra(EXTRA_THRESHOLD, 0.0)
                 val extraPackSize = intent.getDoubleExtra(EXTRA_PACK_SIZE, 1.0)
 
                 binding.etName.setText(extraName)
-                binding.etQuantity.setText(if (extraQty % 1.0 == 0.0) extraQty.toInt().toString() else extraQty.toString())
+                binding.etQuantity.setText(formatQuantity(extraQty))
                 binding.etUnit.setText(extraUnit)
-                binding.etMinThreshold.setText(if (extraThreshold % 1.0 == 0.0) extraThreshold.toInt().toString() else extraThreshold.toString())
-                binding.etPackSize.setText(if (extraPackSize % 1.0 == 0.0) extraPackSize.toInt().toString() else extraPackSize.toString())
+                binding.etMinThreshold.setText(if (extraThreshold > 0.0) formatQuantity(extraThreshold) else "")
+                binding.etPackSize.setText(formatQuantity(extraPackSize))
             }
         }
 
         binding.btnTakePicture.setOnClickListener { imageCaptureUtil.start() }
+        binding.btnScanBarcode.setOnClickListener { launchBarcodeScanner() }
         binding.btnSave.setOnClickListener { saveIngredient() }
         binding.btnDelete.setOnClickListener { showDeleteConfirmation() }
 
@@ -193,37 +216,154 @@ class EditIngredientActivity : AppCompatActivity() {
         }
     }
 
+    private fun launchBarcodeScanner() {
+        try {
+            val options = GmsBarcodeScannerOptions.Builder()
+                .setBarcodeFormats(
+                    Barcode.FORMAT_EAN_13,
+                    Barcode.FORMAT_EAN_8,
+                    Barcode.FORMAT_UPC_A,
+                    Barcode.FORMAT_UPC_E
+                )
+                .enableAutoZoom()
+                .build()
+
+            GmsBarcodeScanning.getClient(this, options)
+                .startScan()
+                .addOnSuccessListener { barcode ->
+                    val rawValue = barcode.rawValue?.trim()
+                    if (!rawValue.isNullOrBlank()) {
+                        lookupBarcodeAndPrefill(rawValue)
+                    }
+                }
+                .addOnFailureListener { e ->
+                    Toast.makeText(
+                        this,
+                        getString(R.string.toast_camera_scan_cancelled, e.message ?: ""),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+        } catch (e: Throwable) {
+            Toast.makeText(
+                this,
+                getString(R.string.toast_camera_viewfinder_error, e.message ?: ""),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    private fun lookupBarcodeAndPrefill(barcode: String) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val offRepo = OpenFoodFactsRepository(AppDatabase.getDatabase(applicationContext).openFoodFactsDao())
+            val product = offRepo.getProductByBarcode(barcode)
+            val prefill = product?.let { buildBarcodePrefill(it) }
+            withContext(Dispatchers.Main) {
+                if (prefill != null) {
+                    binding.etName.setText(prefill.name)
+                    prefill.quantity?.let { binding.etQuantity.setText(formatQuantity(it)) }
+                    if (!prefill.unit.isNullOrBlank()) {
+                        binding.etUnit.setText(prefill.unit)
+                    }
+                    if (!prefill.supplementalInfo.isNullOrBlank() && binding.etSupplementalInfo.text.isNullOrBlank()) {
+                        binding.etSupplementalInfo.setText(prefill.supplementalInfo)
+                    }
+                    Toast.makeText(
+                        this@EditIngredientActivity,
+                        getString(R.string.edit_ingredient_barcode_found, prefill.name),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    Toast.makeText(
+                        this@EditIngredientActivity,
+                        getString(R.string.edit_ingredient_barcode_not_found, barcode),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+    }
+
     @Suppress("UsePropertyAccessSyntax")
     private fun setupStockPolicyDropdown() {
         val stockPolicyOptions = listOf(
             getString(R.string.stock_policy_permanent_label),
-            getString(R.string.stock_policy_on_demand_label)
+            getString(R.string.stock_policy_on_demand_label),
+            getString(R.string.stock_policy_garden_label)
         )
         val adapterDropdown = ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, stockPolicyOptions)
         binding.actvStockPolicy.setAdapter(adapterDropdown)
         binding.actvStockPolicy.setOnItemClickListener { _, _, position, _ ->
-            selectedStockPolicy = if (position == 0) StockPolicy.PERMANENT else StockPolicy.ON_DEMAND
+            selectedStockPolicy = when (position) {
+                0 -> StockPolicy.PERMANENT
+                1 -> StockPolicy.ON_DEMAND
+                else -> StockPolicy.GARDEN
+            }
+            updateRestockFieldsVisibility(selectedStockPolicy)
         }
+    }
+
+    private fun updateRestockFieldsVisibility(policy: String) {
+        val showRestockFields = StockPolicy.requiresRestockPolicy(policy)
+        binding.tilMinThreshold.isVisible = showRestockFields
+        binding.tilPackSize.isVisible = showRestockFields
+    }
+
+    private fun updateStockPolicyDropdownText(policy: String) {
+        val policyLabel = when {
+            policy.equals(StockPolicy.GARDEN, ignoreCase = true) -> getString(R.string.stock_policy_garden_label)
+            policy.equals(StockPolicy.ON_DEMAND, ignoreCase = true) -> getString(R.string.stock_policy_on_demand_label)
+            else -> getString(R.string.stock_policy_permanent_label)
+        }
+        binding.actvStockPolicy.setText(policyLabel, false)
+        updateRestockFieldsVisibility(policy)
     }
 
     private fun updateUI(ingredient: Ingredient) {
         binding.etName.setText(ingredient.name)
-        binding.etQuantity.setText(ingredient.quantity?.toString() ?: "")
+        binding.etQuantity.setText(ingredient.quantity?.let { formatQuantity(it) } ?: "")
         binding.etUnit.setText(ingredient.unit ?: "")
         binding.etSupplementalInfo.setText(ingredient.supplementalInfo ?: "")
         binding.etDescription.setText(ingredient.description ?: "")
-        val thresholdVal = ingredient.minThreshold ?: (ingredient.quantity ?: 0.0)
-        binding.etMinThreshold.setText(if (thresholdVal > 0.0) thresholdVal.toString() else "")
+        val thresholdVal = ingredient.minThreshold ?: 0.0
+        binding.etMinThreshold.setText(if (thresholdVal > 0.0) formatQuantity(thresholdVal) else "")
         val packVal = if (ingredient.packSize > 0.0) ingredient.packSize else 1.0
-        binding.etPackSize.setText(if (packVal % 1.0 == 0.0) packVal.toInt().toString() else packVal.toString())
+        binding.etPackSize.setText(formatQuantity(packVal))
         selectedStockPolicy = ingredient.stockPolicy.uppercase()
-        val policyLabel = if (selectedStockPolicy == StockPolicy.ON_DEMAND) getString(R.string.stock_policy_on_demand_label) else getString(R.string.stock_policy_permanent_label)
-        binding.actvStockPolicy.setText(policyLabel, false)
+        updateStockPolicyDropdownText(selectedStockPolicy)
+        selectedExpirationDate = ingredient.expirationDate
+        updateExpirationDateDisplay()
 
         ingredient.imageUri?.let {
             binding.ivIngredient.isVisible = true
             binding.ivIngredient.load(it.toUri())
         }
+    }
+
+    private fun setupExpirationDatePicker() {
+        binding.etExpirationDate.setOnClickListener {
+            val calendar = Calendar.getInstance()
+            selectedExpirationDate?.let { calendar.timeInMillis = it }
+            DatePickerDialog(
+                this,
+                { _, year, month, dayOfMonth ->
+                    selectedExpirationDate = toStartOfDayMillis(year, month, dayOfMonth)
+                    updateExpirationDateDisplay()
+                },
+                calendar.get(Calendar.YEAR),
+                calendar.get(Calendar.MONTH),
+                calendar.get(Calendar.DAY_OF_MONTH)
+            ).show()
+        }
+        binding.btnClearExpirationDate.setOnClickListener {
+            selectedExpirationDate = null
+            updateExpirationDateDisplay()
+        }
+    }
+
+    private fun updateExpirationDateDisplay() {
+        val formatted = formatExpirationDate(selectedExpirationDate)
+        binding.etExpirationDate.setText(formatted)
+        binding.btnClearExpirationDate.isVisible = selectedExpirationDate != null
     }
 
     private fun saveIngredient() {
@@ -234,15 +374,25 @@ class EditIngredientActivity : AppCompatActivity() {
         }
 
         lifecycleScope.launch {
-            val qtyVal = binding.etQuantity.text.toString().toDoubleOrNull()
-            val thresholdVal = binding.etMinThreshold.text.toString().toDoubleOrNull() ?: (qtyVal ?: 0.0)
-            val packVal = binding.etPackSize.text.toString().toDoubleOrNull() ?: 1.0
+            val qtyVal = binding.etQuantity.text.toString().trim().replace(",", ".").toDoubleOrNull()
+            val requiresRestock = StockPolicy.requiresRestockPolicy(selectedStockPolicy)
+            val thresholdVal = if (requiresRestock) {
+                resolveEffectiveMinThreshold(binding.etMinThreshold.text?.toString())
+            } else {
+                0.0
+            }
+            val packVal = if (requiresRestock) {
+                binding.etPackSize.text.toString().trim().replace(",", ".").toDoubleOrNull() ?: 1.0
+            } else {
+                1.0
+            }
 
             val ingredient = (currentIngredient ?: Ingredient(name = "")).copy(
                 name = name,
                 quantity = qtyVal,
                 unit = binding.etUnit.text.toString(),
                 stockPolicy = selectedStockPolicy,
+                expirationDate = selectedExpirationDate,
                 supplementalInfo = binding.etSupplementalInfo.text.toString(),
                 description = binding.etDescription.text.toString(),
                 minThreshold = thresholdVal,
@@ -288,6 +438,7 @@ class EditIngredientActivity : AppCompatActivity() {
         const val EXTRA_UNIT: String = "extra_unit"
         const val EXTRA_THRESHOLD: String = "extra_threshold"
         const val EXTRA_PACK_SIZE: String = "extra_pack_size"
+        const val EXTRA_STOCK_POLICY: String = "extra_stock_policy"
 
         fun calculateQuantityStep(unit: String): Double {
             val cleanUnit = unit.lowercase().trim()
@@ -299,6 +450,93 @@ class EditIngredientActivity : AppCompatActivity() {
 
         fun formatQuantity(value: Double): String {
             return if (value % 1.0 == 0.0) value.toInt().toString() else value.toString()
+        }
+
+        /**
+         * Détermine la politique de stock par défaut à la création d'un ingrédient :
+         * - Politique explicite si fournie et valide (`PERMANENT`, `ON_DEMAND` ou `GARDEN`).
+         * - `PERMANENT` pour un article pré-rempli depuis le catalogue standard.
+         * - `ON_DEMAND` pour un ajout libre (évite les faux positifs dans la liste de courses).
+         */
+        fun resolveDefaultStockPolicy(hasCatalogExtras: Boolean, explicitStockPolicy: String? = null): String {
+            val cleanExplicit = explicitStockPolicy?.trim()?.uppercase()
+            if (StockPolicy.isValid(cleanExplicit)) {
+                return cleanExplicit!!
+            }
+            return if (hasCatalogExtras) StockPolicy.PERMANENT else StockPolicy.ON_DEMAND
+        }
+
+        /**
+         * Résout le seuil minimum d'alerte à sauvegarder à partir de la saisie utilisateur :
+         * retourne `0.0` si le champ est vide/invalide ou négatif (évite l'alerte immédiate « Stock bas »).
+         */
+        fun resolveEffectiveMinThreshold(rawThresholdInput: String?): Double {
+            val parsed = rawThresholdInput?.trim()?.replace(",", ".")?.toDoubleOrNull() ?: return 0.0
+            return parsed.coerceAtLeast(0.0)
+        }
+
+        /**
+         * Formate un timestamp epoch-ms de date de congélation/DLC en `dd/MM/yyyy` (ou chaîne vide si null).
+         */
+        fun formatExpirationDate(timestampMillis: Long?): String {
+            if (timestampMillis == null) return ""
+            return SimpleDateFormat("dd/MM/yyyy", Locale.FRANCE).format(Date(timestampMillis))
+        }
+
+        /**
+         * Convertit une date calendrier (année, mois 0-indexé, jour) en timestamp epoch-ms à minuit local.
+         */
+        fun toStartOfDayMillis(year: Int, monthZeroBased: Int, dayOfMonth: Int): Long {
+            return Calendar.getInstance().apply {
+                set(Calendar.YEAR, year)
+                set(Calendar.MONTH, monthZeroBased)
+                set(Calendar.DAY_OF_MONTH, dayOfMonth)
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+        }
+
+        /**
+         * Données extraites d'un produit OpenFoodFacts scanné par code-barres pour pré-remplir le formulaire.
+         */
+        data class BarcodePrefill(
+            val name: String,
+            val quantity: Double?,
+            val unit: String?,
+            val supplementalInfo: String?
+        )
+
+        /**
+         * Extrait le nom, la quantité, l'unité et la marque d'un [OpenFoodFactsProduct] scanné.
+         * Retourne `null` si le produit ne comporte ni nom ni marque exploitable.
+         */
+        fun buildBarcodePrefill(product: OpenFoodFactsProduct): BarcodePrefill? {
+            val rawName = product.productName?.trim().orEmpty()
+            val rawBrand = product.brand?.trim().orEmpty()
+            val resolvedName = when {
+                rawName.isNotEmpty() -> rawName
+                rawBrand.isNotEmpty() -> rawBrand
+                else -> return null
+            }
+            val qtyStr = product.quantityStr?.trim().orEmpty()
+            val parsedQty = if (qtyStr.isNotEmpty()) {
+                IngredientParser.parse(qtyStr)
+            } else {
+                null
+            }
+            val brandNote = if (rawBrand.isNotEmpty() && !resolvedName.contains(rawBrand, ignoreCase = true)) {
+                rawBrand
+            } else {
+                null
+            }
+            return BarcodePrefill(
+                name = resolvedName,
+                quantity = parsedQty?.quantity,
+                unit = parsedQty?.unit,
+                supplementalInfo = brandNote
+            )
         }
     }
 }

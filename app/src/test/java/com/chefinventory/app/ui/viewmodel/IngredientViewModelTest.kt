@@ -18,7 +18,9 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
@@ -63,5 +65,30 @@ class IngredientViewModelTest {
         val ingrToDelete = Ingredient(id = 10L, name = "Lait")
         viewModel.delete(ingrToDelete).join()
         verify(mockIngrRepo).delete(ingrToDelete)
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testAdjustQuantity_IncrementsDecrementsByUnitStepAndClampsAtZero() = runTest {
+        whenever(mockIngrRepo.getAll()).thenReturn(MutableLiveData(emptyList()))
+        val viewModel = IngredientViewModel(mockIngrRepo, mockLocRepo)
+
+        // 1. Incrément sur pièces (+1)
+        val steaks = Ingredient(id = 1L, name = "Steaks hachés", quantity = 4.0, unit = "pièce")
+        viewModel.adjustQuantity(steaks, +1).join()
+        val captor = argumentCaptor<Ingredient>()
+        verify(mockIngrRepo).update(captor.capture())
+        assertThat(captor.lastValue.quantity).isEqualTo(5.0)
+
+        // 2. Décrément sur grammes (-50) borné à 0.0
+        val petitsPois = Ingredient(id = 2L, name = "Petits pois surgelés", quantity = 30.0, unit = "g")
+        viewModel.adjustQuantity(petitsPois, -1).join()
+        verify(mockIngrRepo, org.mockito.kotlin.times(2)).update(captor.capture())
+        assertThat(captor.lastValue.quantity).isEqualTo(0.0)
+
+        // 3. Décrément déjà à 0.0 -> pas de mise à jour inutile
+        val emptyItem = Ingredient(id = 3L, name = "Frites", quantity = 0.0, unit = "g")
+        viewModel.adjustQuantity(emptyItem, -1).join()
+        verify(mockIngrRepo, never()).update(emptyItem)
     }
 }

@@ -12,4 +12,12 @@
     <color name="stock_healthy_bg">#0D2238</color>
     <color name="stock_healthy_stroke">#64B5F6</color>
     <color name="stock_healthy_text">#E3F2FD</color>
+
+    <color name="stock_garden_bg">#142E18</color>
+    <color name="stock_garden_stroke">#66BB6A</color>
+    <color name="stock_garden_text">#C8E6C9</color>
+
+    <color name="stock_neutral_bg">#262626</color>
+    <color name="stock_neutral_stroke">#757575</color>
+    <color name="stock_neutral_text">#E0E0E0</color>
 </resources>

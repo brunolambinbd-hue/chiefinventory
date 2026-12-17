@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.chefinventory.app.R
 import com.chefinventory.app.databinding.ItemIngredientBinding
 import com.chefinventory.app.model.Ingredient
+import com.chefinventory.app.model.StockPolicy
 import com.chefinventory.app.model.effectiveMinThreshold
 import com.chefinventory.app.model.effectiveQuantity
 import com.chefinventory.app.utils.setOnSingleClickListener
@@ -28,7 +29,9 @@ private data class StockStyle(
 class IngredientAdapter(
     private val onClick: (Ingredient) -> Unit,
     private val onEditClick: ((Ingredient) -> Unit)? = null,
-    private var locationNamesMap: Map<Long, String> = emptyMap()
+    private var locationNamesMap: Map<Long, String> = emptyMap(),
+    private val onDecrementClick: ((Ingredient) -> Unit)? = null,
+    private val onIncrementClick: ((Ingredient) -> Unit)? = null
 ) : ListAdapter<Ingredient, IngredientAdapter.ViewHolder>(DiffCallback) {
 
     @Suppress("NotifyDataSetChanged")
@@ -54,7 +57,9 @@ class IngredientAdapter(
             ingredient: Ingredient,
             onClick: (Ingredient) -> Unit,
             onEditClick: ((Ingredient) -> Unit)?,
-            locationNamesMap: Map<Long, String>
+            locationNamesMap: Map<Long, String>,
+            onDecrementClick: ((Ingredient) -> Unit)? = null,
+            onIncrementClick: ((Ingredient) -> Unit)? = null
         ) {
             val context = binding.root.context
             binding.tvName.text = ingredient.name
@@ -66,6 +71,9 @@ class IngredientAdapter(
             val unitStr = if (cleanUnit.isNotEmpty()) " $cleanUnit" else ""
             binding.tvQuantity.text = "$formattedQty$unitStr"
 
+            val requiresRestock = StockPolicy.requiresRestockPolicy(ingredient.stockPolicy)
+            val isGarden = ingredient.stockPolicy.equals(StockPolicy.GARDEN, ignoreCase = true)
+
             val thresholdVal = ingredient.effectiveMinThreshold
             val isOutOfStock = qtyVal <= 0.0
             val isLowStock = qtyVal <= thresholdVal && qtyVal > 0.0
@@ -74,6 +82,24 @@ class IngredientAdapter(
             val packInfoStr = formatPackInfo(ingredient.packSize, context)
 
             val style = when {
+                !requiresRestock && isOutOfStock -> StockStyle(
+                    bgColorRes = R.color.stock_neutral_bg,
+                    strokeColorRes = R.color.stock_neutral_stroke,
+                    textColorRes = R.color.stock_neutral_text,
+                    statusText = context.getString(R.string.stock_status_depleted_no_restock)
+                )
+                !requiresRestock && isGarden -> StockStyle(
+                    bgColorRes = R.color.stock_garden_bg,
+                    strokeColorRes = R.color.stock_garden_stroke,
+                    textColorRes = R.color.stock_garden_text,
+                    statusText = context.getString(R.string.stock_status_available_garden)
+                )
+                !requiresRestock -> StockStyle(
+                    bgColorRes = R.color.stock_healthy_bg,
+                    strokeColorRes = R.color.stock_healthy_stroke,
+                    textColorRes = R.color.stock_healthy_text,
+                    statusText = context.getString(R.string.stock_status_available_no_restock)
+                )
                 isOutOfStock -> StockStyle(
                     bgColorRes = R.color.stock_out_of_stock_bg,
                     strokeColorRes = R.color.stock_out_of_stock_stroke,
@@ -123,6 +149,8 @@ class IngredientAdapter(
             binding.tvStockPolicy.setTextColor(textColor)
             binding.tvSupplementalInfo.setTextColor(textColor)
             binding.btnEditIngredient.setColorFilter(textColor)
+            binding.btnQuickDecrement.setTextColor(textColor)
+            binding.btnQuickIncrement.setTextColor(textColor)
 
             val rawHomeLocName = resolveLocationName(ingredient.locationId, locationNamesMap, ingredient.category, context)
             val homeLocIcon = resolveHomeLocationIcon(rawHomeLocName, context)
@@ -136,16 +164,25 @@ class IngredientAdapter(
                 pinIcon,
                 categoryStr
             )
-            binding.tvStockPolicy.text = context.getString(
-                R.string.ingredient_stock_policy_format,
-                context.getString(R.string.icon_refresh),
-                ingredient.stockPolicy.uppercase()
-            )
+            binding.tvStockPolicy.text = when {
+                isGarden -> context.getString(R.string.stock_policy_badge_garden)
+                !requiresRestock -> context.getString(R.string.stock_policy_badge_on_demand)
+                else -> context.getString(
+                    R.string.ingredient_stock_policy_format,
+                    context.getString(R.string.icon_refresh),
+                    ingredient.stockPolicy.uppercase()
+                )
+            }
 
-            val infoText = resolveSupplementalInfoText(ingredient.supplementalInfo, context)
-            if (infoText != null) {
+            val detailText = resolveSupplementalAndDateText(
+                supplementalInfo = ingredient.supplementalInfo,
+                expirationDate = ingredient.expirationDate,
+                stockPolicy = ingredient.stockPolicy,
+                context = context
+            )
+            if (detailText != null) {
                 binding.tvSupplementalInfo.isVisible = true
-                binding.tvSupplementalInfo.text = infoText
+                binding.tvSupplementalInfo.text = detailText
             } else {
                 binding.tvSupplementalInfo.isVisible = false
             }
@@ -157,6 +194,24 @@ class IngredientAdapter(
             } else {
                 binding.btnEditIngredient.setOnClickListener(null)
             }
+
+            if (onDecrementClick != null) {
+                binding.btnQuickDecrement.isVisible = true
+                binding.btnQuickDecrement.isEnabled = qtyVal > 0.0
+                binding.btnQuickDecrement.alpha = if (qtyVal > 0.0) 1.0f else 0.35f
+                binding.btnQuickDecrement.setOnClickListener { onDecrementClick(ingredient) }
+            } else {
+                binding.btnQuickDecrement.isVisible = false
+                binding.btnQuickDecrement.setOnClickListener(null)
+            }
+
+            if (onIncrementClick != null) {
+                binding.btnQuickIncrement.isVisible = true
+                binding.btnQuickIncrement.setOnClickListener { onIncrementClick(ingredient) }
+            } else {
+                binding.btnQuickIncrement.isVisible = false
+                binding.btnQuickIncrement.setOnClickListener(null)
+            }
         }
     }
 
@@ -166,7 +221,7 @@ class IngredientAdapter(
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        holder.bind(getItem(position), onClick, onEditClick, locationNamesMap)
+        holder.bind(getItem(position), onClick, onEditClick, locationNamesMap, onDecrementClick, onIncrementClick)
     }
 
     companion object {
@@ -267,6 +322,26 @@ class IngredientAdapter(
         fun resolveSupplementalInfoText(supplementalInfo: String?, context: Context): String? {
             if (supplementalInfo.isNullOrBlank()) return null
             return context.getString(R.string.ingredient_info_format, supplementalInfo)
+        }
+
+        fun resolveSupplementalAndDateText(
+            supplementalInfo: String?,
+            expirationDate: Long?,
+            stockPolicy: String,
+            context: Context
+        ): String? {
+            val dateText = if (expirationDate != null) {
+                val formatted = com.chefinventory.app.ui.actvity.EditIngredientActivity.formatExpirationDate(expirationDate)
+                if (stockPolicy.equals(StockPolicy.GARDEN, ignoreCase = true)) {
+                    context.getString(R.string.ingredient_date_frozen_format, formatted)
+                } else {
+                    context.getString(R.string.ingredient_date_generic_format, formatted)
+                }
+            } else {
+                null
+            }
+            val infoText = resolveSupplementalInfoText(supplementalInfo, context)
+            return listOfNotNull(dateText, infoText).takeIf { it.isNotEmpty() }?.joinToString(" • ")
         }
     }
 }
