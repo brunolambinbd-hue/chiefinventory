@@ -16,7 +16,8 @@ import kotlinx.coroutines.launch
  * Application class providing repository singletons.
  */
 open class ChefInventoryApplication : Application() {
-    val database: AppDatabase by lazy { AppDatabase.getDatabase(this) }
+    val database: AppDatabase
+        get() = AppDatabase.getDatabase(this)
 
     private var _locationRepository: LocationRepository? = null
     open var locationRepository: LocationRepository
@@ -32,6 +33,16 @@ open class ChefInventoryApplication : Application() {
     open var recipeRepository: RecipeRepository
         get() = _recipeRepository ?: RecipeRepository(database.recipeDao()).also { _recipeRepository = it }
         set(value) { _recipeRepository = value }
+
+    /**
+     * Réinitialise les références de dépôts après une fermeture/restauration de la base de données
+     * afin qu'aucun DAO ne pointe vers une instance [AppDatabase] fermée.
+     */
+    fun resetRepositories() {
+        _locationRepository = null
+        _ingredientRepository = null
+        _recipeRepository = null
+    }
 
     override fun onCreate() {
         super.onCreate()

@@ -139,21 +139,25 @@ class EditIngredientActivity : AppCompatActivity() {
     @Suppress("UsePropertyAccessSyntax")
     private fun setupLocationDropdown() {
         viewModel.ingredientCategories.observe(this) { list ->
-            locations = list
-            // Construction des noms hiérarchiques (ex : Cuisine > Frigo)
-            val displayNames = list.map { buildLocationPath(it, list) }
+            val pathById = list.associate { it.id to buildLocationPath(it, list) }
+            val sortedList = list.sortedBy { pathById[it.id].orEmpty().lowercase() }
+            locations = sortedList
+            // Construction des noms hiérarchiques triés (ex : Surgélateur, Surgélateur > Tiroir 1)
+            val displayNames = sortedList.map { pathById[it.id].orEmpty() }
             val adapter = ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, displayNames)
             binding.actvIngredientLocation.setAdapter(adapter)
-            
+
             selectedLocationId?.let { id ->
-                list.find { it.id == id }?.let {
-                    binding.actvIngredientLocation.setText(buildLocationPath(it, list), false)
+                pathById[id]?.let { path ->
+                    binding.actvIngredientLocation.setText(path, false)
                 }
             }
         }
 
-        binding.actvIngredientLocation.setOnItemClickListener { _, _, position, _ ->
-            selectedLocationId = locations[position].id
+        binding.actvIngredientLocation.setOnItemClickListener { parent, _, position, _ ->
+            val clickedLabel = parent.getItemAtPosition(position)?.toString()
+            val matched = locations.find { buildLocationPath(it, locations) == clickedLabel }
+            selectedLocationId = matched?.id ?: locations.getOrNull(position)?.id
         }
     }
 

@@ -116,33 +116,38 @@ class BackupViewModelTest {
         val viewModel = BackupViewModel(mockApp, fakeManager, testDispatcher)
         val mockUri = mockUri()
 
-        // 1. Success
+        // 1. Success -> restoreCompleted becomes true
         val j1 = viewModel.restoreDatabase(mockUri)
         testDispatcher.scheduler.advanceUntilIdle()
         j1.join()
         assertThat(viewModel.operationStatus.value).isEqualTo("Restauration réussie")
+        assertThat(viewModel.restoreCompleted.value).isTrue()
 
-        // 2. Exception with message
+        // 2. Failure on fresh ViewModel -> restoreCompleted stays false
+        val viewModelFail = BackupViewModel(mockApp, fakeManager, testDispatcher)
         fakeManager.shouldFailRestore = true
         fakeManager.restoreException = RuntimeException("Corrupted DB")
-        val j2 = viewModel.restoreDatabase(mockUri)
+        val j2 = viewModelFail.restoreDatabase(mockUri)
         testDispatcher.scheduler.advanceUntilIdle()
         j2.join()
-        assertThat(viewModel.operationStatus.value).contains("Corrupted DB")
+        assertThat(viewModelFail.operationStatus.value).contains("Corrupted DB")
+        assertThat(viewModelFail.restoreCompleted.value).isFalse()
 
         // 3. Exception with blank message -> fallback
         fakeManager.restoreException = RuntimeException("   ")
-        val j3 = viewModel.restoreDatabase(mockUri)
+        val j3 = viewModelFail.restoreDatabase(mockUri)
         testDispatcher.scheduler.advanceUntilIdle()
         j3.join()
-        assertThat(viewModel.operationStatus.value).contains("Erreur inconnue")
+        assertThat(viewModelFail.operationStatus.value).contains("Erreur inconnue")
+        assertThat(viewModelFail.restoreCompleted.value).isFalse()
 
         // 4. Exception with null message -> fallback
         fakeManager.restoreException = RuntimeException(null as String?)
-        val j4 = viewModel.restoreDatabase(mockUri)
+        val j4 = viewModelFail.restoreDatabase(mockUri)
         testDispatcher.scheduler.advanceUntilIdle()
         j4.join()
-        assertThat(viewModel.operationStatus.value).contains("Erreur inconnue")
+        assertThat(viewModelFail.operationStatus.value).contains("Erreur inconnue")
+        assertThat(viewModelFail.restoreCompleted.value).isFalse()
     }
 
     private fun mockUri(): Uri {

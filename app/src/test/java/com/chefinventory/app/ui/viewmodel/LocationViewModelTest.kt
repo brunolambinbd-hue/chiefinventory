@@ -122,4 +122,25 @@ class LocationViewModelTest {
         assertThat(displayList[0].location.id).isEqualTo(10L)
         assertThat(displayList[1].location.id).isEqualTo(20L)
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testComputeRecursiveItemCounts_SumsDirectAndDescendantIngredients() {
+        val locations = listOf(
+            Location(id = 3L, name = "Surgélateur", parentId = null, type = LocationType.INGREDIENT),
+            Location(id = 10L, name = "Tiroir 1 - Légumes", parentId = 3L, type = LocationType.INGREDIENT),
+            Location(id = 11L, name = "Tiroir 2 - Viandes", parentId = 3L, type = LocationType.INGREDIENT),
+            Location(id = 12L, name = "Bac Haricots", parentId = 10L, type = LocationType.INGREDIENT),
+            Location(id = 4L, name = "Cave", parentId = null, type = LocationType.INGREDIENT)
+        )
+        val ingredientLocationIds = listOf(3L, 10L, 10L, 12L, 11L, null)
+
+        val counts = LocationViewModel.computeRecursiveItemCounts(locations, ingredientLocationIds)
+
+        assertThat(counts[12L]).isEqualTo(1)
+        assertThat(counts[10L]).isEqualTo(3) // 2 directs + 1 dans Bac Haricots
+        assertThat(counts[11L]).isEqualTo(1)
+        assertThat(counts[3L]).isEqualTo(5)  // 1 direct + 3 (Tiroir 1) + 1 (Tiroir 2)
+        assertThat(counts[4L]).isEqualTo(0)  // Vide
+    }
 }

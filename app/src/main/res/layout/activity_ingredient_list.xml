@@ -72,6 +72,26 @@
                 android:text="🍷 Cave" />
         </com.google.android.material.tabs.TabLayout>
 
+        <!-- Barre dynamique de puces (Chips) pour filtrer par sous-emplacement (tiroirs / étagères) -->
+        <HorizontalScrollView
+            android:id="@+id/hsv_sub_location_chips"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:scrollbars="none"
+            android:paddingHorizontal="12dp"
+            android:paddingTop="6dp"
+            android:visibility="gone"
+            tools:visibility="visible">
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/cg_sub_location_chips"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                app:singleLine="true"
+                app:singleSelection="true"
+                app:selectionRequired="true" />
+        </HorizontalScrollView>
+
         <TextView
             android:id="@+id/tv_ingredient_count_header"
             android:layout_width="match_parent"

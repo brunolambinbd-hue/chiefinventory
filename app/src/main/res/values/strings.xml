@@ -160,6 +160,16 @@
     <string name="restore_success">Restauration réussie ! Veuillez redémarrer l\'application.</string>
     <string name="restore_failed">Échec de la restauration : %1$s</string>
     <string name="restore_failed_delete">Échec de la restauration : impossible de supprimer les anciens fichiers de base de données.</string>
+    <string name="restore_restart_title">Restauration réussie</string>
+    <string name="restore_restart_message">La base de données a été restaurée. L\'application doit redémarrer pour charger vos données.</string>
+    <string name="restore_restart_button">Redémarrer l\'application</string>
+    <string name="setup_inventory_btn_import_xml">Importer un fichier XML</string>
+    <string name="setup_inventory_import_xml_success_title">Import XML terminé</string>
+    <string name="setup_inventory_import_xml_success_message">%1$d ingrédient(s) ajouté(s).\n%2$d déjà en stock (ignoré(s), aucune donnée écrasée).</string>
+    <string name="setup_inventory_import_xml_error_title">Échec de l\'import XML</string>
+    <string name="setup_inventory_import_xml_error_open">Impossible d\'ouvrir le fichier sélectionné.</string>
+    <string name="sub_location_chip_all">Tous (%1$d)</string>
+    <string name="sub_location_chip_unsorted">À ranger (%1$d)</string>
 
     <!-- Assistant de Mise à jour par lot -->
     <string name="batch_update_title">Mise à jour par lot (Séries)</string>

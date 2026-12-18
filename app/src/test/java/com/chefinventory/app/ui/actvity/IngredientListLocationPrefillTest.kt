@@ -88,4 +88,106 @@ class IngredientListLocationPrefillTest {
             .that(IngredientListActivity.resolveDefaultStockPolicyForFilter(IngredientListActivity.FILTER_ALL))
             .isNull()
     }
+
+    @Test
+    fun testBuildLocationPathMap_BuildsFullHierarchyAndHandlesCycles() {
+        val nested = listOf(
+            Location(id = 3L, name = "Surgélateur", parentId = null, type = LocationType.INGREDIENT),
+            Location(id = 10L, name = "Tiroir 1 - Légumes", parentId = 3L, type = LocationType.INGREDIENT),
+            Location(id = 11L, name = "Bac Haricots", parentId = 10L, type = LocationType.INGREDIENT),
+            // Cycle artificiel pour vérifier la protection contre boucle infinie
+            Location(id = 90L, name = "A", parentId = 91L, type = LocationType.INGREDIENT),
+            Location(id = 91L, name = "B", parentId = 90L, type = LocationType.INGREDIENT)
+        )
+
+        val map = IngredientListActivity.buildLocationPathMap(nested)
+
+        assertWithMessage("Chemin racine").that(map[3L]).isEqualTo("Surgélateur")
+        assertWithMessage("Chemin tiroir").that(map[10L]).isEqualTo("Surgélateur > Tiroir 1 - Légumes")
+        assertWithMessage("Chemin niveau 3").that(map[11L]).isEqualTo("Surgélateur > Tiroir 1 - Légumes > Bac Haricots")
+        assertWithMessage("Protection cycle doit terminer").that(map[90L]).isNotEmpty()
+    }
+
+    @Test
+    fun testCollectDescendantLocationIds_IncludesRootAndNestedChildren() {
+        val nested = listOf(
+            Location(id = 3L, name = "Surgélateur", parentId = null, type = LocationType.INGREDIENT),
+            Location(id = 10L, name = "Tiroir 1", parentId = 3L, type = LocationType.INGREDIENT),
+            Location(id = 11L, name = "Tiroir 2", parentId = 3L, type = LocationType.INGREDIENT),
+            Location(id = 12L, name = "Sous-bac", parentId = 10L, type = LocationType.INGREDIENT),
+            Location(id = 1L, name = "Frigo", parentId = null, type = LocationType.INGREDIENT)
+        )
+
+        assertWithMessage("Surgélateur doit inclure tous ses tiroirs et sous-bacs")
+            .that(IngredientListActivity.collectDescendantLocationIds(3L, nested))
+            .containsExactly(3L, 10L, 11L, 12L)
+
+        assertWithMessage("Tiroir 2 (feuille) ne doit contenir que son propre ID")
+            .that(IngredientListActivity.collectDescendantLocationIds(11L, nested))
+            .containsExactly(11L)
+    }
+
+    @Test
+    fun testResolveLocationBucket_SubLocationsStayInParentTabAndNeverLeakToCave() {
+        val freezerDrawerVeg = "Surgélateur > Tiroir 1 - Légumes"
+        assertWithMessage("Un tiroir 'Légumes' du Surgélateur doit rester dans l'onglet Surgélateur")
+            .that(IngredientListActivity.resolveLocationBucket(freezerDrawerVeg))
+            .isEqualTo(IngredientListActivity.FILTER_SURGELE)
+        assertWithMessage("Un tiroir 'Légumes' du Surgélateur ne doit PAS apparaître dans Cave")
+            .that(IngredientListActivity.matchesLocationFilter(freezerDrawerVeg, IngredientListActivity.FILTER_CAVE))
+            .isFalse()
+
+        val fridgeDrawerVeg = "Frigo > Bac à légumes"
+        assertWithMessage("Un 'Bac à légumes' du Frigo doit rester dans l'onglet Frigo")
+            .that(IngredientListActivity.resolveLocationBucket(fridgeDrawerVeg))
+            .isEqualTo(IngredientListActivity.FILTER_FRIGO)
+        assertWithMessage("Un 'Bac à légumes' du Frigo ne doit PAS apparaître dans Cave")
+            .that(IngredientListActivity.matchesLocationFilter(fridgeDrawerVeg, IngredientListActivity.FILTER_CAVE))
+            .isFalse()
+
+        val cellarShelf = "Cave > Étagère Bocaux"
+        assertWithMessage("Une étagère de la Cave doit rester dans l'onglet Cave")
+            .that(IngredientListActivity.resolveLocationBucket(cellarShelf))
+            .isEqualTo(IngredientListActivity.FILTER_CAVE)
+    }
+
+    @Test
+    fun testResolveSubLocationsForFilter_ReturnsOnlyDrawersOfActiveTabSorted() {
+        val locations = listOf(
+            Location(id = 1L, name = "Frigo", parentId = null, type = LocationType.INGREDIENT),
+            Location(id = 3L, name = "Surgélateur", parentId = null, type = LocationType.INGREDIENT),
+            Location(id = 11L, name = "Tiroir 2 - Viandes", parentId = 3L, type = LocationType.INGREDIENT),
+            Location(id = 10L, name = "Tiroir 1 - Légumes", parentId = 3L, type = LocationType.INGREDIENT),
+            Location(id = 4L, name = "Cave", parentId = null, type = LocationType.INGREDIENT),
+            Location(id = 20L, name = "Étagère Bocaux", parentId = 4L, type = LocationType.INGREDIENT)
+        )
+        val pathMap = IngredientListActivity.buildLocationPathMap(locations)
+
+        val freezerDrawers = IngredientListActivity.resolveSubLocationsForFilter(
+            IngredientListActivity.FILTER_SURGELE,
+            locations,
+            pathMap
+        )
+        assertWithMessage("L'onglet Surgélateur doit proposer ses 2 tiroirs triés")
+            .that(freezerDrawers.map { it.name })
+            .containsExactly("Tiroir 1 - Légumes", "Tiroir 2 - Viandes")
+            .inOrder()
+
+        val caveDrawers = IngredientListActivity.resolveSubLocationsForFilter(
+            IngredientListActivity.FILTER_CAVE,
+            locations,
+            pathMap
+        )
+        assertWithMessage("L'onglet Cave ne doit contenir que ses propres étagères (pas Tiroir 1 - Légumes)")
+            .that(caveDrawers.map { it.name })
+            .containsExactly("Étagère Bocaux")
+
+        assertWithMessage("Un onglet sans sous-emplacement doit retourner une liste vide")
+            .that(IngredientListActivity.resolveSubLocationsForFilter(IngredientListActivity.FILTER_FRIGO, locations, pathMap))
+            .isEmpty()
+
+        assertWithMessage("L'onglet TOUT ne doit pas afficher de barre de sous-emplacements")
+            .that(IngredientListActivity.resolveSubLocationsForFilter(IngredientListActivity.FILTER_ALL, locations, pathMap))
+            .isEmpty()
+    }
 }

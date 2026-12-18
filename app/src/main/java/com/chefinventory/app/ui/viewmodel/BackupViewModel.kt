@@ -28,6 +28,9 @@ class BackupViewModel(
     private val _operationStatus = MutableLiveData<String>()
     val operationStatus: LiveData<String> = _operationStatus
 
+    private val _restoreCompleted = MutableLiveData<Boolean>(false)
+    val restoreCompleted: LiveData<Boolean> = _restoreCompleted
+
     fun backupDatabase(destinationUri: Uri): Job = viewModelScope.launch(ioDispatcher) {
         val context = getApplication<Application>()
         try {
@@ -48,6 +51,7 @@ class BackupViewModel(
         try {
             backupManager.restoreDatabase(sourceUri)
             _operationStatus.postValue(context.getString(R.string.restore_success))
+            _restoreCompleted.postValue(true)
         } catch (e: Exception) {
             val fallback = context.getString(R.string.error_unknown)
             val prefix = context.getString(R.string.log_restore_failed_prefix)

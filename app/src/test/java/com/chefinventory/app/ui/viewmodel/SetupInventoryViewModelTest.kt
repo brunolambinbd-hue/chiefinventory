@@ -223,4 +223,71 @@ class SetupInventoryViewModelTest {
         assertThat(savedPermanent.minThreshold).isEqualTo(2.0)
         assertThat(savedPermanent.packSize).isEqualTo(6.0)
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testImportExternalXml_AdditiveOnlySkipsExistingAndPreservesOtherSegments() = runTest(testDispatcher) {
+        val locFrigo = Location(id = 1L, name = "Frigo", parentId = null, type = LocationType.INGREDIENT)
+        val locSurgele = Location(id = 3L, name = "Surgélateur", parentId = null, type = LocationType.INGREDIENT)
+        whenever(mockLocDao.getAllSync()).thenReturn(listOf(locFrigo, locSurgele))
+
+        val alreadyInStock = Ingredient(id = 5L, name = "Haricots verts du jardin", quantity = 2.0, locationId = 3L, stockPolicy = StockPolicy.GARDEN)
+        val otherSegment = Ingredient(id = 6L, name = "Beurre", quantity = 250.0, locationId = 1L, stockPolicy = StockPolicy.PERMANENT)
+        whenever(mockIngrDao.getAllSync()).thenReturn(listOf(alreadyInStock, otherSegment))
+
+        val xml = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <resources>
+                <string-array name="catalog_surgeles">
+                    <item>Haricots verts du jardin|9|sachets|Potager|GARDEN|0|1</item>
+                    <item>Courgettes du jardin|5|sachets|Potager|GARDEN|2|4</item>
+                    <item>Courgettes du jardin|1|sachet|Potager|GARDEN|0|1</item>
+                </string-array>
+            </resources>
+        """.trimIndent()
+
+        val viewModel = SetupInventoryViewModel(app, mockIngrDao, mockLocDao, testDispatcher)
+        viewModel.importExternalXml(xml.byteInputStream(Charsets.UTF_8)).join()
+
+        val captor = org.mockito.kotlin.argumentCaptor<Ingredient>()
+        verify(mockIngrDao, org.mockito.kotlin.times(1)).insert(captor.capture())
+        verify(mockIngrDao, org.mockito.kotlin.never()).update(any())
+        verify(mockIngrDao, org.mockito.kotlin.never()).delete(any())
+
+        val inserted = captor.firstValue
+        assertThat(inserted.name).isEqualTo("Courgettes du jardin")
+        assertThat(inserted.quantity).isEqualTo(5.0)
+        assertThat(inserted.locationId).isEqualTo(3L)
+        assertThat(inserted.stockPolicy).isEqualTo(StockPolicy.GARDEN)
+        assertThat(inserted.minThreshold).isEqualTo(0.0)
+        assertThat(inserted.packSize).isEqualTo(1.0)
+
+        val result = viewModel.xmlImportResult.value
+        assertThat(result).isNotNull()
+        assertThat(result?.errorMessage).isNull()
+        assertThat(result?.addedCount).isEqualTo(1)
+        assertThat(result?.skippedCount).isEqualTo(2)
+
+        viewModel.clearXmlImportResult()
+        assertThat(viewModel.xmlImportResult.value).isNull()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testImportExternalXml_EmptyOrMalformedXmlReportsErrorWithoutTouchingDb() = runTest(testDispatcher) {
+        val viewModel = SetupInventoryViewModel(app, mockIngrDao, mockLocDao, testDispatcher)
+
+        // 1. Empty valid XML
+        val emptyXml = """<?xml version="1.0" encoding="utf-8"?><resources></resources>"""
+        viewModel.importExternalXml(emptyXml.byteInputStream(Charsets.UTF_8)).join()
+        assertThat(viewModel.xmlImportResult.value?.errorMessage).isNotNull()
+
+        // 2. Malformed XML
+        viewModel.importExternalXml("<not-closed".byteInputStream(Charsets.UTF_8)).join()
+        assertThat(viewModel.xmlImportResult.value?.errorMessage).isNotNull()
+
+        verify(mockIngrDao, org.mockito.kotlin.never()).insert(any())
+        verify(mockIngrDao, org.mockito.kotlin.never()).update(any())
+        verify(mockIngrDao, org.mockito.kotlin.never()).delete(any())
+    }
 }

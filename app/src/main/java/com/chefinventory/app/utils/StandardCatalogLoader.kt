@@ -3,11 +3,15 @@ package com.chefinventory.app.utils
 import android.content.res.Resources
 import com.chefinventory.app.R
 import com.chefinventory.app.model.StandardCatalogItem
-
 import com.chefinventory.app.model.StockPolicy
+import org.w3c.dom.Element
+import org.w3c.dom.Node
+import java.io.InputStream
+import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * Chargeur du catalogue d'ingrédients types du garde-manger depuis les ressources XML Android.
+ * Chargeur du catalogue d'ingrédients types du garde-manger depuis les ressources XML Android
+ * ou depuis un fichier XML externe importé par segment (ex. `congelateur.xml`, `cave.xml`).
  * Provenance : Open Food Facts & ANSES CIQUAL (Adaptation Franco-Belge).
  *
  * @see REQ-4.1.1.1 Garde-manger optimiste 1-tap.
@@ -44,6 +48,64 @@ object StandardCatalogLoader {
         }
 
         return items
+    }
+
+    /**
+     * Charge les ingrédients d'un fichier XML externe au même format que `standard_catalog_ingredients.xml`
+     * (contenant un ou plusieurs `<string-array name="...">`).
+     *
+     * Permet d'importer le stock par segments indépendants (`congelateur.xml`, `cave.xml`, `frigo.xml`...).
+     *
+     * @param inputStream Flux ouvert sur le fichier XML externe.
+     * @return La liste des [StandardCatalogItem] valides extraits du fichier.
+     */
+    fun loadFromInputStream(inputStream: InputStream): List<StandardCatalogItem> {
+        val factory = DocumentBuilderFactory.newInstance().apply {
+            isExpandEntityReferences = false
+            try {
+                setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+            } catch (_: Exception) {
+                // Non supporté sur certaines implémentations XML Android
+            }
+        }
+        val document = factory.newDocumentBuilder().parse(inputStream)
+        val arrayNodes = document.getElementsByTagName("string-array")
+        val items = mutableListOf<StandardCatalogItem>()
+
+        for (i in 0 until arrayNodes.length) {
+            val arrayNode = arrayNodes.item(i) as? Element ?: continue
+            val arrayName = arrayNode.getAttribute("name")
+            val defaultLocation = resolveLocationForArrayName(arrayName)
+
+            val children = arrayNode.childNodes
+            for (j in 0 until children.length) {
+                val child = children.item(j)
+                if (child.nodeType == Node.ELEMENT_NODE && child.nodeName == "item") {
+                    val rawText = (child.textContent ?: "")
+                        .replace("\\'", "'")
+                        .replace("\\\"", "\"")
+                    val parsed = parseRawCatalogLine(rawText, defaultLocation)
+                    if (parsed != null) {
+                        items.add(parsed)
+                    }
+                }
+            }
+        }
+
+        return items
+    }
+
+    /**
+     * Associe le nom d'un `<string-array>` XML à l'emplacement cible par défaut.
+     */
+    internal fun resolveLocationForArrayName(arrayName: String): String {
+        return when (arrayName.trim().lowercase()) {
+            "catalog_cremerie", "catalog_frigo" -> "Frigo"
+            "catalog_surgeles", "catalog_congelateur", "catalog_surgelateur" -> "Surgélateur"
+            "catalog_boissons_cave", "catalog_cave" -> "Cave"
+            "catalog_epicerie", "catalog_epices_condiments", "catalog_legumes_fruits", "catalog_placard" -> "Placard"
+            else -> "Placard"
+        }
     }
 
     /**

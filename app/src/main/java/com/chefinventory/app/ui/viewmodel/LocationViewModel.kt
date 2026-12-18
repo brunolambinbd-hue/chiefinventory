@@ -114,5 +114,41 @@ class LocationViewModel(private val repository: LocationRepository) : ViewModel(
             addChildren(null, 0)
             return displayList
         }
+
+        /**
+         * Calcule pour chaque emplacement le nombre total d'ingrédients qu'il contient,
+         * en incluant récursivement tous ses sous-emplacements (ex. `Surgélateur` = somme de tous ses tiroirs).
+         */
+        fun computeRecursiveItemCounts(
+            locations: List<Location>,
+            ingredientLocationIds: List<Long?>
+        ): Map<Long, Int> {
+            val directCounts = mutableMapOf<Long, Int>()
+            for (locId in ingredientLocationIds) {
+                if (locId != null) {
+                    directCounts[locId] = (directCounts[locId] ?: 0) + 1
+                }
+            }
+
+            val childrenByParent = locations.groupBy { it.parentId }
+            val result = mutableMapOf<Long, Int>()
+
+            fun computeFor(locationId: Long, visited: MutableSet<Long>): Int {
+                result[locationId]?.let { return it }
+                if (!visited.add(locationId)) return 0
+                var total = directCounts[locationId] ?: 0
+                val children = childrenByParent[locationId].orEmpty()
+                for (child in children) {
+                    total += computeFor(child.id, visited)
+                }
+                result[locationId] = total
+                return total
+            }
+
+            for (loc in locations) {
+                computeFor(loc.id, mutableSetOf())
+            }
+            return result
+        }
     }
 }

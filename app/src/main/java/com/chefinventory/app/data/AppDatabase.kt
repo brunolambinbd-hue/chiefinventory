@@ -240,10 +240,22 @@ abstract class AppDatabase : RoomDatabase() {
                 )
                 .addMigrations(*ALL_MIGRATIONS)
                 .addCallback(DB_CALLBACK)
-                .fallbackToDestructiveMigration()
+                // Pas de fallbackToDestructiveMigration() : ne jamais effacer silencieusement les données utilisateur
                 .build()
                 INSTANCE = instance
                 instance
+            }
+        }
+
+        /**
+         * Force le vidage du journal SQLite WAL dans le fichier principal `.db` avant une sauvegarde,
+         * garantissant que toutes les écritures récentes sont bien incluses dans le fichier copié.
+         */
+        fun checkpointWal() {
+            val db = INSTANCE ?: return
+            if (!db.isOpen) return
+            db.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { cursor ->
+                cursor.moveToFirst()
             }
         }
 

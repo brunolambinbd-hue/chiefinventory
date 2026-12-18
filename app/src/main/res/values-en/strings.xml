@@ -134,6 +134,16 @@
     <string name="restore_success">Restore successful! Please restart the application.</string>
     <string name="restore_failed">Restore failed: %1$s</string>
     <string name="restore_failed_delete">Restore failed: could not delete old database files.</string>
+    <string name="restore_restart_title">Restore successful</string>
+    <string name="restore_restart_message">The database has been restored. The app must restart to load your data.</string>
+    <string name="restore_restart_button">Restart app</string>
+    <string name="setup_inventory_btn_import_xml">Import XML file</string>
+    <string name="setup_inventory_import_xml_success_title">XML import complete</string>
+    <string name="setup_inventory_import_xml_success_message">%1$d ingredient(s) added.\n%2$d already in stock (skipped, no data overwritten).</string>
+    <string name="setup_inventory_import_xml_error_title">XML import failed</string>
+    <string name="setup_inventory_import_xml_error_open">Unable to open the selected file.</string>
+    <string name="sub_location_chip_all">All (%1$d)</string>
+    <string name="sub_location_chip_unsorted">Unsorted (%1$d)</string>
 
     <!-- Toast Messages -->
     <plurals name="category_audit_success_format">

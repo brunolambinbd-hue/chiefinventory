@@ -5,10 +5,12 @@ import android.os.Bundle
 import android.view.MenuItem
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.chefinventory.app.ChefInventoryApplication
+import com.chefinventory.app.R
 import com.chefinventory.app.databinding.ActivityIngredientListBinding
 import com.chefinventory.app.model.Ingredient
 import com.chefinventory.app.model.Location
@@ -16,7 +18,9 @@ import com.chefinventory.app.model.LocationType
 import com.chefinventory.app.model.StockPolicy
 import com.chefinventory.app.ui.adapter.IngredientAdapter
 import com.chefinventory.app.ui.viewmodel.IngredientViewModel
+import com.chefinventory.app.ui.viewmodel.LocationViewModel
 import com.chefinventory.app.ui.viewmodel.ViewModelFactory
+import com.google.android.material.chip.Chip
 import com.google.android.material.tabs.TabLayout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -31,6 +35,11 @@ class IngredientListActivity : AppCompatActivity() {
     private var locationNamesMap: Map<Long, String> = emptyMap()
     private var ingredientLocations: List<Location> = emptyList()
     private var selectedLocationFilter: String = FILTER_ALL
+    private var selectedSubLocationId: Long? = null
+    private var selectedSubLocationExactOnly: Boolean = false
+    private var focusedLocationId: Long? = null
+    private var focusedLocationName: String? = null
+    private var focusedLocationIds: Set<Long> = emptySet()
 
     private val viewModel: IngredientViewModel by viewModels {
         val app = application as ChefInventoryApplication
@@ -42,9 +51,16 @@ class IngredientListActivity : AppCompatActivity() {
         binding = ActivityIngredientListBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        focusedLocationId = intent.getLongExtra(EXTRA_LOCATION_ID, -1L).takeIf { it != -1L }
+        focusedLocationName = intent.getStringExtra(EXTRA_LOCATION_NAME)?.takeIf { it.isNotBlank() }
+
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.title = "Mon Stock d'Ingrédients"
+        supportActionBar?.title = focusedLocationName ?: "Mon Stock d'Ingrédients"
+
+        if (focusedLocationId != null) {
+            binding.tabLocationFilter.isVisible = false
+        }
 
         viewModel.setLocation(-1L)
 
@@ -52,28 +68,51 @@ class IngredientListActivity : AppCompatActivity() {
         setupSearch()
         setupLocationTabs()
         observeViewModel()
-
-        lifecycleScope.launch(Dispatchers.IO) {
-            val db = com.chefinventory.app.data.AppDatabase.getDatabase(applicationContext)
-            val locations = db.locationDao().getAllSync()
-            locationNamesMap = locations.associate { it.id to it.name }
-            ingredientLocations = locations.filter { it.type == LocationType.INGREDIENT }
-            withContext(Dispatchers.Main) {
-                adapter.setLocationNamesMap(locationNamesMap)
-                applyFilters()
-            }
-        }
+        loadLocations()
 
         binding.fabAddIngredient.setOnClickListener {
             val intent = Intent(this, EditIngredientActivity::class.java).apply {
-                resolveDefaultLocationIdForFilter(selectedLocationFilter, ingredientLocations)?.let { locId ->
+                val activeDrawerId = selectedSubLocationId?.takeIf { !selectedSubLocationExactOnly }
+                val targetLocationId = focusedLocationId
+                    ?: activeDrawerId
+                    ?: resolveDefaultLocationIdForFilter(selectedLocationFilter, ingredientLocations)
+                targetLocationId?.let { locId ->
                     putExtra(EditIngredientActivity.EXTRA_LOCATION_ID, locId)
                 }
-                resolveDefaultStockPolicyForFilter(selectedLocationFilter)?.let { policy ->
+
+                val policyFilter = if (focusedLocationId != null) {
+                    val focusedPath = locationNamesMap[focusedLocationId] ?: focusedLocationName.orEmpty()
+                    resolveLocationBucket(focusedPath)
+                } else {
+                    selectedLocationFilter
+                }
+                resolveDefaultStockPolicyForFilter(policyFilter)?.let { policy ->
                     putExtra(EditIngredientActivity.EXTRA_STOCK_POLICY, policy)
                 }
             }
             startActivity(intent)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        loadLocations()
+    }
+
+    private fun loadLocations() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val db = com.chefinventory.app.data.AppDatabase.getDatabase(applicationContext)
+            val locations = db.locationDao().getAllSync()
+            val pathMap = buildLocationPathMap(locations)
+            val ingrLocs = locations.filter { it.type == LocationType.INGREDIENT }
+            val descendantIds = focusedLocationId?.let { collectDescendantLocationIds(it, ingrLocs) } ?: emptySet()
+            withContext(Dispatchers.Main) {
+                locationNamesMap = pathMap
+                ingredientLocations = ingrLocs
+                focusedLocationIds = descendantIds
+                adapter.setLocationNamesMap(locationNamesMap)
+                applyFilters()
+            }
         }
     }
 
@@ -87,6 +126,8 @@ class IngredientListActivity : AppCompatActivity() {
                     4 -> FILTER_CAVE
                     else -> FILTER_ALL
                 }
+                selectedSubLocationId = null
+                selectedSubLocationExactOnly = false
                 applyFilters()
             }
 
@@ -140,10 +181,10 @@ class IngredientListActivity : AppCompatActivity() {
                 ingredient.category
             )
 
-            when {
-                matchesLocationFilter(locName, FILTER_FRIGO) -> frigoCount++
-                matchesLocationFilter(locName, FILTER_SURGELE) -> surgelateurCount++
-                matchesLocationFilter(locName, FILTER_CAVE) -> caveCount++
+            when (resolveLocationBucket(locName)) {
+                FILTER_FRIGO -> frigoCount++
+                FILTER_SURGELE -> surgelateurCount++
+                FILTER_CAVE -> caveCount++
                 else -> placardCount++
             }
         }
@@ -155,28 +196,147 @@ class IngredientListActivity : AppCompatActivity() {
         binding.tabLocationFilter.getTabAt(4)?.text = "🍷 Cave ($caveCount)"
     }
 
+    private fun updateSubLocationChips() {
+        if (focusedLocationId != null) {
+            binding.hsvSubLocationChips.isVisible = false
+            return
+        }
+
+        val subLocations = resolveSubLocationsForFilter(
+            selectedLocationFilter,
+            ingredientLocations,
+            locationNamesMap
+        )
+
+        if (subLocations.isEmpty()) {
+            selectedSubLocationId = null
+            selectedSubLocationExactOnly = false
+            binding.hsvSubLocationChips.isVisible = false
+            return
+        }
+
+        val rootLocId = resolveDefaultLocationIdForFilter(selectedLocationFilter, ingredientLocations)
+        val recursiveCounts = LocationViewModel.computeRecursiveItemCounts(
+            ingredientLocations,
+            allIngredientsList.map { it.locationId }
+        )
+
+        val tabIngredients = allIngredientsList.filter { ingredient ->
+            val locName = IngredientAdapter.resolveLocationName(
+                ingredient.locationId,
+                locationNamesMap,
+                ingredient.category
+            )
+            matchesLocationFilter(locName, selectedLocationFilter)
+        }
+        val rootDirectCount = if (rootLocId != null) {
+            tabIngredients.count { it.locationId == rootLocId }
+        } else {
+            0
+        }
+
+        // Vérifie que la sélection courante est toujours valide
+        val validIds = buildSet {
+            subLocations.forEach { add(it.id) }
+            if (rootLocId != null && rootDirectCount > 0) add(rootLocId)
+        }
+        if (selectedSubLocationId != null && selectedSubLocationId !in validIds) {
+            selectedSubLocationId = null
+            selectedSubLocationExactOnly = false
+        }
+
+        binding.hsvSubLocationChips.isVisible = true
+        binding.cgSubLocationChips.removeAllViews()
+
+        fun createFilterChip(label: String, isChecked: Boolean, onClickAction: () -> Unit): Chip {
+            return Chip(this).apply {
+                text = label
+                isCheckable = true
+                this.isChecked = isChecked
+                setOnClickListener { onClickAction() }
+            }
+        }
+
+        // 1. Puce "Tous (N)"
+        binding.cgSubLocationChips.addView(
+            createFilterChip(
+                label = getString(R.string.sub_location_chip_all, tabIngredients.size),
+                isChecked = selectedSubLocationId == null
+            ) {
+                selectedSubLocationId = null
+                selectedSubLocationExactOnly = false
+                applyFilters()
+            }
+        )
+
+        // 2. Puce "À ranger (M)" si des ingrédients sont posés sur la racine sans tiroir assigné
+        if (rootLocId != null && rootDirectCount > 0) {
+            binding.cgSubLocationChips.addView(
+                createFilterChip(
+                    label = getString(R.string.sub_location_chip_unsorted, rootDirectCount),
+                    isChecked = selectedSubLocationId == rootLocId && selectedSubLocationExactOnly
+                ) {
+                    selectedSubLocationId = rootLocId
+                    selectedSubLocationExactOnly = true
+                    applyFilters()
+                }
+            )
+        }
+
+        // 3. Une puce par sous-emplacement (tiroir / étagère)
+        for (subLoc in subLocations) {
+            val count = recursiveCounts[subLoc.id] ?: 0
+            binding.cgSubLocationChips.addView(
+                createFilterChip(
+                    label = "${subLoc.name} ($count)",
+                    isChecked = selectedSubLocationId == subLoc.id && !selectedSubLocationExactOnly
+                ) {
+                    selectedSubLocationId = subLoc.id
+                    selectedSubLocationExactOnly = false
+                    applyFilters()
+                }
+            )
+        }
+    }
+
     private fun applyFilters() {
-        updateTabCounts()
+        if (focusedLocationId == null) {
+            updateTabCounts()
+            updateSubLocationChips()
+        }
 
         val cleanQuery = stripAccents(binding.etSearchIngredient.text?.toString())
+        val activeSubLocationIds = selectedSubLocationId?.let { subId ->
+            if (selectedSubLocationExactOnly) {
+                setOf(subId)
+            } else {
+                collectDescendantLocationIds(subId, ingredientLocations)
+            }
+        }
 
         val filtered = allIngredientsList.filter { ingredient ->
-            val cleanName = stripAccents(ingredient.name)
-            val cleanCategory = stripAccents(ingredient.category)
-            val cleanDescription = stripAccents(ingredient.description)
-
-            val nameMatches = cleanName.contains(cleanQuery)
-            val categoryMatches = cleanCategory.contains(cleanQuery)
-            val descriptionMatches = cleanDescription.contains(cleanQuery)
-            val matchesText = cleanQuery.isBlank() || nameMatches || categoryMatches || descriptionMatches
-
             val locName = IngredientAdapter.resolveLocationName(
                 ingredient.locationId,
                 locationNamesMap,
                 ingredient.category
             )
 
-            val matchesLocation = matchesLocationFilter(locName, selectedLocationFilter)
+            val cleanName = stripAccents(ingredient.name)
+            val cleanCategory = stripAccents(ingredient.category)
+            val cleanDescription = stripAccents(ingredient.description)
+            val cleanLocation = stripAccents(locName)
+
+            val matchesText = cleanQuery.isBlank() ||
+                cleanName.contains(cleanQuery) ||
+                cleanCategory.contains(cleanQuery) ||
+                cleanDescription.contains(cleanQuery) ||
+                cleanLocation.contains(cleanQuery)
+
+            val matchesLocation = when {
+                focusedLocationId != null -> ingredient.locationId != null && ingredient.locationId in focusedLocationIds
+                activeSubLocationIds != null -> ingredient.locationId != null && ingredient.locationId in activeSubLocationIds
+                else -> matchesLocationFilter(locName, selectedLocationFilter)
+            }
 
             matchesText && matchesLocation
         }
@@ -218,6 +378,41 @@ class IngredientListActivity : AppCompatActivity() {
                 .trim()
         }
 
+        /**
+         * Construit une map `locationId -> chemin hiérarchique complet`
+         * (ex. `"Surgélateur > Tiroir 1 - Légumes"`), avec garde anti-cycle.
+         */
+        fun buildLocationPathMap(locations: List<Location>): Map<Long, String> {
+            val byId = locations.associateBy { it.id }
+            return locations.associate { loc ->
+                val parts = mutableListOf<String>()
+                val visited = mutableSetOf<Long>()
+                var current: Location? = loc
+                while (current != null && visited.add(current.id)) {
+                    parts.add(0, current.name)
+                    current = current.parentId?.let { byId[it] }
+                }
+                loc.id to parts.joinToString(" > ")
+            }
+        }
+
+        /**
+         * Retourne l'ensemble des identifiants composé de [rootId] et de tous ses sous-emplacements descendants.
+         */
+        fun collectDescendantLocationIds(rootId: Long, locations: List<Location>): Set<Long> {
+            val byParent = locations.groupBy { it.parentId }
+            val result = mutableSetOf<Long>()
+            val queue = ArrayDeque<Long>()
+            queue.add(rootId)
+            while (queue.isNotEmpty()) {
+                val id = queue.removeFirst()
+                if (result.add(id)) {
+                    byParent[id]?.forEach { child -> queue.add(child.id) }
+                }
+            }
+            return result
+        }
+
         fun isFrigoLocation(locNameLower: String): Boolean {
             return "frigo" in locNameLower || "fridge" in locNameLower || "réfrigérateur" in locNameLower || "refrigerateur" in locNameLower
         }
@@ -230,15 +425,32 @@ class IngredientListActivity : AppCompatActivity() {
             return "cave" in locNameLower || "cellar" in locNameLower || "boisson" in locNameLower || "boissons" in locNameLower || "drink" in locNameLower || "vin" in locNameLower || "bière" in locNameLower || "biere" in locNameLower || "bieres" in locNameLower || "légume" in locNameLower || "legume" in locNameLower || "vegetable" in locNameLower || "potato" in locNameLower || "pomme de terre" in locNameLower || "oignon" in locNameLower || "onion" in locNameLower || "ail" in locNameLower || "garlic" in locNameLower || "échalote" in locNameLower || "echalote" in locNameLower
         }
 
-        fun matchesLocationFilter(locName: String, filter: String): Boolean {
-            val lower = locName.lowercase()
-            return when (filter) {
-                FILTER_FRIGO -> isFrigoLocation(lower)
-                FILTER_SURGELE -> isSurgeleLocation(lower)
-                FILTER_CAVE -> isCaveLocation(lower)
-                FILTER_PLACARD -> !(isFrigoLocation(lower) || isSurgeleLocation(lower) || isCaveLocation(lower))
-                else -> true
+        /**
+         * Détermine de manière unique l'onglet d'appartenance d'un emplacement (ou chemin hiérarchique).
+         * Priorise le segment racine (avant `>`) pour éviter qu'un sous-emplacement comme
+         * `Surgélateur > Tiroir 1 - Légumes` ou `Frigo > Bac à légumes` ne fuite vers `Cave`.
+         */
+        fun resolveLocationBucket(locName: String): String {
+            val rootLower = locName.substringBefore(">").trim().lowercase()
+            when {
+                isFrigoLocation(rootLower) -> return FILTER_FRIGO
+                isSurgeleLocation(rootLower) -> return FILTER_SURGELE
+                "cave" in rootLower || "cellar" in rootLower -> return FILTER_CAVE
+                "placard" in rootLower || "pantry" in rootLower || "armoire" in rootLower -> return FILTER_PLACARD
             }
+
+            val fullLower = locName.lowercase()
+            return when {
+                isFrigoLocation(fullLower) -> FILTER_FRIGO
+                isSurgeleLocation(fullLower) -> FILTER_SURGELE
+                isCaveLocation(fullLower) -> FILTER_CAVE
+                else -> FILTER_PLACARD
+            }
+        }
+
+        fun matchesLocationFilter(locName: String, filter: String): Boolean {
+            if (filter == FILTER_ALL) return true
+            return resolveLocationBucket(locName) == filter
         }
 
         /**
@@ -259,6 +471,25 @@ class IngredientListActivity : AppCompatActivity() {
             if (matchingRoot != null) return matchingRoot.id
 
             return ingredientLocs.firstOrNull { matchesLocationFilter(it.name, filter) }?.id
+        }
+
+        /**
+         * Retourne les sous-emplacements (`parentId != null`) rattachés à l'onglet actif [filter],
+         * triés par chemin hiérarchique complet. Retourne une liste vide pour [FILTER_ALL].
+         */
+        fun resolveSubLocationsForFilter(
+            filter: String,
+            locations: List<Location>,
+            pathMap: Map<Long, String>
+        ): List<Location> {
+            if (filter == FILTER_ALL || locations.isEmpty()) return emptyList()
+            return locations
+                .filter { loc ->
+                    loc.type == LocationType.INGREDIENT &&
+                        loc.parentId != null &&
+                        resolveLocationBucket(pathMap[loc.id] ?: loc.name) == filter
+                }
+                .sortedBy { (pathMap[it.id] ?: it.name).lowercase() }
         }
 
         /**

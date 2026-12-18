@@ -1,11 +1,14 @@
 package com.chefinventory.app.ui.actvity
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.chefinventory.app.ChefInventoryApplication
@@ -31,6 +34,10 @@ class SetupInventoryActivity : AppCompatActivity() {
 
     private var allEntries: List<SelectedCatalogEntry> = emptyList()
     private var currentFilterLocation: String = "Frigo"
+
+    private val openXmlLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        uri?.let { handleSelectedXmlUri(it) }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -98,8 +105,37 @@ class SetupInventoryActivity : AppCompatActivity() {
             }
         }
 
+        viewModel.xmlImportResult.observe(this) { result ->
+            if (result == null) return@observe
+            viewModel.clearXmlImportResult()
+            if (result.errorMessage != null) {
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.setup_inventory_import_xml_error_title)
+                    .setMessage(result.errorMessage)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+            } else {
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.setup_inventory_import_xml_success_title)
+                    .setMessage(
+                        getString(
+                            R.string.setup_inventory_import_xml_success_message,
+                            result.addedCount,
+                            result.skippedCount
+                        )
+                    )
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+                viewModel.loadCatalog(resources, forceSelectAll = false)
+            }
+        }
+
         val isUpdateMode = mode == "UPDATE"
         viewModel.loadCatalog(resources, forceSelectAll = !isUpdateMode)
+
+        binding.btnImportXml.setOnClickListener {
+            openXmlLauncher.launch(arrayOf("text/xml", "application/xml", "*/*"))
+        }
 
         binding.tabLocations.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab?) {
@@ -148,6 +184,19 @@ class SetupInventoryActivity : AppCompatActivity() {
             matchesLocation && matchesQuery
         }
         adapter.submitList(filtered)
+    }
+
+    private fun handleSelectedXmlUri(uri: Uri) {
+        val stream = contentResolver.openInputStream(uri)
+        if (stream == null) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.setup_inventory_import_xml_error_title)
+                .setMessage(R.string.setup_inventory_import_xml_error_open)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            return
+        }
+        viewModel.importExternalXml(stream)
     }
 
     override fun onOptionsItemSelected(item: android.view.MenuItem): Boolean {

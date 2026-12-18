@@ -95,6 +95,28 @@ class BackupActivity : AppCompatActivity() {
                 Toast.makeText(this, it, Toast.LENGTH_LONG).show()
             }
         }
+        viewModel.restoreCompleted.observe(this) { restored ->
+            if (restored == true) {
+                showRestartAfterRestoreDialog()
+            }
+        }
+    }
+
+    private fun showRestartAfterRestoreDialog() {
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(R.string.restore_restart_title)
+            .setMessage(R.string.restore_restart_message)
+            .setCancelable(false)
+            .setPositiveButton(R.string.restore_restart_button) { _, _ ->
+                val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+                launchIntent?.component?.let { component ->
+                    val restartIntent = android.content.Intent.makeRestartActivityTask(component)
+                    startActivity(restartIntent)
+                }
+                finishAffinity()
+                kotlin.system.exitProcess(0)
+            }
+            .show()
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {

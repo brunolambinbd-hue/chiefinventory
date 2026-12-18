@@ -2,6 +2,7 @@ package com.chefinventory.app.data
 
 import android.content.Context
 import android.net.Uri
+import com.chefinventory.app.ChefInventoryApplication
 import com.chefinventory.app.R
 import com.parabd.lib.traceability.utils.LogManager
 import com.parabd.lib.traceability.utils.uException
@@ -13,11 +14,17 @@ import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Implémentation par défaut Android de [DatabaseBackupManager].
+ *
+ * Garanties d'intégrité :
+ * - Checkpoint WAL (`PRAGMA wal_checkpoint(TRUNCATE)`) avant copie lors du backup afin d'inclure 100% des écritures récentes.
+ * - Staging préalable dans un fichier temporaire avant toute fermeture ou suppression de la base active lors du restore.
+ * - Réinitialisation des références de dépôts après restauration.
  */
 @Suppress("FoldInitializerAndIfNull", "kotlin:S6529")
 class DefaultDatabaseBackupManager(
     private val context: Context,
-    private val databaseCloser: () -> Unit = { AppDatabase.closeInstance() }
+    private val databaseCloser: () -> Unit = { AppDatabase.closeInstance() },
+    private val walCheckpointer: () -> Unit = { AppDatabase.checkpointWal() }
 ) : DatabaseBackupManager {
 
     companion object {
@@ -36,6 +43,9 @@ class DefaultDatabaseBackupManager(
         if (dbFile == null || !dbFile.exists()) {
             throw LogManager.uException(TAG, context.getString(R.string.error_db_file_not_found))
         }
+
+        // Force le flush du journal WAL dans le fichier principal avant la copie
+        walCheckpointer()
 
         val outputStream = context.contentResolver.openOutputStream(destinationUri)
             ?: throw LogManager.uException(TAG, context.getString(R.string.error_output_stream_unavailable))
@@ -60,27 +70,45 @@ class DefaultDatabaseBackupManager(
             throw LogManager.uException(TAG, context.getString(R.string.error_db_file_not_found))
         }
 
-        val walFile = File(dbPath, "$dbName-wal")
-        val shmFile = File(dbPath, "$dbName-shm")
+        // 1. Lire et valider le fichier source dans un fichier temporaire AVANT toute suppression de la base active
+        val tempRestoreFile = File(dbPath, "$dbName.restore.tmp")
+        try {
+            val inputStream = context.contentResolver.openInputStream(sourceUri)
+                ?: throw LogManager.uException(TAG, "Flux d'entrée nul")
 
-        databaseCloser()
-        delay(500.milliseconds)
-
-        val delDb = deleteFileSafely(dbFile)
-        val delWal = deleteFileSafely(walFile)
-        val delShm = deleteFileSafely(shmFile)
-
-        if (!(delDb and delWal and delShm)) {
-            throw LogManager.uException(TAG, context.getString(R.string.restore_failed_delete))
-        }
-
-        val inputStream = context.contentResolver.openInputStream(sourceUri)
-            ?: throw LogManager.uException(TAG, "Flux d'entrée nul")
-
-        inputStream.use { input ->
-            FileOutputStream(dbFile).use { outputStream ->
-                input.copyTo(outputStream)
+            val bytesCopied = inputStream.use { input ->
+                FileOutputStream(tempRestoreFile).use { output ->
+                    input.copyTo(output)
+                }
             }
+            if (bytesCopied <= 0L) {
+                throw LogManager.uException(TAG, "Fichier de sauvegarde vide")
+            }
+
+            // 2. Fermer la base et purger la base existante + journaux WAL/SHM
+            val walFile = File(dbPath, "$dbName-wal")
+            val shmFile = File(dbPath, "$dbName-shm")
+
+            databaseCloser()
+            (context.applicationContext as? ChefInventoryApplication)?.resetRepositories()
+            delay(500.milliseconds)
+
+            val delDb = deleteFileSafely(dbFile)
+            val delWal = deleteFileSafely(walFile)
+            val delShm = deleteFileSafely(shmFile)
+
+            if (!(delDb and delWal and delShm)) {
+                throw LogManager.uException(TAG, context.getString(R.string.restore_failed_delete))
+            }
+
+            // 3. Installer le fichier validé à la place de la base
+            FileInputStream(tempRestoreFile).use { input ->
+                FileOutputStream(dbFile).use { output ->
+                    input.copyTo(output)
+                }
+            }
+        } finally {
+            deleteFileSafely(tempRestoreFile)
         }
     }
 }

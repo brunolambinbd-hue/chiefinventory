@@ -64,9 +64,14 @@ class DefaultDatabaseBackupManagerTest {
         dbFile.writeText("db_data_test")
         doReturn(dbFile).whenever(spyContext).getDatabasePath(any())
 
-        val manager = DefaultDatabaseBackupManager(spyContext)
+        var checkpointCalled = false
+        val manager = DefaultDatabaseBackupManager(
+            spyContext,
+            walCheckpointer = { checkpointCalled = true }
+        )
         manager.backupDatabase(mockUri)
 
+        assertThat(checkpointCalled).isTrue()
         assertThat(outputStream.toString(Charsets.UTF_8)).isEqualTo("db_data_test")
 
         // Error branch: null output stream
@@ -135,18 +140,39 @@ class DefaultDatabaseBackupManagerTest {
             assertThat(e.message).contains(context.getString(R.string.error_db_file_not_found))
         }
 
-        // Null input stream
+        // Null input stream -> must preserve existing DB and not close DB
         val existingDb = File(tempDir, "existing.db")
         existingDb.writeText("data")
         doReturn(existingDb).whenever(spyContext).getDatabasePath(any())
         whenever(mockContentResolver.openInputStream(mockUri)).thenReturn(null)
 
+        var closerCalledOnFailure = false
+        val guardedManager = DefaultDatabaseBackupManager(
+            spyContext,
+            databaseCloser = { closerCalledOnFailure = true }
+        )
+
         try {
-            manager.restoreDatabase(mockUri)
+            guardedManager.restoreDatabase(mockUri)
             assertWithMessage("Exception attendue").fail()
         } catch (e: Exception) {
             assertThat(e.message).contains("Flux d'entrée nul")
         }
+        assertThat(closerCalledOnFailure).isFalse()
+        assertThat(existingDb.exists()).isTrue()
+        assertThat(existingDb.readText()).isEqualTo("data")
+
+        // Empty input stream -> must preserve existing DB and not close DB
+        whenever(mockContentResolver.openInputStream(mockUri)).thenReturn(ByteArrayInputStream(ByteArray(0)))
+        try {
+            guardedManager.restoreDatabase(mockUri)
+            assertWithMessage("Exception attendue").fail()
+        } catch (e: Exception) {
+            assertThat(e.message).contains("Fichier de sauvegarde vide")
+        }
+        assertThat(closerCalledOnFailure).isFalse()
+        assertThat(existingDb.exists()).isTrue()
+        assertThat(existingDb.readText()).isEqualTo("data")
     }
 
     @Test
@@ -217,6 +243,8 @@ class DefaultDatabaseBackupManagerTest {
     fun testRestoreDatabase_DeleteFileFails_ThrowsException() = runBlocking {
         val mockContentResolver = mock<ContentResolver>()
         val mockUri = mock<Uri>()
+        whenever(mockContentResolver.openInputStream(mockUri))
+            .thenReturn(ByteArrayInputStream("new_data".toByteArray()))
 
         val spyContext = spy(context)
         whenever(spyContext.contentResolver).thenReturn(mockContentResolver)

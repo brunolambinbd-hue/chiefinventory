@@ -19,6 +19,16 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import java.io.InputStream
+
+/**
+ * Résultat d'un import ciblé de fichier XML externe par segment.
+ */
+data class XmlImportResult(
+    val addedCount: Int = 0,
+    val skippedCount: Int = 0,
+    val errorMessage: String? = null
+)
 
 class SetupInventoryViewModel(
     application: Application,
@@ -32,6 +42,13 @@ class SetupInventoryViewModel(
 
     private val _saveStatus = MutableLiveData<Boolean>()
     val saveStatus: LiveData<Boolean> = _saveStatus
+
+    private val _xmlImportResult = MutableLiveData<XmlImportResult?>()
+    val xmlImportResult: LiveData<XmlImportResult?> = _xmlImportResult
+
+    fun clearXmlImportResult() {
+        _xmlImportResult.value = null
+    }
 
     fun loadCatalog(res: Resources, forceSelectAll: Boolean = false): Job =
         viewModelScope.launch(ioDispatcher) {
@@ -61,20 +78,86 @@ class SetupInventoryViewModel(
             _catalogEntries.postValue(entries)
         }
 
+    /**
+     * Importe un fichier XML externe (ex. `congelateur.xml`, `cave.xml`) en mode strictement additif :
+     * - les ingrédients déjà présents en base (même nom, insensible à la casse) sont ignorés sans écrasement ;
+     * - les autres segments déjà en base ne sont jamais touchés.
+     */
+    fun importExternalXml(inputStream: InputStream): Job = viewModelScope.launch(ioDispatcher) {
+        try {
+            val items = inputStream.use { StandardCatalogLoader.loadFromInputStream(it) }
+            if (items.isEmpty()) {
+                _xmlImportResult.postValue(
+                    XmlImportResult(errorMessage = "Aucun ingrédient valide trouvé dans ce fichier XML.")
+                )
+                return@launch
+            }
+
+            val locations = ensureDefaultLocations()
+            val existingNames = ingredientDao.getAllSync()
+                .map { it.name.lowercase().trim() }
+                .toMutableSet()
+
+            var addedCount = 0
+            var skippedCount = 0
+
+            for (item in items) {
+                val cleanName = item.name.lowercase().trim()
+                if (cleanName in existingNames) {
+                    skippedCount++
+                    continue
+                }
+
+                val loc = locations.find { location ->
+                    location.type == LocationType.INGREDIENT &&
+                        location.name.contains(item.defaultLocationName, ignoreCase = true)
+                }
+                val requiresRestock = StockPolicy.requiresRestockPolicy(item.stockPolicy)
+                val targetThreshold = if (requiresRestock) item.minThreshold else 0.0
+                val targetPackSize = if (requiresRestock) item.packSize else 1.0
+
+                val ingredient = Ingredient(
+                    name = item.name,
+                    quantity = item.defaultQuantity,
+                    unit = item.defaultUnit,
+                    category = item.category,
+                    locationId = loc?.id,
+                    stockPolicy = item.stockPolicy,
+                    minThreshold = targetThreshold,
+                    packSize = targetPackSize
+                )
+                ingredientDao.insert(ingredient)
+                existingNames.add(cleanName)
+                addedCount++
+            }
+
+            _xmlImportResult.postValue(XmlImportResult(addedCount = addedCount, skippedCount = skippedCount))
+        } catch (e: Exception) {
+            _xmlImportResult.postValue(
+                XmlImportResult(errorMessage = e.message ?: "Erreur lors de la lecture du fichier XML.")
+            )
+        }
+    }
+
+    private suspend fun ensureDefaultLocations(): List<Location> {
+        var locations = locationDao.getAllSync()
+        if (locations.isEmpty()) {
+            locationDao.insert(Location(name = "Frigo", parentId = null, type = LocationType.INGREDIENT))
+            locationDao.insert(Location(name = "Placard", parentId = null, type = LocationType.INGREDIENT))
+            locationDao.insert(Location(name = "Surgélateur", parentId = null, type = LocationType.INGREDIENT))
+            locationDao.insert(Location(name = "Cave", parentId = null, type = LocationType.INGREDIENT))
+            locations = locationDao.getAllSync()
+        }
+        return locations
+    }
+
     fun saveSelectedIngredients(catalogEntries: List<SelectedCatalogEntry>): Job? {
         if (catalogEntries.isEmpty()) {
             return null
         }
 
         return viewModelScope.launch(ioDispatcher) {
-            var locations = locationDao.getAllSync()
-            if (locations.isEmpty()) {
-                locationDao.insert(Location(name = "Frigo", parentId = null, type = LocationType.INGREDIENT))
-                locationDao.insert(Location(name = "Placard", parentId = null, type = LocationType.INGREDIENT))
-                locationDao.insert(Location(name = "Surgélateur", parentId = null, type = LocationType.INGREDIENT))
-                locationDao.insert(Location(name = "Cave", parentId = null, type = LocationType.INGREDIENT))
-                locations = locationDao.getAllSync()
-            }
+            val locations = ensureDefaultLocations()
 
             val existingList = ingredientDao.getAllSync()
 

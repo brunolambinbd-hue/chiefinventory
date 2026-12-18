@@ -101,5 +101,12 @@ class LocationAdapterTypeBTest {
 
         assertThat(holder.binding.childIndicator.visibility).isEqualTo(android.view.View.VISIBLE)
         assertThat(holder.binding.indentation.layoutParams.width).isEqualTo(100) // depth 2 * 50 = 100
+        assertThat(holder.binding.locationItemCount.visibility).isEqualTo(android.view.View.GONE)
+
+        // Bind with item counts populated
+        adapter.setItemCounts(mapOf(15L to 7))
+        adapter.onBindViewHolder(holder, 0)
+        assertThat(holder.binding.locationItemCount.visibility).isEqualTo(android.view.View.VISIBLE)
+        assertThat(holder.binding.locationItemCount.text.toString()).isEqualTo("(7)")
     }
 }

@@ -100,4 +100,36 @@ class AppDatabaseMigrationsTest {
         assertThat(AppDatabase.DATABASE_VERSION).isEqualTo(38)
         assertThat(AppDatabase.DATABASE_NAME).isEqualTo("chiefinventory_database")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testAllMigrationsFormContinuousChainUpToCurrentDatabaseVersion() {
+        val migrations = AppDatabase.ALL_MIGRATIONS
+        assertWithMessage("ALL_MIGRATIONS ne doit pas être vide")
+            .that(migrations)
+            .isNotEmpty()
+
+        for (i in migrations.indices) {
+            val current = migrations[i]
+            assertWithMessage("La migration #${i} doit incrémenter d'une version (${current.startVersion} -> ${current.endVersion})")
+                .that(current.endVersion)
+                .isEqualTo(current.startVersion + 1)
+
+            if (i > 0) {
+                val previous = migrations[i - 1]
+                assertWithMessage(
+                    "Rupture de chaîne entre MIGRATION_${previous.startVersion}_${previous.endVersion} et MIGRATION_${current.startVersion}_${current.endVersion}"
+                )
+                    .that(current.startVersion)
+                    .isEqualTo(previous.endVersion)
+            }
+        }
+
+        val lastMigration = migrations.last()
+        assertWithMessage(
+            "La dernière migration doit atteindre AppDatabase.DATABASE_VERSION (${AppDatabase.DATABASE_VERSION}) pour éviter toute perte de données ou crash à la mise à jour"
+        )
+            .that(lastMigration.endVersion)
+            .isEqualTo(AppDatabase.DATABASE_VERSION)
+    }
 }

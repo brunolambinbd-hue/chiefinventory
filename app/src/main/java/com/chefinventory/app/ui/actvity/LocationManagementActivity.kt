@@ -60,6 +60,32 @@ class LocationManagementActivity : AppCompatActivity() {
             showAddLocationDialog(null)
         }
 
+        var latestLocations: List<Location> = emptyList()
+        var latestIngredientLocationIds: List<Long?> = emptyList()
+
+        fun refreshItemCounts() {
+            if (currentType == LocationType.INGREDIENT && latestLocations.isNotEmpty()) {
+                val counts = LocationViewModel.computeRecursiveItemCounts(
+                    latestLocations,
+                    latestIngredientLocationIds
+                )
+                locationAdapter.setItemCounts(counts)
+            }
+        }
+
+        viewModel.allLocations.observe(this) { locations ->
+            latestLocations = locations ?: emptyList()
+            refreshItemCounts()
+        }
+
+        if (currentType == LocationType.INGREDIENT) {
+            val app = application as ChefInventoryApplication
+            app.ingredientRepository.getAll().observe(this) { ingredients ->
+                latestIngredientLocationIds = ingredients?.map { it.locationId } ?: emptyList()
+                refreshItemCounts()
+            }
+        }
+
         viewModel.visibleLocations.observe(this) {
             locationAdapter.submitList(it)
         }

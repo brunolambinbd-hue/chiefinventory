@@ -16,6 +16,18 @@ class LocationAdapter(
     private val onItemCountClick: (Long) -> Unit
 ) : ListAdapter<DisplayLocation, LocationAdapter.LocationViewHolder>(DiffCallback) {
 
+    private var itemCounts: Map<Long, Int> = emptyMap()
+
+    @Suppress("NotifyDataSetChanged")
+    fun setItemCounts(counts: Map<Long, Int>) {
+        itemCounts = counts
+        if (itemCount > 0) {
+            notifyItemRangeChanged(0, itemCount)
+        } else {
+            notifyDataSetChanged()
+        }
+    }
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): LocationViewHolder {
         val binding = ItemLocationBinding.inflate(LayoutInflater.from(parent.context), parent, false)
         return LocationViewHolder(binding)
@@ -40,12 +52,12 @@ class LocationAdapter(
 
         holder.itemView.setOnClickListener(null)
         
-        holder.bind(current)
+        holder.bind(current, itemCounts[current.location.id])
     }
 
     class LocationViewHolder(val binding: ItemLocationBinding) : RecyclerView.ViewHolder(binding.root) {
 
-        fun bind(item: DisplayLocation) {
+        fun bind(item: DisplayLocation, count: Int? = null) {
             binding.locationName.text = item.location.name
 
             binding.indentation.updateLayoutParams<ViewGroup.LayoutParams> { 
@@ -55,10 +67,14 @@ class LocationAdapter(
             binding.childIndicator.visibility = if (item.depth > 0) View.VISIBLE else View.GONE
 
             // For now, we don't have hasChildren in DisplayLocation. We can improve this later.
-            binding.expandIcon.visibility = View.INVISIBLE 
+            binding.expandIcon.visibility = View.INVISIBLE
 
-            // We also don't have itemCount directly. This will be updated from the activity.
-            binding.locationItemCount.visibility = View.GONE
+            if (count != null) {
+                binding.locationItemCount.text = "($count)"
+                binding.locationItemCount.visibility = View.VISIBLE
+            } else {
+                binding.locationItemCount.visibility = View.GONE
+            }
         }
     }
 

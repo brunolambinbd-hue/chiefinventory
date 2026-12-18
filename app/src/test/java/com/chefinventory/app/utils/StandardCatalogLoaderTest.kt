@@ -116,4 +116,74 @@ class StandardCatalogLoaderTest {
         assertThat(shortGarden?.stockPolicy).isEqualTo(StockPolicy.GARDEN)
         assertThat(shortGarden?.minThreshold).isEqualTo(0.0)
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testLoadFromInputStream_SingleSegmentCongelateurWithEscapedQuotesAndComments() {
+        val xml = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <resources>
+                <!-- Segment Congélateur -->
+                <string-array name="catalog_surgeles">
+                    <item>Haricots verts du jardin|4|sachets|Potager|GARDEN|0|1</item>
+                    <item>Soupe d\'oignons maison|2|boîtes|Plats préparés|GARDEN|0|1</item>
+                    <item>   </item>
+                </string-array>
+            </resources>
+        """.trimIndent()
+
+        val items = StandardCatalogLoader.loadFromInputStream(xml.byteInputStream(Charsets.UTF_8))
+
+        assertThat(items).hasSize(2)
+        assertThat(items[0].name).isEqualTo("Haricots verts du jardin")
+        assertThat(items[0].defaultQuantity).isEqualTo(4.0)
+        assertThat(items[0].defaultUnit).isEqualTo("sachets")
+        assertThat(items[0].defaultLocationName).isEqualTo("Surgélateur")
+        assertThat(items[0].stockPolicy).isEqualTo(StockPolicy.GARDEN)
+
+        assertThat(items[1].name).isEqualTo("Soupe d'oignons maison")
+        assertThat(items[1].defaultLocationName).isEqualTo("Surgélateur")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testLoadFromInputStream_MultipleSegmentsAndFriendlyAliases() {
+        val xml = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <resources>
+                <string-array name="catalog_congelateur">
+                    <item>Petits pois|3|sachets|Potager|GARDEN|0|1</item>
+                </string-array>
+                <string-array name="catalog_cave">
+                    <item>Eau minérale|12|l|Boissons|PERMANENT|4|6</item>
+                </string-array>
+                <string-array name="catalog_frigo">
+                    <item>Beurre|250|g|Crémerie|PERMANENT|50|1</item>
+                </string-array>
+                <string-array name="catalog_placard">
+                    <item>Farine|1|kg|Épicerie|PERMANENT|0|1</item>
+                </string-array>
+            </resources>
+        """.trimIndent()
+
+        val items = StandardCatalogLoader.loadFromInputStream(xml.byteInputStream(Charsets.UTF_8))
+
+        assertThat(items).hasSize(4)
+        assertThat(items.associate { it.name to it.defaultLocationName }).containsExactly(
+            "Petits pois", "Surgélateur",
+            "Eau minérale", "Cave",
+            "Beurre", "Frigo",
+            "Farine", "Placard"
+        )
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testLoadFromInputStream_EmptyResourcesReturnsEmptyList() {
+        val xml = """<?xml version="1.0" encoding="utf-8"?><resources></resources>"""
+
+        val items = StandardCatalogLoader.loadFromInputStream(xml.byteInputStream(Charsets.UTF_8))
+
+        assertThat(items).isEmpty()
+    }
 }
