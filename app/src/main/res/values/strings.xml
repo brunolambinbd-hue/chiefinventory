@@ -150,16 +150,27 @@
     <string name="recipes_management_title">Toutes mes Recettes</string>
 
     <!-- Sauvegarde et Restauration -->
-    <string name="backup_button_backup">Sauvegarder la collection</string>
+    <string name="backup_button_backup">Sauvegarder les données</string>
     <string name="backup_button_restore">Restaurer une sauvegarde</string>
+    <string name="backup_button_diagnostic">Diagnostic des Ressources OCR</string>
+    <string name="diagnostic_summary_title_default">Bilan de Santé des Ressources</string>
+    <string name="diagnostic_analyzing">Analyse en cours…</string>
+    <string name="diagnostic_btn_copy">Copier le Rapport de Diagnostic</string>
     <string name="show_unlocated_items_button">Objets non localisés</string>
     <string name="show_located_not_possessed_items_button">Objets localisés non possédés</string>
     <string name="version_info_format" translatable="false">v%1$s (%4$s) • BDD v%2$d\nCompilé le : %5$s</string>
     <string name="backup_success">Sauvegarde réussie !</string>
     <string name="backup_failed">Échec de la sauvegarde : %1$s</string>
+    <string name="backup_failed_with_file">Échec de la sauvegarde (%1$s) :\n%2$s</string>
     <string name="restore_success">Restauration réussie ! Veuillez redémarrer l\'application.</string>
     <string name="restore_failed">Échec de la restauration : %1$s</string>
+    <string name="restore_failed_with_file">Échec de la restauration (%1$s) :\n%2$s</string>
     <string name="restore_failed_delete">Échec de la restauration : impossible de supprimer les anciens fichiers de base de données.</string>
+    <string name="restore_empty_backup_file">Le fichier sélectionné est vide.</string>
+    <string name="restore_null_input_stream">Impossible de lire le fichier sélectionné (flux nul).</string>
+    <string name="restore_invalid_backup_file">Ce fichier n\'est pas une sauvegarde ChefInventory valide.</string>
+    <string name="restore_invalid_backup_version">Cette sauvegarde provient d\'une version plus récente de l\'application (BDD v%1$d &gt; v%2$d).</string>
+    <string name="backup_error_dialog_title">Erreur de sauvegarde / restauration</string>
     <string name="restore_restart_title">Restauration réussie</string>
     <string name="restore_restart_message">La base de données a été restaurée. L\'application doit redémarrer pour charger vos données.</string>
     <string name="restore_restart_button">Redémarrer l\'application</string>
@@ -282,8 +293,10 @@
 
     <!-- Crash Activity -->
     <string name="crash_title">Oups ! Une erreur est survenue</string>
-    <string name="crash_subtitle">L\'application a rencontré un problem inattendu. Voici les détails techniques :</string>
+    <string name="crash_subtitle">L\'application a rencontré un problème inattendu. Voici les détails techniques :</string>
     <string name="restart_app">Redémarrer l\'application</string>
+    <string name="crash_copy_error">Copier l\'erreur</string>
+    <string name="crash_copied_toast">Rapport copié dans le presse-papiers</string>
     <string name="extra_crash_info">EXTRA_CRASH_INFO</string>
     <string name="crash_info">Info de Crash</string>
     <string name="importation_en_cours">Importation en cours…</string>
@@ -345,6 +358,8 @@
 
     <!-- ShoppingListAdapter -->
     <string name="shopping_item_name_format">— %1$s%2$s</string>
+    <string name="shopping_list_title">🛒 Liste de Courses &amp; Réassort</string>
+    <string name="shopping_list_empty_state">🎉 Votre garde-manger est 100 % rempli !\nAucun réassort nécessaire.</string>
 
     <!-- Strings pour EditIngredientActivity -->
     <string name="edit_ingredient_title_new">Nouvel ingrédient</string>

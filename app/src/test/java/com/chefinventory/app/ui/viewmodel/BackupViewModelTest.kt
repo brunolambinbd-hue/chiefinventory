@@ -116,14 +116,15 @@ class BackupViewModelTest {
         val viewModel = BackupViewModel(mockApp, fakeManager, testDispatcher)
         val mockUri = mockUri()
 
-        // 1. Success -> restoreCompleted becomes true
+        // 1. Success -> restoreCompleted becomes true, errorMessage stays null
         val j1 = viewModel.restoreDatabase(mockUri)
         testDispatcher.scheduler.advanceUntilIdle()
         j1.join()
         assertThat(viewModel.operationStatus.value).isEqualTo("Restauration réussie")
         assertThat(viewModel.restoreCompleted.value).isTrue()
+        assertThat(viewModel.errorMessage.value).isNull()
 
-        // 2. Failure on fresh ViewModel -> restoreCompleted stays false
+        // 2. Failure on fresh ViewModel -> restoreCompleted stays false, errorMessage populated
         val viewModelFail = BackupViewModel(mockApp, fakeManager, testDispatcher)
         fakeManager.shouldFailRestore = true
         fakeManager.restoreException = RuntimeException("Corrupted DB")
@@ -131,7 +132,11 @@ class BackupViewModelTest {
         testDispatcher.scheduler.advanceUntilIdle()
         j2.join()
         assertThat(viewModelFail.operationStatus.value).contains("Corrupted DB")
+        assertThat(viewModelFail.errorMessage.value).contains("Corrupted DB")
         assertThat(viewModelFail.restoreCompleted.value).isFalse()
+
+        viewModelFail.clearErrorMessage()
+        assertThat(viewModelFail.errorMessage.value).isNull()
 
         // 3. Exception with blank message -> fallback
         fakeManager.restoreException = RuntimeException("   ")
@@ -139,6 +144,7 @@ class BackupViewModelTest {
         testDispatcher.scheduler.advanceUntilIdle()
         j3.join()
         assertThat(viewModelFail.operationStatus.value).contains("Erreur inconnue")
+        assertThat(viewModelFail.errorMessage.value).contains("Erreur inconnue")
         assertThat(viewModelFail.restoreCompleted.value).isFalse()
 
         // 4. Exception with null message -> fallback
@@ -147,7 +153,40 @@ class BackupViewModelTest {
         testDispatcher.scheduler.advanceUntilIdle()
         j4.join()
         assertThat(viewModelFail.operationStatus.value).contains("Erreur inconnue")
+        assertThat(viewModelFail.errorMessage.value).contains("Erreur inconnue")
         assertThat(viewModelFail.restoreCompleted.value).isFalse()
+    }
+
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testRestoreAndBackupFailure_IncludesSelectedFileNameInErrorMessage() = runTest {
+        val fakeManager = FakeDatabaseBackupManager().apply {
+            shouldFailRestore = true
+            restoreException = RuntimeException("Ce fichier n'est pas une sauvegarde ChefInventory valide.")
+            shouldFailBackup = true
+            backupException = RuntimeException("Disk full")
+        }
+        whenever(mockApp.getString(org.mockito.ArgumentMatchers.eq(R.string.restore_failed_with_file), anyOrNull(), anyOrNull()))
+            .thenAnswer { inv -> "Échec de la restauration (${inv.arguments[1]}) :\n${inv.arguments[2]}" }
+        whenever(mockApp.getString(org.mockito.ArgumentMatchers.eq(R.string.backup_failed_with_file), anyOrNull(), anyOrNull()))
+            .thenAnswer { inv -> "Échec de la sauvegarde (${inv.arguments[1]}) :\n${inv.arguments[2]}" }
+
+        val mockUri = mock<Uri>()
+        whenever(mockUri.lastPathSegment).thenReturn("primary:Download/test_congelateur.xml")
+
+        val viewModel = BackupViewModel(mockApp, fakeManager, testDispatcher)
+
+        val jRestore = viewModel.restoreDatabase(mockUri)
+        testDispatcher.scheduler.advanceUntilIdle()
+        jRestore.join()
+        assertThat(viewModel.errorMessage.value).contains("test_congelateur.xml")
+        assertThat(viewModel.errorMessage.value).contains("sauvegarde ChefInventory valide")
+
+        val jBackup = viewModel.backupDatabase(mockUri)
+        testDispatcher.scheduler.advanceUntilIdle()
+        jBackup.join()
+        assertThat(viewModel.errorMessage.value).contains("test_congelateur.xml")
+        assertThat(viewModel.errorMessage.value).contains("Disk full")
     }
 
     private fun mockUri(): Uri {

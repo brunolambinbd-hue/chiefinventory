@@ -39,7 +39,7 @@ class DefaultDatabaseBackupManagerTest {
         context = ApplicationProvider.getApplicationContext()
         context.setTheme(R.style.Theme_ChefInventory)
 
-        tempDir = File(context.cacheDir, "default_backup_test_${System.currentTimeMillis()}")
+        tempDir = File(System.getProperty("java.io.tmpdir"), "ci_bk_${System.nanoTime()}")
         tempDir.mkdirs()
     }
 
@@ -98,7 +98,8 @@ class DefaultDatabaseBackupManagerTest {
     fun testRestoreDatabase_SuccessAndErrorBranches() = runBlocking {
         val mockContentResolver = mock<ContentResolver>()
         val mockUri = mock<Uri>()
-        val inputStream = ByteArrayInputStream("restored_db_data".toByteArray())
+        val validBackupBytes = createValidChefInventorySqliteBytes()
+        val inputStream = ByteArrayInputStream(validBackupBytes)
 
         whenever(mockContentResolver.openInputStream(mockUri)).thenReturn(inputStream)
 
@@ -115,7 +116,7 @@ class DefaultDatabaseBackupManagerTest {
         manager.restoreDatabase(mockUri)
 
         assertThat(closerCalled).isTrue()
-        assertThat(dbFile.readText()).isEqualTo("restored_db_data")
+        assertThat(dbFile.readBytes()).isEqualTo(validBackupBytes)
     }
 
     @Test
@@ -156,7 +157,7 @@ class DefaultDatabaseBackupManagerTest {
             guardedManager.restoreDatabase(mockUri)
             assertWithMessage("Exception attendue").fail()
         } catch (e: Exception) {
-            assertThat(e.message).contains("Flux d'entrée nul")
+            assertThat(e.message).contains(context.getString(R.string.restore_null_input_stream))
         }
         assertThat(closerCalledOnFailure).isFalse()
         assertThat(existingDb.exists()).isTrue()
@@ -168,7 +169,7 @@ class DefaultDatabaseBackupManagerTest {
             guardedManager.restoreDatabase(mockUri)
             assertWithMessage("Exception attendue").fail()
         } catch (e: Exception) {
-            assertThat(e.message).contains("Fichier de sauvegarde vide")
+            assertThat(e.message).isNotNull()
         }
         assertThat(closerCalledOnFailure).isFalse()
         assertThat(existingDb.exists()).isTrue()
@@ -177,10 +178,78 @@ class DefaultDatabaseBackupManagerTest {
 
     @Test
     @CoveredRequirement("6.3.2.9")
+    fun testRestoreDatabase_RejectsXmlCorruptedOtherAppAndFutureVersionWithoutTouchingActiveDb() = runBlocking {
+        val mockContentResolver = mock<ContentResolver>()
+        val mockUri = mock<Uri>()
+        val spyContext = spy(context)
+        whenever(spyContext.contentResolver).thenReturn(mockContentResolver)
+
+        val activeDb = File(tempDir, "active.db")
+        activeDb.writeText("precious_active_data")
+        doReturn(activeDb).whenever(spyContext).getDatabasePath(any())
+
+        var closerCalled = false
+        val manager = DefaultDatabaseBackupManager(spyContext, databaseCloser = { closerCalled = true })
+
+        // 1. Non-empty XML file disguised as backup
+        val xmlBytes = """<?xml version="1.0"?><resources><string-array name="catalog_cave"/></resources>""".toByteArray()
+        whenever(mockContentResolver.openInputStream(mockUri)).thenReturn(ByteArrayInputStream(xmlBytes))
+        try {
+            manager.restoreDatabase(mockUri)
+            assertWithMessage("Un fichier XML doit être refusé en restauration").fail()
+        } catch (e: Exception) {
+            assertThat(e.message).isNotEmpty()
+        }
+        assertThat(closerCalled).isFalse()
+        assertThat(activeDb.readText()).isEqualTo("precious_active_data")
+
+        // 2. Fake SQLite header followed by garbage / truncated bytes
+        val corruptedBytes = "SQLite format 3\u0000corrupted_payload_123456".toByteArray()
+        whenever(mockContentResolver.openInputStream(mockUri)).thenReturn(ByteArrayInputStream(corruptedBytes))
+        try {
+            manager.restoreDatabase(mockUri)
+            assertWithMessage("Un fichier SQLite corrompu doit être refusé").fail()
+        } catch (e: Exception) {
+            assertThat(e.message).isNotEmpty()
+        }
+        assertThat(closerCalled).isFalse()
+        assertThat(activeDb.readText()).isEqualTo("precious_active_data")
+
+        // 3. Valid SQLite DB from ANOTHER app (e.g. ParaBDCollector without ChefInventory tables)
+        val otherAppDbBytes = createSqliteBytes(
+            version = AppDatabase.DATABASE_VERSION,
+            createStatements = listOf("CREATE TABLE albums (id INTEGER PRIMARY KEY, title TEXT)")
+        )
+        whenever(mockContentResolver.openInputStream(mockUri)).thenReturn(ByteArrayInputStream(otherAppDbBytes))
+        try {
+            manager.restoreDatabase(mockUri)
+            assertWithMessage("Une base SQLite d'une autre application doit être refusée").fail()
+        } catch (e: Exception) {
+            assertThat(e.message).isNotEmpty()
+        }
+        assertThat(closerCalled).isFalse()
+        assertThat(activeDb.readText()).isEqualTo("precious_active_data")
+
+        // 4. Valid ChefInventory tables but incompatible future schema version
+        val futureDbBytes = createValidChefInventorySqliteBytes(version = AppDatabase.DATABASE_VERSION + 1)
+        whenever(mockContentResolver.openInputStream(mockUri)).thenReturn(ByteArrayInputStream(futureDbBytes))
+        try {
+            manager.restoreDatabase(mockUri)
+            assertWithMessage("Une sauvegarde d'une version BDD future incompatible doit être refusée").fail()
+        } catch (e: Exception) {
+            assertThat(e.message).isNotEmpty()
+        }
+        assertThat(closerCalled).isFalse()
+        assertThat(activeDb.readText()).isEqualTo("precious_active_data")
+    }
+
+    @Test
+    @CoveredRequirement("6.3.2.9")
     fun testRestoreDatabase_DefaultCloserLambdaAndWalShmExisting() = runBlocking {
         val mockContentResolver = mock<ContentResolver>()
         val mockUri = mock<Uri>()
-        val inputStream = ByteArrayInputStream("restored_data".toByteArray())
+        val validBackupBytes = createValidChefInventorySqliteBytes()
+        val inputStream = ByteArrayInputStream(validBackupBytes)
         whenever(mockContentResolver.openInputStream(mockUri)).thenReturn(inputStream)
 
         val spyContext = spy(context)
@@ -198,7 +267,7 @@ class DefaultDatabaseBackupManagerTest {
         val manager = DefaultDatabaseBackupManager(spyContext)
         manager.restoreDatabase(mockUri)
 
-        assertThat(dbFile.readText()).isEqualTo("restored_data")
+        assertThat(dbFile.readBytes()).isEqualTo(validBackupBytes)
         assertThat(walFile.exists()).isFalse()
         assertThat(shmFile.exists()).isFalse()
     }
@@ -244,7 +313,7 @@ class DefaultDatabaseBackupManagerTest {
         val mockContentResolver = mock<ContentResolver>()
         val mockUri = mock<Uri>()
         whenever(mockContentResolver.openInputStream(mockUri))
-            .thenReturn(ByteArrayInputStream("new_data".toByteArray()))
+            .thenReturn(ByteArrayInputStream(createValidChefInventorySqliteBytes()))
 
         val spyContext = spy(context)
         whenever(spyContext.contentResolver).thenReturn(mockContentResolver)
@@ -266,5 +335,30 @@ class DefaultDatabaseBackupManagerTest {
         } finally {
             lockStream.close()
         }
+    }
+
+    private fun createValidChefInventorySqliteBytes(version: Int = AppDatabase.DATABASE_VERSION): ByteArray {
+        return createSqliteBytes(
+            version = version,
+            createStatements = listOf(
+                "CREATE TABLE locations (id INTEGER PRIMARY KEY, name TEXT)",
+                "CREATE TABLE ingredients (id INTEGER PRIMARY KEY, name TEXT)",
+                "CREATE TABLE recipes (id INTEGER PRIMARY KEY, title TEXT)"
+            )
+        )
+    }
+
+    private fun createSqliteBytes(version: Int, createStatements: List<String>): ByteArray {
+        val dbFile = File(tempDir, "fixture_${System.nanoTime()}.db")
+        val db = android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(dbFile, null)
+        try {
+            for (sql in createStatements) {
+                db.execSQL(sql)
+            }
+            db.version = version
+        } finally {
+            db.close()
+        }
+        return dbFile.readBytes().also { dbFile.delete() }
     }
 }

@@ -90,9 +90,17 @@ class BackupActivity : AppCompatActivity() {
     }
 
     private fun observeViewModel() {
+        viewModel.errorMessage.observe(this) { errorMsg ->
+            if (!errorMsg.isNullOrBlank()) {
+                viewModel.clearErrorMessage()
+                showBackupErrorDialog(errorMsg)
+            }
+        }
         viewModel.operationStatus.observe(this) { status ->
-            status?.let {
-                Toast.makeText(this, it, Toast.LENGTH_LONG).show()
+            if (!status.isNullOrBlank() && viewModel.errorMessage.value == null &&
+                status == getString(R.string.backup_success)
+            ) {
+                Toast.makeText(this, status, Toast.LENGTH_LONG).show()
             }
         }
         viewModel.restoreCompleted.observe(this) { restored ->
@@ -100,6 +108,14 @@ class BackupActivity : AppCompatActivity() {
                 showRestartAfterRestoreDialog()
             }
         }
+    }
+
+    internal fun showBackupErrorDialog(message: String) {
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(R.string.backup_error_dialog_title)
+            .setMessage(message)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
     }
 
     private fun showRestartAfterRestoreDialog() {

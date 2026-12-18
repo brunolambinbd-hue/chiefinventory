@@ -126,14 +126,25 @@
     <string name="menu_nav_off_catalog">OFF Catalog (5 000+)</string>
 
     <!-- Backup and Restore -->
-    <string name="backup_button_backup">Backup</string>
+    <string name="backup_button_backup">Back up data</string>
     <string name="backup_button_restore">Restore</string>
+    <string name="backup_button_diagnostic">OCR Resources Diagnostics</string>
+    <string name="diagnostic_summary_title_default">Resources Health Summary</string>
+    <string name="diagnostic_analyzing">Analyzing…</string>
+    <string name="diagnostic_btn_copy">Copy Diagnostic Report</string>
     <string name="version_info_format" translatable="false">v%1$s (%4$s) • DB v%2$d\nBuilt on: %5$s</string>
     <string name="backup_success">Backup successful!</string>
     <string name="backup_failed">Backup failed: %1$s</string>
+    <string name="backup_failed_with_file">Backup failed (%1$s):\n%2$s</string>
     <string name="restore_success">Restore successful! Please restart the application.</string>
     <string name="restore_failed">Restore failed: %1$s</string>
+    <string name="restore_failed_with_file">Restore failed (%1$s):\n%2$s</string>
     <string name="restore_failed_delete">Restore failed: could not delete old database files.</string>
+    <string name="restore_empty_backup_file">The selected file is empty.</string>
+    <string name="restore_null_input_stream">Unable to read the selected file (null stream).</string>
+    <string name="restore_invalid_backup_file">This file is not a valid ChefInventory backup.</string>
+    <string name="restore_invalid_backup_version">This backup comes from a newer app version (DB v%1$d &gt; v%2$d).</string>
+    <string name="backup_error_dialog_title">Backup / Restore error</string>
     <string name="restore_restart_title">Restore successful</string>
     <string name="restore_restart_message">The database has been restored. The app must restart to load your data.</string>
     <string name="restore_restart_button">Restart app</string>
@@ -309,9 +320,11 @@
     <string name="une_erreur_inattendue_s_est_produite">Unexpected error</string>
     <string name="remonter_en_haut_de_la_liste">Go up on top of list</string>
     <string name="test_crash">Crash test</string>
-    <string name="crash_title">crash_title</string>
-    <string name="crash_subtitle">crash_subtitle</string>
-    <string name="restart_app">restart_app</string>
+    <string name="crash_title">Oops! An error occurred</string>
+    <string name="crash_subtitle">The application encountered an unexpected error. Technical details:</string>
+    <string name="restart_app">Restart application</string>
+    <string name="crash_copy_error">Copy error</string>
+    <string name="crash_copied_toast">Report copied to clipboard</string>
     <string name="crash_info">crash_info</string>
     <string name="extra_crash_info">EXTRA_CRASH_INFO</string>
     <string name="importation_en_cours">Import in progress…</string>
@@ -380,6 +393,8 @@
 
     <!-- ShoppingListAdapter -->
     <string name="shopping_item_name_format">— %1$s%2$s</string>
+    <string name="shopping_list_title">🛒 Shopping List &amp; Restock</string>
+    <string name="shopping_list_empty_state">🎉 Your pantry is 100% full!\nNo restock needed.</string>
 
     <!-- Strings for EditIngredientActivity -->
     <string name="edit_ingredient_title_new">New Ingredient</string>

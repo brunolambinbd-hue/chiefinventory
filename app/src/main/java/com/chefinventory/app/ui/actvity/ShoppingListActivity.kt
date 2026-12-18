@@ -1,6 +1,7 @@
 package com.chefinventory.app.ui.actvity
 
 import android.os.Bundle
+import android.view.MenuItem
 import android.view.View
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
@@ -24,6 +25,9 @@ class ShoppingListActivity : AppCompatActivity() {
         binding = ActivityShoppingListBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        setSupportActionBar(binding.toolbar)
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+
         adapter = ShoppingListAdapter { ingredient, isBought ->
             viewModel.markItemBought(ingredient, isBought)
         }
@@ -39,5 +43,13 @@ class ShoppingListActivity : AppCompatActivity() {
                 adapter.submitList(ingredients)
             }
         }
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == android.R.id.home) {
+            finish()
+            return true
+        }
+        return super.onOptionsItemSelected(item)
     }
 }

@@ -13,7 +13,8 @@
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         android:background="?attr/colorPrimary"
-        app:title="🛒 Liste de Courses &amp; Réassort"
+        android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar"
+        app:title="@string/shopping_list_title"
         app:titleTextColor="?attr/colorOnPrimary" />
 
     <TextView
@@ -22,7 +23,7 @@
         android:layout_height="match_parent"
         android:gravity="center"
         android:padding="32dp"
-        android:text="🎉 Votre garde-manger est 100% rempli !\nAucun réassort nécessaire."
+        android:text="@string/shopping_list_empty_state"
         android:textSize="18sp"
         android:textStyle="bold"
         android:visibility="gone"

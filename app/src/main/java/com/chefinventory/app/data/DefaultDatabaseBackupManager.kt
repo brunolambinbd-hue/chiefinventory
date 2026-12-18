@@ -1,6 +1,7 @@
 package com.chefinventory.app.data
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import com.chefinventory.app.ChefInventoryApplication
 import com.chefinventory.app.R
@@ -17,7 +18,8 @@ import kotlin.time.Duration.Companion.milliseconds
  *
  * Garanties d'intégrité :
  * - Checkpoint WAL (`PRAGMA wal_checkpoint(TRUNCATE)`) avant copie lors du backup afin d'inclure 100% des écritures récentes.
- * - Staging préalable dans un fichier temporaire avant toute fermeture ou suppression de la base active lors du restore.
+ * - Staging préalable dans un fichier temporaire + validation SQLite / intégrité / schéma ChefInventory
+ *   avant toute fermeture ou suppression de la base active lors du restore.
  * - Réinitialisation des références de dépôts après restauration.
  */
 @Suppress("FoldInitializerAndIfNull", "kotlin:S6529")
@@ -29,6 +31,8 @@ class DefaultDatabaseBackupManager(
 
     companion object {
         private const val TAG = "DefaultBackupManager"
+        private val SQLITE_MAGIC_HEADER: ByteArray = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
+        private val REQUIRED_CHEF_INVENTORY_TABLES: Set<String> = setOf("locations", "ingredients", "recipes")
 
         private fun deleteFileSafely(file: File): Boolean {
             if (file.exists()) {
@@ -74,7 +78,7 @@ class DefaultDatabaseBackupManager(
         val tempRestoreFile = File(dbPath, "$dbName.restore.tmp")
         try {
             val inputStream = context.contentResolver.openInputStream(sourceUri)
-                ?: throw LogManager.uException(TAG, "Flux d'entrée nul")
+                ?: throw LogManager.uException(TAG, context.getString(R.string.restore_null_input_stream))
 
             val bytesCopied = inputStream.use { input ->
                 FileOutputStream(tempRestoreFile).use { output ->
@@ -82,8 +86,11 @@ class DefaultDatabaseBackupManager(
                 }
             }
             if (bytesCopied <= 0L) {
-                throw LogManager.uException(TAG, "Fichier de sauvegarde vide")
+                throw LogManager.uException(TAG, context.getString(R.string.restore_empty_backup_file))
             }
+
+            // 1b. Valider que le fichier est bien une base SQLite saine appartenant à ChefInventory
+            validateBackupFile(tempRestoreFile)
 
             // 2. Fermer la base et purger la base existante + journaux WAL/SHM
             val walFile = File(dbPath, "$dbName-wal")
@@ -109,6 +116,59 @@ class DefaultDatabaseBackupManager(
             }
         } finally {
             deleteFileSafely(tempRestoreFile)
+        }
+    }
+
+    private fun validateBackupFile(file: File) {
+        val header = ByteArray(SQLITE_MAGIC_HEADER.size)
+        val readCount = FileInputStream(file).use { it.read(header) }
+        if (readCount != SQLITE_MAGIC_HEADER.size || !header.contentEquals(SQLITE_MAGIC_HEADER)) {
+            throw LogManager.uException(TAG, context.getString(R.string.restore_invalid_backup_file))
+        }
+
+        val sqliteDb = try {
+            SQLiteDatabase.openDatabase(
+                file.path,
+                null,
+                SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS
+            )
+        } catch (_: Exception) {
+            throw LogManager.uException(TAG, context.getString(R.string.restore_invalid_backup_file))
+        }
+
+        sqliteDb.use { db ->
+            val quickCheckOk = try {
+                db.rawQuery("PRAGMA quick_check", null).use { cursor ->
+                    cursor.moveToFirst() && cursor.getString(0).equals("ok", ignoreCase = true)
+                }
+            } catch (_: Exception) {
+                false
+            }
+            if (!quickCheckOk) {
+                throw LogManager.uException(TAG, context.getString(R.string.restore_invalid_backup_file))
+            }
+
+            val existingTables = mutableSetOf<String>()
+            db.rawQuery("SELECT name FROM sqlite_master WHERE type='table'", null).use { cursor ->
+                while (cursor.moveToNext()) {
+                    cursor.getString(0)?.lowercase()?.let { existingTables.add(it) }
+                }
+            }
+            if (!existingTables.containsAll(REQUIRED_CHEF_INVENTORY_TABLES)) {
+                throw LogManager.uException(TAG, context.getString(R.string.restore_invalid_backup_file))
+            }
+
+            val backupVersion = db.version
+            if (backupVersion > AppDatabase.DATABASE_VERSION) {
+                throw LogManager.uException(
+                    TAG,
+                    context.getString(
+                        R.string.restore_invalid_backup_version,
+                        backupVersion,
+                        AppDatabase.DATABASE_VERSION
+                    )
+                )
+            }
         }
     }
 }

@@ -28,6 +28,9 @@ adb push app/src/main/assets/test_xml/test_vide.xml /sdcard/Download/
 adb push app/src/main/assets/test_xml/test_format_json.xml /sdcard/Download/
 adb push app/src/main/assets/test_xml/test_xml_tronque.xml /sdcard/Download/
 adb push app/src/main/assets/test_xml/test_xml_mauvais_schema.xml /sdcard/Download/
+adb push app/src/main/assets/test_backup/test_backup_corrompu.db /sdcard/Download/
+adb push app/src/main/assets/test_backup/test_backup_autre_appli.db /sdcard/Download/
+adb push app/src/main/assets/test_backup/test_backup_version_future.db /sdcard/Download/
 ```
 
 ---
@@ -93,7 +96,11 @@ adb push app/src/main/assets/test_xml/test_xml_mauvais_schema.xml /sdcard/Downlo
 | :-: | :--- | :--- | :-: |
 | 4.1 | Dans **`🧊 Surgélateur`**, modifier juste avant la sauvegarde `Petits pois du jardin` de `2` à **`7`** avec **`+`** *(sans fermer l'app : teste le flush WAL à chaud)* | Quantité affichée : `7 sachets` | ⬜ |
 | 4.2 | Menu latéral ➔ **Sauvegarde & Restauration** ➔ **Sauvegarder** ➔ enregistrer `chef_inventory_backup_....db` dans *Téléchargements* | Toast **`Sauvegarde réussie !`** | ⬜ |
-| 4.3 | **Test de protection contre fichier corrompu/vide** : cliquer **Restaurer** ➔ sélectionner un fichier de 0 octet (`test_vide.xml` si 0 octet) | Toast d'erreur (`Fichier de sauvegarde vide`) ; **la base active n'est PAS supprimée** (vérifier que les 7 articles sont toujours là) | ⬜ |
+| 4.3a | **Protection fichier vide** : cliquer **Restaurer une sauvegarde** ➔ `test_vide.xml` | Toast : *« Le fichier sélectionné est vide. »* ; base active intacte | ⬜ |
+| 4.3b | **Protection fichier non-SQLite** : **Restaurer** ➔ `test_congelateur.xml` | Toast : *« Ce fichier n'est pas une sauvegarde ChefInventory valide. »* ; base active intacte | ⬜ |
+| 4.3c | **Protection SQLite corrompu** : **Restaurer** ➔ `test_backup_corrompu.db` | Toast : *« Ce fichier n'est pas une sauvegarde ChefInventory valide. »* ; base active intacte | ⬜ |
+| 4.3d | **Protection BDD autre appli** : **Restaurer** ➔ `test_backup_autre_appli.db` *(table `albums` type ParaBDCollector)* | Toast : *« Ce fichier n'est pas une sauvegarde ChefInventory valide. »* ; base active intacte | ⬜ |
+| 4.3e | **Protection version future** : **Restaurer** ➔ `test_backup_version_future.db` *(BDD v99)* | Toast : *« Cette sauvegarde provient d'une version plus récente (BDD v99 > v38). »* ; base active intacte | ⬜ |
 | 4.4 | **Destruction volontaire** : ouvrir `Petits pois du jardin` et le **supprimer** ; passer `Courgettes en dés` à `0` | `Petits pois du jardin` a disparu, `Courgettes en dés` vaut `0` | ⬜ |
 | 4.5 | Ouvrir **Sauvegarde & Restauration** ➔ **Restaurer** ➔ choisir le fichier `chef_inventory_backup_....db` créé en 4.2 | Boîte de dialogue non annulable : **`Restauration réussie — L'application doit redémarrer pour charger vos données`** | ⬜ |
 | 4.6 | Cliquer **Redémarrer l'application** | L'app redémarre proprement sur l'écran d'accueil sans crash | ⬜ |

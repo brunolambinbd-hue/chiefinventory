@@ -3,15 +3,18 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="?android:attr/colorBackground">
+    android:background="?android:attr/colorBackground"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbarDiagnostic"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         android:background="?attr/colorPrimary"
-        app:title="Diagnostic des Ressources OCR"
+        app:navigationIcon="?attr/homeAsUpIndicator"
+        app:navigationIconTint="@android:color/white"
+        app:title="@string/backup_button_diagnostic"
         app:titleTextColor="@android:color/white" />
 
     <com.google.android.material.card.MaterialCardView
@@ -33,19 +36,19 @@
                 android:id="@+id/tvDiagnosticSummaryTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Bilan de Santé des Ressources"
+                android:text="@string/diagnostic_summary_title_default"
+                android:textColor="?android:attr/textColorPrimary"
                 android:textSize="18sp"
-                android:textStyle="bold"
-                android:textColor="?android:attr/textColorPrimary" />
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tvDiagnosticSummaryDetail"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Analyse en cours..."
-                android:textSize="14sp"
-                android:textColor="?android:attr/textColorSecondary" />
+                android:text="@string/diagnostic_analyzing"
+                android:textColor="?android:attr/textColorSecondary"
+                android:textSize="14sp" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
@@ -54,14 +57,14 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:paddingHorizontal="16dp"
-        android:clipToPadding="false" />
+        android:clipToPadding="false"
+        android:paddingHorizontal="16dp" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnCopyReport"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_margin="16dp"
-        android:text="Copier le Rapport de Diagnostic" />
+        android:text="@string/diagnostic_btn_copy" />
 
 </LinearLayout>
