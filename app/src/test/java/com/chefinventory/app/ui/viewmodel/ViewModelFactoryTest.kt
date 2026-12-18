@@ -73,7 +73,9 @@ class ViewModelFactoryTest {
             locationRepository = mockLocRepo,
             ingredientRepository = mockIngrRepo
         )
-        assertThat(factoryWithDefaults.create(MainViewModel::class.java)).isInstanceOf(MainViewModel::class.java)
+        val mainVm = factoryWithDefaults.create(MainViewModel::class.java)
+        assertThat(mainVm).isInstanceOf(MainViewModel::class.java)
+        org.mockito.kotlin.verify(mockLocRepo).getAllByType(com.chefinventory.app.model.LocationType.INGREDIENT)
     }
 
     @Test

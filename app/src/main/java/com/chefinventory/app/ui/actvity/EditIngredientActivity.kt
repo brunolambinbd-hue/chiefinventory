@@ -310,6 +310,12 @@ class EditIngredientActivity : AppCompatActivity() {
         val showRestockFields = StockPolicy.requiresRestockPolicy(policy)
         binding.tilMinThreshold.isVisible = showRestockFields
         binding.tilPackSize.isVisible = showRestockFields
+        val dateHintRes = if (policy.equals(StockPolicy.GARDEN, ignoreCase = true)) {
+            R.string.edit_ingredient_expiration_hint_frozen
+        } else {
+            R.string.edit_ingredient_expiration_hint_dlc
+        }
+        binding.tilExpirationDate.hint = getString(dateHintRes)
     }
 
     private fun updateStockPolicyDropdownText(policy: String) {
@@ -347,7 +353,7 @@ class EditIngredientActivity : AppCompatActivity() {
         binding.etExpirationDate.setOnClickListener {
             val calendar = Calendar.getInstance()
             selectedExpirationDate?.let { calendar.timeInMillis = it }
-            DatePickerDialog(
+            val dialog = DatePickerDialog(
                 this,
                 { _, year, month, dayOfMonth ->
                     selectedExpirationDate = toStartOfDayMillis(year, month, dayOfMonth)
@@ -356,7 +362,11 @@ class EditIngredientActivity : AppCompatActivity() {
                 calendar.get(Calendar.YEAR),
                 calendar.get(Calendar.MONTH),
                 calendar.get(Calendar.DAY_OF_MONTH)
-            ).show()
+            )
+            resolveDatePickerMaxDateMillis(selectedStockPolicy)?.let { maxMillis ->
+                dialog.datePicker.maxDate = maxMillis
+            }
+            dialog.show()
         }
         binding.btnClearExpirationDate.setOnClickListener {
             selectedExpirationDate = null
@@ -541,6 +551,23 @@ class EditIngredientActivity : AppCompatActivity() {
                 unit = parsedQty?.unit,
                 supplementalInfo = brandNote
             )
+        }
+
+        /**
+         * Retourne la date maximale autorisée dans le [DatePickerDialog] :
+         * - pour [StockPolicy.GARDEN] (date de congélation / mise en bocal) : bornée à aujourd'hui ([nowMillis]),
+         *   les dates futures n'ayant pas de sens ;
+         * - pour [StockPolicy.PERMANENT] et [StockPolicy.ON_DEMAND] (DLC) : `null` (dates futures autorisées).
+         */
+        fun resolveDatePickerMaxDateMillis(
+            stockPolicy: String,
+            nowMillis: Long = System.currentTimeMillis()
+        ): Long? {
+            return if (stockPolicy.equals(StockPolicy.GARDEN, ignoreCase = true)) {
+                nowMillis
+            } else {
+                null
+            }
         }
     }
 }

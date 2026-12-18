@@ -69,7 +69,7 @@ class IngredientAdapter(
 
             val cleanUnit = ingredient.unit.orEmpty().trim()
             val unitStr = if (cleanUnit.isNotEmpty()) " $cleanUnit" else ""
-            binding.tvQuantity.text = "$formattedQty$unitStr"
+            binding.tvQuantity.text = "📦 $formattedQty$unitStr"
 
             val requiresRestock = StockPolicy.requiresRestockPolicy(ingredient.stockPolicy)
             val isGarden = ingredient.stockPolicy.equals(StockPolicy.GARDEN, ignoreCase = true)
@@ -152,8 +152,16 @@ class IngredientAdapter(
             binding.btnQuickDecrement.setTextColor(textColor)
             binding.btnQuickIncrement.setTextColor(textColor)
 
-            val rawHomeLocName = resolveLocationName(ingredient.locationId, locationNamesMap, ingredient.category, context)
-            val homeLocIcon = resolveHomeLocationIcon(rawHomeLocName, context)
+            val rawHomeLocName = try {
+                resolveLocationName(ingredient.locationId, locationNamesMap, ingredient.category, context)
+            } catch (_: Exception) {
+                context.getString(R.string.location_default_placard)
+            }
+            val homeLocIcon = try {
+                resolveHomeLocationIcon(rawHomeLocName, context)
+            } catch (_: Exception) {
+                context.getString(R.string.icon_location_placard)
+            }
             val categoryStr = resolveCategoryName(ingredient.category, context)
             val pinIcon = context.getString(R.string.icon_location_default)
 

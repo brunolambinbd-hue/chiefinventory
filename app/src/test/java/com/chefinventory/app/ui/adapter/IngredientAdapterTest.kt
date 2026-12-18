@@ -337,4 +337,60 @@ class IngredientAdapterTest {
         assertThat(holder.binding.tvSupplementalInfo.text.toString()).contains("15/07/2026")
         assertThat(holder.binding.tvSupplementalInfo.text.toString()).contains("Pur bœuf")
     }
+
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testViewHolderBind_EmptyLocationMapOrCustomRootLocation_DoesNotCrash() {
+        val adapter = IngredientAdapter(onClick = {})
+        val holder = adapter.onCreateViewHolder(parentContainer, 0)
+
+        // 1. Catégorie libre "Potager" alors que locationNamesMap est vide (cas race condition au démarrage)
+        val gardenItem = Ingredient(
+            id = 30L,
+            name = "Haricots verts du jardin",
+            quantity = 4.0,
+            unit = "sachets",
+            category = "Potager",
+            locationId = 3L,
+            stockPolicy = com.chefinventory.app.model.StockPolicy.GARDEN
+        )
+        holder.bind(gardenItem, {}, null, emptyMap())
+        assertThat(holder.binding.tvName.text.toString()).isEqualTo("Haricots verts du jardin")
+        assertThat(holder.binding.tvLocation.text.toString())
+            .contains(context.getString(R.string.location_default_placard))
+
+        // 2. Emplacement racine personnalisé ("Garage") absent des mots-clés prédéfinis
+        val customRootItem = Ingredient(
+            id = 31L,
+            name = "Pommes de terre",
+            quantity = 5.0,
+            unit = "kg",
+            category = "Potager",
+            locationId = 99L,
+            stockPolicy = com.chefinventory.app.model.StockPolicy.GARDEN
+        )
+        holder.bind(customRootItem, {}, null, mapOf(99L to "Garage"))
+        assertThat(holder.binding.tvLocation.text.toString()).contains("Garage")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testQuantityDisplaysCurrentStockSymbolPrefix() {
+        val adapter = IngredientAdapter(onClick = {})
+        val holder = adapter.onCreateViewHolder(parentContainer, 0)
+        val item = Ingredient(
+            id = 40L,
+            name = "Eau plate",
+            quantity = 6.0,
+            unit = "l",
+            locationId = 4L,
+            stockPolicy = com.chefinventory.app.model.StockPolicy.PERMANENT,
+            minThreshold = 2.0,
+            packSize = 6.0
+        )
+
+        holder.bind(item, {}, null, mapOf(4L to "Cave"))
+
+        assertThat(holder.binding.tvQuantity.text.toString()).isEqualTo("📦 6 l")
+    }
 }

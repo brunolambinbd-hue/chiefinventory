@@ -104,4 +104,21 @@ class EditIngredientDefaultsTest {
             .that(EditIngredientActivity.buildBarcodePrefill(emptyProduct))
             .isNull()
     }
+
+    @Test
+    fun testResolveDatePickerMaxDateMillis_GardenCapsAtToday_DlcAllowsFuture() {
+        val now = 1_797_590_000_000L
+
+        assertWithMessage("Pour GARDEN (date de congélation), la date max doit être bornée à aujourd'hui")
+            .that(EditIngredientActivity.resolveDatePickerMaxDateMillis(StockPolicy.GARDEN, now))
+            .isEqualTo(now)
+
+        assertWithMessage("Pour PERMANENT (DLC), les dates futures doivent rester autorisées (null)")
+            .that(EditIngredientActivity.resolveDatePickerMaxDateMillis(StockPolicy.PERMANENT, now))
+            .isNull()
+
+        assertWithMessage("Pour ON_DEMAND (DLC), les dates futures doivent rester autorisées (null)")
+            .that(EditIngredientActivity.resolveDatePickerMaxDateMillis(StockPolicy.ON_DEMAND, now))
+            .isNull()
+    }
 }

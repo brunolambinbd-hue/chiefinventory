@@ -153,4 +153,16 @@ class ShoppingListAdapterTest {
         assertThat(vh.binding.cbBought.isChecked).isFalse()
         assertThat(vh.binding.tvItemName.paintFlags and android.graphics.Paint.STRIKE_THRU_TEXT_FLAG).isEqualTo(0)
     }
+
+    @Test
+    fun `shopping list screen should respect system bar insets and add spacing before dash`() {
+        val rootView = android.view.LayoutInflater.from(context)
+            .inflate(com.chefinventory.app.R.layout.activity_shopping_list, null, false)
+        assertThat(rootView.fitsSystemWindows).isTrue()
+
+        val adapter = ShoppingListAdapter { _, _ -> }
+        val vh = adapter.onCreateViewHolder(parentContainer, 0)
+        val lp = vh.binding.tvItemName.layoutParams as android.view.ViewGroup.MarginLayoutParams
+        assertThat(lp.marginStart).isGreaterThan(0)
+    }
 }

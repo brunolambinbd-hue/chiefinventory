@@ -126,12 +126,15 @@ class SetupInventoryActivity : AppCompatActivity() {
                     )
                     .setPositiveButton(android.R.string.ok, null)
                     .show()
-                viewModel.loadCatalog(resources, forceSelectAll = false)
             }
         }
 
-        val isUpdateMode = mode == "UPDATE"
-        viewModel.loadCatalog(resources, forceSelectAll = !isUpdateMode)
+        // Le catalogue standard intégré n'est plus chargé automatiquement au démarrage :
+        // le stock est construit segment par segment via l'import de fichiers XML externes.
+        binding.tilSearchCatalog.visibility = android.view.View.GONE
+        binding.tabLocations.visibility = android.view.View.GONE
+        binding.rvCatalog.visibility = android.view.View.GONE
+        binding.llBottomAction.visibility = android.view.View.GONE
 
         binding.btnImportXml.setOnClickListener {
             openXmlLauncher.launch(arrayOf("text/xml", "application/xml", "*/*"))

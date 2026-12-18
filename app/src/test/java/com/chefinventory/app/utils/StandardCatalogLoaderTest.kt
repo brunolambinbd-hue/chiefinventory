@@ -186,4 +186,48 @@ class StandardCatalogLoaderTest {
 
         assertThat(items).isEmpty()
     }
+
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testLoadFromInputStreamWithDiagnostics_ValidAndAllErrorCases() {
+        // 1. Valid XML
+        val validXml = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <resources>
+                <string-array name="catalog_cave">
+                    <item>Eau plate|6|l|Boissons|PERMANENT|2|6</item>
+                </string-array>
+            </resources>
+        """.trimIndent()
+        val okResult = StandardCatalogLoader.loadFromInputStreamWithDiagnostics(validXml.byteInputStream(Charsets.UTF_8))
+        assertThat(okResult.errorMessage).isNull()
+        assertThat(okResult.items).hasSize(1)
+
+        // 2. Empty file
+        val emptyResult = StandardCatalogLoader.loadFromInputStreamWithDiagnostics("   ".byteInputStream(Charsets.UTF_8))
+        assertThat(emptyResult.items).isEmpty()
+        assertThat(emptyResult.errorMessage).contains("vide")
+
+        // 3. Syntax error (JSON) -> line number + snippet
+        val jsonResult = StandardCatalogLoader.loadFromInputStreamWithDiagnostics("{\"a\":1}".byteInputStream(Charsets.UTF_8))
+        assertThat(jsonResult.items).isEmpty()
+        assertThat(jsonResult.errorMessage).contains("ligne 1")
+        assertThat(jsonResult.errorMessage).contains("{\"a\":1}")
+
+        // 4. Missing <string-array> -> line number + offending tag
+        val noArrayResult = StandardCatalogLoader.loadFromInputStreamWithDiagnostics(
+            "<?xml version=\"1.0\"?>\n<catalog/>".byteInputStream(Charsets.UTF_8)
+        )
+        assertThat(noArrayResult.items).isEmpty()
+        assertThat(noArrayResult.errorMessage).contains("<string-array>")
+        assertThat(noArrayResult.errorMessage).contains("ligne 2")
+        assertThat(noArrayResult.errorMessage).contains("<catalog/>")
+
+        // 5. <string-array> with only invalid item -> line number + item content
+        val invalidItemXml = "<resources>\n<string-array name=\"catalog_cave\">\n<item> | 10 | g</item>\n</string-array>\n</resources>"
+        val badItemResult = StandardCatalogLoader.loadFromInputStreamWithDiagnostics(invalidItemXml.byteInputStream(Charsets.UTF_8))
+        assertThat(badItemResult.items).isEmpty()
+        assertThat(badItemResult.errorMessage).contains("ligne 3")
+        assertThat(badItemResult.errorMessage).contains("| 10 | g")
+    }
 }

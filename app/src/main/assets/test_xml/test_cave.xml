@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="catalog_cave">
+        <item>Eau plate|6|l|Boissons|PERMANENT|2|6</item>
+        <item>Confiture de fraises maison|3|pots|Bocaux maison|GARDEN|0|1</item>
+    </string-array>
+</resources>

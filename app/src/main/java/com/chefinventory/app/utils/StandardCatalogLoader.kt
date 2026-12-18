@@ -6,8 +6,18 @@ import com.chefinventory.app.model.StandardCatalogItem
 import com.chefinventory.app.model.StockPolicy
 import org.w3c.dom.Element
 import org.w3c.dom.Node
+import org.xml.sax.SAXParseException
 import java.io.InputStream
 import javax.xml.parsers.DocumentBuilderFactory
+
+/**
+ * Résultat détaillé du chargement d'un fichier XML externe, incluant un diagnostic
+ * précis (numéro de ligne et extrait) en cas de fichier invalide ou sans ingrédient exploitable.
+ */
+data class XmlCatalogLoadResult(
+    val items: List<StandardCatalogItem> = emptyList(),
+    val errorMessage: String? = null
+)
 
 /**
  * Chargeur du catalogue d'ingrédients types du garde-manger depuis les ressources XML Android
@@ -93,6 +103,76 @@ object StandardCatalogLoader {
         }
 
         return items
+    }
+
+    /**
+     * Charge un fichier XML externe et retourne soit les ingrédients valides, soit un message
+     * d'erreur explicite indiquant le numéro et le contenu de la ligne qui pose problème.
+     */
+    fun loadFromInputStreamWithDiagnostics(inputStream: InputStream): XmlCatalogLoadResult {
+        val rawXml = inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        if (rawXml.isBlank()) {
+            return XmlCatalogLoadResult(errorMessage = "Le fichier XML est vide.")
+        }
+
+        val lines = rawXml.lines()
+        return try {
+            val items = loadFromInputStream(rawXml.byteInputStream(Charsets.UTF_8))
+            if (items.isNotEmpty()) {
+                XmlCatalogLoadResult(items = items)
+            } else {
+                XmlCatalogLoadResult(errorMessage = buildEmptyCatalogDiagnostic(rawXml, lines))
+            }
+        } catch (e: SAXParseException) {
+            XmlCatalogLoadResult(errorMessage = buildSyntaxErrorDiagnostic(e, lines))
+        } catch (e: Exception) {
+            XmlCatalogLoadResult(
+                errorMessage = e.message ?: "Erreur lors de la lecture du fichier XML."
+            )
+        }
+    }
+
+    private fun buildSyntaxErrorDiagnostic(e: SAXParseException, lines: List<String>): String {
+        val rawLineNum = e.lineNumber
+        if (rawLineNum in 1..lines.size) {
+            val snippet = lines[rawLineNum - 1].trim().take(80)
+            if (snippet.isNotEmpty()) {
+                return "Erreur de syntaxe XML (ligne $rawLineNum) : $snippet"
+            }
+        }
+        val lastNonBlankIdx = lines.indexOfLast { it.isNotBlank() }
+        if (lastNonBlankIdx >= 0) {
+            val lineNum = lastNonBlankIdx + 1
+            val snippet = lines[lastNonBlankIdx].trim().take(80)
+            return "Erreur de syntaxe XML (ligne $lineNum) : $snippet"
+        }
+        return "Erreur de syntaxe XML : ${e.message ?: "format invalide"}"
+    }
+
+    private fun buildEmptyCatalogDiagnostic(rawXml: String, lines: List<String>): String {
+        val hasStringArray = rawXml.contains("<string-array", ignoreCase = true)
+        if (!hasStringArray) {
+            val offendingIdx = lines.indexOfFirst { line ->
+                val trimmed = line.trim()
+                trimmed.isNotEmpty() && !trimmed.startsWith("<?xml") && !trimmed.startsWith("<!--")
+            }
+            return if (offendingIdx >= 0) {
+                val snippet = lines[offendingIdx].trim().take(80)
+                "Aucun tableau <string-array> trouvé dans ce fichier XML (ligne ${offendingIdx + 1} : $snippet)."
+            } else {
+                "Aucun tableau <string-array> trouvé dans ce fichier XML."
+            }
+        }
+
+        val offendingItemIdx = lines.indexOfFirst { it.contains("<item", ignoreCase = true) }
+            .takeIf { it >= 0 }
+            ?: lines.indexOfFirst { it.contains("<string-array", ignoreCase = true) }
+        return if (offendingItemIdx >= 0) {
+            val snippet = lines[offendingItemIdx].trim().take(80)
+            "Aucun ingrédient valide trouvé dans ce fichier XML (ligne ${offendingItemIdx + 1} : $snippet)."
+        } else {
+            "Aucun ingrédient valide trouvé dans ce fichier XML."
+        }
     }
 
     /**

@@ -164,12 +164,40 @@
     <string name="restore_restart_message">La base de données a été restaurée. L\'application doit redémarrer pour charger vos données.</string>
     <string name="restore_restart_button">Redémarrer l\'application</string>
     <string name="setup_inventory_btn_import_xml">Importer un fichier XML</string>
+    <string name="setup_inventory_import_xml_hint">Importez votre stock segment par segment à partir d\'un fichier XML (ex. congelateur.xml, cave.xml, frigo.xml).\n\nL\'import est strictement additif : les ingrédients déjà présents en stock sont ignorés et ne sont jamais écrasés.</string>
     <string name="setup_inventory_import_xml_success_title">Import XML terminé</string>
     <string name="setup_inventory_import_xml_success_message">%1$d ingrédient(s) ajouté(s).\n%2$d déjà en stock (ignoré(s), aucune donnée écrasée).</string>
     <string name="setup_inventory_import_xml_error_title">Échec de l\'import XML</string>
     <string name="setup_inventory_import_xml_error_open">Impossible d\'ouvrir le fichier sélectionné.</string>
     <string name="sub_location_chip_all">Tous (%1$d)</string>
     <string name="sub_location_chip_unsorted">À ranger (%1$d)</string>
+
+    <!-- Écran d'accueil (MainActivity) -->
+    <string name="main_card_stock_title">🥬 GARDE-MANGER &amp; STOCK</string>
+    <string name="main_card_stock_count">Ingrédients en stock : %1$d</string>
+    <string name="main_card_shopping_title">🛒 LISTE DE COURSES &amp; RÉASSORT</string>
+    <string name="main_card_shopping_empty_stock">📋 Stock vide — aucun article à acheter</string>
+    <string name="main_card_shopping_full">🟢 Garde-manger au complet</string>
+    <string name="main_card_shopping_count">🛒 %1$d article(s) à acheter</string>
+    <string name="main_card_locations_title">📍 MES EMPLACEMENTS</string>
+    <string name="main_card_locations_empty">Aucun emplacement configuré</string>
+    <string name="main_card_locations_combined">%1$s • %2$s</string>
+    <plurals name="main_card_locations_roots">
+        <item quantity="one">%d emplacement</item>
+        <item quantity="many">%d emplacements</item>
+        <item quantity="other">%d emplacements</item>
+    </plurals>
+    <plurals name="main_card_locations_subs">
+        <item quantity="one">%d sous-emplacement</item>
+        <item quantity="many">%d sous-emplacements</item>
+        <item quantity="other">%d sous-emplacements</item>
+    </plurals>
+    <string name="main_card_recipes_title">🍳 QUE CUISINER (MON GARDE-MANGER)</string>
+    <string name="main_card_recipes_count">Toutes les recettes : %1$d</string>
+    <string name="main_fab_add_ingredient_desc">Ajouter un ingrédient</string>
+    <string name="main_ocr_incomplete_title">Ressources OCR Incomplètes</string>
+    <string name="main_ocr_incomplete_message">Les dictionnaires métier indispensables au fonctionnement du scanner de recettes sont absents ou incomplets. Le scan OCR ne peut pas fonctionner.</string>
+    <string name="main_ocr_incomplete_action">Consulter le Diagnostic</string>
 
     <!-- Assistant de Mise à jour par lot -->
     <string name="batch_update_title">Mise à jour par lot (Séries)</string>
@@ -316,7 +344,7 @@
     <string name="quantity_unit_format">%1$s%2$s</string>
 
     <!-- ShoppingListAdapter -->
-    <string name="shopping_item_name_format"> — %1$s%2$s</string>
+    <string name="shopping_item_name_format">— %1$s%2$s</string>
 
     <!-- Strings pour EditIngredientActivity -->
     <string name="edit_ingredient_title_new">Nouvel ingrédient</string>
@@ -327,6 +355,8 @@
     <string name="ingredient_date_frozen_format">📅 Congelé le %1$s</string>
     <string name="ingredient_date_generic_format">📅 Date : %1$s</string>
     <string name="edit_ingredient_expiration_hint">Date (congélation / DLC)</string>
+    <string name="edit_ingredient_expiration_hint_frozen">Date de congélation / mise en bocal</string>
+    <string name="edit_ingredient_expiration_hint_dlc">Date limite (DLC)</string>
     <string name="edit_ingredient_clear_date">Effacer la date</string>
     <string name="edit_ingredient_scan_barcode">Scanner code-barres</string>
     <string name="edit_ingredient_barcode_not_found">Code-barres %1$s inconnu (saisie manuelle possible)</string>

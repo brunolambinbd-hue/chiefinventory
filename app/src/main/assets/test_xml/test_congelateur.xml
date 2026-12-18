@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="catalog_congelateur">
+        <item>Haricots verts du jardin|4|sachets|Potager|GARDEN|0|1</item>
+        <item>Courgettes en dés|3|sachets|Potager|GARDEN|0|1</item>
+        <item>Steaks hachés 15%|4|pièces|Surgelés|PERMANENT|1|1</item>
+        <item>Soupe d'oignons maison|2|boîtes|Plats maison|GARDEN</item>
+    </string-array>
+</resources>

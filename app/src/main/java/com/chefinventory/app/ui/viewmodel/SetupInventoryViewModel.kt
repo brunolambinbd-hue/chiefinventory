@@ -85,13 +85,12 @@ class SetupInventoryViewModel(
      */
     fun importExternalXml(inputStream: InputStream): Job = viewModelScope.launch(ioDispatcher) {
         try {
-            val items = inputStream.use { StandardCatalogLoader.loadFromInputStream(it) }
-            if (items.isEmpty()) {
-                _xmlImportResult.postValue(
-                    XmlImportResult(errorMessage = "Aucun ingrédient valide trouvé dans ce fichier XML.")
-                )
+            val loadResult = inputStream.use { StandardCatalogLoader.loadFromInputStreamWithDiagnostics(it) }
+            if (loadResult.errorMessage != null) {
+                _xmlImportResult.postValue(XmlImportResult(errorMessage = loadResult.errorMessage))
                 return@launch
             }
+            val items = loadResult.items
 
             val locations = ensureDefaultLocations()
             val existingNames = ingredientDao.getAllSync()

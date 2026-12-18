@@ -282,12 +282,65 @@ class SetupInventoryViewModelTest {
         viewModel.importExternalXml(emptyXml.byteInputStream(Charsets.UTF_8)).join()
         assertThat(viewModel.xmlImportResult.value?.errorMessage).isNotNull()
 
-        // 2. Malformed XML
-        viewModel.importExternalXml("<not-closed".byteInputStream(Charsets.UTF_8)).join()
+        // 2. Malformed / truncated XML
+        viewModel.importExternalXml("<resources><string-array name=\"catalog_congelateur\"><item>Cassé".byteInputStream(Charsets.UTF_8)).join()
         assertThat(viewModel.xmlImportResult.value?.errorMessage).isNotNull()
+        assertThat(viewModel.xmlImportResult.value?.addedCount).isEqualTo(0)
+
+        // 3. JSON content disguised as XML file
+        val jsonPayload = """{"ingredients":[{"name":"Test JSON","quantity":5}]}"""
+        viewModel.importExternalXml(jsonPayload.byteInputStream(Charsets.UTF_8)).join()
+        assertThat(viewModel.xmlImportResult.value?.errorMessage).isNotNull()
+        assertThat(viewModel.xmlImportResult.value?.addedCount).isEqualTo(0)
+
+        // 4. Valid XML but wrong schema (no <string-array>)
+        val wrongSchemaXml = """<?xml version="1.0" encoding="utf-8"?><catalog><produit>Riz</produit></catalog>"""
+        viewModel.importExternalXml(wrongSchemaXml.byteInputStream(Charsets.UTF_8)).join()
+        assertThat(viewModel.xmlImportResult.value?.errorMessage).isNotNull()
+        assertThat(viewModel.xmlImportResult.value?.addedCount).isEqualTo(0)
 
         verify(mockIngrDao, org.mockito.kotlin.never()).insert(any())
         verify(mockIngrDao, org.mockito.kotlin.never()).update(any())
         verify(mockIngrDao, org.mockito.kotlin.never()).delete(any())
+    }
+
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testImportExternalXml_InvalidFilesIncludeOffendingLineInErrorMessage() = runTest(testDispatcher) {
+        val viewModel = SetupInventoryViewModel(app, mockIngrDao, mockLocDao, testDispatcher)
+
+        // 1. JSON content -> must report line 1 and offending content
+        val jsonContent = "{\n  \"ingredients\": []\n}"
+        viewModel.importExternalXml(jsonContent.byteInputStream(Charsets.UTF_8)).join()
+        val jsonErr = viewModel.xmlImportResult.value?.errorMessage
+        assertThat(jsonErr).isNotNull()
+        assertThat(jsonErr).contains("ligne 1")
+        assertThat(jsonErr).contains("{")
+
+        // 2. Wrong XML schema (no <string-array>) -> must report missing <string-array> and show offending tag
+        val wrongSchema = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<catalog>\n  <produit nom=\"Test\"/>\n</catalog>"
+        viewModel.importExternalXml(wrongSchema.byteInputStream(Charsets.UTF_8)).join()
+        val schemaErr = viewModel.xmlImportResult.value?.errorMessage
+        assertThat(schemaErr).isNotNull()
+        assertThat(schemaErr).contains("<string-array>")
+        assertThat(schemaErr).contains("ligne 2")
+        assertThat(schemaErr).contains("<catalog>")
+
+        // 3. <string-array> present but only invalid <item> -> must show offending item line
+        val invalidItemXml = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <resources>
+                <string-array name="catalog_congelateur">
+                    <item>   | 100 | g</item>
+                </string-array>
+            </resources>
+        """.trimIndent()
+        viewModel.importExternalXml(invalidItemXml.byteInputStream(Charsets.UTF_8)).join()
+        val itemErr = viewModel.xmlImportResult.value?.errorMessage
+        assertThat(itemErr).isNotNull()
+        assertThat(itemErr).contains("ligne 4")
+        assertThat(itemErr).contains("| 100 | g")
+
+        verify(mockIngrDao, org.mockito.kotlin.never()).insert(any())
     }
 }

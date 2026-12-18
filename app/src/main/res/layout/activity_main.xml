@@ -55,7 +55,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="🥬 GARDE-MANGER &amp; STOCK"
+                                android:text="@string/main_card_stock_title"
                                 android:textAppearance="@style/TextAppearance.MaterialComponents.Overline"
                                 android:textColor="?attr/colorPrimary" />
 
@@ -64,8 +64,8 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="8dp"
-                                android:text="Ingrédients en stock : 0"
-                                android:textAppearance="@style/TextAppearance.MaterialComponents.Headline5" />
+                                android:textAppearance="@style/TextAppearance.MaterialComponents.Headline5"
+                                tools:text="Ingrédients en stock : 0" />
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
 
@@ -89,7 +89,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="🛒 LISTE DE COURSES &amp; RÉASSORT"
+                                android:text="@string/main_card_shopping_title"
                                 android:textAppearance="@style/TextAppearance.MaterialComponents.Overline"
                                 android:textColor="?attr/colorPrimary" />
 
@@ -98,7 +98,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="8dp"
-                                android:text="🟢 Garde-manger au complet"
+                                android:text="@string/main_card_shopping_empty_stock"
                                 android:textAppearance="@style/TextAppearance.MaterialComponents.Headline5" />
 
                             <TextView
@@ -111,6 +111,40 @@
                                 android:visibility="gone"
                                 tools:text="• Lait demi-écrémé (6 L)\n• Œufs (1 pack)\n• Beurre"
                                 tools:visibility="visible" />
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <!-- Section MES EMPLACEMENTS -->
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/card_locations"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        app:cardCornerRadius="12dp"
+                        app:cardElevation="3dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:padding="16dp">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/main_card_locations_title"
+                                android:textAppearance="@style/TextAppearance.MaterialComponents.Overline"
+                                android:textColor="?attr/colorPrimary" />
+
+                            <TextView
+                                android:id="@+id/total_locations_text"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:text="@string/main_card_locations_empty"
+                                android:textAppearance="@style/TextAppearance.MaterialComponents.Headline5" />
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
 
@@ -134,7 +168,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="🍳 QUE CUISINER (MON GARDE-MANGER)"
+                                android:text="@string/main_card_recipes_title"
                                 android:textAppearance="@style/TextAppearance.MaterialComponents.Overline"
                                 android:textColor="?attr/colorPrimary" />
 
@@ -143,8 +177,8 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="8dp"
-                                android:text="Toutes les recettes : 0"
-                                android:textAppearance="@style/TextAppearance.MaterialComponents.Headline5" />
+                                android:textAppearance="@style/TextAppearance.MaterialComponents.Headline5"
+                                tools:text="Toutes les recettes : 0" />
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
 
@@ -157,7 +191,7 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="bottom|end"
                 android:layout_margin="16dp"
-                android:contentDescription="Ajouter un ingrédient"
+                android:contentDescription="@string/main_fab_add_ingredient_desc"
                 android:src="@android:drawable/ic_input_add" />
 
         </FrameLayout>

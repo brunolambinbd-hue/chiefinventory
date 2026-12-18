@@ -1,5 +1,6 @@
 package com.chefinventory.app.ui.actvity
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.Menu
@@ -13,6 +14,8 @@ import androidx.lifecycle.lifecycleScope
 import com.chefinventory.app.ChefInventoryApplication
 import com.chefinventory.app.R
 import com.chefinventory.app.databinding.ActivityMainBinding
+import com.chefinventory.app.model.Ingredient
+import com.chefinventory.app.model.Location
 import com.chefinventory.app.model.LocationType
 import com.chefinventory.app.ui.dialog.BarcodeScannerDialog
 import com.chefinventory.app.ui.viewmodel.MainViewModel
@@ -25,6 +28,8 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var toggle: ActionBarDrawerToggle
+    private var latestTotalIngredientsCount: Int = 0
+    private var latestOutOfStockIngredients: List<Ingredient> = emptyList()
 
     private val viewModel: MainViewModel by viewModels {
         val app = application as ChefInventoryApplication
@@ -47,10 +52,10 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
         val report = ResourceHealthChecker.check(this)
         if (!report.isHealthy) {
             com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-                .setTitle("Ressources OCR Incomplètes")
-                .setMessage("Les dictionnaires métier indispensables au fonctionnement du scanner de recettes sont absents ou incomplets. Le scan OCR ne peut pas fonctionner.")
+                .setTitle(R.string.main_ocr_incomplete_title)
+                .setMessage(R.string.main_ocr_incomplete_message)
                 .setCancelable(false)
-                .setPositiveButton("Consulter le Diagnostic") { dialog, _ ->
+                .setPositiveButton(R.string.main_ocr_incomplete_action) { dialog, _ ->
                     dialog.dismiss()
                     ResourceDiagnosticActivity.start(this)
                 }
@@ -79,6 +84,13 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
             startActivity(Intent(this, ShoppingListActivity::class.java))
         }
 
+        binding.cardLocations.setOnSingleClickListener {
+            val intent = Intent(this, LocationManagementActivity::class.java).apply {
+                putExtra(LocationManagementActivity.EXTRA_LOCATION_TYPE, LocationType.INGREDIENT.ordinal)
+            }
+            startActivity(intent)
+        }
+
         binding.cardRecipes.setOnSingleClickListener {
             startActivity(Intent(this, MatchRecipeInventoryActivity::class.java))
         }
@@ -86,26 +98,39 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
 
     private fun observeViewModel() {
         viewModel.allIngredients.observe(this) { ingredients ->
-            val count = ingredients?.size ?: 0
-            binding.totalIngredientsText.text = "Ingrédients en stock : $count"
+            latestTotalIngredientsCount = ingredients?.size ?: 0
+            binding.totalIngredientsText.text = getString(R.string.main_card_stock_count, latestTotalIngredientsCount)
+            updateShoppingSummaryCard()
         }
 
         viewModel.outOfStockIngredients.observe(this) { outOfStockList ->
-            val count = outOfStockList?.size ?: 0
-            if (count > 0) {
-                binding.totalShoppingItemsText.text = "🛒 $count article(s) à acheter"
-                val preview = outOfStockList.joinToString("\n") { "• ${it.name}" }
-                binding.shoppingPreviewText.text = preview
-                binding.shoppingPreviewText.isVisible = true
-            } else {
-                binding.totalShoppingItemsText.text = "🟢 Garde-manger au complet"
-                binding.shoppingPreviewText.isVisible = false
-            }
+            latestOutOfStockIngredients = outOfStockList ?: emptyList()
+            updateShoppingSummaryCard()
+        }
+
+        viewModel.ingredientLocations?.observe(this) { locations ->
+            binding.totalLocationsText.text = formatLocationsSummary(this, locations ?: emptyList())
         }
 
         viewModel.allRecipes?.observe(this) { recipes ->
             val count = recipes?.size ?: 0
-            binding.totalRecipesText.text = "Toutes les recettes : $count"
+            binding.totalRecipesText.text = getString(R.string.main_card_recipes_count, count)
+        }
+    }
+
+    private fun updateShoppingSummaryCard() {
+        val outOfStockCount = latestOutOfStockIngredients.size
+        binding.totalShoppingItemsText.text = formatShoppingSummary(
+            context = this,
+            totalIngredientsCount = latestTotalIngredientsCount,
+            outOfStockCount = outOfStockCount
+        )
+        if (outOfStockCount > 0) {
+            val preview = latestOutOfStockIngredients.joinToString("\n") { "• ${it.name}" }
+            binding.shoppingPreviewText.text = preview
+            binding.shoppingPreviewText.isVisible = true
+        } else {
+            binding.shoppingPreviewText.isVisible = false
         }
     }
 
@@ -181,6 +206,35 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
                 true
             }
             else -> super.onOptionsItemSelected(item)
+        }
+    }
+
+    companion object {
+        /**
+         * Formate le bandeau de synthèse de la liste de courses sur l'écran d'accueil en distinguant
+         * un stock non encore initialisé (`totalIngredientsCount == 0`) d'un garde-manger complet.
+         */
+        fun formatShoppingSummary(context: Context, totalIngredientsCount: Int, outOfStockCount: Int): String {
+            return when {
+                outOfStockCount > 0 -> context.getString(R.string.main_card_shopping_count, outOfStockCount)
+                totalIngredientsCount == 0 -> context.getString(R.string.main_card_shopping_empty_stock)
+                else -> context.getString(R.string.main_card_shopping_full)
+            }
+        }
+
+        /**
+         * Formate le résumé de la carte Emplacements sur l'écran d'accueil à partir des ressources localisées.
+         */
+        fun formatLocationsSummary(context: Context, locations: List<Location>): String {
+            if (locations.isEmpty()) return context.getString(R.string.main_card_locations_empty)
+            val rootCount = locations.count { it.parentId == null }
+            val subCount = locations.size - rootCount
+            if (subCount == 0) {
+                return context.resources.getQuantityString(R.plurals.main_card_locations_roots, locations.size, locations.size)
+            }
+            val rootLabel = context.resources.getQuantityString(R.plurals.main_card_locations_roots, rootCount, rootCount)
+            val subLabel = context.resources.getQuantityString(R.plurals.main_card_locations_subs, subCount, subCount)
+            return context.getString(R.string.main_card_locations_combined, rootLabel, subLabel)
         }
     }
 }

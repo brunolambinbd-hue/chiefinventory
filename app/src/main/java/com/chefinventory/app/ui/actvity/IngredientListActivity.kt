@@ -34,6 +34,7 @@ class IngredientListActivity : AppCompatActivity() {
     private var allIngredientsList: List<Ingredient> = emptyList()
     private var locationNamesMap: Map<Long, String> = emptyMap()
     private var ingredientLocations: List<Location> = emptyList()
+    private var locationsLoaded: Boolean = false
     private var selectedLocationFilter: String = FILTER_ALL
     private var selectedSubLocationId: Long? = null
     private var selectedSubLocationExactOnly: Boolean = false
@@ -110,6 +111,7 @@ class IngredientListActivity : AppCompatActivity() {
                 locationNamesMap = pathMap
                 ingredientLocations = ingrLocs
                 focusedLocationIds = descendantIds
+                locationsLoaded = true
                 adapter.setLocationNamesMap(locationNamesMap)
                 applyFilters()
             }
@@ -175,11 +177,7 @@ class IngredientListActivity : AppCompatActivity() {
         var caveCount = 0
 
         for (ingredient in allIngredientsList) {
-            val locName = IngredientAdapter.resolveLocationName(
-                ingredient.locationId,
-                locationNamesMap,
-                ingredient.category
-            )
+            val locName = resolveIngredientLocationName(ingredient)
 
             when (resolveLocationBucket(locName)) {
                 FILTER_FRIGO -> frigoCount++
@@ -222,11 +220,7 @@ class IngredientListActivity : AppCompatActivity() {
         )
 
         val tabIngredients = allIngredientsList.filter { ingredient ->
-            val locName = IngredientAdapter.resolveLocationName(
-                ingredient.locationId,
-                locationNamesMap,
-                ingredient.category
-            )
+            val locName = resolveIngredientLocationName(ingredient)
             matchesLocationFilter(locName, selectedLocationFilter)
         }
         val rootDirectCount = if (rootLocId != null) {
@@ -299,7 +293,18 @@ class IngredientListActivity : AppCompatActivity() {
         }
     }
 
+    private fun resolveIngredientLocationName(ingredient: Ingredient): String {
+        return resolveIngredientLocationNameOrFallback(
+            locationId = ingredient.locationId,
+            locationNamesMap = locationNamesMap,
+            category = ingredient.category,
+            context = this
+        )
+    }
+
     private fun applyFilters() {
+        if (!locationsLoaded) return
+
         if (focusedLocationId == null) {
             updateTabCounts()
             updateSubLocationChips()
@@ -315,11 +320,7 @@ class IngredientListActivity : AppCompatActivity() {
         }
 
         val filtered = allIngredientsList.filter { ingredient ->
-            val locName = IngredientAdapter.resolveLocationName(
-                ingredient.locationId,
-                locationNamesMap,
-                ingredient.category
-            )
+            val locName = resolveIngredientLocationName(ingredient)
 
             val cleanName = stripAccents(ingredient.name)
             val cleanCategory = stripAccents(ingredient.category)
@@ -490,6 +491,25 @@ class IngredientListActivity : AppCompatActivity() {
                         resolveLocationBucket(pathMap[loc.id] ?: loc.name) == filter
                 }
                 .sortedBy { (pathMap[it.id] ?: it.name).lowercase() }
+        }
+
+        /**
+         * Résout le nom/chemin d'emplacement d'un ingrédient sans jamais lever d'exception,
+         * même si `locationNamesMap` n'est pas encore chargé ou si la catégorie est libre (ex. `"Potager"`).
+         */
+        fun resolveIngredientLocationNameOrFallback(
+            locationId: Long?,
+            locationNamesMap: Map<Long, String>,
+            category: String?,
+            context: android.content.Context
+        ): String {
+            val mapped = locationId?.let { locationNamesMap[it] }
+            if (!mapped.isNullOrBlank()) return mapped
+            return try {
+                IngredientAdapter.resolveLocationName(locationId, locationNamesMap, category, context)
+            } catch (_: Exception) {
+                context.getString(R.string.location_default_placard)
+            }
         }
 
         /**

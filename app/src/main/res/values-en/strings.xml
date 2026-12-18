@@ -138,12 +138,38 @@
     <string name="restore_restart_message">The database has been restored. The app must restart to load your data.</string>
     <string name="restore_restart_button">Restart app</string>
     <string name="setup_inventory_btn_import_xml">Import XML file</string>
+    <string name="setup_inventory_import_xml_hint">Import your stock segment by segment from an XML file (e.g. congelateur.xml, cave.xml, frigo.xml).\n\nImport is strictly additive: ingredients already in stock are skipped and never overwritten.</string>
     <string name="setup_inventory_import_xml_success_title">XML import complete</string>
     <string name="setup_inventory_import_xml_success_message">%1$d ingredient(s) added.\n%2$d already in stock (skipped, no data overwritten).</string>
     <string name="setup_inventory_import_xml_error_title">XML import failed</string>
     <string name="setup_inventory_import_xml_error_open">Unable to open the selected file.</string>
     <string name="sub_location_chip_all">All (%1$d)</string>
     <string name="sub_location_chip_unsorted">Unsorted (%1$d)</string>
+
+    <!-- Home screen (MainActivity) -->
+    <string name="main_card_stock_title">🥬 PANTRY &amp; STOCK</string>
+    <string name="main_card_stock_count">Ingredients in stock: %1$d</string>
+    <string name="main_card_shopping_title">🛒 SHOPPING LIST &amp; RESTOCK</string>
+    <string name="main_card_shopping_empty_stock">📋 Empty stock — no items to buy</string>
+    <string name="main_card_shopping_full">🟢 Pantry is full</string>
+    <string name="main_card_shopping_count">🛒 %1$d item(s) to buy</string>
+    <string name="main_card_locations_title">📍 MY LOCATIONS</string>
+    <string name="main_card_locations_empty">No locations configured</string>
+    <string name="main_card_locations_combined">%1$s • %2$s</string>
+    <plurals name="main_card_locations_roots">
+        <item quantity="one">%d location</item>
+        <item quantity="other">%d locations</item>
+    </plurals>
+    <plurals name="main_card_locations_subs">
+        <item quantity="one">%d sub-location</item>
+        <item quantity="other">%d sub-locations</item>
+    </plurals>
+    <string name="main_card_recipes_title">🍳 WHAT TO COOK (MY PANTRY)</string>
+    <string name="main_card_recipes_count">All recipes: %1$d</string>
+    <string name="main_fab_add_ingredient_desc">Add an ingredient</string>
+    <string name="main_ocr_incomplete_title">Incomplete OCR Resources</string>
+    <string name="main_ocr_incomplete_message">Required dictionaries for the recipe scanner are missing or incomplete. OCR scanning cannot run.</string>
+    <string name="main_ocr_incomplete_action">Open Diagnostics</string>
 
     <!-- Toast Messages -->
     <plurals name="category_audit_success_format">
@@ -353,7 +379,7 @@
     <string name="quantity_unit_format">%1$s%2$s</string>
 
     <!-- ShoppingListAdapter -->
-    <string name="shopping_item_name_format"> — %1$s%2$s</string>
+    <string name="shopping_item_name_format">— %1$s%2$s</string>
 
     <!-- Strings for EditIngredientActivity -->
     <string name="edit_ingredient_title_new">New Ingredient</string>
@@ -364,6 +390,8 @@
     <string name="ingredient_date_frozen_format">📅 Frozen on %1$s</string>
     <string name="ingredient_date_generic_format">📅 Date: %1$s</string>
     <string name="edit_ingredient_expiration_hint">Date (frozen / best before)</string>
+    <string name="edit_ingredient_expiration_hint_frozen">Frozen / jarred date</string>
+    <string name="edit_ingredient_expiration_hint_dlc">Best before / expiry date</string>
     <string name="edit_ingredient_clear_date">Clear date</string>
     <string name="edit_ingredient_scan_barcode">Scan barcode</string>
     <string name="edit_ingredient_barcode_not_found">Unknown barcode %1$s (you can type manually)</string>

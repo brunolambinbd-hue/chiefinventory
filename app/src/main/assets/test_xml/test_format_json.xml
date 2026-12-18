@@ -1,0 +1,5 @@
+{
+  "ingredients": [
+    { "name": "Produit JSON intrus", "quantity": 5, "unit": "pièces" }
+  ]
+}
