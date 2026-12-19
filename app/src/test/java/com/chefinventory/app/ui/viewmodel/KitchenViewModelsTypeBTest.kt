@@ -105,10 +105,20 @@ class KitchenViewModelsTypeBTest {
     @Test
     fun `MatchRecipeViewModel should calculate matches and post results`() = runTest {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        val vm = MatchRecipeViewModel(app)
+        val mockRecipeDao = mock<com.chefinventory.app.dao.RecipeDao>()
+        val mockIngredientDao = mock<com.chefinventory.app.dao.IngredientDao>()
+        whenever(mockRecipeDao.getAllRecipesWithIngredients()).thenReturn(emptyList())
+        whenever(mockIngredientDao.getAllSync()).thenReturn(emptyList())
+
+        val vm = MatchRecipeViewModel(
+            application = app,
+            ioDispatcher = testDispatcher,
+            recipeDao = mockRecipeDao,
+            ingredientDao = mockIngredientDao
+        )
 
         vm.calculateMatches().join()
-        assertThat(vm.matchedRecipes).isNotNull()
+        assertThat(vm.matchedRecipes.value).isNotNull()
     }
 
     @Test
