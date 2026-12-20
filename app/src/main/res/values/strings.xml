@@ -331,7 +331,8 @@
     <string name="stock_status_depleted_no_restock">⚪ Épuisé (Sans réassort)</string>
     <string name="stock_policy_badge_garden">🌱 Jardin / Maison</string>
     <string name="stock_policy_badge_on_demand">🛒 À la demande</string>
-    <string name="ingredient_pack_info_format"> • Pack: %1$s</string>
+    <string name="ingredient_pack_info_format">" • Pack: %1$s"</string>
+    <string name="shopping_item_bought_description">Acheté</string>
     <string name="location_default_frigo">Frigo</string>
     <string name="location_default_surgele">Surgélateur</string>
     <string name="location_default_cave">Cave</string>

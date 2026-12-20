@@ -366,7 +366,8 @@
     <string name="stock_status_depleted_no_restock">⚪ Depleted (No Restock)</string>
     <string name="stock_policy_badge_garden">🌱 Garden / Homemade</string>
     <string name="stock_policy_badge_on_demand">🛒 On Demand</string>
-    <string name="ingredient_pack_info_format"> • Pack: %1$s</string>
+    <string name="ingredient_pack_info_format">" • Pack: %1$s"</string>
+    <string name="shopping_item_bought_description">Bought</string>
     <string name="location_default_frigo">Fridge</string>
     <string name="location_default_surgele">Freezer</string>
     <string name="location_default_cave">Cellar</string>

@@ -165,4 +165,27 @@ class ShoppingListAdapterTest {
         val lp = vh.binding.tvItemName.layoutParams as android.view.ViewGroup.MarginLayoutParams
         assertThat(lp.marginStart).isGreaterThan(0)
     }
+
+    @Test
+    @Config(qualifiers = "night")
+    fun `item name should use light readable theme color in dark mode`() {
+        val adapter = ShoppingListAdapter { _, _ -> }
+        val vh = adapter.onCreateViewHolder(parentContainer, 0)
+        val water = Ingredient(
+            id = 55L,
+            name = "Eau plate",
+            quantity = 2.0,
+            unit = "l",
+            minThreshold = 2.0,
+            packSize = 6.0,
+            category = "Boissons"
+        )
+        adapter.submitList(listOf(water))
+        adapter.onBindViewHolder(vh, 0)
+
+        val textColor = vh.binding.tvItemName.currentTextColor
+        assertThat(textColor).isNotEqualTo(0xFF212121.toInt())
+        val luminance = androidx.core.graphics.ColorUtils.calculateLuminance(textColor)
+        assertThat(luminance).isGreaterThan(0.5)
+    }
 }

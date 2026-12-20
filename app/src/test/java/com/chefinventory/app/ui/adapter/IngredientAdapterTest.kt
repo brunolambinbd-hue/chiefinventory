@@ -393,4 +393,27 @@ class IngredientAdapterTest {
 
         assertThat(holder.binding.tvQuantity.text.toString()).isEqualTo("📦 6 l")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testLowStockStatusDisplaysSpaceBeforePackSeparator() {
+        val adapter = IngredientAdapter(onClick = {})
+        val holder = adapter.onCreateViewHolder(parentContainer, 0)
+        val water = Ingredient(
+            id = 41L,
+            name = "Eau plate",
+            quantity = 2.0,
+            unit = "l",
+            locationId = 4L,
+            stockPolicy = com.chefinventory.app.model.StockPolicy.PERMANENT,
+            minThreshold = 2.0,
+            packSize = 6.0
+        )
+
+        holder.bind(water, {}, null, mapOf(4L to "Cave"))
+
+        val statusText = holder.binding.tvStockStatus.text.toString()
+        assertThat(statusText).contains("2 l • Pack: 6")
+        assertThat(statusText).doesNotContain("2 l•")
+    }
 }
