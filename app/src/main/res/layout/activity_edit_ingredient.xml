@@ -60,8 +60,23 @@
                 android:id="@+id/iv_ingredient"
                 android:layout_width="match_parent"
                 android:layout_height="200dp"
-                android:layout_marginBottom="16dp"
-                android:scaleType="centerCrop"
+                android:layout_marginBottom="4dp"
+                android:clickable="true"
+                android:contentDescription="@string/edit_ingredient_photo_description"
+                android:focusable="true"
+                android:scaleType="fitCenter"
+                android:visibility="gone"
+                tools:visibility="visible" />
+
+            <Button
+                android:id="@+id/btn_remove_photo"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end"
+                android:layout_marginBottom="8dp"
+                android:text="@string/edit_ingredient_remove_photo"
+                android:textColor="@android:color/holo_red_dark"
                 android:visibility="gone"
                 tools:visibility="visible" />
 
@@ -86,7 +101,9 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
                     android:layout_weight="1"
-                    android:text="@string/edit_ingredient_scan_barcode" />
+                    android:text="@string/edit_ingredient_scan_barcode"
+                    android:textColor="?attr/colorSecondary"
+                    app:strokeColor="?attr/colorSecondary" />
             </LinearLayout>
 
             <com.google.android.material.textfield.TextInputLayout
@@ -179,7 +196,7 @@
                 style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp"
+                android:layout_marginBottom="4dp"
                 android:hint="Politique de Stock">
 
                 <AutoCompleteTextView
@@ -188,6 +205,14 @@
                     android:layout_height="wrap_content"
                     android:inputType="none" />
             </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.checkbox.MaterialCheckBox
+                android:id="@+id/cb_is_organic"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:text="@string/edit_ingredient_is_organic"
+                android:textSize="15sp" />
 
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/til_min_threshold"

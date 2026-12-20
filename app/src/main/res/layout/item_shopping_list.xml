@@ -64,5 +64,18 @@
                 android:textSize="13sp"
                 tools:text="Crémerie • Frigo" />
         </LinearLayout>
+
+        <ImageView
+            android:id="@+id/ivItemPhoto"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:layout_marginStart="8dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:contentDescription="@string/shopping_item_photo_description"
+            android:focusable="true"
+            android:scaleType="fitCenter"
+            android:visibility="gone"
+            tools:visibility="visible" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

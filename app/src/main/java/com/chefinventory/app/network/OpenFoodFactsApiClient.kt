@@ -59,6 +59,8 @@ object OpenFoodFactsApiClient {
                 .trim()
                 .ifBlank { null }
 
+            val isOrganic = detectOrganic(product)
+
             OpenFoodFactsProduct(
                 barcode = barcode,
                 productName = productName,
@@ -67,12 +69,39 @@ object OpenFoodFactsApiClient {
                 nutriScore = nutriScore,
                 imageUrl = imageUrl,
                 ingredientsText = ingredientsText,
+                isOrganic = isOrganic,
                 timestampAdded = System.currentTimeMillis()
             )
         } catch (e: Exception) {
             LogManager.e(TAG, "Erreur lors de l'analyse du JSON produit Open Food Facts", e)
             null
         }
+    }
+
+    /**
+     * Détermine si un produit Open Food Facts porte un label biologique (`labels_tags` ou `labels`).
+     */
+    internal fun detectOrganic(product: JSONObject): Boolean {
+        val tagsArray = product.optJSONArray("labels_tags")
+        if (tagsArray != null) {
+            for (i in 0 until tagsArray.length()) {
+                val tag = tagsArray.optString(i, "").lowercase()
+                if (tag == "en:organic" ||
+                    tag == "en:eu-organic" ||
+                    tag == "fr:bio" ||
+                    tag == "fr:ab-agriculture-biologique" ||
+                    tag.contains("organic") ||
+                    tag.contains("-bio-") ||
+                    tag.contains("biologique")
+                ) {
+                    return true
+                }
+            }
+        }
+        val rawLabels = product.optString("labels", "").lowercase()
+        return rawLabels.contains("agriculture biologique") ||
+            rawLabels.contains("eu-organic") ||
+            Regex("""\b[a-z]{2}-bio-\d+\b""").containsMatchIn(rawLabels)
     }
 
     /**

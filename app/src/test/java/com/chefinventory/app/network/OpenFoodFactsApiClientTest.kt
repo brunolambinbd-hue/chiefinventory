@@ -186,4 +186,48 @@ class OpenFoodFactsApiClientTest {
             try { thread.join(1000) } catch (_: Exception) {}
         }
     }
+
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testParseProductJson_DetectsOrganicFromLabelsTagsAndLabels() {
+        val organicLasagnaJson = """
+            {
+              "status": 1,
+              "product": {
+                "product_name": "Lasaña integral",
+                "brands": "A. Barbagallo Di Mauro srl",
+                "labels": "EU/non-EU Agriculture, IT-BIO-009",
+                "labels_tags": ["en:organic", "en:eu-organic", "en:it-bio-009"]
+              }
+            }
+        """.trimIndent()
+        val parsedBio = OpenFoodFactsApiClient.parseProductJson("8015602000466", organicLasagnaJson)
+        assertThat(parsedBio).isNotNull()
+        assertThat(parsedBio!!.isOrganic).isTrue()
+
+        val abFrenchJson = """
+            {
+              "status": 1,
+              "product": {
+                "product_name_fr": "Muesli",
+                "labels_tags": ["fr:ab-agriculture-biologique"]
+              }
+            }
+        """.trimIndent()
+        val parsedAb = OpenFoodFactsApiClient.parseProductJson("3229820129488", abFrenchJson)
+        assertThat(parsedAb!!.isOrganic).isTrue()
+
+        val nonOrganicJson = """
+            {
+              "status": 1,
+              "product": {
+                "product_name_fr": "Nutella",
+                "labels": "Vegetarian, No gluten",
+                "labels_tags": ["en:vegetarian", "en:no-gluten", "fr:triman"]
+              }
+            }
+        """.trimIndent()
+        val parsedNonBio = OpenFoodFactsApiClient.parseProductJson("3017620422003", nonOrganicJson)
+        assertThat(parsedNonBio!!.isOrganic).isFalse()
+    }
 }

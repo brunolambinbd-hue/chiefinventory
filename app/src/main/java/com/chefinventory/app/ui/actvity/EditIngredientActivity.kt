@@ -48,6 +48,7 @@ class EditIngredientActivity : AppCompatActivity() {
     
     private var currentIngredient: Ingredient? = null
     private var newBitmap: Bitmap? = null
+    private var photoRemovedByUser: Boolean = false
     private var locations: List<Location> = emptyList()
     private var selectedLocationId: Long? = null
     private var extractedOcrText: String? = null
@@ -115,7 +116,9 @@ class EditIngredientActivity : AppCompatActivity() {
         }
 
         binding.btnTakePicture.setOnClickListener { imageCaptureUtil.start() }
-        binding.btnScanBarcode.setOnClickListener { launchBarcodeScanner() }
+        binding.btnScanBarcode.setOnClickListener { showBarcodeInputOrScanDialog() }
+        binding.btnRemovePhoto.setOnClickListener { clearCurrentPhoto() }
+        binding.ivIngredient.setOnClickListener { openFullScreenPhoto() }
         binding.btnSave.setOnClickListener { saveIngredient() }
         binding.btnDelete.setOnClickListener { showDeleteConfirmation() }
 
@@ -177,13 +180,40 @@ class EditIngredientActivity : AppCompatActivity() {
     private fun setupImageCapture() {
         imageCaptureUtil = ImageCaptureUtil(this) { uri ->
             if (uri != null) {
+                photoRemovedByUser = false
                 binding.ivIngredient.isVisible = true
+                binding.btnRemovePhoto.isVisible = true
                 binding.ivIngredient.load(uri)
                 viewModel.setImageUri(uri)
                 newBitmap = BitmapUtils.getBitmapFromUri(this, uri)
                 newBitmap?.let { runOcr(it) }
             }
         }
+    }
+
+    private fun clearCurrentPhoto() {
+        photoRemovedByUser = true
+        newBitmap = null
+        viewModel.setImageUri(null)
+        binding.ivIngredient.setImageDrawable(null)
+        binding.ivIngredient.isVisible = false
+        binding.btnRemovePhoto.isVisible = false
+    }
+
+    private fun openFullScreenPhoto() {
+        val activeUri = resolveActiveImageUri() ?: return
+        val intent = android.content.Intent(this, FullScreenImageActivity::class.java).apply {
+            putExtra(FullScreenImageActivity.EXTRA_IMAGE_URI, activeUri)
+            putExtra(FullScreenImageActivity.EXTRA_TITLE, binding.etName.text?.toString().orEmpty())
+        }
+        startActivity(intent)
+    }
+
+    private fun resolveActiveImageUri(): String? {
+        if (photoRemovedByUser) return null
+        return viewModel.imageUri.value?.toString()
+            ?.takeIf { it.isNotBlank() }
+            ?: currentIngredient?.imageUri?.takeIf { it.isNotBlank() }
     }
 
     private fun runOcr(bitmap: Bitmap) {
@@ -218,6 +248,36 @@ class EditIngredientActivity : AppCompatActivity() {
                 Log.e("EditIngredient", "OCR failed", e)
             }
         }
+    }
+
+    private fun showBarcodeInputOrScanDialog() {
+        val input = android.widget.EditText(this).apply {
+            hint = getString(R.string.edit_ingredient_barcode_input_hint)
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setSingleLine(true)
+        }
+        val paddingPx = (20 * resources.displayMetrics.density).toInt()
+        val container = android.widget.FrameLayout(this).apply {
+            setPadding(paddingPx, paddingPx / 2, paddingPx, 0)
+            addView(input)
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.edit_ingredient_barcode_dialog_title)
+            .setView(container)
+            .setPositiveButton(R.string.edit_ingredient_barcode_action_search) { _, _ ->
+                val rawBarcode = input.text?.toString()?.trim().orEmpty()
+                if (rawBarcode.isBlank()) {
+                    Toast.makeText(this, getString(R.string.toast_please_enter_barcode), Toast.LENGTH_SHORT).show()
+                } else {
+                    lookupBarcodeAndPrefill(rawBarcode)
+                }
+            }
+            .setNeutralButton(R.string.edit_ingredient_barcode_action_camera) { _, _ ->
+                launchBarcodeScanner()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun launchBarcodeScanner() {
@@ -263,13 +323,25 @@ class EditIngredientActivity : AppCompatActivity() {
             val prefill = product?.let { buildBarcodePrefill(it) }
             withContext(Dispatchers.Main) {
                 if (prefill != null) {
-                    binding.etName.setText(prefill.name)
-                    prefill.quantity?.let { binding.etQuantity.setText(formatQuantity(it)) }
-                    if (!prefill.unit.isNullOrBlank()) {
-                        binding.etUnit.setText(prefill.unit)
-                    }
-                    if (!prefill.supplementalInfo.isNullOrBlank() && binding.etSupplementalInfo.text.isNullOrBlank()) {
-                        binding.etSupplementalInfo.setText(prefill.supplementalInfo)
+                    val merged = mergeBarcodePrefill(
+                        currentName = binding.etName.text?.toString().orEmpty(),
+                        currentQuantity = binding.etQuantity.text?.toString().orEmpty(),
+                        currentUnit = binding.etUnit.text?.toString().orEmpty(),
+                        currentSupplementalInfo = binding.etSupplementalInfo.text?.toString().orEmpty(),
+                        currentIsOrganic = binding.cbIsOrganic.isChecked,
+                        prefill = prefill
+                    )
+                    binding.etName.setText(merged.name)
+                    binding.etQuantity.setText(merged.quantity)
+                    binding.etUnit.setText(merged.unit)
+                    binding.etSupplementalInfo.setText(merged.supplementalInfo)
+                    binding.cbIsOrganic.isChecked = merged.isOrganic
+                    merged.imageUrl?.let { url ->
+                        photoRemovedByUser = false
+                        viewModel.setImageUri(url.toUri())
+                        binding.ivIngredient.isVisible = true
+                        binding.btnRemovePhoto.isVisible = true
+                        binding.ivIngredient.load(url)
                     }
                     Toast.makeText(
                         this@EditIngredientActivity,
@@ -340,12 +412,15 @@ class EditIngredientActivity : AppCompatActivity() {
         binding.etPackSize.setText(formatQuantity(packVal))
         selectedStockPolicy = ingredient.stockPolicy.uppercase()
         updateStockPolicyDropdownText(selectedStockPolicy)
+        binding.cbIsOrganic.isChecked = ingredient.isOrganic
         selectedExpirationDate = ingredient.expirationDate
         updateExpirationDateDisplay()
 
-        ingredient.imageUri?.let {
+        ingredient.imageUri?.takeIf { it.isNotBlank() }?.let {
+            photoRemovedByUser = false
             binding.ivIngredient.isVisible = true
-            binding.ivIngredient.load(it.toUri())
+            binding.btnRemovePhoto.isVisible = true
+            binding.ivIngredient.load(it)
         }
     }
 
@@ -411,7 +486,8 @@ class EditIngredientActivity : AppCompatActivity() {
                 description = binding.etDescription.text.toString(),
                 minThreshold = thresholdVal,
                 packSize = packVal,
-                imageUri = viewModel.imageUri.value?.toString() ?: currentIngredient?.imageUri,
+                isOrganic = binding.cbIsOrganic.isChecked,
+                imageUri = resolveActiveImageUri(),
                 ocrText = extractedOcrText ?: currentIngredient?.ocrText,
                 locationId = selectedLocationId,
                 updatedAt = System.currentTimeMillis()
@@ -519,37 +595,98 @@ class EditIngredientActivity : AppCompatActivity() {
             val name: String,
             val quantity: Double?,
             val unit: String?,
-            val supplementalInfo: String?
+            val supplementalInfo: String?,
+            val imageUrl: String? = null,
+            val isOrganic: Boolean = false
         )
 
         /**
-         * Extrait le nom, la quantité, l'unité et la marque d'un [OpenFoodFactsProduct] scanné.
+         * Résultat de la fusion non destructive entre les champs déjà saisis dans le formulaire
+         * et les données Open Food Facts d'un produit scanné.
+         */
+        data class MergedBarcodeFields(
+            val name: String,
+            val quantity: String,
+            val unit: String,
+            val supplementalInfo: String,
+            val imageUrl: String?,
+            val isOrganic: Boolean = false
+        )
+
+        /**
+         * Extrait le nom, la quantité de départ (`1` unité/paquet scanné), les informations complémentaires
+         * (marque + contenance nette, ex. `"A. Barbagallo Di Mauro srl • 250 g"`) et la photo du packaging
+         * d'un [OpenFoodFactsProduct] scanné.
          * Retourne `null` si le produit ne comporte ni nom ni marque exploitable.
          */
         fun buildBarcodePrefill(product: OpenFoodFactsProduct): BarcodePrefill? {
             val rawName = product.productName?.trim().orEmpty()
-            val rawBrand = product.brand?.trim().orEmpty()
-            val resolvedName = when {
+            val primaryBrand = product.brand
+                ?.split(",")
+                ?.firstOrNull { it.isNotBlank() }
+                ?.trim()
+                .orEmpty()
+            val rawResolvedName = when {
                 rawName.isNotEmpty() -> rawName
-                rawBrand.isNotEmpty() -> rawBrand
+                primaryBrand.isNotEmpty() -> primaryBrand
                 else -> return null
             }
-            val qtyStr = product.quantityStr?.trim().orEmpty()
-            val parsedQty = if (qtyStr.isNotEmpty()) {
-                IngredientParser.parse(qtyStr)
+            val resolvedName = rawResolvedName.replaceFirstChar { ch ->
+                if (ch.isLowerCase()) ch.titlecase(Locale.getDefault()) else ch.toString()
+            }
+
+            val brandNote = if (primaryBrand.isNotEmpty() && !resolvedName.contains(primaryBrand, ignoreCase = true)) {
+                primaryBrand
             } else {
                 null
             }
-            val brandNote = if (rawBrand.isNotEmpty() && !resolvedName.contains(rawBrand, ignoreCase = true)) {
-                rawBrand
-            } else {
-                null
-            }
+            val qtyStr = product.quantityStr
+                ?.trim()
+                ?.replace(Regex("\\s+[e℮]$", RegexOption.IGNORE_CASE), "")
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+            val supplemental = listOfNotNull(brandNote, qtyStr)
+                .joinToString(" • ")
+                .ifBlank { null }
+
+            val cleanImageUrl = product.imageUrl?.trim()?.takeIf { it.isNotEmpty() }
+
             return BarcodePrefill(
                 name = resolvedName,
-                quantity = parsedQty?.quantity,
-                unit = parsedQty?.unit,
-                supplementalInfo = brandNote
+                quantity = 1.0,
+                unit = null,
+                supplementalInfo = supplemental,
+                imageUrl = cleanImageUrl,
+                isOrganic = product.isOrganic
+            )
+        }
+
+        /**
+         * Fusionne un [BarcodePrefill] dans le formulaire sans jamais écraser un champ déjà rempli par l'utilisateur
+         * (nom français, quantité en stock, unité, note, statut Bio déjà coché), tout en appliquant toujours la photo du packaging.
+         */
+        fun mergeBarcodePrefill(
+            currentName: String,
+            currentQuantity: String,
+            currentUnit: String,
+            currentSupplementalInfo: String,
+            currentIsOrganic: Boolean = false,
+            prefill: BarcodePrefill
+        ): MergedBarcodeFields {
+            val finalName = currentName.trim().ifEmpty { prefill.name }
+            val finalQuantity = currentQuantity.trim().ifEmpty {
+                prefill.quantity?.let { formatQuantity(it) }.orEmpty()
+            }
+            val finalUnit = currentUnit.trim().ifEmpty { prefill.unit.orEmpty() }
+            val finalSupplemental = currentSupplementalInfo.trim().ifEmpty { prefill.supplementalInfo.orEmpty() }
+
+            return MergedBarcodeFields(
+                name = finalName,
+                quantity = finalQuantity,
+                unit = finalUnit,
+                supplementalInfo = finalSupplemental,
+                imageUrl = prefill.imageUrl,
+                isOrganic = currentIsOrganic || prefill.isOrganic
             )
         }
 

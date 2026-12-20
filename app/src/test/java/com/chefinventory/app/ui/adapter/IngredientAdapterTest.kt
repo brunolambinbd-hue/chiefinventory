@@ -416,4 +416,29 @@ class IngredientAdapterTest {
         assertThat(statusText).contains("2 l • Pack: 6")
         assertThat(statusText).doesNotContain("2 l•")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testOrganicIngredientDisplaysBioBadgeOnStockCard() {
+        val adapter = IngredientAdapter(onClick = {})
+        val holder = adapter.onCreateViewHolder(parentContainer, 0)
+        val bioLasagna = Ingredient(
+            id = 42L,
+            name = "Feuilles de lasagnes",
+            quantity = 2.0,
+            unit = "boîtes",
+            locationId = 4L,
+            stockPolicy = com.chefinventory.app.model.StockPolicy.PERMANENT,
+            minThreshold = 1.0,
+            isOrganic = true
+        )
+
+        val organicBadge = context.getString(R.string.badge_organic)
+        holder.bind(bioLasagna, {}, null, mapOf(4L to "Cave"))
+        assertThat(holder.binding.tvStockPolicy.text.toString()).contains(organicBadge)
+
+        val regularLasagna = bioLasagna.copy(id = 43L, isOrganic = false)
+        holder.bind(regularLasagna, {}, null, mapOf(4L to "Cave"))
+        assertThat(holder.binding.tvStockPolicy.text.toString()).doesNotContain(organicBadge)
+    }
 }

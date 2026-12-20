@@ -493,4 +493,15 @@
         <item>High</item>
     </string-array>
 
+    <!-- Packaging photo & barcode input -->
+    <string name="edit_ingredient_photo_description">Ingredient photo</string>
+    <string name="edit_ingredient_remove_photo">Remove photo</string>
+    <string name="edit_ingredient_barcode_dialog_title">Product barcode</string>
+    <string name="edit_ingredient_barcode_input_hint">Barcode (e.g. 8015602000466)</string>
+    <string name="edit_ingredient_barcode_action_search">Search</string>
+    <string name="edit_ingredient_barcode_action_camera">📷 Camera</string>
+    <string name="shopping_item_photo_description">Packaging photo</string>
+    <string name="edit_ingredient_is_organic">🌿 Organic product</string>
+    <string name="badge_organic">🌿 Organic</string>
+
 </resources>

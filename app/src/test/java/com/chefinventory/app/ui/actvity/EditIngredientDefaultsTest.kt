@@ -69,12 +69,13 @@ class EditIngredientDefaultsTest {
     }
 
     @Test
-    fun testBuildBarcodePrefill_ExtractsNameQuantityUnitAndBrand() {
+    fun testBuildBarcodePrefill_ExtractsNameQuantityUnitBrandAndPhotoUrl() {
         val product = com.chefinventory.app.model.OpenFoodFactsProduct(
             barcode = "3017620422003",
             productName = "Petits pois extra fins",
             brand = "Bonduelle",
-            quantityStr = "500 g"
+            quantityStr = "500 g",
+            imageUrl = "https://images.openfoodfacts.org/images/products/301/762/042/2003/front_fr.400.jpg"
         )
         val prefill = EditIngredientActivity.buildBarcodePrefill(product)
         assertWithMessage("Le produit scanné doit générer un pré-remplissage valide")
@@ -83,20 +84,23 @@ class EditIngredientDefaultsTest {
         assertWithMessage("Le nom du produit doit être extrait")
             .that(prefill!!.name)
             .isEqualTo("Petits pois extra fins")
-        assertWithMessage("La quantité doit être parsée depuis '500 g'")
+        assertWithMessage("Un produit scanné démarre à quantité 1 (le poids net '500 g' va en info complémentaire)")
             .that(prefill.quantity)
-            .isEqualTo(500.0)
-        assertWithMessage("L'unité doit être parsée depuis '500 g'")
-            .that(prefill.unit)
-            .isEqualTo("g")
-        assertWithMessage("La marque absente du nom doit être placée en information complémentaire")
+            .isEqualTo(1.0)
+        assertWithMessage("La marque et le poids net doivent figurer en information complémentaire")
             .that(prefill.supplementalInfo)
-            .isEqualTo("Bonduelle")
+            .isEqualTo("Bonduelle • 500 g")
+        assertWithMessage("L'URL de photo packaging Open Food Facts doit être transmise")
+            .that(prefill.imageUrl)
+            .isEqualTo("https://images.openfoodfacts.org/images/products/301/762/042/2003/front_fr.400.jpg")
 
-        val brandInName = product.copy(productName = "Bonduelle petits pois", quantityStr = null)
+        val brandInName = product.copy(productName = "Bonduelle petits pois", quantityStr = null, imageUrl = null)
         val prefillSameBrand = EditIngredientActivity.buildBarcodePrefill(brandInName)
         assertWithMessage("La marque déjà présente dans le nom ne doit pas être dupliquée")
             .that(prefillSameBrand!!.supplementalInfo)
+            .isNull()
+        assertWithMessage("Une image absente doit rester null")
+            .that(prefillSameBrand.imageUrl)
             .isNull()
 
         val emptyProduct = com.chefinventory.app.model.OpenFoodFactsProduct(barcode = "0000000000000")

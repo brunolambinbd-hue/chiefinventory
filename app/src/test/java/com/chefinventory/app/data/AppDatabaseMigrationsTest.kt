@@ -97,7 +97,30 @@ class AppDatabaseMigrationsTest {
         cursorRecipe.close()
         assertThat(recipeColumns).contains("nutriScore")
 
-        assertThat(AppDatabase.DATABASE_VERSION).isEqualTo(38)
+        // Verify MIGRATION_38_39 added isOrganic column to ingredients and openfoodfacts_products
+        val cursorIngr = db.query("PRAGMA table_info(ingredients)")
+        val ingrColumns = mutableListOf<String>()
+        while (cursorIngr.moveToNext()) {
+            val colNameIdx = cursorIngr.getColumnIndex("name")
+            if (colNameIdx >= 0) {
+                ingrColumns.add(cursorIngr.getString(colNameIdx))
+            }
+        }
+        cursorIngr.close()
+        assertThat(ingrColumns).contains("isOrganic")
+
+        val cursorOff = db.query("PRAGMA table_info(openfoodfacts_products)")
+        val offColumns = mutableListOf<String>()
+        while (cursorOff.moveToNext()) {
+            val colNameIdx = cursorOff.getColumnIndex("name")
+            if (colNameIdx >= 0) {
+                offColumns.add(cursorOff.getString(colNameIdx))
+            }
+        }
+        cursorOff.close()
+        assertThat(offColumns).contains("isOrganic")
+
+        assertThat(AppDatabase.DATABASE_VERSION).isEqualTo(39)
         assertThat(AppDatabase.DATABASE_NAME).isEqualTo("chiefinventory_database")
     }
 

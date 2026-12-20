@@ -28,9 +28,19 @@ class ShoppingListActivity : AppCompatActivity() {
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
-        adapter = ShoppingListAdapter { ingredient, isBought ->
-            viewModel.markItemBought(ingredient, isBought)
-        }
+        adapter = ShoppingListAdapter(
+            onItemBoughtChanged = { ingredient, isBought ->
+                viewModel.markItemBought(ingredient, isBought)
+            },
+            onPhotoClick = { ingredient ->
+                val uri = ingredient.imageUri?.takeIf { it.isNotBlank() } ?: return@ShoppingListAdapter
+                val intent = android.content.Intent(this, FullScreenImageActivity::class.java).apply {
+                    putExtra(FullScreenImageActivity.EXTRA_IMAGE_URI, uri)
+                    putExtra(FullScreenImageActivity.EXTRA_TITLE, ingredient.name)
+                }
+                startActivity(intent)
+            }
+        )
         binding.rvShoppingList.adapter = adapter
 
         viewModel.outOfStockIngredients.observe(this) { ingredients ->

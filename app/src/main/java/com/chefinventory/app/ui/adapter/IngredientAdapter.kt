@@ -172,7 +172,7 @@ class IngredientAdapter(
                 pinIcon,
                 categoryStr
             )
-            binding.tvStockPolicy.text = when {
+            val policyBadge = when {
                 isGarden -> context.getString(R.string.stock_policy_badge_garden)
                 !requiresRestock -> context.getString(R.string.stock_policy_badge_on_demand)
                 else -> context.getString(
@@ -180,6 +180,11 @@ class IngredientAdapter(
                     context.getString(R.string.icon_refresh),
                     ingredient.stockPolicy.uppercase()
                 )
+            }
+            binding.tvStockPolicy.text = if (ingredient.isOrganic) {
+                "${context.getString(R.string.badge_organic)} • $policyBadge"
+            } else {
+                policyBadge
             }
 
             val detailText = resolveSupplementalAndDateText(

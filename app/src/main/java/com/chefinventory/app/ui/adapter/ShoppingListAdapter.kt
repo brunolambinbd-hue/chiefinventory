@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import coil.load
 import com.chefinventory.app.R
 import com.chefinventory.app.databinding.ItemShoppingListBinding
 import com.chefinventory.app.model.Ingredient
@@ -22,6 +23,7 @@ import com.chefinventory.app.model.effectiveQuantity
  * @see REQ-4.5.1.3 Auto-réassort du garde-manger lors de la mise en caddie.
  */
 class ShoppingListAdapter(
+    private val onPhotoClick: ((Ingredient) -> Unit)? = null,
     private val onItemBoughtChanged: (Ingredient, Boolean) -> Unit
 ) : ListAdapter<Ingredient, ShoppingListAdapter.ViewHolder>(DiffCallback) {
 
@@ -64,7 +66,11 @@ class ShoppingListAdapter(
         } else {
             "Épicerie"
         }
-        binding.tvCategoryAndLocation.text = categoryStr
+        binding.tvCategoryAndLocation.text = if (ingredient.isOrganic) {
+            "$categoryStr • ${context.getString(R.string.badge_organic)}"
+        } else {
+            categoryStr
+        }
 
         val isBought = isItemBought(currentQty, targetThreshold)
         binding.cbBought.setOnCheckedChangeListener(null)
@@ -84,6 +90,19 @@ class ShoppingListAdapter(
 
         binding.cardShoppingItem.setOnClickListener {
             binding.cbBought.isChecked = !binding.cbBought.isChecked
+        }
+
+        val photoUri = ingredient.imageUri?.takeIf { it.isNotBlank() }
+        if (photoUri != null) {
+            binding.ivItemPhoto.visibility = View.VISIBLE
+            binding.ivItemPhoto.load(photoUri)
+            binding.ivItemPhoto.setOnClickListener {
+                onPhotoClick?.invoke(ingredient)
+            }
+        } else {
+            binding.ivItemPhoto.setImageDrawable(null)
+            binding.ivItemPhoto.visibility = View.GONE
+            binding.ivItemPhoto.setOnClickListener(null)
         }
     }
 

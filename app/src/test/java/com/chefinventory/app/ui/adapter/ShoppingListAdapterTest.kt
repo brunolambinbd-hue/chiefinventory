@@ -188,4 +188,87 @@ class ShoppingListAdapterTest {
         val luminance = androidx.core.graphics.ColorUtils.calculateLuminance(textColor)
         assertThat(luminance).isGreaterThan(0.5)
     }
+
+    @Test
+    fun `shopping list item displays clickable packaging thumbnail only when imageUri is present`() {
+        var clickedPhotoItem: Ingredient? = null
+        var boughtToggled = false
+        val adapter = ShoppingListAdapter(
+            onItemBoughtChanged = { _, _ -> boughtToggled = true },
+            onPhotoClick = { clickedPhotoItem = it }
+        )
+
+        val withPhoto = Ingredient(
+            id = 60L,
+            name = "Feuilles de lasagnes",
+            quantity = 0.0,
+            unit = "boîte",
+            minThreshold = 1.0,
+            packSize = 1.0,
+            category = "Pâtes",
+            imageUri = "file:///local/packaging_lasagna.jpg"
+        )
+        val withoutPhoto = Ingredient(
+            id = 61L,
+            name = "Sel",
+            quantity = 0.0,
+            unit = "kg",
+            minThreshold = 1.0,
+            packSize = 1.0,
+            category = "Épicerie",
+            imageUri = null
+        )
+
+        adapter.submitList(listOf(withPhoto, withoutPhoto))
+
+        val vhWithPhoto = adapter.onCreateViewHolder(parentContainer, 0)
+        adapter.onBindViewHolder(vhWithPhoto, 0)
+        assertThat(vhWithPhoto.binding.ivItemPhoto.visibility).isEqualTo(android.view.View.VISIBLE)
+
+        vhWithPhoto.binding.ivItemPhoto.performClick()
+        assertThat(clickedPhotoItem).isEqualTo(withPhoto)
+        assertThat(boughtToggled).isFalse()
+
+        val vhWithoutPhoto = adapter.onCreateViewHolder(parentContainer, 0)
+        adapter.onBindViewHolder(vhWithoutPhoto, 1)
+        assertThat(vhWithoutPhoto.binding.ivItemPhoto.visibility).isEqualTo(android.view.View.GONE)
+
+        // Annuler la requête Coil asynchrone pour ne pas laisser de thread de fond actif entre les tests Robolectric
+        coil.Coil.imageLoader(context).shutdown()
+        coil.Coil.reset()
+    }
+
+    @Test
+    fun `shopping list item displays Bio badge only for organic ingredients`() {
+        val adapter = ShoppingListAdapter { _, _ -> }
+        val organicLasagna = Ingredient(
+            id = 70L,
+            name = "Feuilles de lasagnes",
+            quantity = 0.0,
+            unit = "boîte",
+            minThreshold = 1.0,
+            category = "Pâtes",
+            isOrganic = true
+        )
+        val regularWater = Ingredient(
+            id = 71L,
+            name = "Eau plate",
+            quantity = 0.0,
+            unit = "l",
+            minThreshold = 2.0,
+            category = "Boissons",
+            isOrganic = false
+        )
+
+        adapter.submitList(listOf(organicLasagna, regularWater))
+
+        val organicBadge = context.getString(com.chefinventory.app.R.string.badge_organic)
+        val vhBio = adapter.onCreateViewHolder(parentContainer, 0)
+        adapter.onBindViewHolder(vhBio, 0)
+        assertThat(vhBio.binding.tvCategoryAndLocation.text.toString()).contains(organicBadge)
+
+        val vhRegular = adapter.onCreateViewHolder(parentContainer, 0)
+        adapter.onBindViewHolder(vhRegular, 1)
+        assertThat(vhRegular.binding.tvCategoryAndLocation.text.toString()).doesNotContain(organicBadge)
+    }
 }
