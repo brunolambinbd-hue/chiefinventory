@@ -19,10 +19,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Boîte de dialogue de recherche visuelle de packagings sur Open Food Facts Belgique.
+ * Boîte de dialogue de recherche visuelle de packagings sur Open Food Facts.
  *
- * Permet à l'utilisateur de choisir concrètement le packaging qu'il achète sans avoir à scanner
- * physiquement le code-barres.
+ * Propose un champ Produit et un champ Marque / Producteur (optionnel) pleine largeur
+ * avec bouton d'effacement rapide, et applique automatiquement un élargissement de recherche
+ * si la requête exacte ne renvoie aucun résultat.
  */
 object PackagingSearchDialog {
 
@@ -30,7 +31,8 @@ object PackagingSearchDialog {
         activity: AppCompatActivity,
         offRepository: OpenFoodFactsRepository,
         initialQuery: String,
-        onProductSelected: (OpenFoodFactsProduct) -> Unit
+        initialBrand: String = "",
+        onProductSelected: (OpenFoodFactsProduct) -> Unit,
     ) {
         val binding = DialogPackagingSearchBinding.inflate(LayoutInflater.from(activity))
         var activeSearchJob: Job? = null
@@ -44,9 +46,10 @@ object PackagingSearchDialog {
         binding.rvPackagingCandidates.layoutManager = GridLayoutManager(activity, 2)
         binding.rvPackagingCandidates.adapter = adapter
 
-        fun runSearch(rawQuery: String) {
-            val cleanQuery = rawQuery.trim()
-            if (cleanQuery.isBlank()) {
+        fun runSearch(rawProduct: String, rawBrand: String) {
+            val cleanProduct = rawProduct.trim()
+            val cleanBrand = rawBrand.trim()
+            if (cleanProduct.isBlank() && cleanBrand.isBlank()) {
                 adapter.submitList(emptyList())
                 binding.progressPackagingSearch.isVisible = false
                 binding.tvPackagingStatus.text = activity.getString(R.string.packaging_search_empty_prompt)
@@ -61,7 +64,7 @@ object PackagingSearchDialog {
 
             activeSearchJob = activity.lifecycleScope.launch {
                 val result = withContext(Dispatchers.IO) {
-                    offRepository.searchProductsByName(cleanQuery, pageSize = 12)
+                    offRepository.searchProductsWithBrand(cleanProduct, cleanBrand, pageSize = 12)
                 }
                 binding.progressPackagingSearch.isVisible = false
                 when (result) {
@@ -70,7 +73,15 @@ object PackagingSearchDialog {
                             binding.tvPackagingStatus.text = activity.getString(R.string.packaging_search_no_results)
                             binding.tvPackagingStatus.isVisible = true
                         } else {
-                            binding.tvPackagingStatus.isVisible = false
+                            if (!result.relaxedQuery.isNullOrBlank()) {
+                                binding.tvPackagingStatus.text = activity.getString(
+                                    R.string.packaging_search_relaxed_notice,
+                                    result.relaxedQuery
+                                )
+                                binding.tvPackagingStatus.isVisible = true
+                            } else {
+                                binding.tvPackagingStatus.isVisible = false
+                            }
                             adapter.submitList(result.products)
                         }
                     }
@@ -86,18 +97,27 @@ object PackagingSearchDialog {
             }
         }
 
-        binding.etPackagingQuery.setText(initialQuery.trim())
-        binding.btnRunPackagingSearch.setOnClickListener {
-            runSearch(binding.etPackagingQuery.text?.toString().orEmpty())
+        fun triggerCurrentSearch() {
+            runSearch(
+                rawProduct = binding.etPackagingQuery.text?.toString().orEmpty(),
+                rawBrand = binding.etPackagingBrand.text?.toString().orEmpty()
+            )
         }
-        binding.etPackagingQuery.setOnEditorActionListener { _, actionId, _ ->
+
+        binding.etPackagingQuery.setText(initialQuery.trim())
+        binding.etPackagingBrand.setText(initialBrand.trim())
+        binding.btnRunPackagingSearch.setOnClickListener { triggerCurrentSearch() }
+
+        val searchActionListener = android.widget.TextView.OnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
-                runSearch(binding.etPackagingQuery.text?.toString().orEmpty())
+                triggerCurrentSearch()
                 true
             } else {
                 false
             }
         }
+        binding.etPackagingQuery.setOnEditorActionListener(searchActionListener)
+        binding.etPackagingBrand.setOnEditorActionListener(searchActionListener)
 
         val dialog = AlertDialog.Builder(activity)
             .setTitle(R.string.packaging_search_dialog_title)
@@ -111,8 +131,8 @@ object PackagingSearchDialog {
         dialogRef = dialog
         dialog.show()
 
-        if (initialQuery.isNotBlank()) {
-            runSearch(initialQuery)
+        if (initialQuery.isNotBlank() || initialBrand.isNotBlank()) {
+            runSearch(initialQuery, initialBrand)
         } else {
             binding.tvPackagingStatus.text = activity.getString(R.string.packaging_search_empty_prompt)
             binding.tvPackagingStatus.isVisible = true

@@ -36,8 +36,8 @@ data class Ingredient(
     val stockPolicy: String = StockPolicy.PERMANENT, // PERMANENT or ON_DEMAND
     val minThreshold: Double? = null, // Seuil minimum d'alerte non nul
     val packSize: Double = 1.0, // Taille du conditionnement/pack d'achat (ex: 6)
-    val isOrganic: Boolean = false, // Produit issu de l'agriculture biologique (Bio)
     val updatedAt: Long = System.currentTimeMillis(),
+    val isOrganic: Boolean = false, // Produit issu de l'agriculture biologique (Bio)
 ) : Parcelable
 
 /** Quantité effective en stock (0.0 si nulle). */

@@ -22,6 +22,7 @@ class OpenFoodFactsProductTest {
         assertThat(product.imageUrl).isNull()
         assertThat(product.ingredientsText).isNull()
         assertThat(product.timestampAdded).isGreaterThan(0L)
+        assertThat(product.isOrganic).isFalse()
     }
 
     @Test
@@ -40,9 +41,12 @@ class OpenFoodFactsProductTest {
 
         val prod2 = prod1.copy()
         val prod3 = prod1.copy(productName = "Nutella Biscuits")
+        val prodOrganic = prod1.copy(isOrganic = true)
 
         assertThat(prod1).isEqualTo(prod2)
         assertThat(prod1).isNotEqualTo(prod3)
+        assertThat(prod1).isNotEqualTo(prodOrganic)
+        assertThat(prodOrganic.component9()).isTrue()
         assertThat(prod1.hashCode()).isEqualTo(prod2.hashCode())
         assertThat(prod1.toString()).contains("OpenFoodFactsProduct")
 
@@ -54,5 +58,6 @@ class OpenFoodFactsProductTest {
         assertThat(prod1.component6()).isEqualTo("https://images.openfoodfacts.org/nutella.jpg")
         assertThat(prod1.component7()).isEqualTo("Sucre, huile de palme, noisettes 13%, cacao maigre 7.4%")
         assertThat(prod1.component8()).isEqualTo(1000L)
+        assertThat(prod1.component9()).isFalse()
     }
 }

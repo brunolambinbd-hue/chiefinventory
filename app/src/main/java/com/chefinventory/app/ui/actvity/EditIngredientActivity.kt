@@ -321,10 +321,12 @@ class EditIngredientActivity : AppCompatActivity() {
     private fun openPackagingSearchDialog() {
         val offRepo = OpenFoodFactsRepository(AppDatabase.getDatabase(applicationContext).openFoodFactsDao())
         val initialQuery = binding.etName.text?.toString().orEmpty()
+        val initialBrand = extractBrandHint(binding.etSupplementalInfo.text?.toString())
         PackagingSearchDialog.show(
             activity = this,
             offRepository = offRepo,
-            initialQuery = initialQuery
+            initialQuery = initialQuery,
+            initialBrand = initialBrand
         ) { chosenProduct ->
             lifecycleScope.launch(Dispatchers.IO) {
                 try {
@@ -714,6 +716,22 @@ class EditIngredientActivity : AppCompatActivity() {
                 imageUrl = prefill.imageUrl,
                 isOrganic = currentIsOrganic || prefill.isOrganic
             )
+        }
+
+        /**
+         * Extrait un indice de marque / producteur depuis le champ d'information supplémentaire
+         * (ex. `"La Bio Idea • 250 g"` → `"La Bio Idea"`), en ignorant les pures contenances
+         * numériques (ex. `"500 g"`, `"1,5 L"`, `"6 x 1 L"`).
+         */
+        fun extractBrandHint(supplementalInfo: String?): String {
+            val firstSegment = supplementalInfo
+                ?.split("•")
+                ?.firstOrNull()
+                ?.trim()
+                .orEmpty()
+            if (firstSegment.isBlank()) return ""
+            val pureQuantityPattern = Regex("""^\d+([.,]\d+)?(\s*[x×]\s*\d+([.,]\d+)?)?\s*(k?g|m?l|cl|dl|oz|lb|pcs|pièces?|sachets?|bo[îi]tes?)?$""", RegexOption.IGNORE_CASE)
+            return if (pureQuantityPattern.matches(firstSegment)) "" else firstSegment
         }
 
         /**

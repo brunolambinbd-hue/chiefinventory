@@ -395,4 +395,29 @@ class OpenFoodFactsRepositoryTest {
             assertThat(result).isEqualTo(expected)
         }
     }
+
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testSearchProductsWithBrand_DelegatesToApiClient() {
+        runBlocking {
+            val mockDao = mock<OpenFoodFactsDao>()
+            val mockApi = mock<OpenFoodFactsApiClient>()
+            val expected = OpenFoodFactsApiClient.PackagingSearchResult.Success(
+                products = listOf(
+                    OpenFoodFactsProduct(
+                        barcode = "5400112291115",
+                        productName = "Lasagne bolognaise bio",
+                        imageUrl = "https://img/delhaize.jpg"
+                    )
+                ),
+                relaxedQuery = "lasagnes bio"
+            )
+            whenever(mockApi.searchProductsWithBrand("Feuilles de lasagnes bio", "Delhaize", 12)).thenReturn(expected)
+
+            val repo = OpenFoodFactsRepository(mockDao, mockApi)
+            val result = repo.searchProductsWithBrand("Feuilles de lasagnes bio", "Delhaize", 12)
+
+            assertThat(result).isEqualTo(expected)
+        }
+    }
 }

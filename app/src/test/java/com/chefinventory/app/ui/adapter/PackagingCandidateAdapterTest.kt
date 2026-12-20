@@ -66,6 +66,7 @@ class PackagingCandidateAdapterTest {
         assertThat(vhBio.binding.tvCandidateDetails.text.toString()).contains("La Bio Idea • 250 g")
         assertThat(vhBio.binding.tvCandidateDetails.text.toString())
             .contains(context.getString(R.string.badge_organic))
+        assertThat(vhBio.binding.tvCandidateBarcode.text.toString()).isEqualTo("8015602000466")
 
         vhBio.binding.root.performClick()
         assertThat(selected).isEqualTo(bioLasagna)
@@ -73,9 +74,10 @@ class PackagingCandidateAdapterTest {
         val vhRegular = adapter.onCreateViewHolder(parent, 0)
         adapter.onBindViewHolder(vhRegular, 1)
         assertThat(vhRegular.binding.tvCandidateName.text.toString()).isEqualTo("Spa reine")
-        assertThat(vhRegular.binding.tvCandidateDetails.text.toString()).isEqualTo("1,5 l")
+        assertThat(vhRegular.binding.tvCandidateDetails.text.toString()).isEqualTo("Spa • 1,5 l")
         assertThat(vhRegular.binding.tvCandidateDetails.text.toString())
             .doesNotContain(context.getString(R.string.badge_organic))
+        assertThat(vhRegular.binding.tvCandidateBarcode.text.toString()).isEqualTo("5410013100003")
     }
 
     @Test
@@ -88,12 +90,15 @@ class PackagingCandidateAdapterTest {
         val dialogBinding = com.chefinventory.app.databinding.DialogPackagingSearchBinding.inflate(inflater)
         assertThat(dialogBinding.btnRunPackagingSearch.text.toString())
             .isEqualTo(context.getString(R.string.packaging_search_button))
+        assertThat(dialogBinding.etPackagingBrand).isNotNull()
 
         val enConfig = android.content.res.Configuration(context.resources.configuration)
         enConfig.setLocale(java.util.Locale.ENGLISH)
         val enContext = context.createConfigurationContext(enConfig)
         assertThat(enContext.getString(R.string.edit_ingredient_search_packaging)).contains("Search packaging")
         assertThat(enContext.getString(R.string.packaging_search_dialog_title)).contains("Choose a packaging")
+        assertThat(enContext.getString(R.string.packaging_search_brand_hint)).contains("Brand")
+        assertThat(enContext.getString(R.string.packaging_search_relaxed_notice, "lasagne")).contains("lasagne")
         assertThat(enContext.getString(R.string.packaging_search_rate_limited)).contains("Open Food Facts")
     }
 }

@@ -525,9 +525,11 @@
     <!-- Recherche visuelle de packaging Open Food Facts -->
     <string name="edit_ingredient_search_packaging">🔍 Chercher une photo packaging</string>
     <string name="packaging_search_dialog_title">Choisir un packaging</string>
-    <string name="packaging_search_query_hint">Nom ou marque (ex. lasagne bio, lait)</string>
-    <string name="packaging_search_button">Chercher</string>
-    <string name="packaging_search_empty_prompt">Saisissez un nom ou une marque pour rechercher des photos.</string>
+    <string name="packaging_search_query_hint">Produit (ex. lasagnes bio, lait)</string>
+    <string name="packaging_search_brand_hint">Marque / Producteur (optionnel)</string>
+    <string name="packaging_search_button">🔍 Chercher</string>
+    <string name="packaging_search_empty_prompt">Saisissez un produit ou une marque pour rechercher des photos.</string>
+    <string name="packaging_search_relaxed_notice">Aucun résultat exact — résultats élargis pour « %1$s »</string>
     <string name="packaging_search_no_results">Aucun packaging trouvé sur Open Food Facts. Essayez un autre mot-clé ou la marque.</string>
     <string name="packaging_search_rate_limited">Open Food Facts est momentanément saturé. Patientez quelques secondes puis réessayez.</string>
     <string name="packaging_search_network_error">Impossible de contacter Open Food Facts. Vérifiez votre connexion Internet.</string>

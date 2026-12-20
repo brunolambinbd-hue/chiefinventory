@@ -45,7 +45,19 @@
             android:maxLines="2"
             android:textColor="?android:attr/textColorSecondary"
             android:textSize="11sp"
-            tools:text="La Bio Idea • 250 g • 🌿 Bio" />
+            tools:text="A. Barbagallo Di Mauro srl • 250 g • 🌿 Bio" />
+
+        <TextView
+            android:id="@+id/tv_candidate_barcode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:fontFamily="monospace"
+            android:maxLines="1"
+            android:textColor="?android:attr/textColorSecondary"
+            android:textSize="11sp"
+            tools:text="8015602000466" />
 
     </LinearLayout>
 

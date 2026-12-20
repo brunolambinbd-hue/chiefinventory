@@ -43,13 +43,32 @@ class PackagingCandidateAdapter(
             ?: product.brand
             ?: product.barcode
 
+        val displayBrand = product.brand
+            ?.split(",")
+            ?.firstOrNull { it.isNotBlank() }
+            ?.trim()
+            ?.replaceFirstChar { ch ->
+                if (ch.isLowerCase()) ch.titlecase(java.util.Locale.getDefault()) else ch.toString()
+            }
+            ?.takeIf { it.isNotBlank() }
+        val displayQty = product.quantityStr
+            ?.trim()
+            ?.replace(Regex("\\s+[e℮]$", RegexOption.IGNORE_CASE), "")
+            ?.trim()
+            ?.takeIf { it.isNotBlank() }
+
         val details = listOfNotNull(
-            prefill?.supplementalInfo?.takeIf { it.isNotBlank() },
+            displayBrand,
+            displayQty,
             if (product.isOrganic) context.getString(R.string.badge_organic) else null
         ).joinToString(" • ")
 
         holder.binding.tvCandidateDetails.text = details
         holder.binding.tvCandidateDetails.isVisible = details.isNotBlank()
+
+        val cleanBarcode = product.barcode.trim()
+        holder.binding.tvCandidateBarcode.text = cleanBarcode
+        holder.binding.tvCandidateBarcode.isVisible = cleanBarcode.isNotBlank()
 
         val imageUrl = product.imageUrl?.trim()?.takeIf { it.isNotEmpty() }
         if (imageUrl != null) {

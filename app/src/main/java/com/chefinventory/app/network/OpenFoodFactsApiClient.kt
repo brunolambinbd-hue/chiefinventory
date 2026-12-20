@@ -21,7 +21,14 @@ object OpenFoodFactsApiClient {
      * Résultat typé d'une recherche de packagings par nom sur Open Food Facts.
      */
     sealed class PackagingSearchResult {
-        data class Success(val products: List<OpenFoodFactsProduct>) : PackagingSearchResult()
+        /**
+         * @property relaxedQuery Non nul lorsque la requête exacte n'a rien donné et qu'une requête élargie
+         *   a été automatiquement exécutée pour trouver des résultats proches.
+         */
+        data class Success(
+            val products: List<OpenFoodFactsProduct>,
+            val relaxedQuery: String? = null
+        ) : PackagingSearchResult()
         data object RateLimited : PackagingSearchResult()
         data object NetworkError : PackagingSearchResult()
     }
@@ -332,6 +339,112 @@ object OpenFoodFactsApiClient {
         if (digits.length <= 8) return digits
         val padded = digits.padStart(13, '0')
         return "${padded.substring(0, 3)}/${padded.substring(3, 6)}/${padded.substring(6, 9)}/${padded.substring(9)}"
+    }
+
+    private val PACKAGING_STOPWORDS = setOf(
+        // Articles & prépositions (FR / EN / NL)
+        "de", "du", "des", "d", "la", "le", "les", "l", "aux", "au", "a", "à",
+        "et", "en", "pour", "avec", "sans", "the", "of", "with", "and", "van", "met",
+        // Mots génériques de forme / conditionnement absents des titres Open Food Facts
+        "feuille", "feuilles", "plaque", "plaques", "tranche", "tranches",
+        "boite", "boîte", "boites", "boîtes", "paquet", "paquets",
+        "sachet", "sachets", "bouteille", "bouteilles", "bocal", "bocaux",
+        "pot", "pots", "pack", "lot", "bidon", "brique", "carton",
+        "barquette", "conserve", "tube", "flacon", "verre"
+    )
+
+    /**
+     * Génère une liste ordonnée et dédoublonnée de requêtes élargies (au plus 3 replis)
+     * utilisées automatiquement lorsque la recherche exacte renvoie 0 produit.
+     *
+     * - Supprime les articles et mots génériques de conditionnement/forme (ex. "feuilles", "de", "boîte").
+     * - Si une marque est renseignée, tente dans l'ordre : produit nettoyé + marque, produit nettoyé seul, marque seule.
+     * - Sans marque séparée mais avec une requête longue (>= 3 mots significatifs), tente aussi les 2 premiers
+     *   puis les 2 derniers mots significatifs (ex. "Lasagnes Bio" / "Bio Idea").
+     */
+    internal fun buildRelaxedQueries(
+        productQuery: String,
+        brandQuery: String = ""
+    ): List<String> {
+        val cleanProduct = productQuery.trim().replace(Regex("\\s+"), " ")
+        val cleanBrand = brandQuery.trim().replace(Regex("\\s+"), " ")
+        val primaryKey = listOf(cleanProduct, cleanBrand)
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
+            .lowercase(Locale.ROOT)
+
+        val significantProductTokens = cleanProduct
+            .split(Regex("[\\s']+"))
+            .map { it.trim() }
+            .filter { it.isNotBlank() && it.lowercase(Locale.ROOT) !in PACKAGING_STOPWORDS }
+        val simplifiedProduct = significantProductTokens.joinToString(" ").ifBlank { cleanProduct }
+
+        val candidates = LinkedHashMap<String, String>()
+        fun addCandidate(raw: String) {
+            val normalized = raw.trim().replace(Regex("\\s+"), " ")
+            if (normalized.isBlank()) return
+            val key = normalized.lowercase(Locale.ROOT)
+            if (key != primaryKey && !candidates.containsKey(key)) {
+                candidates[key] = normalized
+            }
+        }
+
+        if (cleanBrand.isNotBlank()) {
+            if (simplifiedProduct.isNotBlank()) {
+                addCandidate("$simplifiedProduct $cleanBrand")
+                addCandidate(simplifiedProduct)
+            }
+            addCandidate(cleanBrand)
+        } else {
+            if (simplifiedProduct.isNotBlank()) {
+                addCandidate(simplifiedProduct)
+            }
+            if (significantProductTokens.size >= 3) {
+                addCandidate(significantProductTokens.take(2).joinToString(" "))
+                addCandidate(significantProductTokens.takeLast(2).joinToString(" "))
+            }
+        }
+
+        return candidates.values.take(3)
+    }
+
+    /**
+     * Recherche de packagings combinant nom de produit et marque/producteur optionnelle,
+     * avec assouplissement automatique progressif ([buildRelaxedQueries]) lorsque la requête exacte
+     * ne renvoie aucun produit.
+     */
+    fun searchProductsWithBrand(
+        productQuery: String,
+        brandQuery: String = "",
+        pageSize: Int = 10,
+        timeoutMs: Int = 8000,
+        countryCode: String = Locale.getDefault().country
+    ): PackagingSearchResult {
+        val primaryQuery = listOf(productQuery.trim(), brandQuery.trim())
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
+        if (primaryQuery.isBlank()) return PackagingSearchResult.Success(emptyList())
+
+        val primaryResult = searchProductsByName(primaryQuery, pageSize, timeoutMs, countryCode)
+        if (primaryResult !is PackagingSearchResult.Success || primaryResult.products.isNotEmpty()) {
+            return primaryResult
+        }
+
+        val relaxedCandidates = buildRelaxedQueries(productQuery, brandQuery)
+        for (candidate in relaxedCandidates) {
+            val fallbackResult = searchProductsByName(candidate, pageSize, timeoutMs, countryCode)
+            if (fallbackResult is PackagingSearchResult.RateLimited) {
+                return fallbackResult
+            }
+            if (fallbackResult is PackagingSearchResult.Success && fallbackResult.products.isNotEmpty()) {
+                return PackagingSearchResult.Success(
+                    products = fallbackResult.products,
+                    relaxedQuery = candidate
+                )
+            }
+        }
+
+        return PackagingSearchResult.Success(emptyList())
     }
 
     /**

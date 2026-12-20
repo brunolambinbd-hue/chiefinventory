@@ -43,12 +43,13 @@ class IngredientTest {
         assertThat(uri).isEqualTo("uri")
         assertThat(ocr).isEqualTo("Beurre 250g")
 
-        // Component 11 to 15
+        // Component 11 to 16
         assertThat(i1.component11()).isEqualTo(1L)
         assertThat(i1.component12()).isEqualTo("PERMANENT")
         assertThat(i1.component13()).isEqualTo(100.0)
         assertThat(i1.component14()).isEqualTo(1.0)
         assertThat(i1.component15()).isEqualTo(5000L)
+        assertThat(i1.component16()).isFalse()
 
         // Equals branches
         assertThat(i1.equals(i1)).isTrue()
@@ -73,6 +74,7 @@ class IngredientTest {
         assertThat(i1.copy(minThreshold = 99.0)).isNotEqualTo(i1)
         assertThat(i1.copy(packSize = 6.0)).isNotEqualTo(i1)
         assertThat(i1.copy(updatedAt = 9999L)).isNotEqualTo(i1)
+        assertThat(i1.copy(isOrganic = true)).isNotEqualTo(i1)
 
         assertThat(i1.toString()).contains("Beurre")
     }
@@ -94,7 +96,8 @@ class IngredientTest {
             stockPolicy = "PERMANENT",
             minThreshold = 100.0,
             packSize = 1.0,
-            updatedAt = 50000L
+            updatedAt = 50000L,
+            isOrganic = true
         )
 
         val iNulls = Ingredient(
@@ -143,6 +146,7 @@ class IngredientTest {
         assertThat(createdFull.minThreshold).isEqualTo(100.0)
         assertThat(createdFull.packSize).isEqualTo(1.0)
         assertThat(createdFull.updatedAt).isEqualTo(50000L)
+        assertThat(createdFull.isOrganic).isTrue()
         parcelFull.recycle()
 
         // Test 2 : All-Nulls Parceling
@@ -166,6 +170,7 @@ class IngredientTest {
         assertThat(createdNulls.minThreshold).isNull()
         assertThat(createdNulls.packSize).isEqualTo(1.0)
         assertThat(createdNulls.updatedAt).isEqualTo(60000L)
+        assertThat(createdNulls.isOrganic).isFalse()
         parcelNulls.recycle()
 
         // Test 3 : CREATOR.newArray
@@ -180,6 +185,7 @@ class IngredientTest {
         assertThat(iDef.stockPolicy).isEqualTo("PERMANENT")
         assertThat(iDef.packSize).isEqualTo(1.0)
         assertThat(iDef.quantity).isNull()
+        assertThat(iDef.isOrganic).isFalse()
 
         // Copy with nulls for description and ocrText
         val iWithTexts = Ingredient(name = "B", description = "Desc", ocrText = "OCR")

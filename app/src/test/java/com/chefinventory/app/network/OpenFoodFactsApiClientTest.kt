@@ -413,6 +413,77 @@ class OpenFoodFactsApiClientTest {
 
     @Test
     @CoveredRequirement("6.3.2.9")
+    fun testBuildRelaxedQueries_StripsPackagingStopwordsAndHandlesBrandFallback() {
+        // Cas réel Bruno : "Feuilles De Lasagnes Bio Idea" sans champ marque séparé
+        val relaxedLong = OpenFoodFactsApiClient.buildRelaxedQueries("Feuilles De Lasagnes Bio Idea")
+        assertThat(relaxedLong).isNotEmpty()
+        assertThat(relaxedLong.first()).isEqualTo("Lasagnes Bio Idea")
+        assertThat(relaxedLong).contains("Lasagnes Bio")
+
+        // Cas "Feuilles de lasagnes bio" -> retire "Feuilles" et "de"
+        val relaxedPackaging = OpenFoodFactsApiClient.buildRelaxedQueries("Feuilles de lasagnes bio")
+        assertThat(relaxedPackaging).contains("lasagnes bio")
+
+        // Cas Option A avec champ marque séparé : nettoie d'abord produit+marque, puis produit seul, puis marque seule
+        val relaxedWithBrand = OpenFoodFactsApiClient.buildRelaxedQueries("Feuilles de lasagnes bio", "Bio Idea")
+        assertThat(relaxedWithBrand).contains("lasagnes bio Bio Idea")
+        assertThat(relaxedWithBrand).contains("lasagnes bio")
+        assertThat(relaxedWithBrand).contains("Bio Idea")
+    }
+
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testSearchProductsWithBrand_RelaxesAutomaticallyWhenExactQueryReturnsEmpty() {
+        val serverSocket = ServerSocket(0, 10, InetAddress.getByName("127.0.0.1"))
+        val port = serverSocket.localPort
+        val thread = Thread {
+            try {
+                while (!serverSocket.isClosed) {
+                    val socket = try { serverSocket.accept() } catch (_: Exception) { break }
+                    val requestLine = socket.getInputStream().bufferedReader().readLine() ?: ""
+                    val encodedQuery = requestLine.substringAfter("q=", "").substringBefore(" ")
+                    val decodedQuery = java.net.URLDecoder.decode(encodedQuery, "UTF-8").lowercase()
+
+                    val json = if (decodedQuery == "lasagnes bio") {
+                        """{"hits":[{"code":"5400112291115","product_name_fr":"Lasagne bolognaise bio","brands":["xx:Delhaize"],"image_front_url":"https://img/delhaize.jpg","labels":["en:organic"]}]}"""
+                    } else {
+                        """{"hits":[]}"""
+                    }
+                    val resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${json.toByteArray().size}\r\nConnection: close\r\n\r\n$json"
+                    socket.getOutputStream().write(resp.toByteArray())
+                    socket.getOutputStream().flush()
+                    socket.close()
+                }
+            } catch (_: Exception) {}
+        }
+        thread.start()
+
+        try {
+            OpenFoodFactsApiClient.searchUrlProvider = { q, _ ->
+                "http://127.0.0.1:$port/search?q=${java.net.URLEncoder.encode(q, "UTF-8")}"
+            }
+
+            val result = OpenFoodFactsApiClient.searchProductsWithBrand(
+                productQuery = "Feuilles de lasagnes bio",
+                brandQuery = "Bio Idea",
+                pageSize = 10,
+                timeoutMs = 1500,
+                countryCode = ""
+            )
+            assertThat(result).isInstanceOf(OpenFoodFactsApiClient.PackagingSearchResult.Success::class.java)
+            val success = result as OpenFoodFactsApiClient.PackagingSearchResult.Success
+            assertThat(success.products).hasSize(1)
+            assertThat(success.products.first().barcode).isEqualTo("5400112291115")
+            assertThat(success.relaxedQuery).isEqualTo("lasagnes bio")
+        } finally {
+            OpenFoodFactsApiClient.resetSearchUrlProvider()
+            try { serverSocket.close() } catch (_: Exception) {}
+            try { thread.join(1000) } catch (_: Exception) {}
+        }
+    }
+
+    @Test
+    @CoveredRequirement("6.3.2.9")
     fun testSearchProductsByName_PrioritizesUserCountryThenAppendsGlobalDeduplicated() {
         val serverSocket = ServerSocket(0, 10, InetAddress.getByName("127.0.0.1"))
         val port = serverSocket.localPort

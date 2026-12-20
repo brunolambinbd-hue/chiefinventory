@@ -297,13 +297,25 @@ class OpenFoodFactsRepository(
     }
 
     /**
-     * Recherche des candidats packaging par nom / marque sur Open Food Facts Belgique.
+     * Recherche des candidats packaging par nom / marque sur Open Food Facts.
      */
     suspend fun searchProductsByName(
         query: String,
         pageSize: Int = 10
     ): OpenFoodFactsApiClient.PackagingSearchResult {
         return apiClient.searchProductsByName(query, pageSize)
+    }
+
+    /**
+     * Recherche des candidats packaging en combinant produit et marque/producteur optionnelle,
+     * avec élargissement automatique en cas de 0 résultat exact.
+     */
+    suspend fun searchProductsWithBrand(
+        productQuery: String,
+        brandQuery: String = "",
+        pageSize: Int = 10
+    ): OpenFoodFactsApiClient.PackagingSearchResult {
+        return apiClient.searchProductsWithBrand(productQuery, brandQuery, pageSize)
     }
 
     /**

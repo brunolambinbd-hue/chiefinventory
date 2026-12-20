@@ -125,4 +125,25 @@ class EditIngredientDefaultsTest {
             .that(EditIngredientActivity.resolveDatePickerMaxDateMillis(StockPolicy.ON_DEMAND, now))
             .isNull()
     }
+
+    @Test
+    fun testExtractBrandHint_ExtractsBrandAndIgnoresPureWeights() {
+        assertWithMessage("Marque suivie d'un poids séparé par '•' doit extraire uniquement la marque")
+            .that(EditIngredientActivity.extractBrandHint("La Bio Idea • 250 g"))
+            .isEqualTo("La Bio Idea")
+
+        assertWithMessage("Une marque seule doit être conservée")
+            .that(EditIngredientActivity.extractBrandHint("Delhaize"))
+            .isEqualTo("Delhaize")
+
+        assertWithMessage("Une pure contenance ('500 g', '1,5 L') ne doit pas être prise pour une marque")
+            .that(EditIngredientActivity.extractBrandHint("500 g"))
+            .isEmpty()
+        assertWithMessage("Une contenance en litres ne doit pas être prise pour une marque")
+            .that(EditIngredientActivity.extractBrandHint("1,5 L"))
+            .isEmpty()
+        assertWithMessage("Une valeur vide ou nulle doit retourner une chaîne vide")
+            .that(EditIngredientActivity.extractBrandHint(null))
+            .isEmpty()
+    }
 }

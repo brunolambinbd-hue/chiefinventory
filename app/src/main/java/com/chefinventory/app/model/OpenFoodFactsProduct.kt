@@ -25,6 +25,6 @@ data class OpenFoodFactsProduct(
     val nutriScore: String? = null,
     val imageUrl: String? = null,
     val ingredientsText: String? = null,
-    val isOrganic: Boolean = false,
-    val timestampAdded: Long = System.currentTimeMillis()
+    val timestampAdded: Long = System.currentTimeMillis(),
+    val isOrganic: Boolean = false
 )
