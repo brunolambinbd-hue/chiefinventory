@@ -371,4 +371,28 @@ class OpenFoodFactsRepositoryTest {
             assertThat(repo.getFilteredTaxonomyPaged(category = "Fête", query = "lait%")).contains(previewItem)
         }
     }
+
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testSearchProductsByName_DelegatesToApiClient() {
+        runBlocking {
+            val mockDao = mock<OpenFoodFactsDao>()
+            val mockApi = mock<OpenFoodFactsApiClient>()
+            val expected = OpenFoodFactsApiClient.PackagingSearchResult.Success(
+                listOf(
+                    OpenFoodFactsProduct(
+                        barcode = "5410013100003",
+                        productName = "Spa reine",
+                        imageUrl = "https://img/spa.jpg"
+                    )
+                )
+            )
+            whenever(mockApi.searchProductsByName("spa", 12)).thenReturn(expected)
+
+            val repo = OpenFoodFactsRepository(mockDao, mockApi)
+            val result = repo.searchProductsByName("spa", 12)
+
+            assertThat(result).isEqualTo(expected)
+        }
+    }
 }

@@ -297,6 +297,16 @@ class OpenFoodFactsRepository(
     }
 
     /**
+     * Recherche des candidats packaging par nom / marque sur Open Food Facts Belgique.
+     */
+    suspend fun searchProductsByName(
+        query: String,
+        pageSize: Int = 10
+    ): OpenFoodFactsApiClient.PackagingSearchResult {
+        return apiClient.searchProductsByName(query, pageSize)
+    }
+
+    /**
      * Récupère la liste distincte de toutes les catégories alimentaires présentes dans la taxonomie locale.
      *
      * @return La liste des catégories triées.

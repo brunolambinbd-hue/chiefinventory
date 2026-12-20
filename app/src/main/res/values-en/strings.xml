@@ -504,4 +504,15 @@
     <string name="edit_ingredient_is_organic">🌿 Organic product</string>
     <string name="badge_organic">🌿 Organic</string>
 
+    <!-- Visual Open Food Facts packaging search -->
+    <string name="edit_ingredient_search_packaging">🔍 Search packaging photo</string>
+    <string name="packaging_search_dialog_title">Choose a packaging</string>
+    <string name="packaging_search_query_hint">Name or brand (e.g. organic lasagna, milk)</string>
+    <string name="packaging_search_button">Search</string>
+    <string name="packaging_search_empty_prompt">Enter a name or brand to search for photos.</string>
+    <string name="packaging_search_no_results">No packaging found on Open Food Facts. Try another keyword or brand.</string>
+    <string name="packaging_search_rate_limited">Open Food Facts is temporarily busy. Wait a few seconds and try again.</string>
+    <string name="packaging_search_network_error">Unable to reach Open Food Facts. Check your Internet connection.</string>
+    <string name="packaging_search_candidate_photo_desc">Product thumbnail</string>
+
 </resources>

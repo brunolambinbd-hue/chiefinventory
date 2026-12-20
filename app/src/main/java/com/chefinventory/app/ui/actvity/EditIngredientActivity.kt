@@ -27,6 +27,7 @@ import com.chefinventory.app.model.Location
 import com.chefinventory.app.model.OpenFoodFactsProduct
 import com.chefinventory.app.model.StockPolicy
 import com.chefinventory.app.repository.OpenFoodFactsRepository
+import com.chefinventory.app.ui.dialog.PackagingSearchDialog
 import com.chefinventory.app.ui.viewmodel.EditIngredientViewModel
 import com.chefinventory.app.ui.viewmodel.ViewModelFactory
 import com.chefinventory.app.utils.BitmapUtils
@@ -117,6 +118,7 @@ class EditIngredientActivity : AppCompatActivity() {
 
         binding.btnTakePicture.setOnClickListener { imageCaptureUtil.start() }
         binding.btnScanBarcode.setOnClickListener { showBarcodeInputOrScanDialog() }
+        binding.btnSearchPackaging.setOnClickListener { openPackagingSearchDialog() }
         binding.btnRemovePhoto.setOnClickListener { clearCurrentPhoto() }
         binding.ivIngredient.setOnClickListener { openFullScreenPhoto() }
         binding.btnSave.setOnClickListener { saveIngredient() }
@@ -316,38 +318,32 @@ class EditIngredientActivity : AppCompatActivity() {
         }
     }
 
+    private fun openPackagingSearchDialog() {
+        val offRepo = OpenFoodFactsRepository(AppDatabase.getDatabase(applicationContext).openFoodFactsDao())
+        val initialQuery = binding.etName.text?.toString().orEmpty()
+        PackagingSearchDialog.show(
+            activity = this,
+            offRepository = offRepo,
+            initialQuery = initialQuery
+        ) { chosenProduct ->
+            lifecycleScope.launch(Dispatchers.IO) {
+                try {
+                    offRepo.saveProductLocally(chosenProduct)
+                } catch (_: Exception) {
+                    // Cache local best-effort : ne bloque pas l'application du packaging
+                }
+            }
+            applyOpenFoodFactsProduct(chosenProduct)
+        }
+    }
+
     private fun lookupBarcodeAndPrefill(barcode: String) {
         lifecycleScope.launch(Dispatchers.IO) {
             val offRepo = OpenFoodFactsRepository(AppDatabase.getDatabase(applicationContext).openFoodFactsDao())
             val product = offRepo.getProductByBarcode(barcode)
-            val prefill = product?.let { buildBarcodePrefill(it) }
             withContext(Dispatchers.Main) {
-                if (prefill != null) {
-                    val merged = mergeBarcodePrefill(
-                        currentName = binding.etName.text?.toString().orEmpty(),
-                        currentQuantity = binding.etQuantity.text?.toString().orEmpty(),
-                        currentUnit = binding.etUnit.text?.toString().orEmpty(),
-                        currentSupplementalInfo = binding.etSupplementalInfo.text?.toString().orEmpty(),
-                        currentIsOrganic = binding.cbIsOrganic.isChecked,
-                        prefill = prefill
-                    )
-                    binding.etName.setText(merged.name)
-                    binding.etQuantity.setText(merged.quantity)
-                    binding.etUnit.setText(merged.unit)
-                    binding.etSupplementalInfo.setText(merged.supplementalInfo)
-                    binding.cbIsOrganic.isChecked = merged.isOrganic
-                    merged.imageUrl?.let { url ->
-                        photoRemovedByUser = false
-                        viewModel.setImageUri(url.toUri())
-                        binding.ivIngredient.isVisible = true
-                        binding.btnRemovePhoto.isVisible = true
-                        binding.ivIngredient.load(url)
-                    }
-                    Toast.makeText(
-                        this@EditIngredientActivity,
-                        getString(R.string.edit_ingredient_barcode_found, prefill.name),
-                        Toast.LENGTH_SHORT
-                    ).show()
+                if (product != null && applyOpenFoodFactsProduct(product)) {
+                    // Pré-remplissage et toast appliqués par applyOpenFoodFactsProduct
                 } else {
                     Toast.makeText(
                         this@EditIngredientActivity,
@@ -357,6 +353,36 @@ class EditIngredientActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private fun applyOpenFoodFactsProduct(product: OpenFoodFactsProduct): Boolean {
+        val prefill = buildBarcodePrefill(product) ?: return false
+        val merged = mergeBarcodePrefill(
+            currentName = binding.etName.text?.toString().orEmpty(),
+            currentQuantity = binding.etQuantity.text?.toString().orEmpty(),
+            currentUnit = binding.etUnit.text?.toString().orEmpty(),
+            currentSupplementalInfo = binding.etSupplementalInfo.text?.toString().orEmpty(),
+            currentIsOrganic = binding.cbIsOrganic.isChecked,
+            prefill = prefill
+        )
+        binding.etName.setText(merged.name)
+        binding.etQuantity.setText(merged.quantity)
+        binding.etUnit.setText(merged.unit)
+        binding.etSupplementalInfo.setText(merged.supplementalInfo)
+        binding.cbIsOrganic.isChecked = merged.isOrganic
+        merged.imageUrl?.let { url ->
+            photoRemovedByUser = false
+            viewModel.setImageUri(url.toUri())
+            binding.ivIngredient.isVisible = true
+            binding.btnRemovePhoto.isVisible = true
+            binding.ivIngredient.load(url)
+        }
+        Toast.makeText(
+            this,
+            getString(R.string.edit_ingredient_barcode_found, prefill.name),
+            Toast.LENGTH_SHORT
+        ).show()
+        return true
     }
 
     @Suppress("UsePropertyAccessSyntax")

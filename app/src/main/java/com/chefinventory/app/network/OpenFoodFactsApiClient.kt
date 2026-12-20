@@ -5,6 +5,8 @@ import com.parabd.lib.traceability.utils.LogManager
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
+import java.util.Locale
 
 /**
  * Client réseau d'interrogation de l'API REST Open Food Facts v2 (Niveau 2).
@@ -13,12 +15,89 @@ import java.net.URL
 object OpenFoodFactsApiClient {
 
     private const val TAG = "OFFApiClient"
+    private const val HTTP_TOO_MANY_REQUESTS = 429
+
+    /**
+     * Résultat typé d'une recherche de packagings par nom sur Open Food Facts.
+     */
+    sealed class PackagingSearchResult {
+        data class Success(val products: List<OpenFoodFactsProduct>) : PackagingSearchResult()
+        data object RateLimited : PackagingSearchResult()
+        data object NetworkError : PackagingSearchResult()
+    }
 
     private fun defaultBaseUrl(barcode: String): String = "https://world.openfoodfacts.org/api/v2/product/$barcode.json"
     internal var baseUrlProvider: (String) -> String = ::defaultBaseUrl
 
     fun resetBaseUrlProvider() {
         baseUrlProvider = ::defaultBaseUrl
+    }
+
+    private fun defaultSearchUrl(query: String, pageSize: Int): String {
+        val encoded = URLEncoder.encode(query.trim(), "UTF-8")
+        val safePageSize = pageSize.coerceIn(1, 24)
+        val langs = buildSearchLangs(Locale.getDefault().language)
+        return "https://search.openfoodfacts.org/search" +
+            "?q=$encoded" +
+            "&langs=$langs" +
+            "&page_size=$safePageSize" +
+            "&fields=code,product_name_fr,product_name,brands,quantity,image_url,image_front_url,image_front_small_url,labels,labels_tags,images,nutriscore_grade"
+    }
+
+    /**
+     * Construit le paramètre `langs` multi-langues pour Search-a-licious en plaçant la langue de l'appareil
+     * en tête, suivi des langues européennes courantes sur Open Food Facts (indispensable en Belgique FR/NL/DE
+     * et pour les produits importés IT/ES/EN dont la fiche n'a pas de `product_name_fr`).
+     */
+    internal fun buildSearchLangs(preferredLanguage: String?): String {
+        val primary = preferredLanguage?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.length == 2 } ?: "fr"
+        val ordered = LinkedHashSet<String>()
+        ordered.add(primary)
+        ordered.addAll(listOf("fr", "nl", "en", "de", "es", "it"))
+        return ordered.joinToString(",")
+    }
+
+    /**
+     * Convertit un code pays ISO-3166 alpha-2 (ex. `"BE"`, `"FR"`, `"CH"`) en tag pays Open Food Facts
+     * (ex. `"en:belgium"`, `"en:france"`, `"en:switzerland"`). Retourne `null` si vide ou invalide.
+     */
+    internal fun resolveCountryTag(countryCode: String?): String? {
+        val code = countryCode?.trim()?.uppercase(Locale.ROOT).orEmpty()
+        if (code.length != 2 || !code.all { it in 'A'..'Z' }) return null
+
+        val mapped = COUNTRY_TAG_OVERRIDES[code]
+        if (mapped != null) return mapped
+
+        val englishName = Locale("", code).getDisplayCountry(Locale.ENGLISH).trim()
+        if (englishName.isBlank() || englishName.equals(code, ignoreCase = true)) return null
+        val slug = englishName
+            .lowercase(Locale.ROOT)
+            .replace(Regex("[^a-z0-9]+"), "-")
+            .trim('-')
+        return slug.takeIf { it.isNotBlank() }?.let { "en:$it" }
+    }
+
+    private val COUNTRY_TAG_OVERRIDES = mapOf(
+        "BE" to "en:belgium",
+        "FR" to "en:france",
+        "CH" to "en:switzerland",
+        "LU" to "en:luxembourg",
+        "CA" to "en:canada",
+        "NL" to "en:netherlands",
+        "DE" to "en:germany",
+        "IT" to "en:italy",
+        "ES" to "en:spain",
+        "PT" to "en:portugal",
+        "GB" to "en:united-kingdom",
+        "US" to "en:united-states",
+        "IE" to "en:ireland",
+        "AT" to "en:austria"
+    )
+
+    internal var searchUrlProvider: (String, Int) -> String = ::defaultSearchUrl
+
+    fun resetSearchUrlProvider() {
+        searchUrlProvider = ::defaultSearchUrl
     }
 
     /**
@@ -80,28 +159,39 @@ object OpenFoodFactsApiClient {
 
     /**
      * Détermine si un produit Open Food Facts porte un label biologique (`labels_tags` ou `labels`).
+     * Compatible à la fois avec l'API v2 (`labels_tags` tableau + `labels` texte) et Search-a-licious (`labels` tableau).
      */
     internal fun detectOrganic(product: JSONObject): Boolean {
-        val tagsArray = product.optJSONArray("labels_tags")
-        if (tagsArray != null) {
+        val tagArrays = listOfNotNull(
+            product.optJSONArray("labels_tags"),
+            product.optJSONArray("labels")
+        )
+        for (tagsArray in tagArrays) {
             for (i in 0 until tagsArray.length()) {
                 val tag = tagsArray.optString(i, "").lowercase()
-                if (tag == "en:organic" ||
-                    tag == "en:eu-organic" ||
-                    tag == "fr:bio" ||
-                    tag == "fr:ab-agriculture-biologique" ||
-                    tag.contains("organic") ||
-                    tag.contains("-bio-") ||
-                    tag.contains("biologique")
-                ) {
+                if (isOrganicTag(tag)) {
                     return true
                 }
             }
         }
-        val rawLabels = product.optString("labels", "").lowercase()
+        val rawLabels = if (product.optJSONArray("labels") == null) {
+            product.optString("labels", "").lowercase()
+        } else {
+            ""
+        }
         return rawLabels.contains("agriculture biologique") ||
             rawLabels.contains("eu-organic") ||
             Regex("""\b[a-z]{2}-bio-\d+\b""").containsMatchIn(rawLabels)
+    }
+
+    private fun isOrganicTag(tag: String): Boolean {
+        return tag == "en:organic" ||
+            tag == "en:eu-organic" ||
+            tag == "fr:bio" ||
+            tag == "fr:ab-agriculture-biologique" ||
+            tag.contains("organic") ||
+            tag.contains("-bio-") ||
+            tag.contains("biologique")
     }
 
     /**
@@ -136,6 +226,199 @@ object OpenFoodFactsApiClient {
         } catch (e: Exception) {
             LogManager.e(TAG, "Exception réseau lors de la recherche du produit '$barcode' sur Open Food Facts", e)
             null
+        } finally {
+            urlConnection?.disconnect()
+        }
+    }
+
+    /**
+     * Analyse la réponse JSON de recherche Open Food Facts (Search-a-licious `hits: [...]` ou API v2 `products: [...]`).
+     * Ne conserve que les candidats disposant d'une photo packaging et d'un nom (ou marque),
+     * dédoublonnés par code-barres.
+     */
+    internal fun parseSearchResultsJson(jsonString: String): List<OpenFoodFactsProduct> {
+        if (jsonString.isBlank()) return emptyList()
+        return try {
+            val root = JSONObject(jsonString)
+            val productsArray = root.optJSONArray("hits") ?: root.optJSONArray("products") ?: return emptyList()
+            val results = mutableListOf<OpenFoodFactsProduct>()
+            val seenBarcodes = HashSet<String>()
+
+            for (i in 0 until productsArray.length()) {
+                val item = productsArray.optJSONObject(i) ?: continue
+                val barcode = item.optString("code", "").trim()
+                if (barcode.isBlank() || !seenBarcodes.add(barcode)) continue
+
+                val imageUrl = extractSearchImageUrl(barcode, item) ?: continue
+
+                val productName = item.optString("product_name_fr", "")
+                    .ifBlank { item.optString("product_name", "") }
+                    .trim()
+                    .ifBlank { null }
+                val brand = extractBrands(item)
+                if (productName == null && brand == null) continue
+
+                val quantityStr = item.optString("quantity", "").trim().ifBlank { null }
+                val nutriScore = item.optString("nutriscore_grade", "").trim().uppercase().ifBlank { null }
+                val ingredientsText = item.optString("ingredients_text_fr", "")
+                    .ifBlank { item.optString("ingredients_text", "") }
+                    .trim()
+                    .ifBlank { null }
+
+                results.add(
+                    OpenFoodFactsProduct(
+                        barcode = barcode,
+                        productName = productName,
+                        brand = brand,
+                        quantityStr = quantityStr,
+                        nutriScore = nutriScore,
+                        imageUrl = imageUrl,
+                        ingredientsText = ingredientsText,
+                        isOrganic = detectOrganic(item),
+                        timestampAdded = System.currentTimeMillis()
+                    )
+                )
+            }
+            results
+        } catch (e: Exception) {
+            LogManager.e(TAG, "Erreur lors de l'analyse des résultats de recherche Open Food Facts", e)
+            emptyList()
+        }
+    }
+
+    private fun extractBrands(item: JSONObject): String? {
+        val array = item.optJSONArray("brands")
+        if (array != null) {
+            val cleaned = mutableListOf<String>()
+            for (i in 0 until array.length()) {
+                val raw = array.optString(i, "").trim()
+                val stripped = raw.replace(Regex("^[a-z]{2}:"), "").trim()
+                if (stripped.isNotBlank()) cleaned.add(stripped)
+            }
+            return cleaned.joinToString(", ").ifBlank { null }
+        }
+        return item.optString("brands", "").trim().ifBlank { null }
+    }
+
+    private fun extractSearchImageUrl(barcode: String, item: JSONObject): String? {
+        val direct = item.optString("image_front_url", "")
+            .ifBlank { item.optString("image_url", "") }
+            .ifBlank { item.optString("image_front_small_url", "") }
+            .trim()
+            .ifBlank { null }
+        if (direct != null) return direct
+
+        val front = item.optJSONObject("images")
+            ?.optJSONObject("selected")
+            ?.optJSONObject("front")
+            ?: return null
+
+        val preferredLang = when {
+            front.has("fr") -> "fr"
+            front.has("en") -> "en"
+            else -> front.keys().asSequence().firstOrNull()
+        } ?: return null
+
+        val rev = front.optJSONObject(preferredLang)?.optInt("rev", 0) ?: 0
+        if (rev <= 0) return null
+
+        val barcodePath = buildOpenFoodFactsBarcodePath(barcode) ?: return null
+        return "https://images.openfoodfacts.org/images/products/$barcodePath/front_$preferredLang.$rev.400.jpg"
+    }
+
+    private fun buildOpenFoodFactsBarcodePath(barcode: String): String? {
+        val digits = barcode.trim()
+        if (digits.isBlank() || !digits.all { it.isDigit() }) return null
+        if (digits.length <= 8) return digits
+        val padded = digits.padStart(13, '0')
+        return "${padded.substring(0, 3)}/${padded.substring(3, 6)}/${padded.substring(6, 9)}/${padded.substring(9)}"
+    }
+
+    /**
+     * Recherche des candidats produits avec photo packaging sur Open Food Facts par nom / marque.
+     *
+     * Priorise automatiquement les produits vendus dans le pays configuré sur l'appareil
+     * ([countryCode], par défaut [Locale.getDefault]`.country`, ex. Belgique `BE` → `en:belgium`,
+     * France `FR` → `en:france`), puis complète automatiquement avec la recherche mondiale
+     * dédoublonnée si trop peu de produits locaux disposent d'une photo.
+     *
+     * Gère explicitement les erreurs de limitation de débit (HTTP 429 / 503) afin que l'interface
+     * puisse informer proprement l'utilisateur.
+     */
+    fun searchProductsByName(
+        query: String,
+        pageSize: Int = 10,
+        timeoutMs: Int = 8000,
+        countryCode: String = Locale.getDefault().country
+    ): PackagingSearchResult {
+        val cleanQuery = query.trim()
+        if (cleanQuery.isBlank()) return PackagingSearchResult.Success(emptyList())
+
+        val countryTag = resolveCountryTag(countryCode)
+        if (countryTag == null) {
+            return executeSearchQuery(cleanQuery, pageSize, timeoutMs)
+        }
+
+        val localQuery = """$cleanQuery countries:"$countryTag""""
+        val localResult = executeSearchQuery(localQuery, pageSize, timeoutMs)
+        if (localResult !is PackagingSearchResult.Success) {
+            return localResult
+        }
+
+        val minLocalTarget = minOf(pageSize, 6)
+        if (localResult.products.size >= minLocalTarget) {
+            return PackagingSearchResult.Success(localResult.products.take(pageSize))
+        }
+
+        val globalResult = executeSearchQuery(cleanQuery, pageSize, timeoutMs)
+        if (globalResult !is PackagingSearchResult.Success) {
+            return if (localResult.products.isNotEmpty()) localResult else globalResult
+        }
+
+        val merged = LinkedHashMap<String, OpenFoodFactsProduct>()
+        for (p in localResult.products) {
+            merged.putIfAbsent(p.barcode, p)
+        }
+        for (p in globalResult.products) {
+            if (merged.size >= pageSize) break
+            merged.putIfAbsent(p.barcode, p)
+        }
+        return PackagingSearchResult.Success(merged.values.take(pageSize))
+    }
+
+    private fun executeSearchQuery(
+        effectiveQuery: String,
+        pageSize: Int,
+        timeoutMs: Int
+    ): PackagingSearchResult {
+        var urlConnection: HttpURLConnection? = null
+        return try {
+            val url = URL(searchUrlProvider(effectiveQuery, pageSize))
+            urlConnection = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = timeoutMs
+                readTimeout = timeoutMs
+                setRequestProperty("User-Agent", "ChefInventory-App/1.0")
+                setRequestProperty("Accept", "application/json")
+            }
+
+            when (val responseCode = urlConnection.responseCode) {
+                HttpURLConnection.HTTP_OK -> {
+                    val jsonString = urlConnection.inputStream.readBytes().toString(Charsets.UTF_8)
+                    PackagingSearchResult.Success(parseSearchResultsJson(jsonString))
+                }
+                HTTP_TOO_MANY_REQUESTS, HttpURLConnection.HTTP_UNAVAILABLE -> {
+                    LogManager.d(TAG, "Open Food Facts saturé (HTTP $responseCode) pour la recherche '$effectiveQuery'")
+                    PackagingSearchResult.RateLimited
+                }
+                else -> {
+                    LogManager.d(TAG, "API recherche Open Food Facts HTTP $responseCode pour '$effectiveQuery'")
+                    PackagingSearchResult.NetworkError
+                }
+            }
+        } catch (e: Exception) {
+            LogManager.e(TAG, "Exception réseau lors de la recherche packaging '$effectiveQuery'", e)
+            PackagingSearchResult.NetworkError
         } finally {
             urlConnection?.disconnect()
         }
