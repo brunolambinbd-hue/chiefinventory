@@ -10,6 +10,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.chefinventory.app.R
 import com.chefinventory.app.databinding.ItemShoppingListBinding
 import com.chefinventory.app.model.RecipeShoppingItem
+import com.chefinventory.app.utils.RecipeShoppingBeautifier
 
 /**
  * Adaptateur affichant dans la Liste de courses les ingrédients manquants issus des recettes prévues,
@@ -27,15 +28,14 @@ class RecipeShoppingItemAdapter(
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        val item = getItem(position)
+        val rawItem = getItem(position)
         val binding = holder.binding
         val context = binding.root.context
+        val item = RecipeShoppingBeautifier.beautify(context, rawItem)
 
-        val qty = item.quantity
-        if (qty != null && qty > 0.0) {
-            val formattedQty = IngredientAdapter.formatDoubleValue(qty)
-            val unitStr = if (!item.unit.isNullOrBlank()) " ${item.unit.trim()}" else ""
-            binding.tvQuantityToBuy.text = context.getString(R.string.quantity_unit_format, formattedQty, unitStr)
+        val qtyWithUnit = ShoppingListAdapter.formatQuantityWithUnit(context, item.quantity, item.unit)
+        if (qtyWithUnit.isNotEmpty()) {
+            binding.tvQuantityToBuy.text = qtyWithUnit
             binding.tvQuantityToBuy.visibility = View.VISIBLE
             binding.tvItemName.text = context.getString(R.string.shopping_item_name_format, item.ingredientName, "")
         } else {
@@ -79,7 +79,7 @@ class RecipeShoppingItemAdapter(
         }
 
         binding.cbBought.setOnCheckedChangeListener { _, isChecked ->
-            onItemBoughtChanged(item, isChecked)
+            onItemBoughtChanged(rawItem, isChecked)
         }
         binding.cardShoppingItem.setOnClickListener {
             binding.cbBought.isChecked = !binding.cbBought.isChecked

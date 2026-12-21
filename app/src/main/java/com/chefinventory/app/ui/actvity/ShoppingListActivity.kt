@@ -81,6 +81,7 @@ class ShoppingListActivity : AppCompatActivity() {
         }
 
         viewModel.refreshPersistedCheckedItems()
+        viewModel.beautifyPersistedRecipeItems()
     }
 
     private fun updateEmptyStateVisibility() {

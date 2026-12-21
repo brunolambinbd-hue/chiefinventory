@@ -1,5 +1,6 @@
 package com.chefinventory.app.ui.adapter
 
+import android.content.Context
 import android.graphics.Paint
 import android.view.LayoutInflater
 import android.view.View
@@ -12,9 +13,12 @@ import com.chefinventory.app.R
 import com.chefinventory.app.data.CheckedShoppingEntry
 import com.chefinventory.app.databinding.ItemShoppingListBinding
 import com.chefinventory.app.model.Ingredient
+import com.chefinventory.app.model.RecipeShoppingItem
 import com.chefinventory.app.model.effectiveMinThreshold
 import com.chefinventory.app.model.effectivePackSize
 import com.chefinventory.app.model.effectiveQuantity
+import com.chefinventory.app.ui.viewmodel.ShoppingListViewModel
+import com.chefinventory.app.utils.RecipeShoppingBeautifier
 
 /**
  * Adaptateur de la liste de réassort et de courses.
@@ -69,14 +73,7 @@ class ShoppingListAdapter(
             qtyToBuy = numPacks * packSize
         }
 
-        val formattedQty = IngredientAdapter.formatDoubleValue(qtyToBuy)
-        val unitStr = if (!ingredient.unit.isNullOrBlank()) {
-            " ${ingredient.unit}"
-        } else {
-            ""
-        }
-
-        binding.tvQuantityToBuy.text = context.getString(R.string.quantity_unit_format, formattedQty, unitStr)
+        binding.tvQuantityToBuy.text = formatQuantityWithUnit(context, qtyToBuy, ingredient.unit)
         binding.tvQuantityToBuy.visibility = View.VISIBLE
 
         val packInfoStr = formatPackInfo(packSize, numPacks)
@@ -182,6 +179,74 @@ class ShoppingListAdapter(
 
             val formattedPackSize = IngredientAdapter.formatDoubleValue(packSize)
             return " ($numPacks pack$plural de $formattedPackSize)"
+        }
+
+        /**
+         * Formate une quantité et son unité éventuelle de façon homogène entre la liste de courses
+         * et l'aperçu de la page d'accueil (ex. `"6 L"`, `"250 g"`, `"2"`, `"pincée"`, ou `""`).
+         *
+         * @param context Contexte Android pour résoudre les ressources de formatage.
+         * @param quantity Quantité numérique à acheter, ou `null` si non spécifiée.
+         * @param unit Unité culinaire associée, ou `null`/vide si libre.
+         * @return La chaîne formatée prête à l'affichage.
+         */
+        fun formatQuantityWithUnit(context: Context, quantity: Double?, unit: String?): String {
+            val cleanUnit = if (!unit.isNullOrBlank()) {
+                unit.trim()
+            } else {
+                ""
+            }
+            if (quantity != null && quantity > 0.0) {
+                val formattedQty = IngredientAdapter.formatDoubleValue(quantity)
+                val unitSuffix = if (cleanUnit.isNotEmpty()) {
+                    " $cleanUnit"
+                } else {
+                    ""
+                }
+                return context.getString(R.string.quantity_unit_format, formattedQty, unitSuffix)
+            }
+            return cleanUnit
+        }
+
+        /**
+         * Formate une ligne d'aperçu d'un ingrédient en rupture de stock pour la carte Liste de courses
+         * de l'écran d'accueil en réutilisant le calcul d'achat et le formatage quantité/unité.
+         *
+         * @param context Contexte Android pour résoudre les ressources de formatage.
+         * @param ingredient L'ingrédient du garde-manger en rupture ou stock faible.
+         * @return La ligne d'aperçu formatée (ex. `"• 6 L — Lait demi-écrémé"`).
+         */
+        fun formatStockPreviewLine(context: Context, ingredient: Ingredient): String {
+            val (_, qtyToBuy) = ShoppingListViewModel.calculateShoppingPurchase(ingredient)
+            val qtyWithUnit = formatQuantityWithUnit(context, qtyToBuy, ingredient.unit)
+            return context.getString(R.string.main_card_shopping_preview_with_qty, qtyWithUnit, ingredient.name)
+        }
+
+        /**
+         * Formate une ligne d'aperçu d'un ingrédient manquant de recette pour la carte Liste de courses
+         * de l'écran d'accueil en incluant sa quantité et son unité lorsqu'elles sont renseignées.
+         *
+         * @param context Contexte Android pour résoudre les ressources de formatage.
+         * @param item L'article manquant issu d'une recette.
+         * @return La ligne d'aperçu formatée (ex. `"• 250 g — Ricotta (Lasagnes)"`).
+         */
+        fun formatRecipePreviewLine(context: Context, item: RecipeShoppingItem): String {
+            val cleaned = RecipeShoppingBeautifier.beautify(context, item)
+            val qtyWithUnit = formatQuantityWithUnit(context, cleaned.quantity, cleaned.unit)
+            return if (qtyWithUnit.isNotEmpty()) {
+                context.getString(
+                    R.string.main_card_shopping_preview_recipe_with_qty,
+                    qtyWithUnit,
+                    cleaned.ingredientName,
+                    cleaned.recipeTitle
+                )
+            } else {
+                context.getString(
+                    R.string.main_card_shopping_preview_recipe_name_only,
+                    cleaned.ingredientName,
+                    cleaned.recipeTitle
+                )
+            }
         }
     }
 }

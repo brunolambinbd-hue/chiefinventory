@@ -17,6 +17,7 @@ import com.chefinventory.app.model.effectiveMinThreshold
 import com.chefinventory.app.model.effectivePackSize
 import com.chefinventory.app.model.effectiveQuantity
 import com.chefinventory.app.ui.adapter.ShoppingListAdapter
+import com.chefinventory.app.utils.RecipeShoppingBeautifier
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -97,6 +98,35 @@ class ShoppingListViewModel(
             }
             checkedEntriesState.postValue(validEntries)
             checkedIngredientsState.postValue(loadedIngredients)
+        }
+
+    /**
+     * Embellit les articles de recettes déjà persistés en base (`recipe_shopping_items`)
+     * via [RecipeShoppingBeautifier] et ne met à jour Room que pour les lignes effectivement modifiées.
+     *
+     * @return Le [Job] coroutine exécutant le nettoyage en arrière-plan.
+     */
+    fun beautifyPersistedRecipeItems(): Job =
+        viewModelScope.launch(ioDispatcher) {
+            val dao = recipeShoppingItemDao
+            if (dao == null) {
+                return@launch
+            }
+            val persisted = dao.getAllSync()
+            if (persisted.isEmpty()) {
+                return@launch
+            }
+            val units = RecipeShoppingBeautifier.loadCulinaryUnits(getApplication())
+            val updated = mutableListOf<RecipeShoppingItem>()
+            for (item in persisted) {
+                val cleaned = RecipeShoppingBeautifier.beautify(item, units)
+                if (cleaned != item) {
+                    updated.add(cleaned)
+                }
+            }
+            if (updated.isNotEmpty()) {
+                dao.insertAll(updated)
+            }
         }
 
     fun markItemBought(ingredient: Ingredient, isBought: Boolean): Job =

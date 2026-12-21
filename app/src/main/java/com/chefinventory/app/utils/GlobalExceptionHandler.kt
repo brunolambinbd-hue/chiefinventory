@@ -2,6 +2,7 @@ package com.chefinventory.app.utils
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import com.chefinventory.app.ui.actvity.CrashActivity
 import java.io.File
 import java.io.FileWriter
@@ -11,19 +12,56 @@ import java.util.Locale
 
 /**
  * Custom uncaught exception handler that logs the crash to a file and launches a CrashActivity.
+ *
+ * Unwraps any previously installed [GlobalExceptionHandler] (even across Robolectric classloaders)
+ * to avoid retaining old [Context] chains, and skips hard JVM termination in unit-test environments
+ * so the Gradle test worker process is never abruptly killed with exit code 10.
  */
-class GlobalExceptionHandler(private val applicationContext: Context) : Thread.UncaughtExceptionHandler {
+class GlobalExceptionHandler internal constructor(
+    private val applicationContext: Context,
+    previousHandler: Thread.UncaughtExceptionHandler? = Thread.getDefaultUncaughtExceptionHandler(),
+    private val isUnitTestEnvironment: Boolean = detectUnitTestEnvironment(),
+    private val terminateProcess: () -> Unit = {
+        android.os.Process.killProcess(android.os.Process.myPid())
+        kotlin.system.exitProcess(CRASH_EXIT_CODE)
+    },
+) : Thread.UncaughtExceptionHandler {
 
-    private val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+    /**
+     * Creates a [GlobalExceptionHandler] capturing the current default uncaught exception handler.
+     *
+     * @param applicationContext Application context used to log crashes and start [CrashActivity].
+     */
+    constructor(applicationContext: Context) : this(
+        applicationContext = applicationContext,
+        previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+    )
+
+    internal val defaultHandler: Thread.UncaughtExceptionHandler? = unwrapOriginalHandler(previousHandler)
+
+    /**
+     * Restores the original uncaught exception handler if this instance is currently installed.
+     */
+    fun uninstallIfCurrent() {
+        if (Thread.getDefaultUncaughtExceptionHandler() === this) {
+            Thread.setDefaultUncaughtExceptionHandler(defaultHandler)
+        }
+    }
 
     override fun uncaughtException(t: Thread, e: Throwable) {
         System.err.println("=== UNCAUGHT EXCEPTION IN THREAD ${t.name} ===")
         e.printStackTrace()
+
+        if (isUnitTestEnvironment) {
+            defaultHandler?.uncaughtException(t, e)
+            return
+        }
+
         val stackTrace = e.stackTraceToString()
         val userFriendlyMessage = analyzeException(e)
-        
+
         val fullReport = "$userFriendlyMessage\n\n--- DÉTAILS TECHNIQUES ---\n$stackTrace"
-        
+
         writeErrorToLog(fullReport)
 
         try {
@@ -40,8 +78,61 @@ class GlobalExceptionHandler(private val applicationContext: Context) : Thread.U
         if (defaultHandler != null) {
             defaultHandler.uncaughtException(t, e)
         } else {
-            android.os.Process.killProcess(android.os.Process.myPid())
-            kotlin.system.exitProcess(10)
+            terminateProcess()
+        }
+    }
+
+    companion object {
+        private const val CRASH_EXIT_CODE = 10
+        private const val MAX_UNWRAP_DEPTH = 64
+        private const val ROBOLECTRIC_FINGERPRINT = "robolectric"
+        private const val DALVIK_VM_NAME = "Dalvik"
+        private const val ART_VM_NAME = "ART"
+
+        /**
+         * Detects whether execution is running inside a JVM/Robolectric unit test environment
+         * rather than on an Android Dalvik/ART runtime.
+         *
+         * @return `true` when running in a local JVM or Robolectric test process.
+         */
+        internal fun detectUnitTestEnvironment(): Boolean {
+            val fingerprint = runCatching { Build.FINGERPRINT }.getOrNull()
+            if (ROBOLECTRIC_FINGERPRINT.equals(fingerprint, ignoreCase = true)) {
+                return true
+            }
+            val vmName = System.getProperty("java.vm.name").orEmpty()
+            return !vmName.contains(DALVIK_VM_NAME, ignoreCase = true) &&
+                !vmName.contains(ART_VM_NAME, ignoreCase = true)
+        }
+
+        /**
+         * Unwraps any nested [GlobalExceptionHandler] (including instances loaded by a different
+         * Robolectric sandbox classloader) so repeated installations never leak [Context] chains.
+         *
+         * @param handler The currently registered default uncaught exception handler.
+         * @return The underlying non-[GlobalExceptionHandler] handler, or `null` if none exists.
+         */
+        internal fun unwrapOriginalHandler(
+            handler: Thread.UncaughtExceptionHandler?
+        ): Thread.UncaughtExceptionHandler? {
+            var current = handler
+            val handlerClassName = GlobalExceptionHandler::class.java.name
+            var depth = 0
+            while (current != null && depth < MAX_UNWRAP_DEPTH) {
+                current = when {
+                    current is GlobalExceptionHandler -> current.defaultHandler
+                    current.javaClass.name == handlerClassName -> {
+                        runCatching {
+                            val field = current.javaClass.getDeclaredField("defaultHandler")
+                            field.isAccessible = true
+                            field.get(current) as? Thread.UncaughtExceptionHandler
+                        }.getOrNull()
+                    }
+                    else -> return current
+                }
+                depth++
+            }
+            return null
         }
     }
 

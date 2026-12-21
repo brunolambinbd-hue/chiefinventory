@@ -190,6 +190,9 @@
     <string name="main_card_shopping_empty_stock">📋 Stock vide — aucun article à acheter</string>
     <string name="main_card_shopping_full">🟢 Garde-manger au complet</string>
     <string name="main_card_shopping_count">🛒 %1$d article(s) à acheter</string>
+    <string name="main_card_shopping_preview_with_qty">• %1$s — %2$s</string>
+    <string name="main_card_shopping_preview_recipe_with_qty">• %1$s — %2$s (%3$s)</string>
+    <string name="main_card_shopping_preview_recipe_name_only">• %1$s (%2$s)</string>
     <string name="main_card_locations_title">📍 MES EMPLACEMENTS</string>
     <string name="main_card_locations_empty">Aucun emplacement configuré</string>
     <string name="main_card_locations_combined">%1$s • %2$s</string>

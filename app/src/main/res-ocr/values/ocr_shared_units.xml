@@ -58,13 +58,19 @@
         <item>botte</item>
         <item>bocaux</item>
         <item>bocal</item>
+        <item>bouteilles</item>
+        <item>bouteille</item>
         <item>barquettes</item>
         <item>barquette</item>
+        <item>briques</item>
+        <item>brique</item>
         <item>boîtes</item>
         <item>boïtes</item>
         <item>boîte</item>
         <item>boites</item>
         <item>boite</item>
+        <item>boules</item>
+        <item>boule</item>
         <item>raviers</item>
         <item>ravier</item>
         <item>pots</item>
@@ -135,7 +141,10 @@
         <item>verre</item>
         <item>bocal</item>
         <item>botte</item>
+        <item>bouteille</item>
         <item>barquette</item>
+        <item>brique</item>
+        <item>boule</item>
         <item>pot</item>
         <item>pointe</item>
         <item>filet</item>

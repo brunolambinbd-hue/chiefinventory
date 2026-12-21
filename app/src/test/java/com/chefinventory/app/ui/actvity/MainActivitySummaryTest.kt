@@ -9,12 +9,15 @@ import androidx.lifecycle.MutableLiveData
 import androidx.test.core.app.ApplicationProvider
 import com.chefinventory.app.ChefInventoryApplication
 import com.chefinventory.app.R
+import com.chefinventory.app.model.Ingredient
 import com.chefinventory.app.model.Location
 import com.chefinventory.app.model.LocationType
+import com.chefinventory.app.model.RecipeShoppingItem
 import com.chefinventory.app.repo.IngredientRepository
 import com.chefinventory.app.repo.LocationRepository
 import com.chefinventory.app.repo.RecipeRepository
 import com.google.common.truth.Truth.assertWithMessage
+import com.parabd.lib.traceability.CoveredRequirement
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -199,6 +202,149 @@ class MainActivitySummaryTest {
             assertWithMessage("Le type d'emplacement transmis doit être INGREDIENT")
                 .that(startedIntent?.getIntExtra(LocationManagementActivity.EXTRA_LOCATION_TYPE, -1))
                 .isEqualTo(LocationType.INGREDIENT.ordinal)
+        } finally {
+            app.resetRepositories()
+        }
+    }
+
+    /**
+     * Vérifie que les lignes d'aperçu de la carte Liste de courses sur l'écran d'accueil
+     * incluent la quantité et l'unité pour les ruptures stock et les manquants de recettes.
+     */
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testFormatShoppingPreviewLines_IncludesQuantityAndUnitForStockAndRecipes() {
+        val stockItems = listOf(
+            Ingredient(
+                id = 1L,
+                name = "Lait demi-écrémé",
+                quantity = 2.0,
+                unit = "L",
+                minThreshold = 6.0,
+                packSize = 6.0
+            ),
+            Ingredient(
+                id = 2L,
+                name = "Nutella",
+                quantity = 0.0,
+                unit = null,
+                minThreshold = 1.0,
+                packSize = 1.0
+            ),
+            Ingredient(
+                id = 3L,
+                name = "Farine",
+                quantity = 0.5,
+                unit = " kg ",
+                minThreshold = 2.0,
+                packSize = 1.0
+            )
+        )
+        val recipeItems = listOf(
+            RecipeShoppingItem(
+                id = 10L,
+                recipeId = 100L,
+                recipeTitle = "Lasagnes",
+                ingredientName = "Ricotta",
+                quantity = 250.0,
+                unit = "g"
+            ),
+            RecipeShoppingItem(
+                id = 11L,
+                recipeId = 100L,
+                recipeTitle = "Lasagnes",
+                ingredientName = "Oignon",
+                quantity = 2.0,
+                unit = "   "
+            ),
+            RecipeShoppingItem(
+                id = 12L,
+                recipeId = 101L,
+                recipeTitle = "Quiche",
+                ingredientName = "Muscade",
+                quantity = null,
+                unit = "pincée"
+            ),
+            RecipeShoppingItem(
+                id = 13L,
+                recipeId = 101L,
+                recipeTitle = "Quiche",
+                ingredientName = "Poivre",
+                quantity = null,
+                unit = null
+            ),
+            RecipeShoppingItem(
+                id = 14L,
+                recipeId = 102L,
+                recipeTitle = "Lasagnes faciles",
+                ingredientName = "boule de mozzarella",
+                quantity = null,
+                unit = null,
+                supplementalInfo = "Une"
+            )
+        )
+
+        val lines = MainActivity.formatShoppingPreviewLines(context, stockItems, recipeItems)
+
+        assertWithMessage("Chaque ligne d'aperçu doit refléter la quantité et l'unité")
+            .that(lines)
+            .containsExactly(
+                "• 6 L — Lait demi-écrémé",
+                "• 1 — Nutella",
+                "• 2 kg — Farine",
+                "• 250 g — Ricotta (Lasagnes)",
+                "• 2 — Oignon (Lasagnes)",
+                "• pincée — Muscade (Quiche)",
+                "• Poivre (Quiche)",
+                "• 1 boule — mozzarella (Lasagnes faciles)"
+            )
+            .inOrder()
+    }
+
+    /**
+     * Vérifie que la carte Liste de courses de [MainActivity] affiche bien les quantités et unités
+     * des articles en rupture dans `shopping_preview_text`.
+     */
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testMainActivity_ShoppingPreviewCard_DisplaysQuantityAndUnit() {
+        val app = ApplicationProvider.getApplicationContext<ChefInventoryApplication>()
+        val mockIngrRepo = mock<IngredientRepository>()
+        val mockLocRepo = mock<LocationRepository>()
+        val mockRecipeRepo = mock<RecipeRepository>()
+
+        val milk = Ingredient(
+            id = 1L,
+            name = "Lait",
+            quantity = 0.0,
+            unit = "L",
+            minThreshold = 6.0,
+            packSize = 6.0
+        )
+
+        whenever(mockIngrRepo.getAll()).thenReturn(MutableLiveData(listOf(milk)))
+        whenever(mockIngrRepo.getOutOfStockIngredients()).thenReturn(MutableLiveData(listOf(milk)))
+        whenever(mockLocRepo.getAllByType(LocationType.INGREDIENT)).thenReturn(MutableLiveData(emptyList()))
+        whenever(mockRecipeRepo.allRecipes).thenReturn(MutableLiveData(emptyList()))
+
+        app.ingredientRepository = mockIngrRepo
+        app.locationRepository = mockLocRepo
+        app.recipeRepository = mockRecipeRepo
+
+        try {
+            val activity = Robolectric.buildActivity(MainActivity::class.java)
+                .create()
+                .start()
+                .resume()
+                .get()
+
+            val tvPreview = activity.findViewById<TextView>(R.id.shopping_preview_text)
+            assertWithMessage("L'aperçu de la carte Courses doit être visible")
+                .that(tvPreview.visibility)
+                .isEqualTo(View.VISIBLE)
+            assertWithMessage("L'aperçu doit afficher la quantité à acheter et l'unité")
+                .that(tvPreview.text.toString())
+                .contains("• 6 L — Lait")
         } finally {
             app.resetRepositories()
         }

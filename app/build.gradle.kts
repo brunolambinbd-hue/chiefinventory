@@ -125,10 +125,16 @@ android {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
-            it.maxHeapSize = "2048m"
+            it.maxHeapSize = "1536m"
             it.forkEvery = 40
             it.maxParallelForks = 1
-            it.jvmArgs("-XX:+EnableDynamicAgentLoading", "-Xshare:off")
+            it.jvmArgs(
+                "-XX:+EnableDynamicAgentLoading",
+                "-Xshare:off",
+                "-XX:MaxMetaspaceSize=512m",
+                "-XX:CICompilerCount=2",
+                "-XX:+UseG1GC"
+            )
         }
     }
 }

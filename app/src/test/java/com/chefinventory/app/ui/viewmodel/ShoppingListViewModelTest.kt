@@ -247,4 +247,65 @@ class ShoppingListViewModelTest {
         vmNoDao.markRecipeItemBought(ricotta, false).join()
         vmNoDao.clearCheckedItems().join()
     }
+
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testBeautifyPersistedRecipeItems_UpdatesOnlyLegacyRowsAndHandlesEmptyOrNullDao() = runTest(testDispatcher) {
+        val mockRecipeShoppingDao = mock<com.chefinventory.app.dao.RecipeShoppingItemDao>()
+        whenever(mockIngrDao.getOutOfStockIngredients()).thenReturn(MutableLiveData(emptyList()))
+        whenever(mockRecipeShoppingDao.getAll()).thenReturn(MutableLiveData(emptyList()))
+
+        val legacyMozza = com.chefinventory.app.model.RecipeShoppingItem(
+            id = 101L,
+            recipeId = 5L,
+            recipeTitle = "Lasagnes faciles",
+            ingredientName = "boule de mozzarella",
+            quantity = null,
+            unit = null,
+            supplementalInfo = "Une",
+            isBought = false,
+            createdAt = 1000L
+        )
+        val cleanRicotta = com.chefinventory.app.model.RecipeShoppingItem(
+            id = 102L,
+            recipeId = 5L,
+            recipeTitle = "Lasagnes faciles",
+            ingredientName = "Ricotta",
+            quantity = 250.0,
+            unit = "g",
+            supplementalInfo = "fraîche",
+            isBought = false,
+            createdAt = 1001L
+        )
+
+        // 1. Liste contenant 1 ligne legacy et 1 ligne déjà propre -> seule la ligne legacy est réécrite
+        whenever(mockRecipeShoppingDao.getAllSync()).thenReturn(listOf(legacyMozza, cleanRicotta))
+        val viewModel = ShoppingListViewModel(app, mockIngrDao, testDispatcher, sessionStore, mockRecipeShoppingDao)
+        viewModel.beautifyPersistedRecipeItems().join()
+
+        val captor = argumentCaptor<List<com.chefinventory.app.model.RecipeShoppingItem>>()
+        verify(mockRecipeShoppingDao, times(1)).insertAll(captor.capture())
+        assertThat(captor.firstValue).containsExactly(
+            legacyMozza.copy(
+                ingredientName = "mozzarella",
+                quantity = 1.0,
+                unit = "boule",
+                supplementalInfo = null
+            )
+        )
+
+        // 2. Tous les items déjà propres -> aucune écriture supplémentaire
+        whenever(mockRecipeShoppingDao.getAllSync()).thenReturn(listOf(cleanRicotta))
+        viewModel.beautifyPersistedRecipeItems().join()
+        verify(mockRecipeShoppingDao, times(1)).insertAll(any())
+
+        // 3. Liste vide -> retour immédiat sans écriture
+        whenever(mockRecipeShoppingDao.getAllSync()).thenReturn(emptyList())
+        viewModel.beautifyPersistedRecipeItems().join()
+        verify(mockRecipeShoppingDao, times(1)).insertAll(any())
+
+        // 4. DAO null -> ne plante pas
+        val vmNoDao = ShoppingListViewModel(app, mockIngrDao, testDispatcher, sessionStore, null)
+        vmNoDao.beautifyPersistedRecipeItems().join()
+    }
 }

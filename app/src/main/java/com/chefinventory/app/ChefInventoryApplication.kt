@@ -34,6 +34,8 @@ open class ChefInventoryApplication : Application() {
         get() = _recipeRepository ?: RecipeRepository(database.recipeDao()).also { _recipeRepository = it }
         set(value) { _recipeRepository = value }
 
+    private var globalExceptionHandler: GlobalExceptionHandler? = null
+
     /**
      * Réinitialise les références de dépôts après une fermeture/restauration de la base de données
      * afin qu'aucun DAO ne pointe vers une instance [AppDatabase] fermée.
@@ -47,6 +49,14 @@ open class ChefInventoryApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         // Rétablissement du gestionnaire d'exceptions global
-        Thread.setDefaultUncaughtExceptionHandler(GlobalExceptionHandler(this))
+        val handler = GlobalExceptionHandler(this)
+        globalExceptionHandler = handler
+        Thread.setDefaultUncaughtExceptionHandler(handler)
+    }
+
+    override fun onTerminate() {
+        globalExceptionHandler?.uninstallIfCurrent()
+        globalExceptionHandler = null
+        super.onTerminate()
     }
 }

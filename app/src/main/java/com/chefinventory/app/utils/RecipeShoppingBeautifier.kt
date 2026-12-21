@@ -1,0 +1,452 @@
+package com.chefinventory.app.utils
+
+import android.content.Context
+import com.chefinventory.app.R
+import com.chefinventory.app.model.RecipeIngredient
+import com.chefinventory.app.model.RecipeShoppingItem
+import com.parabd.lib.traceability.SatisfiesRequirement
+import java.util.Locale
+
+/**
+ * Résultat normalisé produit par [RecipeShoppingBeautifier] pour un ingrédient de recette
+ * ou un article de liste de courses.
+ *
+ * @property ingredientName Nom d'ingrédient nettoyé.
+ * @property quantity Quantité numérique normalisée (strictement positive), ou `null`.
+ * @property unit Unité culinaire extraite/normalisée, ou `null`.
+ * @property supplementalInfo Information complémentaire utile conservée, ou `null`.
+ */
+data class BeautifiedIngredientFields(
+    val ingredientName: String,
+    val quantity: Double?,
+    val unit: String?,
+    val supplementalInfo: String?
+)
+
+/**
+ * Embellisseur réutilisable et idempotent pour nettoyer et structurer les ingrédients de recettes
+ * et les articles de liste de courses (y compris les données legacy déjà présentes en base).
+ *
+ * Exposé à la fois comme classe instanciable (avec unités personnalisées) et via son `companion object`
+ * pour être réutilisé partout dans l'application (Liste de courses, Accueil, Fiche recette, etc.).
+ *
+ * @property culinaryUnits Liste ordonnée des unités culinaires autorisées (*Longest Match First*).
+ */
+@Suppress("IfThenToElvis", "FoldInitializerAndIfNull", "kotlin:S6529")
+class RecipeShoppingBeautifier(
+    private val culinaryUnits: List<String> = loadCulinaryUnits(null)
+) {
+
+    /**
+     * Embellit un [RecipeShoppingItem] en utilisant les unités configurées sur cette instance.
+     *
+     * @param item Article de liste de courses issu d'une recette.
+     * @return Une copie embellie préservant `id`, `recipeId`, `recipeTitle`, `isBought` et `createdAt`.
+     */
+    @SatisfiesRequirement("4.5.1.2")
+    fun beautify(item: RecipeShoppingItem): RecipeShoppingItem {
+        return beautify(item, culinaryUnits)
+    }
+
+    /**
+     * Embellit un [RecipeIngredient] en utilisant les unités configurées sur cette instance.
+     *
+     * @param ingredient Ingrédient requis d'une recette.
+     * @return Une copie embellie préservant `id` et `recipeId`.
+     */
+    @SatisfiesRequirement("4.5.1.2")
+    fun beautifyRecipeIngredient(ingredient: RecipeIngredient): RecipeIngredient {
+        return beautifyRecipeIngredient(ingredient, culinaryUnits)
+    }
+
+    /**
+     * Embellit les 4 champs d'un ingrédient en utilisant les unités configurées sur cette instance.
+     *
+     * @param name Nom brut de l'ingrédient.
+     * @param quantity Quantité numérique existante ou `null`.
+     * @param unit Unité existante ou `null`.
+     * @param supplementalInfo Information complémentaire existante ou `null`.
+     * @return Un [BeautifiedIngredientFields] nettoyé et structuré.
+     */
+    @SatisfiesRequirement("4.5.1.2")
+    fun beautifyFields(
+        name: String,
+        quantity: Double?,
+        unit: String?,
+        supplementalInfo: String?
+    ): BeautifiedIngredientFields {
+        return beautifyFields(name, quantity, unit, supplementalInfo, culinaryUnits)
+    }
+
+    companion object {
+        private const val SINGULAR_UNIT_QUANTITY = 1.0
+        private const val MIN_ADJECTIVE_ARTICLE_TOKENS = 2
+        private const val TRAILING_PUNCTUATION_CHARS = ",;."
+
+        private val MULTI_WHITESPACE_REGEX = Regex("\\s+")
+        private val LEADING_UN_UNE_REGEX = Regex("^(?:un|une)\\s+", RegexOption.IGNORE_CASE)
+        private val PRESERVED_UN_PHRASE_REGEX = Regex(
+            "^(?:un\\s+peu\\s+d[e'’]|une\\s+poign[ée]e\\s+d[e'’]|une\\s+dizaine\\s+d[e'’]|" +
+                "un\\s+quart\\s+d[e'’]|une\\s+demi[\\s-])",
+            RegexOption.IGNORE_CASE
+        )
+        private val LEADING_PREPOSITION_REGEX = Regex(
+            "^(?:de\\s+la\\s+|de\\s+l['’]\\s*|du\\s+|des\\s+|de\\s+|d['’]\\s*)",
+            RegexOption.IGNORE_CASE
+        )
+
+        private val SINGULAR_ARTICLES = setOf("un", "une")
+
+        private val ORPHAN_GRAMMATICAL_ARTICLES = setOf(
+            "du",
+            "de la",
+            "de l'",
+            "de l’",
+            "des",
+            "le",
+            "la",
+            "les",
+            "l'",
+            "l’",
+            "de",
+            "d'",
+            "d’"
+        )
+
+        private val KNOWN_ADJECTIVES = setOf(
+            "petit",
+            "petite",
+            "petits",
+            "petites",
+            "gros",
+            "grosse",
+            "grosses",
+            "fin",
+            "fine",
+            "fins",
+            "fines",
+            "beau",
+            "beaux",
+            "belle",
+            "belles"
+        )
+
+        /**
+         * Unités ou fragments OCR présents dans `culinary_measurement_units` qui ne doivent jamais
+         * être extraits en tant que préfixe de nom (ex. `"soupe de légumes"`, `"noix de coco"`,
+         * `"café d'Éthiopie"`).
+         */
+        private val NON_EXTRACTABLE_PREFIX_UNITS = setOf(
+            "soupe",
+            "café",
+            "cafe",
+            "noix",
+            "température",
+            "thermostat",
+            "temp.",
+            "temp",
+            "th.",
+            "th",
+            "th. exp.",
+            "t.",
+            "c.",
+            "c",
+            "g.",
+            "g",
+            "l.",
+            "l"
+        )
+
+        @Volatile
+        private var cachedResourceUnits: List<String>? = null
+
+        /**
+         * Réinitialise le cache mémoire des unités chargées (utile pour l'isolation des tests).
+         */
+        fun clearCache() {
+            cachedResourceUnits = null
+        }
+
+        /**
+         * Charge les unités culinaires depuis les ressources Android (`R.array.culinary_measurement_units`)
+         * lorsque [context] est disponible, avec repli sur [IngredientParser.defaultUnits] en JVM pure.
+         *
+         * @param context Contexte Android optionnel.
+         * @return Liste ordonnée des unités culinaires.
+         */
+        @SatisfiesRequirement("4.5.1.2")
+        fun loadCulinaryUnits(context: Context?): List<String> {
+            val cached = cachedResourceUnits
+            if (cached != null) {
+                return cached
+            }
+            if (context != null) {
+                val fromRes = try {
+                    context.resources.getStringArray(R.array.culinary_measurement_units).toList()
+                } catch (_: Exception) {
+                    emptyList()
+                }
+                if (fromRes.isNotEmpty()) {
+                    cachedResourceUnits = fromRes
+                    return fromRes
+                }
+            }
+            return IngredientParser.defaultUnits
+        }
+
+        /**
+         * Embellit un [RecipeShoppingItem] de manière idempotente sans altérer ses métadonnées
+         * (`id`, `recipeId`, `recipeTitle`, `isBought`, `createdAt`).
+         *
+         * @param item Article de liste de courses issu d'une recette.
+         * @param culinaryUnits Unités culinaires autorisées pour l'extraction de préfixe.
+         * @return L'article normalisé et embellit.
+         */
+        @SatisfiesRequirement("4.5.1.2")
+        fun beautify(
+            item: RecipeShoppingItem,
+            culinaryUnits: List<String> = loadCulinaryUnits(null)
+        ): RecipeShoppingItem {
+            val cleaned = beautifyFields(
+                name = item.ingredientName,
+                quantity = item.quantity,
+                unit = item.unit,
+                supplementalInfo = item.supplementalInfo,
+                culinaryUnits = culinaryUnits
+            )
+            return item.copy(
+                ingredientName = cleaned.ingredientName,
+                quantity = cleaned.quantity,
+                unit = cleaned.unit,
+                supplementalInfo = cleaned.supplementalInfo
+            )
+        }
+
+        /**
+         * Embellit un [RecipeShoppingItem] en chargeant automatiquement les unités depuis [context].
+         *
+         * @param context Contexte Android pour charger `R.array.culinary_measurement_units`.
+         * @param item Article de liste de courses issu d'une recette.
+         * @return L'article normalisé et embellit.
+         */
+        @SatisfiesRequirement("4.5.1.2")
+        fun beautify(context: Context?, item: RecipeShoppingItem): RecipeShoppingItem {
+            return beautify(item, loadCulinaryUnits(context))
+        }
+
+        /**
+         * Embellit un [RecipeIngredient] de manière idempotente sans altérer `id` ni `recipeId`.
+         *
+         * @param ingredient Ingrédient requis d'une recette.
+         * @param culinaryUnits Unités culinaires autorisées pour l'extraction de préfixe.
+         * @return L'ingrédient normalisé et embellit.
+         */
+        @SatisfiesRequirement("4.5.1.2")
+        fun beautifyRecipeIngredient(
+            ingredient: RecipeIngredient,
+            culinaryUnits: List<String> = loadCulinaryUnits(null)
+        ): RecipeIngredient {
+            val cleaned = beautifyFields(
+                name = ingredient.ingredientName,
+                quantity = ingredient.quantityRequired,
+                unit = ingredient.unit,
+                supplementalInfo = ingredient.supplementalInfo,
+                culinaryUnits = culinaryUnits
+            )
+            return ingredient.copy(
+                ingredientName = cleaned.ingredientName,
+                quantityRequired = cleaned.quantity,
+                unit = cleaned.unit,
+                supplementalInfo = cleaned.supplementalInfo
+            )
+        }
+
+        /**
+         * Applique les règles de nettoyage et de structuration sur les 4 champs d'un ingrédient.
+         *
+         * @param name Nom brut de l'ingrédient.
+         * @param quantity Quantité numérique existante ou `null`.
+         * @param unit Unité culinaire existante ou `null`.
+         * @param supplementalInfo Information complémentaire existante ou `null`.
+         * @param culinaryUnits Unités culinaires autorisées (*Longest Match First*).
+         * @return Un [BeautifiedIngredientFields] nettoyé et structuré.
+         */
+        @SatisfiesRequirement("4.5.1.2")
+        fun beautifyFields(
+            name: String,
+            quantity: Double?,
+            unit: String?,
+            supplementalInfo: String?,
+            culinaryUnits: List<String> = loadCulinaryUnits(null)
+        ): BeautifiedIngredientFields {
+            var cleanName = cleanNameText(name)
+            var cleanUnit = normalizeOptionalText(unit)
+            var cleanInfo = normalizeOptionalText(supplementalInfo)
+            var cleanQty = if (quantity != null && quantity > 0.0) {
+                quantity
+            } else {
+                null
+            }
+
+            // Règle 1 & 3 : Promotion de "un"/"une" en quantité 1 et purge des articles orphelins dans supplementalInfo
+            if (cleanInfo != null) {
+                val infoResolution = resolveSupplementalInfo(cleanInfo, cleanQty)
+                cleanQty = infoResolution.first
+                cleanInfo = infoResolution.second
+            }
+
+            // Règle 5 : Promotion d'un préfixe "un "/"une " resté dans le nom (hors locutions figées)
+            if (cleanQty == null && cleanUnit == null && cleanName.isNotEmpty()) {
+                val namePromo = promoteLeadingSingularArticle(cleanName)
+                if (namePromo != null) {
+                    cleanQty = SINGULAR_UNIT_QUANTITY
+                    cleanName = namePromo
+                }
+            }
+
+            // Règle 4 : Extraction d'une unité culinaire résiduelle en préfixe ("boule de mozzarella")
+            if (cleanUnit == null && cleanName.isNotEmpty() && culinaryUnits.isNotEmpty()) {
+                val extracted = extractLeadingUnitWithPreposition(cleanName, culinaryUnits)
+                if (extracted != null) {
+                    cleanUnit = extracted.first
+                    cleanName = extracted.second
+                }
+            }
+
+            return BeautifiedIngredientFields(
+                ingredientName = cleanName,
+                quantity = cleanQty,
+                unit = cleanUnit,
+                supplementalInfo = cleanInfo
+            )
+        }
+
+        /**
+         * Nettoie les espaces multiples et la ponctuation terminale parasite d'un nom d'ingrédient.
+         *
+         * @param rawName Nom brut à normaliser.
+         * @return Nom nettoyé.
+         */
+        private fun cleanNameText(rawName: String): String {
+            val collapsed = MULTI_WHITESPACE_REGEX.replace(rawName.trim(), " ")
+            return collapsed.trimEnd { ch -> ch in TRAILING_PUNCTUATION_CHARS }.trim()
+        }
+
+        /**
+         * Normalise un champ texte optionnel en réduisant les espaces multiples et en retournant `null` si vide.
+         *
+         * @param value Valeur optionnelle à normaliser.
+         * @return Chaîne normalisée non vide ou `null`.
+         */
+        private fun normalizeOptionalText(value: String?): String? {
+            if (value == null) {
+                return null
+            }
+            val collapsed = MULTI_WHITESPACE_REGEX.replace(value.trim(), " ").trim()
+            return if (collapsed.isNotEmpty()) {
+                collapsed
+            } else {
+                null
+            }
+        }
+
+        /**
+         * Analyse `supplementalInfo` pour promouvoir `"un"`/`"une"` en quantité `1.0` (si aucune quantité
+         * positive n'est déjà présente) et purger les articles grammaticaux orphelins.
+         *
+         * @param info Information complémentaire déjà normalisée (non vide).
+         * @param currentQty Quantité numérique actuelle ou `null`.
+         * @return Paire `(nouvelleQuantité, nouvelleInfo)`.
+         */
+        private fun resolveSupplementalInfo(info: String, currentQty: Double?): Pair<Double?, String?> {
+            val lower = info.lowercase(Locale.ROOT)
+            if (PRESERVED_UN_PHRASE_REGEX.containsMatchIn(lower)) {
+                return currentQty to info
+            }
+            if (lower in SINGULAR_ARTICLES) {
+                val promotedQty = if (currentQty != null) {
+                    currentQty
+                } else {
+                    SINGULAR_UNIT_QUANTITY
+                }
+                return promotedQty to null
+            }
+            if (lower in ORPHAN_GRAMMATICAL_ARTICLES) {
+                return currentQty to null
+            }
+
+            val tokens = info.split(" ")
+            if (tokens.size == MIN_ADJECTIVE_ARTICLE_TOKENS) {
+                val firstLower = tokens[0].lowercase(Locale.ROOT)
+                val secondLower = tokens[1].lowercase(Locale.ROOT)
+                if (firstLower in KNOWN_ADJECTIVES && secondLower in SINGULAR_ARTICLES) {
+                    val promotedQty = if (currentQty != null) {
+                        currentQty
+                    } else {
+                        SINGULAR_UNIT_QUANTITY
+                    }
+                    return promotedQty to tokens[0]
+                }
+            }
+            return currentQty to info
+        }
+
+        /**
+         * Détecte et retire un article singulier initial (`un ` / `une `) du nom d'ingrédient
+         * en excluant les locutions figées (`un peu de`, `une poignée de`, etc.).
+         *
+         * @param name Nom d'ingrédient nettoyé.
+         * @return Le nom sans son préfixe `un`/`une` si applicable, sinon `null`.
+         */
+        private fun promoteLeadingSingularArticle(name: String): String? {
+            if (PRESERVED_UN_PHRASE_REGEX.containsMatchIn(name)) {
+                return null
+            }
+            val match = LEADING_UN_UNE_REGEX.find(name)
+            if (match == null) {
+                return null
+            }
+            return name.substring(match.range.last + 1).trim()
+        }
+
+        /**
+         * Extrait une unité culinaire en début de nom lorsqu'elle est suivie d'une préposition
+         * explicite (`de`, `d'`, `du`, `des`, `de la`, `de l'`), afin de ne jamais couper un nom
+         * composé (`bouquet garni`, `filet mignon`) ni un aliment ambigu (`soupe`, `noix`, `café`).
+         *
+         * @param name Nom d'ingrédient nettoyé.
+         * @param culinaryUnits Unités culinaires ordonnées (*Longest Match First*).
+         * @return Paire `(unitéExtraite, nomRestant)` si correspondance valide, sinon `null`.
+         */
+        private fun extractLeadingUnitWithPreposition(
+            name: String,
+            culinaryUnits: List<String>
+        ): Pair<String, String>? {
+            val lowerName = name.lowercase(Locale.ROOT)
+            for (rawUnit in culinaryUnits) {
+                val candidate = rawUnit.trim()
+                val lowerUnit = candidate.lowercase(Locale.ROOT)
+                if (lowerUnit.isEmpty() || lowerUnit in NON_EXTRACTABLE_PREFIX_UNITS) {
+                    continue
+                }
+                if (!lowerName.startsWith(lowerUnit)) {
+                    continue
+                }
+                val afterUnit = name.substring(lowerUnit.length)
+                if (afterUnit.isEmpty() || !afterUnit[0].isWhitespace()) {
+                    continue
+                }
+                val trimmedAfterUnit = afterUnit.trimStart()
+                val prepMatch = LEADING_PREPOSITION_REGEX.find(trimmedAfterUnit)
+                if (prepMatch == null) {
+                    continue
+                }
+                val remainingName = trimmedAfterUnit.substring(prepMatch.range.last + 1).trim()
+                if (remainingName.isNotEmpty()) {
+                    return candidate to remainingName
+                }
+            }
+            return null
+        }
+    }
+}

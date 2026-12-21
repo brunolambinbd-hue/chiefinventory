@@ -164,6 +164,9 @@
     <string name="main_card_shopping_empty_stock">📋 Empty stock — no items to buy</string>
     <string name="main_card_shopping_full">🟢 Pantry is full</string>
     <string name="main_card_shopping_count">🛒 %1$d item(s) to buy</string>
+    <string name="main_card_shopping_preview_with_qty">• %1$s — %2$s</string>
+    <string name="main_card_shopping_preview_recipe_with_qty">• %1$s — %2$s (%3$s)</string>
+    <string name="main_card_shopping_preview_recipe_name_only">• %1$s (%2$s)</string>
     <string name="main_card_locations_title">📍 MY LOCATIONS</string>
     <string name="main_card_locations_empty">No locations configured</string>
     <string name="main_card_locations_combined">%1$s • %2$s</string>

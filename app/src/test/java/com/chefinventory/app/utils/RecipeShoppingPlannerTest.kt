@@ -162,4 +162,63 @@ class RecipeShoppingPlannerTest {
         )
         assertThat(defaultItems).hasSize(1)
     }
+
+    @Test
+    fun testBuildPlanAndInsert_BeautifiesLegacyMozzarellaAndDeduplicatesCleanly() {
+        val legacyMozza = RecipeIngredient(
+            recipeId = 42L,
+            ingredientName = "boule de mozzarella",
+            quantityRequired = null,
+            unit = null,
+            supplementalInfo = "Une"
+        )
+
+        val plan = RecipeShoppingPlanner.buildPlan(
+            recipe = recipe,
+            recipeIngredients = listOf(legacyMozza),
+            pantryIngredients = emptyList()
+        )
+        assertThat(plan.candidates).hasSize(1)
+        assertThat(plan.candidates[0].displayLabel).isEqualTo("1 boule mozzarella")
+        assertThat(plan.candidates[0].recipeIngredient.quantityRequired).isEqualTo(1.0)
+        assertThat(plan.candidates[0].recipeIngredient.unit).isEqualTo("boule")
+        assertThat(plan.candidates[0].recipeIngredient.ingredientName).isEqualTo("mozzarella")
+        assertThat(plan.candidates[0].recipeIngredient.supplementalInfo).isNull()
+
+        val inserted = RecipeShoppingPlanner.buildItemsToInsert(
+            recipe = recipe,
+            selectedIngredients = listOf(legacyMozza),
+            existingForRecipe = emptyList(),
+            nowMillis = 555L
+        )
+        assertThat(inserted).containsExactly(
+            RecipeShoppingItem(
+                recipeId = 42L,
+                recipeTitle = "Lasagnes faciles",
+                ingredientName = "mozzarella",
+                quantity = 1.0,
+                unit = "boule",
+                supplementalInfo = null,
+                isBought = false,
+                createdAt = 555L
+            )
+        )
+
+        // Déduplication contre une ligne legacy déjà persistée
+        val deduped = RecipeShoppingPlanner.buildItemsToInsert(
+            recipe = recipe,
+            selectedIngredients = listOf(legacyMozza),
+            existingForRecipe = listOf(
+                RecipeShoppingItem(
+                    id = 9L,
+                    recipeId = 42L,
+                    recipeTitle = "Lasagnes faciles",
+                    ingredientName = "boule de mozzarella",
+                    supplementalInfo = "Une",
+                    isBought = false
+                )
+            )
+        )
+        assertThat(deduped).isEmpty()
+    }
 }

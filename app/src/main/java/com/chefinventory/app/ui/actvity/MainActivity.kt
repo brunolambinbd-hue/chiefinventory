@@ -17,6 +17,8 @@ import com.chefinventory.app.databinding.ActivityMainBinding
 import com.chefinventory.app.model.Ingredient
 import com.chefinventory.app.model.Location
 import com.chefinventory.app.model.LocationType
+import com.chefinventory.app.model.RecipeShoppingItem
+import com.chefinventory.app.ui.adapter.ShoppingListAdapter
 import com.chefinventory.app.ui.dialog.BarcodeScannerDialog
 import com.chefinventory.app.ui.viewmodel.MainViewModel
 import com.chefinventory.app.ui.viewmodel.ViewModelFactory
@@ -30,7 +32,7 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
     private lateinit var toggle: ActionBarDrawerToggle
     private var latestTotalIngredientsCount: Int = 0
     private var latestOutOfStockIngredients: List<Ingredient> = emptyList()
-    private var latestRecipeShoppingItems: List<com.chefinventory.app.model.RecipeShoppingItem> = emptyList()
+    private var latestRecipeShoppingItems: List<RecipeShoppingItem> = emptyList()
 
     private val viewModel: MainViewModel by viewModels {
         val app = application as ChefInventoryApplication
@@ -132,10 +134,11 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
             outOfStockCount = totalShoppingCount
         )
         if (totalShoppingCount > 0) {
-            val previewLines = buildList {
-                latestOutOfStockIngredients.forEach { add("• ${it.name}") }
-                latestRecipeShoppingItems.forEach { add("• ${it.ingredientName} (${it.recipeTitle})") }
-            }
+            val previewLines = formatShoppingPreviewLines(
+                context = this,
+                outOfStockIngredients = latestOutOfStockIngredients,
+                recipeShoppingItems = latestRecipeShoppingItems
+            )
             binding.shoppingPreviewText.text = previewLines.joinToString("\n")
             binding.shoppingPreviewText.isVisible = true
         } else {
@@ -244,6 +247,30 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
             val rootLabel = context.resources.getQuantityString(R.plurals.main_card_locations_roots, rootCount, rootCount)
             val subLabel = context.resources.getQuantityString(R.plurals.main_card_locations_subs, subCount, subCount)
             return context.getString(R.string.main_card_locations_combined, rootLabel, subLabel)
+        }
+
+        /**
+         * Formate les lignes d'aperçu de la carte Liste de courses sur l'écran d'accueil en réutilisant
+         * les formateurs de [ShoppingListAdapter] (quantité + unité pour les ruptures stock et manquants recettes).
+         *
+         * @param context Contexte Android pour résoudre les ressources localisées.
+         * @param outOfStockIngredients Liste des ingrédients du stock permanent en rupture ou stock faible.
+         * @param recipeShoppingItems Liste des ingrédients manquants issus des recettes.
+         * @return La liste ordonnée des lignes d'aperçu prêtes à l'affichage.
+         */
+        fun formatShoppingPreviewLines(
+            context: Context,
+            outOfStockIngredients: List<Ingredient>,
+            recipeShoppingItems: List<RecipeShoppingItem>
+        ): List<String> {
+            return buildList {
+                outOfStockIngredients.forEach { ingredient ->
+                    add(ShoppingListAdapter.formatStockPreviewLine(context, ingredient))
+                }
+                recipeShoppingItems.forEach { recipeItem ->
+                    add(ShoppingListAdapter.formatRecipePreviewLine(context, recipeItem))
+                }
+            }
         }
     }
 }

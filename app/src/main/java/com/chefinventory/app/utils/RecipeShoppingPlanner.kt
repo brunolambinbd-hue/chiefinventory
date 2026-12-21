@@ -46,16 +46,17 @@ object RecipeShoppingPlanner {
         val alreadyInRestockList = pantryIngredients.filter { isOutOfStockPermanent(it) }
 
         val candidates = match.missingRecipeIngredients.map { req ->
+            val beautifiedReq = RecipeShoppingBeautifier.beautifyRecipeIngredient(req)
             val alreadyInList = alreadyInRestockList.any { pantry ->
                 MatchRecipeInventoryEngine.matchesIngredientName(
                     pantryName = pantry.name,
-                    recipeIngredientName = req.ingredientName,
+                    recipeIngredientName = beautifiedReq.ingredientName,
                     canonicalResolver = canonicalResolver
                 )
             }
             MissingShoppingCandidate(
-                recipeIngredient = req,
-                displayLabel = MatchRecipeInventoryEngine.formatMissingIngredient(req),
+                recipeIngredient = beautifiedReq,
+                displayLabel = MatchRecipeInventoryEngine.formatMissingIngredient(beautifiedReq),
                 alreadyInStockShoppingList = alreadyInList,
                 preselected = !alreadyInList
             )
@@ -77,12 +78,13 @@ object RecipeShoppingPlanner {
     ): List<RecipeShoppingItem> {
         val existingActiveKeys = existingForRecipe
             .filter { !it.isBought }
-            .map { normalizeKey(it.ingredientName) }
+            .map { normalizeKey(RecipeShoppingBeautifier.beautify(it).ingredientName) }
             .toMutableSet()
 
         val result = mutableListOf<RecipeShoppingItem>()
         for (req in selectedIngredients) {
-            val cleanName = req.ingredientName.trim()
+            val cleaned = RecipeShoppingBeautifier.beautifyRecipeIngredient(req)
+            val cleanName = cleaned.ingredientName
             if (cleanName.isEmpty()) continue
             val key = normalizeKey(cleanName)
             if (existingActiveKeys.add(key)) {
@@ -91,9 +93,9 @@ object RecipeShoppingPlanner {
                         recipeId = recipe.id,
                         recipeTitle = recipe.title,
                         ingredientName = cleanName,
-                        quantity = req.quantityRequired,
-                        unit = req.unit?.trim()?.takeIf { it.isNotEmpty() },
-                        supplementalInfo = req.supplementalInfo?.trim()?.takeIf { it.isNotEmpty() },
+                        quantity = cleaned.quantityRequired,
+                        unit = cleaned.unit,
+                        supplementalInfo = cleaned.supplementalInfo,
                         isBought = false,
                         createdAt = nowMillis
                     )

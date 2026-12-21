@@ -112,4 +112,28 @@ class RecipeShoppingItemAdapterTest {
         assertThat(RecipeShoppingItemAdapter.DiffCallback.areContentsTheSame(a, aSame)).isTrue()
         assertThat(RecipeShoppingItemAdapter.DiffCallback.areContentsTheSame(a, b)).isFalse()
     }
+
+    @Test
+    fun testOnBindViewHolder_BeautifiesLegacyMozzarellaBallWithUne() {
+        val adapter = RecipeShoppingItemAdapter { _, _ -> }
+        val legacyMozza = RecipeShoppingItem(
+            id = 42L,
+            recipeId = 10L,
+            recipeTitle = "Lasagnes faciles",
+            ingredientName = "boule de mozzarella",
+            quantity = null,
+            unit = null,
+            supplementalInfo = "Une",
+            isBought = false
+        )
+        adapter.submitList(listOf(legacyMozza))
+
+        val vh = adapter.onCreateViewHolder(parent, 0)
+        adapter.onBindViewHolder(vh, 0)
+
+        assertThat(vh.binding.tvQuantityToBuy.visibility).isEqualTo(View.VISIBLE)
+        assertThat(vh.binding.tvQuantityToBuy.text.toString()).isEqualTo("1 boule")
+        assertThat(vh.binding.tvItemName.text.toString()).isEqualTo("— mozzarella")
+        assertThat(vh.binding.tvSupplementalInfo.visibility).isEqualTo(View.GONE)
+    }
 }

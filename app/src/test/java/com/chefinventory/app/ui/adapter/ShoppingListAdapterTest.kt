@@ -5,6 +5,7 @@ import android.widget.FrameLayout
 import androidx.test.core.app.ApplicationProvider
 import com.chefinventory.app.model.Ingredient
 import com.google.common.truth.Truth.assertThat
+import com.parabd.lib.traceability.CoveredRequirement
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -362,5 +363,22 @@ class ShoppingListAdapterTest {
         adapter.onBindViewHolder(vhChecked, 0)
         assertThat(vhChecked.binding.cbBought.isChecked).isFalse()
         assertThat(vhChecked.binding.cardShoppingItem.alpha).isEqualTo(ShoppingListAdapter.ACTIVE_CARD_ALPHA)
+    }
+
+    /**
+     * Vérifie que [ShoppingListAdapter.formatQuantityWithUnit] gère les cas quantité+unité,
+     * quantité seule, unité seule et valeurs absentes/nulles.
+     */
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testFormatQuantityWithUnit_AllCombinations() {
+        assertThat(ShoppingListAdapter.formatQuantityWithUnit(context, 6.0, "L")).isEqualTo("6 L")
+        assertThat(ShoppingListAdapter.formatQuantityWithUnit(context, 2.5, " kg ")).isEqualTo("2.5 kg")
+        assertThat(ShoppingListAdapter.formatQuantityWithUnit(context, 3.0, null)).isEqualTo("3")
+        assertThat(ShoppingListAdapter.formatQuantityWithUnit(context, 3.0, "   ")).isEqualTo("3")
+        assertThat(ShoppingListAdapter.formatQuantityWithUnit(context, null, "pincée")).isEqualTo("pincée")
+        assertThat(ShoppingListAdapter.formatQuantityWithUnit(context, 0.0, "botte")).isEqualTo("botte")
+        assertThat(ShoppingListAdapter.formatQuantityWithUnit(context, null, null)).isEmpty()
+        assertThat(ShoppingListAdapter.formatQuantityWithUnit(context, 0.0, "  ")).isEmpty()
     }
 }

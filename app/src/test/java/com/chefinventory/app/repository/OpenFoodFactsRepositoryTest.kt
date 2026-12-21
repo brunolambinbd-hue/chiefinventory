@@ -420,4 +420,129 @@ class OpenFoodFactsRepositoryTest {
             assertThat(result).isEqualTo(expected)
         }
     }
+
+    /**
+     * Verifies [OpenFoodFactsRepository.searchProductsByName] uses the default pageSize (10)
+     * when omitted and delegates properly to [OpenFoodFactsApiClient].
+     */
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testSearchProductsByName_DefaultPageSize_DelegatesWithTen() {
+        runBlocking {
+            val mockDao = mock<OpenFoodFactsDao>()
+            val mockApi = mock<OpenFoodFactsApiClient>()
+            val expected = OpenFoodFactsApiClient.PackagingSearchResult.Success(
+                listOf(
+                    OpenFoodFactsProduct(
+                        barcode = "3017620422003",
+                        productName = "Nutella",
+                        imageUrl = "https://img/nutella.jpg"
+                    )
+                )
+            )
+            whenever(mockApi.searchProductsByName("nutella", 10)).thenReturn(expected)
+
+            val repo = OpenFoodFactsRepository(mockDao, mockApi)
+            val result = repo.searchProductsByName("nutella")
+
+            assertThat(result).isEqualTo(expected)
+            verify(mockApi).searchProductsByName("nutella", 10)
+        }
+    }
+
+    /**
+     * Verifies [OpenFoodFactsRepository.searchProductsByName] propagates API error states
+     * ([OpenFoodFactsApiClient.PackagingSearchResult.NetworkError] and
+     * [OpenFoodFactsApiClient.PackagingSearchResult.RateLimited]).
+     */
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testSearchProductsByName_PropagatesErrorResults() {
+        runBlocking {
+            val mockDao = mock<OpenFoodFactsDao>()
+            val mockApi = mock<OpenFoodFactsApiClient>()
+            whenever(mockApi.searchProductsByName("lait", 10))
+                .thenReturn(OpenFoodFactsApiClient.PackagingSearchResult.NetworkError)
+            whenever(mockApi.searchProductsByName("beurre", 5))
+                .thenReturn(OpenFoodFactsApiClient.PackagingSearchResult.RateLimited)
+
+            val repo = OpenFoodFactsRepository(mockDao, mockApi)
+
+            assertThat(repo.searchProductsByName("lait"))
+                .isEqualTo(OpenFoodFactsApiClient.PackagingSearchResult.NetworkError)
+            assertThat(repo.searchProductsByName("beurre", 5))
+                .isEqualTo(OpenFoodFactsApiClient.PackagingSearchResult.RateLimited)
+        }
+    }
+
+    /**
+     * Verifies [OpenFoodFactsRepository.searchProductsWithBrand] applies its default arguments
+     * (`brandQuery = ""`, `pageSize = 10`) in all optional combinations.
+     */
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testSearchProductsWithBrand_DefaultArguments_DelegatesProperly() {
+        runBlocking {
+            val mockDao = mock<OpenFoodFactsDao>()
+            val mockApi = mock<OpenFoodFactsApiClient>()
+            val emptySuccess = OpenFoodFactsApiClient.PackagingSearchResult.Success(emptyList())
+            val brandSuccess = OpenFoodFactsApiClient.PackagingSearchResult.Success(
+                listOf(
+                    OpenFoodFactsProduct(
+                        barcode = "8076809529433",
+                        productName = "Penne rigate",
+                        imageUrl = "https://img/barilla.jpg"
+                    )
+                )
+            )
+            val sizedSuccess = OpenFoodFactsApiClient.PackagingSearchResult.Success(
+                listOf(
+                    OpenFoodFactsProduct(
+                        barcode = "8015602000466",
+                        productName = "Lasagnes",
+                        imageUrl = "https://img/lasagnes.jpg"
+                    )
+                )
+            )
+
+            whenever(mockApi.searchProductsWithBrand("lasagnes", "", 10)).thenReturn(emptySuccess)
+            whenever(mockApi.searchProductsWithBrand("penne", "Barilla", 10)).thenReturn(brandSuccess)
+            whenever(mockApi.searchProductsWithBrand("lasagnes", "", 5)).thenReturn(sizedSuccess)
+
+            val repo = OpenFoodFactsRepository(mockDao, mockApi)
+
+            assertThat(repo.searchProductsWithBrand("lasagnes")).isEqualTo(emptySuccess)
+            assertThat(repo.searchProductsWithBrand("penne", brandQuery = "Barilla")).isEqualTo(brandSuccess)
+            assertThat(repo.searchProductsWithBrand("lasagnes", pageSize = 5)).isEqualTo(sizedSuccess)
+
+            verify(mockApi).searchProductsWithBrand("lasagnes", "", 10)
+            verify(mockApi).searchProductsWithBrand("penne", "Barilla", 10)
+            verify(mockApi).searchProductsWithBrand("lasagnes", "", 5)
+        }
+    }
+
+    /**
+     * Verifies [OpenFoodFactsRepository.searchProductsWithBrand] propagates API error states
+     * ([OpenFoodFactsApiClient.PackagingSearchResult.NetworkError] and
+     * [OpenFoodFactsApiClient.PackagingSearchResult.RateLimited]).
+     */
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testSearchProductsWithBrand_PropagatesErrorResults() {
+        runBlocking {
+            val mockDao = mock<OpenFoodFactsDao>()
+            val mockApi = mock<OpenFoodFactsApiClient>()
+            whenever(mockApi.searchProductsWithBrand("passata", "Mutti", 10))
+                .thenReturn(OpenFoodFactsApiClient.PackagingSearchResult.NetworkError)
+            whenever(mockApi.searchProductsWithBrand("muesli", "Bjorg", 8))
+                .thenReturn(OpenFoodFactsApiClient.PackagingSearchResult.RateLimited)
+
+            val repo = OpenFoodFactsRepository(mockDao, mockApi)
+
+            assertThat(repo.searchProductsWithBrand("passata", "Mutti"))
+                .isEqualTo(OpenFoodFactsApiClient.PackagingSearchResult.NetworkError)
+            assertThat(repo.searchProductsWithBrand("muesli", "Bjorg", 8))
+                .isEqualTo(OpenFoodFactsApiClient.PackagingSearchResult.RateLimited)
+        }
+    }
 }

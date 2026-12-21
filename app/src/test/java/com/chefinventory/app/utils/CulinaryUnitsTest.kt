@@ -1,6 +1,8 @@
 package com.chefinventory.app.utils
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
+import com.parabd.lib.traceability.CoveredRequirement
 import org.junit.Before
 import org.junit.Test
 
@@ -108,5 +110,116 @@ class CulinaryUnitsTest {
         assertThat(vocabulary.culinaryMeasurementUnits).contains("cuillères à soupe")
         assertThat(vocabulary.culinaryMeasurementUnits).contains("gousses")
         assertThat(vocabulary.culinaryMeasurementUnits).contains("sachets")
+        assertThat(vocabulary.culinaryMeasurementUnits).contains("boules")
+        assertThat(vocabulary.culinaryMeasurementUnits).contains("boule")
+        assertThat(vocabulary.culinaryMeasurementUnits).contains("bouteilles")
+        assertThat(vocabulary.culinaryMeasurementUnits).contains("bouteille")
+        assertThat(vocabulary.culinaryMeasurementUnits).contains("briques")
+        assertThat(vocabulary.culinaryMeasurementUnits).contains("brique")
+    }
+
+    /**
+     * Vérifie que les nouvelles unités culinaires (`boule(s)`, `bouteille(s)`, `brique(s)`)
+     * sont correctement extraites par [IngredientParser.parse] au singulier comme au pluriel.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testParseNewCulinaryUnits_BouleBouteilleBrique_SingularAndPlural() {
+        val units = vocabulary.culinaryMeasurementUnits
+
+        val bouleSingle = IngredientParser.parse("1 boule de mozzarella", units)
+        assertThat(bouleSingle.quantity).isEqualTo(1.0)
+        assertThat(bouleSingle.unit).isEqualTo("boule")
+        assertThat(bouleSingle.name).isEqualTo("mozzarella")
+
+        val boulePlural = IngredientParser.parse("2 boules de mozzarella di buffala", units)
+        assertThat(boulePlural.quantity).isEqualTo(2.0)
+        assertThat(boulePlural.unit).isEqualTo("boules")
+        assertThat(boulePlural.name).isEqualTo("mozzarella di buffala")
+
+        val bouteilleSingle = IngredientParser.parse("1 bouteille de vin blanc", units)
+        assertThat(bouteilleSingle.quantity).isEqualTo(1.0)
+        assertThat(bouteilleSingle.unit).isEqualTo("bouteille")
+        assertThat(bouteilleSingle.name).isEqualTo("vin blanc")
+
+        val bouteillePlural = IngredientParser.parse("2 bouteilles de bière", units)
+        assertThat(bouteillePlural.quantity).isEqualTo(2.0)
+        assertThat(bouteillePlural.unit).isEqualTo("bouteilles")
+        assertThat(bouteillePlural.name).isEqualTo("bière")
+
+        val briqueSingle = IngredientParser.parse("1 brique de crème fraîche liquide", units)
+        assertThat(briqueSingle.quantity).isEqualTo(1.0)
+        assertThat(briqueSingle.unit).isEqualTo("brique")
+        assertThat(briqueSingle.name).isEqualTo("crème fraîche liquide")
+
+        val briquePlural = IngredientParser.parse("2 briques de coulis de tomates", units)
+        assertThat(briquePlural.quantity).isEqualTo(2.0)
+        assertThat(briquePlural.unit).isEqualTo("briques")
+        assertThat(briquePlural.name).isEqualTo("coulis de tomates")
+    }
+
+    /**
+     * Test de non-régression vérifiant l'ordre Longest Match First dans `culinary_measurement_units`
+     * (aucune forme singulière ou préfixe ne doit précéder sa forme plurielle ou plus longue).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testCulinaryMeasurementUnits_RespectsLongestMatchFirstForPlurals() {
+        val units = vocabulary.culinaryMeasurementUnits
+        val pluralSingularPairs = listOf(
+            "boules" to "boule",
+            "bouteilles" to "bouteille",
+            "briques" to "brique",
+            "barquettes" to "barquette",
+            "boîtes" to "boîte",
+            "gousses" to "gousse",
+            "cuillères à soupe" to "cuillère"
+        )
+
+        for ((longer, shorter) in pluralSingularPairs) {
+            val longerIdx = units.indexOf(longer)
+            val shorterIdx = units.indexOf(shorter)
+            assertWithMessage("'$longer' doit apparaître avant '$shorter' (Longest Match First)")
+                .that(longerIdx)
+                .isAtLeast(0)
+            assertWithMessage("'$shorter' doit être présent dans culinary_measurement_units")
+                .that(shorterIdx)
+                .isAtLeast(0)
+            assertWithMessage("'$longer' (idx=$longerIdx) doit précéder '$shorter' (idx=$shorterIdx)")
+                .that(longerIdx)
+                .isLessThan(shorterIdx)
+        }
+    }
+
+    /**
+     * Test de non-régression vérifiant que l'ajout des unités (`boule`, `bouteille`, `brique`)
+     * ne perturbe pas les ingrédients composés ni la désambiguïsation OCR moules/boules.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testNewCulinaryUnits_NonRegressionOnCompoundNamesAndMusselDisambiguation() {
+        val units = vocabulary.culinaryMeasurementUnits
+
+        // 1. "1/2 boîte de boules de melon au sirop" conserve "boîte" comme unité principale
+        val melon = IngredientParser.parse("1/2 boîte de boules de melon au sirop", units)
+        assertThat(melon.quantity).isEqualTo(0.5)
+        assertThat(melon.unit).isEqualTo("boîte")
+        assertThat(melon.name).isEqualTo("boules de melon au sirop")
+
+        // 2. "1 bouquet garni" n'est pas tronqué en unité "bouquet" + nom "garni"
+        val bouquetGarni = IngredientParser.parse("1 bouquet garni", units)
+        assertThat(bouquetGarni.quantity).isEqualTo(1.0)
+        assertThat(bouquetGarni.unit).isNull()
+        assertThat(bouquetGarni.name).isEqualTo("bouquet garni")
+
+        // 3. Accord pluriel automatique sur "2 boule de mozzarella" et préservation moules/boules
+        val beautified = Ocr5BeautifierIngredient.beautifyIngredients(
+            listOf("2 boule de mozzarella", "1 kg de boules de Zélande"),
+            offTaxonomyList = listOf("mozzarella", "moules", "moules de Zélande")
+        )
+        assertThat(beautified).containsExactly(
+            "2 boules de mozzarella",
+            "1 kg de moules de Zélande"
+        )
     }
 }
