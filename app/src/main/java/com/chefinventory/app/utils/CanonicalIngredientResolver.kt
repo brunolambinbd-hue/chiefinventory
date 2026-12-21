@@ -25,6 +25,7 @@ class CanonicalIngredientResolver(
     taxonomies: List<OpenFoodFactsTaxonomy>
 ) {
     private val exactIndex = HashMap<String, CanonicalMatch>()
+    private val foreignOnlyIndex = HashMap<String, CanonicalMatch>()
     private val parentsByCanonicalId = HashMap<String, Set<String>>()
 
     init {
@@ -51,8 +52,11 @@ class CanonicalIngredientResolver(
         }
 
         // Passe 1 : noms canoniques français exacts (priorité absolue)
+        val frenchCanonicalSet = HashSet<String>()
         for ((_, normClean, match) in entries) {
             exactIndex.putIfAbsent(normClean, match)
+            frenchCanonicalSet.add(normClean)
+            frenchCanonicalSet.add(singularizePhrase(normClean))
         }
 
         // Passe 2 : noms canoniques multilingues officiels (FR/NL/EN/DE/ES/IT)
@@ -60,10 +64,17 @@ class CanonicalIngredientResolver(
             val rawMulti = item.multilingualNames ?: continue
             for (rawName in rawMulti.split(",")) {
                 val name = rawName.trim()
-                if (name.length < 3 || name.length > 60 || name.contains(":")) continue
+                if (name.length !in 3..60 || name.contains(":")) continue
                 val normName = normalize(name)
                 if (normName.length >= 3 && normName !in IGNORED_SINGLE_TOKENS) {
                     exactIndex.putIfAbsent(normName, match)
+                    val singularName = singularizePhrase(normName)
+                    if (normName !in frenchCanonicalSet && singularName !in frenchCanonicalSet) {
+                        foreignOnlyIndex.putIfAbsent(normName, match)
+                        if (singularName != normName && singularName.length >= 3) {
+                            foreignOnlyIndex.putIfAbsent(singularName, match)
+                        }
+                    }
                 }
             }
         }
@@ -110,20 +121,52 @@ class CanonicalIngredientResolver(
             exactIndex[singularNorm]?.let { return it }
         }
 
-        // 2. N-grammes les plus longs d'abord sur la chaîne normalisée brute
-        //    (préserve "courge spaghetti", "huile d'olive", "lait de coco", "aceite de oliva")
+        // 2. N-grammes les plus longs d'abord : compare la chaîne brute (préserve "huile d'olive",
+        //    "lait de coco", "aceite de oliva") et la chaîne filtrée des mots de bruit
+        //    (préserve "lait bio demi-écrémé" -> "lait demi ecreme" sur 3 tokens plutôt que "lait" sur 1 token)
         val rawTokens = norm.split(" ").filter { it.isNotBlank() }
-        findLongestNgramMatch(rawTokens)?.let { return it }
-
-        // 3. Repli après retrait des mots d'emballage/forme/connecteurs ("feuilles de lasagnes bio" -> "lasagnes")
+        val rawBest = findLongestNgramMatch(rawTokens)
         val strippedTokens = rawTokens.filter { it !in STRIPPED_NOISE_TOKENS }
-        if (strippedTokens.isNotEmpty() && strippedTokens != rawTokens) {
-            val joinedStripped = strippedTokens.joinToString(" ")
-            exactIndex[joinedStripped]?.let { return it }
-            exactIndex[singularizePhrase(joinedStripped)]?.let { return it }
-            findLongestNgramMatch(strippedTokens)?.let { return it }
+        val strippedBest = if (strippedTokens.isNotEmpty() && strippedTokens != rawTokens) {
+            findLongestNgramMatch(strippedTokens)
+        } else {
+            null
         }
 
+        return when {
+            rawBest == null -> strippedBest?.second
+            strippedBest != null && strippedBest.first > rawBest.first -> strippedBest.second
+            else -> rawBest.second
+        }
+    }
+
+    /**
+     * Détecte si un libellé commercial Open Food Facts contient un nom canonique exclusivement étranger
+     * (NL/ES/IT/DE/EN absent du lexique canonique français, ex. `"Lasaña integral"` → `lasagnes`,
+     * `"Jacqmotte Koffie Moka"` → `café`) afin de proposer son équivalent canonique français au scan.
+     *
+     * Retourne `null` pour les produits déjà nommés en français ou les marques commerciales pures
+     * (`"Spa reine"`, `"Nutella"`, `"Farine 6cereales"`), évitant tout faux positif.
+     */
+    fun resolveForeignNameToFrench(rawName: String?): CanonicalMatch? {
+        if (rawName.isNullOrBlank()) return null
+        val norm = normalize(rawName)
+        if (norm.isBlank()) return null
+
+        foreignOnlyIndex[norm]?.let { return it }
+
+        val tokens = norm.split(" ").filter { it.isNotBlank() }
+        val maxWindow = minOf(tokens.size, 4)
+        for (window in maxWindow downTo 1) {
+            for (start in 0..(tokens.size - window)) {
+                val phrase = tokens.subList(start, start + window).joinToString(" ")
+                foreignOnlyIndex[phrase]?.let { return it }
+                val singular = singularizePhrase(phrase)
+                if (singular != phrase) {
+                    foreignOnlyIndex[singular]?.let { return it }
+                }
+            }
+        }
         return null
     }
 
@@ -148,7 +191,7 @@ class CanonicalIngredientResolver(
         return collectAncestors(pantryMatch.canonicalId).contains(targetId)
     }
 
-    private fun findLongestNgramMatch(tokens: List<String>): CanonicalMatch? {
+    private fun findLongestNgramMatch(tokens: List<String>): Pair<Int, CanonicalMatch>? {
         if (tokens.isEmpty()) return null
         val maxWindow = minOf(tokens.size, 5)
         for (window in maxWindow downTo 1) {
@@ -156,10 +199,10 @@ class CanonicalIngredientResolver(
                 val slice = tokens.subList(start, start + window)
                 if (window == 1 && slice[0] in IGNORED_SINGLE_TOKENS) continue
                 val phrase = slice.joinToString(" ")
-                exactIndex[phrase]?.let { return it }
+                exactIndex[phrase]?.let { return window to it }
                 val singular = singularizePhrase(phrase)
                 if (singular != phrase) {
-                    exactIndex[singular]?.let { return it }
+                    exactIndex[singular]?.let { return window to it }
                 }
             }
         }

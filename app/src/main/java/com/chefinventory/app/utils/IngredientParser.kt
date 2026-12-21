@@ -477,6 +477,214 @@ object IngredientParser {
     }
 
     /**
+     * Entrée de dictionnaire pré-normalisée pour l'index inversé de [findCoreIngredientSpans].
+     */
+    internal data class PreparedDictEntry(
+        val cleanItemNoPrefix: String,
+        val upperNoPrefix: String,
+        val originalLength: Int
+    )
+
+    /**
+     * Index inversé et ensembles pré-normalisés pour accélérer [findCoreIngredientSpans]
+     * de `O(lignes × 15 000 Regex)` à `O(lignes × ~20 candidats)`.
+     */
+    internal class CoreSpanDictionaryIndex(
+        val vocabulary: OcrVocabulary,
+        val normalizedDictItems: List<String>,
+        val allSubHeaders: Set<String>,
+        val ignoreModifiers: Set<String>,
+        val mandatoryBases: Set<String>,
+        val alcoholicBases: Set<String>,
+        val entriesByFirstToken: Map<String, List<PreparedDictEntry>>
+    )
+
+    private val NON_ALNUM_SPLIT_REGEX = Regex("[^a-z0-9]+")
+
+    @Volatile
+    private var cachedCoreSpanKeyVocab: OcrVocabulary? = null
+
+    @Volatile
+    private var cachedCoreSpanKeyOffList: List<String>? = null
+
+    @Volatile
+    private var cachedCoreSpanIndex: CoreSpanDictionaryIndex? = null
+
+    internal fun clearCoreSpanIndexCache() {
+        cachedCoreSpanKeyVocab = null
+        cachedCoreSpanKeyOffList = null
+        cachedCoreSpanIndex = null
+    }
+
+    internal fun getOrBuildCoreSpanIndex(
+        vocabulary: OcrVocabulary,
+        offTaxonomyList: List<String> = emptyList()
+    ): CoreSpanDictionaryIndex {
+        val currentCached = cachedCoreSpanIndex
+        if (currentCached != null &&
+            cachedCoreSpanKeyOffList === offTaxonomyList &&
+            cachedCoreSpanKeyVocab == vocabulary
+        ) {
+            return currentCached
+        }
+
+        val allSubHeaders = vocabulary.ingredientSubHeaders
+            .map { OcrLevenshteinUtils.stripAccents(it.trim().lowercase()) }
+            .toSet()
+
+        val articlesAndDeterminers = vocabulary.standaloneArticles
+            .map { OcrLevenshteinUtils.stripAccents(it.trim().lowercase()) }
+
+        val ignoreModifiers = (
+            vocabulary.ingredientPreparationModifiers +
+                vocabulary.ingredientPreparationSuffixModifiers +
+                vocabulary.ingredientVarietyQualifiers +
+                vocabulary.culinaryMeasurementUnits +
+                vocabulary.countableContainerUnits +
+                vocabulary.ingredientFillers +
+                vocabulary.ingredientMeatCuts +
+                articlesAndDeterminers +
+                vocabulary.ingredientFruitParts
+            ).map { OcrLevenshteinUtils.stripAccents(it.trim()).uppercase() }.toSet()
+
+        val mandatoryBases = vocabulary.mandatoryComplementIngredients
+            .map { OcrLevenshteinUtils.stripAccents(it.trim().uppercase()) }
+            .toSet()
+
+        val alcoholicBases = vocabulary.alcoholicBaseWords
+            .map { OcrLevenshteinUtils.stripAccents(it.trim().uppercase()) }
+            .toSet()
+
+        val fullDict = (vocabulary.commonIngredientsNoQty + offTaxonomyList)
+            .filter { it.isNotBlank() }
+            .distinct()
+            .sortedByDescending { it.length }
+
+        val normalizedDictItems = ArrayList<String>(fullDict.size)
+        val bucketMap = HashMap<String, MutableList<PreparedDictEntry>>()
+        val seenPrepared = HashSet<String>()
+
+        for (dictItem in fullDict) {
+            val cleanItem = OcrLevenshteinUtils.stripAccents(dictItem.lowercase())
+            normalizedDictItems.add(cleanItem)
+
+            val cleanItemNoPrefix = cleanItem.replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_FULL, "").trim()
+            if (cleanItemNoPrefix.length >= 4 && cleanItemNoPrefix !in ignoreModifiers) {
+                if (seenPrepared.add(cleanItemNoPrefix)) {
+                    val firstToken = extractFirstTokenRoot(cleanItemNoPrefix)
+                    if (firstToken.isNotEmpty()) {
+                        val entry = PreparedDictEntry(
+                            cleanItemNoPrefix = cleanItemNoPrefix,
+                            upperNoPrefix = cleanItemNoPrefix.uppercase(),
+                            originalLength = dictItem.length
+                        )
+                        bucketMap.getOrPut(firstToken) { mutableListOf() }.add(entry)
+                    }
+                }
+            }
+        }
+
+        val built = CoreSpanDictionaryIndex(
+            vocabulary = vocabulary,
+            normalizedDictItems = normalizedDictItems,
+            allSubHeaders = allSubHeaders,
+            ignoreModifiers = ignoreModifiers,
+            mandatoryBases = mandatoryBases,
+            alcoholicBases = alcoholicBases,
+            entriesByFirstToken = bucketMap
+        )
+        cachedCoreSpanKeyVocab = vocabulary
+        cachedCoreSpanKeyOffList = offTaxonomyList
+        cachedCoreSpanIndex = built
+        return built
+    }
+
+    private fun extractFirstTokenRoot(normalizedPhrase: String): String {
+        val rawFirst = normalizedPhrase.lowercase().split(NON_ALNUM_SPLIT_REGEX).firstOrNull { it.isNotEmpty() } ?: return ""
+        return rawFirst.removeSuffix("s").removeSuffix("x")
+    }
+
+    private fun extractNormalizedTokenRoots(lineAccent: String): Set<String> {
+        val roots = LinkedHashSet<String>()
+        for (tok in lineAccent.lowercase().split(NON_ALNUM_SPLIT_REGEX)) {
+            if (tok.isNotEmpty()) {
+                roots.add(tok.removeSuffix("s").removeSuffix("x"))
+            }
+        }
+        return roots
+    }
+
+    internal fun extendLiquidCompoundEndNormalized(
+        remainingAfterBase: String,
+        currentEnd: Int,
+        normalizedDictItems: List<String>
+    ): Int {
+        val compoundMatch = OcrRegexes.Ingredients.COMPOUND_LIQUID_CONNECTOR.find(remainingAfterBase)
+        if (compoundMatch != null) {
+            val complementWord = OcrLevenshteinUtils.stripAccents(compoundMatch.groupValues[1].lowercase())
+            val isValidComplement = normalizedDictItems.any { cleanDict ->
+                cleanDict == complementWord || cleanDict.startsWith(complementWord) || cleanDict.endsWith(complementWord)
+            }
+            if (isValidComplement) {
+                return currentEnd + compoundMatch.value.length
+            }
+        }
+        return currentEnd
+    }
+
+    internal fun findWordByWordFallbackSpansNormalized(
+        line: String,
+        name: String,
+        nameStartInLine: Int,
+        normalizedDictItems: List<String>,
+        ignoreModifiers: Set<String>,
+        spans: MutableList<IntRange>
+    ) {
+        val words = line.split(Regex("\\s+"))
+        var searchOffset = nameStartInLine
+        words.forEach { word ->
+            var cleanW = word.trim().trim('.', ',', ';', ':', '!', '?', '•', '-', '*')
+            cleanW = cleanW.replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE, "").trim()
+            val cleanWAccent = OcrLevenshteinUtils.stripAccents(cleanW.lowercase())
+
+            val isSpecifier = OcrRegexes.Ingredients.PERCENTAGE_SPECIFIER.containsMatchIn(word) ||
+                OcrRegexes.Ingredients.FAT_OR_VOLUME_SPECIFIER.containsMatchIn(word)
+
+            if (cleanWAccent.length >= 3 && cleanWAccent !in ignoreModifiers && !isSpecifier) {
+                val matchesDict = normalizedDictItems.any { cleanItem ->
+                    cleanItem.contains(cleanWAccent) || cleanWAccent.contains(cleanItem)
+                }
+                if (matchesDict) {
+                    val start = line.indexOf(cleanW, searchOffset, ignoreCase = true)
+                    if (start >= nameStartInLine) {
+                        val end = start + cleanW.length
+                        val isOverlapping = isSpanOverlapping(start, end, spans)
+                        if (!isOverlapping) {
+                            spans.add(IntRange(start, end))
+                            searchOffset = end
+                        }
+                    }
+                }
+            }
+        }
+
+        if (spans.isEmpty()) {
+            val rawFallback = name.split(Regex("\\s+")).firstOrNull { w ->
+                val cleanCw = OcrLevenshteinUtils.stripAccents(w.lowercase())
+                val isSpec = OcrRegexes.Ingredients.PERCENTAGE_SPECIFIER.containsMatchIn(w) ||
+                    OcrRegexes.Ingredients.FAT_OR_VOLUME_SPECIFIER.containsMatchIn(w)
+                cleanCw.length >= 3 && cleanCw !in ignoreModifiers && !isSpec
+            } ?: name
+            val trimmedTarget = rawFallback.trim().trim('.', ',', ';', ':', '!', '?', '•', '-', '*')
+            val cleanTarget = OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE.replaceFirst(trimmedTarget, "").trim()
+            val start = line.indexOf(cleanTarget, nameStartInLine, ignoreCase = true)
+            if (start >= nameStartInLine) {
+                spans.add(IntRange(start, start + cleanTarget.length))
+            }
+        }
+    }
+
+    /**
      * Localise les intervalles de caractères [IntRange] des mots noyaux d'ingrédients au sein d'une ligne d'ingrédient brute.
      *
      * @param line La ligne d'ingrédient brute (ex: "200 g d'épinards frais", "Sel et poivre").
@@ -490,41 +698,30 @@ object IngredientParser {
         offTaxonomyList: List<String> = emptyList()
     ): List<IntRange> {
         if (line.isBlank()) return emptyList()
+        val index = getOrBuildCoreSpanIndex(vocabulary, offTaxonomyList)
+        return findCoreIngredientSpansWithIndex(line, index)
+    }
 
+    /**
+     * Version accélérée de [findCoreIngredientSpans] réutilisant un [CoreSpanDictionaryIndex] pré-calculé
+     * sur toutes les lignes d'une même recette.
+     */
+    internal fun findCoreIngredientSpansWithIndex(
+        line: String,
+        index: CoreSpanDictionaryIndex
+    ): List<IntRange> {
+        if (line.isBlank()) return emptyList()
+
+        val vocabulary = index.vocabulary
         val cleanLineLower = OcrLevenshteinUtils.stripAccents(line.trim().lowercase()).removeSuffix(":").removeSuffix(".").trim()
-        // Nettoyage et vérification des sous-en-têtes
-        // HARDCODED CONSERVÉ EN COMMENTAIRE : val allSubHeaders = (vocabulary.ingredientSubHeaders + listOf("pour la sauce", "pour la marinade", "pour la garniture", "pour la vinaigrette", "pour la farce", "pour la pâte", "pour le glaçage")).map { OcrLevenshteinUtils.stripAccents(it.trim().lowercase()) }
-        val allSubHeaders = vocabulary.ingredientSubHeaders.map { OcrLevenshteinUtils.stripAccents(it.trim().lowercase()) }
-        val isSubHeaderLine = cleanLineLower.startsWith("pour ", ignoreCase = true) || allSubHeaders.contains(cleanLineLower)
+        val isSubHeaderLine = cleanLineLower.startsWith("pour ", ignoreCase = true) || index.allSubHeaders.contains(cleanLineLower)
         if (isSubHeaderLine) return emptyList()
 
-        // HARDCODED CONSERVÉ EN COMMENTAIRE : val containerAndMeasurementUnits = listOf("boîte", "boite", "boîtes", "boites", "sachet", "sachets", "paquet", "paquets", "verre", "verres", "tranche", "tranches", "gousse", "gousses", "branche", "branches", "pincée", "pincées", "bocal", "bocaux", "botte", "bottes", "barquette", "barquettes", "ravier", "raviers", "pot", "pots", "pointe", "pointes", "filet", "filets", "cuisse", "cuisses", "aile", "ailes", "pilon", "pilons", "patte", "pattes", "pavé", "pavés", "pave", "paves", "escalope", "escalopes", "côte", "côtes", "côtelette", "côtelettes", "magret", "magrets", "aiguillette", "aiguillettes", "paupiette", "paupiettes", "darne", "darnes", "noix", "boule", "boules", "bille", "billes")
-        val containerAndMeasurementUnits = vocabulary.ingredientMeatCuts
-
-        // HARDCODED CONSERVÉ EN COMMENTAIRE : val articlesAndDeterminers = (vocabulary.standaloneArticles + listOf("un", "une", "des", "du", "de", "d'", "le", "la", "l'", "quelques", "plusieurs", "certains", "certaines")).map { OcrLevenshteinUtils.stripAccents(it.trim().lowercase()) }
-        val articlesAndDeterminers = vocabulary.standaloneArticles.map { OcrLevenshteinUtils.stripAccents(it.trim().lowercase()) }
-
-        // HARDCODED CONSERVÉ EN COMMENTAIRE : listOf("jus", "jus de", "jus d'", "jus du", "zeste", "zeste de", "zeste d'", "chair", "chair de", "quartier", "quartiers")
-        val ignoreModifiers = (
-            vocabulary.ingredientPreparationModifiers + 
-            vocabulary.ingredientPreparationSuffixModifiers + 
-            vocabulary.ingredientVarietyQualifiers + 
-            vocabulary.culinaryMeasurementUnits + 
-            vocabulary.countableContainerUnits + 
-            vocabulary.ingredientFillers + 
-            containerAndMeasurementUnits + 
-            articlesAndDeterminers + 
-            vocabulary.ingredientFruitParts
-        ).map { OcrLevenshteinUtils.stripAccents(it.trim()).uppercase() }.toSet()
+        val ignoreModifiers = index.ignoreModifiers
 
         val parsed = parse(line, vocabulary.culinaryMeasurementUnits)
         val name = parsed.name.trim()
         if (name.isEmpty()) return emptyList()
-
-        val fullDict = (vocabulary.commonIngredientsNoQty + offTaxonomyList)
-            .filter { it.isNotBlank() }
-            .distinct()
-            .sortedByDescending { it.length }
 
         val spans = mutableListOf<IntRange>()
         val lineAccent = OcrLevenshteinUtils.stripAccents(line.lowercase())
@@ -533,7 +730,7 @@ object IngredientParser {
             val cleanWord = word.trim().trim('.', ',', ';', ':', '!', '?', '•', '-', '*', '(', ')')
             val w = OcrLevenshteinUtils.stripAccents(cleanWord.lowercase())
             val isSpecifier = OcrRegexes.Ingredients.PERCENTAGE_SPECIFIER.containsMatchIn(word) ||
-                    OcrRegexes.Ingredients.FAT_OR_VOLUME_SPECIFIER.containsMatchIn(word)
+                OcrRegexes.Ingredients.FAT_OR_VOLUME_SPECIFIER.containsMatchIn(word)
             w.length >= 3 && w !in ignoreModifiers && !isSpecifier
         }
         val firstCoreWord = cleanNameWords.firstOrNull()
@@ -542,48 +739,45 @@ object IngredientParser {
             if (idx > 0) idx else 0
         } else 0
 
-        // 1. Chercher d'abord les expressions multi-mots composées les plus longues (ex: "vinaigre de vin blanc", "huile d'olive")
-        for (dictItem in fullDict) {
-            val cleanItem = OcrLevenshteinUtils.stripAccents(dictItem.lowercase())
-            // HARDCODED CONSERVÉ EN COMMENTAIRE : val cleanItemNoPrefix = cleanItem.replace(Regex("(?i)^(?:DU|DE|D'|DES|LA|LE|UN|UNE)\\s+"), "").trim()
-            val cleanItemNoPrefix = cleanItem.replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_FULL, "").trim()
-            if (cleanItemNoPrefix.length >= 4 && cleanItemNoPrefix !in ignoreModifiers) {
-                val pattern = OcrRegexesDynamicHelpers.getSpellingRepairPattern(cleanItemNoPrefix)
-                val match = pattern.find(lineAccent, nameStartInLine)
-                var start = if (match != null) match.range.first else -1
-                var end = if (start >= 0) start + cleanItemNoPrefix.length else -1
+        // 1. Pré-filtrage O(tokens) via l'index inversé : seules les entrées dont le 1er mot figure dans la ligne sont évaluées
+        val lineTokenRoots = extractNormalizedTokenRoots(lineAccent)
+        val candidates = mutableListOf<PreparedDictEntry>()
+        for (root in lineTokenRoots) {
+            index.entriesByFirstToken[root]?.let { candidates.addAll(it) }
+        }
+        if (candidates.size > 1) {
+            candidates.sortByDescending { it.originalLength }
+        }
 
-                if (start < 0) {
-                    val pluralSpan = findPluralTolerantSpan(lineAccent, cleanItemNoPrefix)
-                    if (pluralSpan != null) {
-                        start = pluralSpan.first
-                        end = pluralSpan.last
-                    }
+        for (entry in candidates) {
+            val cleanItemNoPrefix = entry.cleanItemNoPrefix
+            val pattern = OcrRegexesDynamicHelpers.getSpellingRepairPattern(cleanItemNoPrefix)
+            val match = pattern.find(lineAccent, nameStartInLine)
+            var start = if (match != null) match.range.first else -1
+            var end = if (start >= 0) start + cleanItemNoPrefix.length else -1
+
+            if (start < 0) {
+                val pluralSpan = findPluralTolerantSpan(lineAccent, cleanItemNoPrefix)
+                if (pluralSpan != null) {
+                    start = pluralSpan.first
+                    end = pluralSpan.last
+                }
+            }
+
+            if (start >= nameStartInLine) {
+                val isMandatoryBase = entry.upperNoPrefix in index.mandatoryBases
+                if (isMandatoryBase) {
+                    val remainingAfterBase = lineAccent.substring(minOf(end, lineAccent.length))
+                    end = extendLiquidCompoundEndNormalized(remainingAfterBase, end, index.normalizedDictItems)
+                } else if (entry.upperNoPrefix in index.alcoholicBases) {
+                    val remainingAfterBase = lineAccent.substring(minOf(end, lineAccent.length))
+                    end = extendWineAppellationEnd(remainingAfterBase, end, vocabulary)
                 }
 
-                if (start >= nameStartInLine) {
-                    val upperNoPrefix = cleanItemNoPrefix.uppercase()
-                    // HARDCODED CONSERVÉ EN COMMENTAIRE : if (upperNoPrefix in setOf("VINAIGRE", "HUILE", "SIROP", "COULIS", "GELEE")) {
-                    val mandatoryBases = vocabulary.mandatoryComplementIngredients.map { OcrLevenshteinUtils.stripAccents(it.trim().uppercase()) }.toSet()
-                    val isMandatoryBase = upperNoPrefix in mandatoryBases
-                    if (isMandatoryBase) {
-                        val remainingAfterBase = lineAccent.substring(minOf(end, lineAccent.length))
-                        end = extendLiquidCompoundEnd(remainingAfterBase, end, fullDict)
-                    } else {
-                        // HARDCODED CONSERVÉ EN COMMENTAIRE : else if (upperNoPrefix in setOf("PORTO", "RHUM", "VERMOUTH", "MARTINI", "VIN", "VINS", "CIDRE")) {
-                        val alcoholicBases = vocabulary.alcoholicBaseWords.map { OcrLevenshteinUtils.stripAccents(it.trim().uppercase()) }.toSet()
-                        val isAlcoholicBase = upperNoPrefix in alcoholicBases
-                        if (isAlcoholicBase) {
-                            val remainingAfterBase = lineAccent.substring(minOf(end, lineAccent.length))
-                            end = extendWineAppellationEnd(remainingAfterBase, end, vocabulary)
-                        }
-                    }
-
-                    val isOverlapping = isSpanOverlapping(start, end, spans)
-                    if (!isOverlapping) {
-                        val originalTarget = line.substring(start, minOf(end, line.length))
-                        spans.add(IntRange(start, start + originalTarget.length))
-                    }
+                val isOverlapping = isSpanOverlapping(start, end, spans)
+                if (!isOverlapping) {
+                    val originalTarget = line.substring(start, minOf(end, line.length))
+                    spans.add(IntRange(start, start + originalTarget.length))
                 }
             }
         }
@@ -593,7 +787,7 @@ object IngredientParser {
         }
 
         // 2. Si aucune expression multi-mots n'a été trouvée, évaluer mot par mot en mode fallback
-        findWordByWordFallbackSpans(line, name, nameStartInLine, fullDict, ignoreModifiers, spans)
+        findWordByWordFallbackSpansNormalized(line, name, nameStartInLine, index.normalizedDictItems, ignoreModifiers, spans)
 
         return spans.sortedBy { it.first }
     }

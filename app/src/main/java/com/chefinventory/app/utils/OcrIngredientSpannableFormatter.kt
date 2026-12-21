@@ -41,12 +41,13 @@ object OcrIngredientSpannableFormatter {
         if (fullText.isBlank()) return builder
 
         val lines = fullText.split("\n")
+        val coreSpanIndex = IngredientParser.getOrBuildCoreSpanIndex(vocabulary, offTaxonomyList)
         var currentOffset = 0
         val createdSpanWords = mutableListOf<String>()
 
         for (line in lines) {
             if (line.isNotBlank()) {
-                val spanRanges = IngredientParser.findCoreIngredientSpans(line, vocabulary, offTaxonomyList)
+                val spanRanges = IngredientParser.findCoreIngredientSpansWithIndex(line, coreSpanIndex)
                 spanRanges.forEach { spanRange ->
                     val targetWord = line.substring(spanRange.first, spanRange.last).trim()
                     createdSpanWords.add(targetWord)

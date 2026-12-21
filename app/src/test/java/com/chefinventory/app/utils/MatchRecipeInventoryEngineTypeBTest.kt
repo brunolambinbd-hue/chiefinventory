@@ -338,5 +338,23 @@ class MatchRecipeInventoryEngineTypeBTest {
             canonicalResolver = resolver
         ).first()
         assertThat(coconutMatch.totalInStock).isEqualTo(0)
+
+        // Vérifie le repli textuel lorsque l'ingrédient recette est connu mais l'ingrédient stock est hors taxonomie
+        val unknownPantryFallback = listOf(
+            Ingredient(id = 5L, name = "beurredouxmaison", quantity = 1.0),
+            Ingredient(id = 6L, name = "produitexotique", quantity = 1.0)
+        )
+        val fallbackMatch = MatchRecipeInventoryEngine.evaluateRecipesFeasibility(
+            recipes = listOf(recipeLasagne),
+            recipeIngredientsMap = mapOf(
+                70L to listOf(
+                    RecipeIngredient(recipeId = 70L, ingredientName = "Beurre"),
+                    RecipeIngredient(recipeId = 70L, ingredientName = "Lasagnes")
+                )
+            ),
+            pantryIngredients = unknownPantryFallback,
+            canonicalResolver = resolver
+        ).first()
+        assertThat(fallbackMatch.totalInStock).isEqualTo(1)
     }
 }

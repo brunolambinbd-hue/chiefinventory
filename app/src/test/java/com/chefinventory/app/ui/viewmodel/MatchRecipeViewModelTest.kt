@@ -112,12 +112,14 @@ class MatchRecipeViewModelTest {
         whenever(mockRecipeDao.getAllRecipesWithIngredients()).thenReturn(listOf(RecipeWithIngredients(recipe, listOf(req))))
         whenever(mockIngrDao.getAllSync()).thenReturn(listOf(pantry))
 
+        var seedCalls = 0
         val viewModel = MatchRecipeViewModel(
             application = app,
             ioDispatcher = testDispatcher,
             recipeDao = mockRecipeDao,
             ingredientDao = mockIngrDao,
-            openFoodFactsDao = mockOffDao
+            openFoodFactsDao = mockOffDao,
+            ensureTaxonomySeeded = { seedCalls++ }
         )
         viewModel.calculateMatches().join()
 
@@ -125,5 +127,6 @@ class MatchRecipeViewModelTest {
         assertThat(result).isNotNull()
         assertThat(result!!.totalInStock).isEqualTo(1)
         assertThat(result.matchPercentage).isEqualTo(100.0)
+        assertThat(seedCalls).isEqualTo(1)
     }
 }

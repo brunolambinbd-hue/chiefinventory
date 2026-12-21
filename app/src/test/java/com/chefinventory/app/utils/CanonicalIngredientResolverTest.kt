@@ -162,5 +162,112 @@ class CanonicalIngredientResolverTest {
         assertThat(resolver.areEquivalent("Olijfolie", "Huile d'olive")).isTrue()
         assertThat(resolver.areEquivalent("Huile de tournesol", "Huile d'olive")).isFalse()
         assertThat(resolver.areEquivalent("Courge spaghetti", "Spaghetti")).isFalse()
+
+        // Phase 4 : traduction automatique des noms étrangers vers le canonique français
+        assertThat(resolver.resolveForeignNameToFrench("Lasaña integral")?.frenchCanonicalName).isEqualTo("lasagnes")
+        assertThat(resolver.resolveForeignNameToFrench("Jacqmotte Koffie Moka 500GR")?.frenchCanonicalName).isEqualTo("café")
+        assertThat(resolver.resolveForeignNameToFrench("Boter")?.frenchCanonicalName).isEqualTo("beurre")
+        assertThat(resolver.resolveForeignNameToFrench("Olijfolie")?.frenchCanonicalName).isEqualTo("huile d'olive")
+
+        // Aucun faux positif sur les noms déjà français ou commerciaux
+        assertThat(resolver.resolveForeignNameToFrench("Spa reine")).isNull()
+        assertThat(resolver.resolveForeignNameToFrench("Nutella")).isNull()
+        assertThat(resolver.resolveForeignNameToFrench("Farine 6cereales")).isNull()
+        assertThat(resolver.resolveForeignNameToFrench("Lunch bowl Légumes & épeautre 250g")).isNull()
+        assertThat(resolver.resolveForeignNameToFrench("Muesli raisin,datte,figue")).isNull()
+        assertThat(resolver.resolveForeignNameToFrench("Lasagnes")).isNull()
+    }
+
+    @Test
+    fun `couverture complete de toutes les branches de CanonicalIngredientResolver`() {
+        val edgeTaxonomy = listOf(
+            // Entrée vide / blanche ignorée
+            OpenFoodFactsTaxonomy(cleanName = "   "),
+            // Entrée ponctuation seule ignorée
+            OpenFoodFactsTaxonomy(cleanName = "!!!"),
+            // Entrée sans canonicalId explicite -> repli "fr:<norm>" + filtrage multilingualNames bruyants
+            OpenFoodFactsTaxonomy(
+                cleanName = "café",
+                synonyms = "a, xx:ignored, ${"x".repeat(65)}, café moulu",
+                multilingualNames = "ab, nl:ignored, ${"y".repeat(65)}, koffie, koffies, coffee, bio",
+                parentsStr = "en:beverage",
+                canonicalId = null
+            ),
+            // Chaîne parent à 2 niveaux : uht-semi-skimmed-milk -> semi-skimmed-milk -> milk
+            OpenFoodFactsTaxonomy(
+                cleanName = "lait",
+                multilingualNames = "milk, melk",
+                parentsStr = "en:dairy",
+                canonicalId = "en:milk"
+            ),
+            OpenFoodFactsTaxonomy(
+                cleanName = "lait demi-écrémé",
+                multilingualNames = "halfvolle melk",
+                parentsStr = "en:milk",
+                canonicalId = "en:semi-skimmed-milk"
+            ),
+            OpenFoodFactsTaxonomy(
+                cleanName = "lait demi-écrémé uht",
+                multilingualNames = "uht halfvolle melk",
+                parentsStr = "en:semi-skimmed-milk",
+                canonicalId = "en:uht-semi-skimmed-milk"
+            ),
+            // Même canonicalId fusionnant parents multiples
+            OpenFoodFactsTaxonomy(
+                cleanName = "lait demi ecreme bio",
+                parentsStr = "en:dairy",
+                canonicalId = "en:semi-skimmed-milk"
+            ),
+            // Catégorie générique non substituable
+            OpenFoodFactsTaxonomy(
+                cleanName = "pâtes",
+                multilingualNames = "pasta",
+                canonicalId = "en:pasta"
+            ),
+            OpenFoodFactsTaxonomy(
+                cleanName = "lasagnes",
+                multilingualNames = "lasaña, lasagnas",
+                parentsStr = "en:pasta",
+                canonicalId = "en:lasagne"
+            )
+        )
+        val resolver = CanonicalIngredientResolver(edgeTaxonomy)
+
+        // Branches null / vides / ponctuation / inconnu sur resolve, resolveForeignNameToFrench et areEquivalent
+        assertThat(resolver.resolve(null)).isNull()
+        assertThat(resolver.resolve("   ")).isNull()
+        assertThat(resolver.resolve("!!!")).isNull()
+        assertThat(resolver.resolve("produit totalement inconnu")).isNull()
+        assertThat(resolver.resolve("bio")).isNull()
+
+        assertThat(resolver.resolveForeignNameToFrench(null)).isNull()
+        assertThat(resolver.resolveForeignNameToFrench("   ")).isNull()
+        assertThat(resolver.resolveForeignNameToFrench("!!!")).isNull()
+        assertThat(resolver.resolveForeignNameToFrench("produit inconnu")).isNull()
+        assertThat(resolver.resolveForeignNameToFrench("café")).isNull()
+
+        assertThat(resolver.areEquivalent(null, "lait")).isFalse()
+        assertThat(resolver.areEquivalent("lait", null)).isFalse()
+        assertThat(resolver.areEquivalent("inconnu", "lait")).isFalse()
+        assertThat(resolver.areEquivalent("lait", "inconnu")).isFalse()
+
+        // Fallback canonicalId "fr:cafe" + traduction étrangère exacte, plurielle et embarquée
+        assertThat(resolver.resolve("café")?.canonicalId).isEqualTo("fr:cafe")
+        assertThat(resolver.resolveForeignNameToFrench("koffie")?.frenchCanonicalName).isEqualTo("café")
+        assertThat(resolver.resolveForeignNameToFrench("Jacqmotte Koffie Moka")?.frenchCanonicalName).isEqualTo("café")
+        assertThat(resolver.resolveForeignNameToFrench("lasañas bio")?.frenchCanonicalName).isEqualTo("lasagnes")
+        assertThat(resolver.resolveForeignNameToFrench("halfvolle melk")?.frenchCanonicalName).isEqualTo("lait demi-écrémé")
+
+        // Héritage parent à 2 niveaux (en:uht-semi-skimmed-milk -> en:semi-skimmed-milk -> en:milk)
+        assertThat(resolver.areEquivalent("uht halfvolle melk", "lait")).isTrue()
+
+        // Catégorie trop générique bloquée comme cible de substitution parent
+        assertThat(resolver.areEquivalent("lasagnes", "pâtes")).isFalse()
+
+        // Repli étape 3 : mots de bruit séparant un nom composé (exact, pluriel et sous-n-gramme après filtrage)
+        assertThat(resolver.resolve("lait bio demi ecreme")?.canonicalId).isEqualTo("en:semi-skimmed-milk")
+        assertThat(resolver.resolve("laits bio demi ecremes")?.canonicalId).isEqualTo("en:semi-skimmed-milk")
+        assertThat(resolver.resolve("lait bio demi ecreme artisanal")?.canonicalId).isEqualTo("en:semi-skimmed-milk")
+        assertThat(resolver.resolve("produit bio inconnu")).isNull()
     }
 }

@@ -146,4 +146,196 @@ class EditIngredientDefaultsTest {
             .that(EditIngredientActivity.extractBrandHint(null))
             .isEmpty()
     }
+
+    @Test
+    fun testBuildBarcodePrefill_WithCanonicalResolver_TranslatesForeignNamesAndPreservesOriginalInSupplemental() {
+        val resolver = com.chefinventory.app.utils.CanonicalIngredientResolver(
+            listOf(
+                com.chefinventory.app.model.OpenFoodFactsTaxonomy(
+                    cleanName = "lasagnes",
+                    multilingualNames = "lasagne, lasaña",
+                    canonicalId = "en:lasagne"
+                ),
+                com.chefinventory.app.model.OpenFoodFactsTaxonomy(
+                    cleanName = "café",
+                    multilingualNames = "koffie, coffee",
+                    canonicalId = "en:coffee"
+                )
+            )
+        )
+
+        // 1. Produit étranger avec marque absente du titre -> nom français + libellé original + marque + poids
+        val lasagnaEs = com.chefinventory.app.model.OpenFoodFactsProduct(
+            barcode = "8015602000466",
+            productName = "Lasaña integral",
+            brand = "A. Barbagallo Di Mauro srl",
+            quantityStr = "250 g",
+            imageUrl = "https://img/lasagna.jpg",
+            isOrganic = true
+        )
+        val lasagnaPrefill = EditIngredientActivity.buildBarcodePrefill(lasagnaEs, resolver)!!
+        assertWithMessage("Le nom espagnol doit être traduit en français canonique")
+            .that(lasagnaPrefill.name)
+            .isEqualTo("Lasagnes")
+        assertWithMessage("Le libellé d'origine, la marque et la contenance doivent être conservés en info supplémentaire")
+            .that(lasagnaPrefill.supplementalInfo)
+            .isEqualTo("Lasaña integral • A. Barbagallo Di Mauro srl • 250 g")
+        assertWithMessage("Le statut Bio doit être préservé")
+            .that(lasagnaPrefill.isOrganic)
+            .isTrue()
+
+        // 2. Produit étranger dont la marque figure déjà dans le titre original -> ne duplique pas la marque
+        val coffeeNl = com.chefinventory.app.model.OpenFoodFactsProduct(
+            barcode = "5410138004866",
+            productName = "Jacqmotte Koffie Moka 500GR",
+            brand = "Jacqmotte",
+            quantityStr = "500 g",
+            imageUrl = "https://img/coffee.jpg"
+        )
+        val coffeePrefill = EditIngredientActivity.buildBarcodePrefill(coffeeNl, resolver)!!
+        assertWithMessage("Le nom néerlandais doit être traduit en français canonique")
+            .that(coffeePrefill.name)
+            .isEqualTo("Café")
+        assertWithMessage("La marque et le grammage redondant (500GR / 500 g) doivent être dédupliqués proprement (Variante A)")
+            .that(coffeePrefill.supplementalInfo)
+            .isEqualTo("Jacqmotte Koffie Moka • 500 g")
+
+        // 3. Produit déjà en français avec resolver -> strictement inchangé
+        val frenchProduct = com.chefinventory.app.model.OpenFoodFactsProduct(
+            barcode = "5410013100003",
+            productName = "Spa reine",
+            brand = "spa",
+            quantityStr = "1,5 l"
+        )
+        val frenchPrefill = EditIngredientActivity.buildBarcodePrefill(frenchProduct, resolver)!!
+        assertWithMessage("Un produit déjà en français ne doit pas être modifié")
+            .that(frenchPrefill.name)
+            .isEqualTo("Spa reine")
+        assertWithMessage("L'info supplémentaire d'un produit français reste inchangée")
+            .that(frenchPrefill.supplementalInfo)
+            .isEqualTo("1,5 l")
+
+        // 4. Produit sans nom mais avec marque seule + resolver -> conserve la marque
+        val brandOnly = com.chefinventory.app.model.OpenFoodFactsProduct(
+            barcode = "12345678",
+            productName = null,
+            brand = "Delhaize"
+        )
+        val brandPrefill = EditIngredientActivity.buildBarcodePrefill(brandOnly, resolver)!!
+        assertWithMessage("Un produit avec marque seule doit utiliser la marque comme nom")
+            .that(brandPrefill.name)
+            .isEqualTo("Delhaize")
+        assertWithMessage("Aucune info supplémentaire dupliquée pour marque seule")
+            .that(brandPrefill.supplementalInfo)
+            .isNull()
+    }
+
+    @Test
+    fun testGetOrLoadCanonicalResolver_HandlesExceptionEmptyCacheAndClear() = kotlinx.coroutines.runBlocking {
+        EditIngredientActivity.clearCanonicalResolverCache()
+
+        // 1. Exception DAO -> retourne null sans crasher
+        val failingDao = org.mockito.kotlin.mock<com.chefinventory.app.dao.OpenFoodFactsDao>()
+        org.mockito.kotlin.whenever(failingDao.getAllTaxonomyItems()).thenThrow(RuntimeException("DB error"))
+        assertWithMessage("Une exception DAO doit retourner null proprement")
+            .that(EditIngredientActivity.getOrLoadCanonicalResolver(failingDao))
+            .isNull()
+
+        // 2. Taxonomie vide -> retourne null
+        val emptyDao = org.mockito.kotlin.mock<com.chefinventory.app.dao.OpenFoodFactsDao>()
+        org.mockito.kotlin.whenever(emptyDao.getAllTaxonomyItems()).thenReturn(emptyList())
+        assertWithMessage("Une taxonomie vide doit retourner null")
+            .that(EditIngredientActivity.getOrLoadCanonicalResolver(emptyDao))
+            .isNull()
+
+        // 3. Taxonomie peuplée -> construit le résolveur et le met en cache RAM
+        val populatedDao = org.mockito.kotlin.mock<com.chefinventory.app.dao.OpenFoodFactsDao>()
+        org.mockito.kotlin.whenever(populatedDao.getAllTaxonomyItems()).thenReturn(
+            listOf(
+                com.chefinventory.app.model.OpenFoodFactsTaxonomy(
+                    cleanName = "lasagnes",
+                    multilingualNames = "lasaña",
+                    canonicalId = "en:lasagne"
+                )
+            )
+        )
+        var seedCalls = 0
+        val first = EditIngredientActivity.getOrLoadCanonicalResolver(populatedDao) { seedCalls++ }
+        assertWithMessage("Le résolveur doit être construit depuis la taxonomie")
+            .that(first)
+            .isNotNull()
+        assertWithMessage("Le seeding de la taxonomie doit être vérifié au 1er chargement")
+            .that(seedCalls)
+            .isEqualTo(1)
+
+        // 4. Deuxième appel -> utilise le cache RAM sans ré-interroger le DAO ni le seeder
+        val second = EditIngredientActivity.getOrLoadCanonicalResolver(populatedDao) { seedCalls++ }
+        assertWithMessage("Le deuxième appel doit réutiliser l'instance mise en cache")
+            .that(second)
+            .isSameInstanceAs(first)
+        assertWithMessage("Le seeder ne doit pas être rappelé quand le cache RAM est chaud")
+            .that(seedCalls)
+            .isEqualTo(1)
+        org.mockito.kotlin.verify(populatedDao, org.mockito.kotlin.times(1)).getAllTaxonomyItems()
+
+        EditIngredientActivity.clearCanonicalResolverCache()
+    }
+
+    @Test
+    fun testDeduplicateLabelAndQuantity_CoversAllVarianteABranches() {
+        // 1. Suffixe équivalent ("500GR" vs "500 g") -> retire suffixe, conserve "500 g" propre à droite
+        assertWithMessage("500GR en suffixe doit être retiré au profit de 500 g")
+            .that(EditIngredientActivity.deduplicateLabelAndQuantity("Jacqmotte Koffie Moka 500GR", "500 g"))
+            .isEqualTo("Jacqmotte Koffie Moka" to "500 g")
+
+        // 2. Variantes d'unités (grs, kg, ml, cl, dl, lt, virgule décimale)
+        assertWithMessage("730grs en suffixe doit être retiré au profit de 730 g")
+            .that(EditIngredientActivity.deduplicateLabelAndQuantity("Pain Complet - 730grs", "730 g"))
+            .isEqualTo("Pain Complet" to "730 g")
+        assertWithMessage("1,5LT en suffixe doit matcher 1.5 l")
+            .that(EditIngredientActivity.deduplicateLabelAndQuantity("Eau Spa 1,5LT", "1.5 l"))
+            .isEqualTo("Eau Spa" to "1.5 l")
+        assertWithMessage("2kg en suffixe doit matcher 2 kg")
+            .that(EditIngredientActivity.deduplicateLabelAndQuantity("Farine 2kg", "2 kg"))
+            .isEqualTo("Farine" to "2 kg")
+        assertWithMessage("330ml et 25cl et 5dl doivent être reconnus")
+            .that(EditIngredientActivity.deduplicateLabelAndQuantity("Jus 330ml", "330 ml"))
+            .isEqualTo("Jus" to "330 ml")
+        assertWithMessage("cl normalisé")
+            .that(EditIngredientActivity.deduplicateLabelAndQuantity("Soda 25CL", "25 cl"))
+            .isEqualTo("Soda" to "25 cl")
+        assertWithMessage("dl normalisé")
+            .that(EditIngredientActivity.deduplicateLabelAndQuantity("Crème 5DL", "5 dl"))
+            .isEqualTo("Crème" to "5 dl")
+
+        // 3. Quantité équivalente au MILIEU du libellé -> omet qtyStr pour éviter toute répétition
+        assertWithMessage("Quantité au milieu du titre doit omettre la répétition")
+            .that(EditIngredientActivity.deduplicateLabelAndQuantity("Pack 500GR Moka", "500 g"))
+            .isEqualTo("Pack 500GR Moka" to null)
+
+        // 4. Quantité différente ou unité différente -> aucune suppression (anti-faux-positif)
+        assertWithMessage("Valeur différente (250 g vs 500 g) ne doit pas être dédupliquée")
+            .that(EditIngredientActivity.deduplicateLabelAndQuantity("Koffie 250GR", "500 g"))
+            .isEqualTo("Koffie 250GR" to "500 g")
+        assertWithMessage("Unité différente (500 ml vs 500 g) ne doit pas être dédupliquée")
+            .that(EditIngredientActivity.deduplicateLabelAndQuantity("Lait 500ml", "500 g"))
+            .isEqualTo("Lait 500ml" to "500 g")
+        assertWithMessage("Aucune quantité dans le libellé -> inchangé")
+            .that(EditIngredientActivity.deduplicateLabelAndQuantity("Lasaña integral", "250 g"))
+            .isEqualTo("Lasaña integral" to "250 g")
+
+        // 5. Cas limites : quantityStr null/vide, non-numérique, ou libellé constitué uniquement de la quantité
+        assertWithMessage("quantityStr null retourne label et null")
+            .that(EditIngredientActivity.deduplicateLabelAndQuantity("Koffie", null))
+            .isEqualTo("Koffie" to null)
+        assertWithMessage("quantityStr vide retourne label et null")
+            .that(EditIngredientActivity.deduplicateLabelAndQuantity("Koffie", "   "))
+            .isEqualTo("Koffie" to null)
+        assertWithMessage("quantityStr non mesurable ('12 tranches') reste inchangé")
+            .that(EditIngredientActivity.deduplicateLabelAndQuantity("Pain 12 tranches", "12 tranches"))
+            .isEqualTo("Pain 12 tranches" to "12 tranches")
+        assertWithMessage("Libellé uniquement égal à la quantité est vidé proprement")
+            .that(EditIngredientActivity.deduplicateLabelAndQuantity("500GR", "500 g"))
+            .isEqualTo("" to "500 g")
+    }
 }

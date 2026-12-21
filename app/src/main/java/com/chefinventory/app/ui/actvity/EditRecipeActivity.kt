@@ -376,6 +376,10 @@ class EditRecipeActivity : AppCompatActivity() {
                     val info = it.supplementalInfo?.takeIf { i -> i.isNotBlank() }?.let { i -> " ($i)" } ?: ""
                     "$qty $unitStr${it.ingredientName}$info".replace(Regex("\\s+"), " ").trim()
                 }
+                // Affichage immédiat du texte brut (0 ms d'attente) avant l'enrichissement hypertexte
+                binding.etIngredients.setText(text)
+                if (text.isBlank()) return@observe
+
                 lifecycleScope.launch {
                     val database = (application as ChefInventoryApplication).database
                     val offRepository = OpenFoodFactsRepository(database.openFoodFactsDao())
@@ -395,8 +399,10 @@ class EditRecipeActivity : AppCompatActivity() {
                             offTaxonomyList = offTaxonomyNames
                         )
                     }
-                    binding.etIngredients.movementMethod = android.text.method.LinkMovementMethod.getInstance()
-                    binding.etIngredients.setText(formattedSpannable)
+                    if (!isOcrScanning && binding.etIngredients.text?.toString() == text) {
+                        binding.etIngredients.movementMethod = android.text.method.LinkMovementMethod.getInstance()
+                        binding.etIngredients.setText(formattedSpannable)
+                    }
                 }
             }
         }

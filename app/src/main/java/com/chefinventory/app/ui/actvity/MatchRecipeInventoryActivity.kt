@@ -1,11 +1,16 @@
 package com.chefinventory.app.ui.actvity
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
+import android.view.MenuItem
 import android.view.View
 import android.widget.ArrayAdapter
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.chefinventory.app.ChefInventoryApplication
 import com.chefinventory.app.databinding.ActivityMatchRecipeInventoryBinding
@@ -44,6 +49,21 @@ class MatchRecipeInventoryActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMatchRecipeInventoryBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        val isNightMode = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !isNightMode
+            isAppearanceLightNavigationBars = !isNightMode
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            insets
+        }
+
+        setSupportActionBar(binding.toolbar)
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
         adapter = MatchRecipeAdapter { matchResult ->
             val intent = Intent(this, EditRecipeActivity::class.java).apply {
@@ -188,5 +208,13 @@ class MatchRecipeInventoryActivity : AppCompatActivity() {
             binding.rvMatchRecipes.visibility = View.VISIBLE
         }
         adapter.submitList(filtered)
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == android.R.id.home) {
+            finish()
+            return true
+        }
+        return super.onOptionsItemSelected(item)
     }
 }

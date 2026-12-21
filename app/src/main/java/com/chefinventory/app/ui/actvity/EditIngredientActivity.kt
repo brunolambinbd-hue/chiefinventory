@@ -31,6 +31,7 @@ import com.chefinventory.app.ui.dialog.PackagingSearchDialog
 import com.chefinventory.app.ui.viewmodel.EditIngredientViewModel
 import com.chefinventory.app.ui.viewmodel.ViewModelFactory
 import com.chefinventory.app.utils.BitmapUtils
+import com.chefinventory.app.utils.CanonicalIngredientResolver
 import com.chefinventory.app.utils.ImageCaptureUtil
 import com.chefinventory.app.utils.IngredientParser
 import com.chefinventory.app.utils.TextRecognitionHelper
@@ -319,7 +320,9 @@ class EditIngredientActivity : AppCompatActivity() {
     }
 
     private fun openPackagingSearchDialog() {
-        val offRepo = OpenFoodFactsRepository(AppDatabase.getDatabase(applicationContext).openFoodFactsDao())
+        val db = AppDatabase.getDatabase(applicationContext)
+        val offDao = db.openFoodFactsDao()
+        val offRepo = OpenFoodFactsRepository(offDao)
         val initialQuery = binding.etName.text?.toString().orEmpty()
         val initialBrand = extractBrandHint(binding.etSupplementalInfo.text?.toString())
         PackagingSearchDialog.show(
@@ -334,17 +337,31 @@ class EditIngredientActivity : AppCompatActivity() {
                 } catch (_: Exception) {
                     // Cache local best-effort : ne bloque pas l'application du packaging
                 }
+                val resolver = getOrLoadCanonicalResolver(offDao) {
+                    com.chefinventory.app.data.OpenFoodFactsTaxonomyLoader.seedTaxonomyIfEmpty(applicationContext, db)
+                }
+                withContext(Dispatchers.Main) {
+                    applyOpenFoodFactsProduct(chosenProduct, resolver)
+                }
             }
-            applyOpenFoodFactsProduct(chosenProduct)
         }
     }
 
     private fun lookupBarcodeAndPrefill(barcode: String) {
         lifecycleScope.launch(Dispatchers.IO) {
-            val offRepo = OpenFoodFactsRepository(AppDatabase.getDatabase(applicationContext).openFoodFactsDao())
+            val db = AppDatabase.getDatabase(applicationContext)
+            val offDao = db.openFoodFactsDao()
+            val offRepo = OpenFoodFactsRepository(offDao)
             val product = offRepo.getProductByBarcode(barcode)
+            val resolver = if (product != null) {
+                getOrLoadCanonicalResolver(offDao) {
+                    com.chefinventory.app.data.OpenFoodFactsTaxonomyLoader.seedTaxonomyIfEmpty(applicationContext, db)
+                }
+            } else {
+                null
+            }
             withContext(Dispatchers.Main) {
-                if (product != null && applyOpenFoodFactsProduct(product)) {
+                if (product != null && applyOpenFoodFactsProduct(product, resolver)) {
                     // Pré-remplissage et toast appliqués par applyOpenFoodFactsProduct
                 } else {
                     Toast.makeText(
@@ -357,8 +374,11 @@ class EditIngredientActivity : AppCompatActivity() {
         }
     }
 
-    private fun applyOpenFoodFactsProduct(product: OpenFoodFactsProduct): Boolean {
-        val prefill = buildBarcodePrefill(product) ?: return false
+    private fun applyOpenFoodFactsProduct(
+        product: OpenFoodFactsProduct,
+        canonicalResolver: CanonicalIngredientResolver? = null
+    ): Boolean {
+        val prefill = buildBarcodePrefill(product, canonicalResolver) ?: return false
         val merged = mergeBarcodePrefill(
             currentName = binding.etName.text?.toString().orEmpty(),
             currentQuantity = binding.etQuantity.text?.toString().orEmpty(),
@@ -641,13 +661,43 @@ class EditIngredientActivity : AppCompatActivity() {
             val isOrganic: Boolean = false
         )
 
+        @Volatile
+        private var cachedCanonicalResolver: CanonicalIngredientResolver? = null
+
+        internal suspend fun getOrLoadCanonicalResolver(
+            openFoodFactsDao: com.chefinventory.app.dao.OpenFoodFactsDao,
+            ensureTaxonomySeeded: (suspend () -> Unit)? = null
+        ): CanonicalIngredientResolver? {
+            cachedCanonicalResolver?.let { return it }
+            val items = try {
+                ensureTaxonomySeeded?.invoke()
+                openFoodFactsDao.getAllTaxonomyItems()
+            } catch (_: Exception) {
+                emptyList()
+            }
+            if (items.isEmpty()) return null
+            return CanonicalIngredientResolver(items).also { cachedCanonicalResolver = it }
+        }
+
+        internal fun clearCanonicalResolverCache() {
+            cachedCanonicalResolver = null
+        }
+
         /**
          * Extrait le nom, la quantité de départ (`1` unité/paquet scanné), les informations complémentaires
          * (marque + contenance nette, ex. `"A. Barbagallo Di Mauro srl • 250 g"`) et la photo du packaging
          * d'un [OpenFoodFactsProduct] scanné.
+         *
+         * Lorsqu'un [canonicalResolver] est fourni et que le titre produit est dans une langue étrangère
+         * reconnue dans la taxonomie (ex. `"Lasaña integral"`, `"Jacqmotte Koffie Moka 500GR"`),
+         * le nom canonique français (`"Lasagnes"`, `"Café"`) est utilisé comme nom principal et
+         * le libellé commercial d'origine est préservé dans [BarcodePrefill.supplementalInfo].
          * Retourne `null` si le produit ne comporte ni nom ni marque exploitable.
          */
-        fun buildBarcodePrefill(product: OpenFoodFactsProduct): BarcodePrefill? {
+        fun buildBarcodePrefill(
+            product: OpenFoodFactsProduct,
+            canonicalResolver: CanonicalIngredientResolver? = null
+        ): BarcodePrefill? {
             val rawName = product.productName?.trim().orEmpty()
             val primaryBrand = product.brand
                 ?.split(",")
@@ -659,21 +709,47 @@ class EditIngredientActivity : AppCompatActivity() {
                 primaryBrand.isNotEmpty() -> primaryBrand
                 else -> return null
             }
-            val resolvedName = rawResolvedName.replaceFirstChar { ch ->
+            val capitalizedOriginal = rawResolvedName.replaceFirstChar { ch ->
                 if (ch.isLowerCase()) ch.titlecase(Locale.getDefault()) else ch.toString()
             }
 
-            val brandNote = if (primaryBrand.isNotEmpty() && !resolvedName.contains(primaryBrand, ignoreCase = true)) {
-                primaryBrand
+            val foreignMatch = if (rawName.isNotEmpty()) {
+                canonicalResolver?.resolveForeignNameToFrench(rawName)
             } else {
                 null
             }
+            val resolvedName = if (foreignMatch != null) {
+                foreignMatch.frenchCanonicalName.replaceFirstChar { ch ->
+                    if (ch.isLowerCase()) ch.titlecase(Locale.getDefault()) else ch.toString()
+                }
+            } else {
+                capitalizedOriginal
+            }
+            val originalLabelNote = if (foreignMatch != null && !capitalizedOriginal.equals(resolvedName, ignoreCase = true)) {
+                capitalizedOriginal
+            } else {
+                null
+            }
+
+            val brandAlreadyPresent = primaryBrand.isEmpty() ||
+                resolvedName.contains(primaryBrand, ignoreCase = true) ||
+                (originalLabelNote != null && originalLabelNote.contains(primaryBrand, ignoreCase = true))
+            val brandNote = if (!brandAlreadyPresent) primaryBrand else null
+
             val qtyStr = product.quantityStr
                 ?.trim()
                 ?.replace(Regex("\\s+[e℮]$", RegexOption.IGNORE_CASE), "")
                 ?.trim()
                 ?.takeIf { it.isNotEmpty() }
-            val supplemental = listOfNotNull(brandNote, qtyStr)
+
+            val (dedupedOriginalNote, effectiveQtyStr) = if (originalLabelNote != null) {
+                val (cleanLabel, keptQty) = deduplicateLabelAndQuantity(originalLabelNote, qtyStr)
+                cleanLabel.takeIf { it.isNotBlank() } to keptQty
+            } else {
+                null to qtyStr
+            }
+
+            val supplemental = listOfNotNull(dedupedOriginalNote, brandNote, effectiveQtyStr)
                 .joinToString(" • ")
                 .ifBlank { null }
 
@@ -687,6 +763,57 @@ class EditIngredientActivity : AppCompatActivity() {
                 imageUrl = cleanImageUrl,
                 isOrganic = product.isOrganic
             )
+        }
+
+        private val MEASURE_REGEX = Regex(
+            """(\d+(?:[.,]\d+)?)\s*(kg|grs|gr|g|ml|cl|dl|lt|l)\b""",
+            RegexOption.IGNORE_CASE
+        )
+
+        private fun normalizeMeasureUnit(rawUnit: String): String {
+            return when (rawUnit.lowercase(Locale.ROOT)) {
+                "gr", "grs" -> "g"
+                "lt" -> "l"
+                else -> rawUnit.lowercase(Locale.ROOT)
+            }
+        }
+
+        private fun parseQuantityMeasure(raw: String): Pair<Double, String>? {
+            val match = MEASURE_REGEX.matchEntire(raw.trim()) ?: return null
+            val value = match.groupValues[1].replace(",", ".").toDoubleOrNull() ?: return null
+            val unit = normalizeMeasureUnit(match.groupValues[2])
+            return value to unit
+        }
+
+        /**
+         * Évite la répétition du grammage/volume entre un libellé commercial d'origine et la contenance
+         * (ex. `"Jacqmotte Koffie Moka 500GR"` + `"500 g"` → `"Jacqmotte Koffie Moka"` + `"500 g"`).
+         *
+         * - Si une contenance équivalente termine le libellé, retire ce suffixe brut pour garder la contenance propre à droite.
+         * - Si elle apparaît au milieu du libellé, omet la contenance redondante (`null`).
+         */
+        fun deduplicateLabelAndQuantity(label: String, quantityStr: String?): Pair<String, String?> {
+            val cleanQty = quantityStr?.trim()?.takeIf { it.isNotEmpty() } ?: return label to null
+            val targetMeasure = parseQuantityMeasure(cleanQty) ?: return label to cleanQty
+
+            val matchingOccurrences = MEASURE_REGEX.findAll(label).filter { match ->
+                val value = match.groupValues[1].replace(",", ".").toDoubleOrNull()
+                val unit = normalizeMeasureUnit(match.groupValues[2])
+                value != null && value == targetMeasure.first && unit == targetMeasure.second
+            }.toList()
+
+            if (matchingOccurrences.isEmpty()) {
+                return label to cleanQty
+            }
+
+            val lastMatch = matchingOccurrences.last()
+            val trailingText = label.substring(lastMatch.range.last + 1).trim(' ', '-', '•', ',', ')')
+            return if (trailingText.isEmpty()) {
+                val strippedLabel = label.substring(0, lastMatch.range.first).trimEnd(' ', '-', '•', ',', '(')
+                strippedLabel to cleanQty
+            } else {
+                label to null
+            }
         }
 
         /**

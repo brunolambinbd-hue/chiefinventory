@@ -1,7 +1,9 @@
 package com.chefinventory.app.ui.actvity
 
+import com.chefinventory.app.data.OpenFoodFactsTaxonomyLoader
 import com.chefinventory.app.model.OpenFoodFactsProduct
 import com.chefinventory.app.network.OpenFoodFactsApiClient
+import com.chefinventory.app.utils.CanonicalIngredientResolver
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 
@@ -68,6 +70,15 @@ class EditIngredientBarcode20CasesTest {
         }
     }
 
+    private val canonicalResolver: CanonicalIngredientResolver by lazy {
+        val projectRoot = java.io.File(System.getProperty("user.dir") ?: ".").let { dir ->
+            if (dir.name == "app") dir.parentFile else dir
+        }
+        val taxonomyFile = java.io.File(projectRoot, "app/src/main/assets/off_french_taxonomy.json")
+        val json = taxonomyFile.readText(Charsets.UTF_8)
+        CanonicalIngredientResolver(OpenFoodFactsTaxonomyLoader.parseTaxonomyJson(json))
+    }
+
     @Test
     fun `20 codes-barres reels Open Food Facts charges depuis le CSV extraient photo packaging, bio, quantite 1 et infos nettes`() {
         val cases = loadCasesFromCsv()
@@ -82,7 +93,7 @@ class EditIngredientBarcode20CasesTest {
                 .that(parsed)
                 .isNotNull()
 
-            val prefill = EditIngredientActivity.buildBarcodePrefill(parsed!!)
+            val prefill = EditIngredientActivity.buildBarcodePrefill(parsed!!, canonicalResolver)
             assertWithMessage("buildBarcodePrefill ne doit pas être null pour ${case.barcode}")
                 .that(prefill)
                 .isNotNull()
@@ -225,7 +236,7 @@ class EditIngredientBarcode20CasesTest {
 
         cases.forEachIndexed { idx, c ->
             val parsed = OpenFoodFactsApiClient.parseProductJson(c.barcode, buildJsonPayload(c))!!
-            val prefill = EditIngredientActivity.buildBarcodePrefill(parsed)!!
+            val prefill = EditIngredientActivity.buildBarcodePrefill(parsed, canonicalResolver)!!
             val created = EditIngredientActivity.mergeBarcodePrefill(
                 currentName = "",
                 currentQuantity = "",
@@ -255,7 +266,7 @@ class EditIngredientBarcode20CasesTest {
 
         cases.take(5).forEachIndexed { idx, c ->
             val parsed = OpenFoodFactsApiClient.parseProductJson(c.barcode, buildJsonPayload(c))!!
-            val prefill = EditIngredientActivity.buildBarcodePrefill(parsed)!!
+            val prefill = EditIngredientActivity.buildBarcodePrefill(parsed, canonicalResolver)!!
             val enriched = EditIngredientActivity.mergeBarcodePrefill(
                 currentName = "Eau plate",
                 currentQuantity = "6",

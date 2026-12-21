@@ -22,7 +22,8 @@ class MatchRecipeViewModel(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val recipeDao: RecipeDao = AppDatabase.getDatabase(application).recipeDao(),
     private val ingredientDao: IngredientDao = AppDatabase.getDatabase(application).ingredientDao(),
-    private val openFoodFactsDao: OpenFoodFactsDao? = null
+    private val openFoodFactsDao: OpenFoodFactsDao? = null,
+    private val ensureTaxonomySeeded: (suspend () -> Unit)? = null
 ) : AndroidViewModel(application) {
 
     private val _matchedRecipes = MutableLiveData<List<RecipeMatchResult>>()
@@ -52,6 +53,7 @@ class MatchRecipeViewModel(
         cachedResolver?.let { return it }
         val dao = openFoodFactsDao ?: return null
         val taxonomies = try {
+            ensureTaxonomySeeded?.invoke()
             dao.getAllTaxonomyItems()
         } catch (_: Exception) {
             emptyList()
