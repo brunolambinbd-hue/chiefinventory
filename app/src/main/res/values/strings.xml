@@ -519,6 +519,19 @@
     <string name="edit_ingredient_barcode_action_search">Rechercher</string>
     <string name="edit_ingredient_barcode_action_camera">📷 Caméra</string>
     <string name="shopping_item_photo_description">Photo du packaging</string>
+    <string name="shopping_default_category">Épicerie</string>
+    <string name="shopping_clear_checked">Effacer les barrés</string>
+    <string name="shopping_recipe_source_format">📖 Recette : %1$s</string>
+    <string name="btn_add_missing_to_shopping">🛒 Ajouter les manquants aux courses</string>
+    <string name="btn_match_add_missing">🛒 Ajouter aux courses</string>
+    <string name="dialog_add_missing_title">Préparer : %1$s</string>
+    <string name="dialog_add_missing_summary">%1$d déjà en stock • %2$d manquant(s)</string>
+    <string name="dialog_add_missing_already_in_list_suffix">(déjà sur la liste de courses)</string>
+    <string name="dialog_add_missing_confirm">Ajouter aux courses</string>
+    <string name="toast_recipe_all_in_stock">Tous les ingrédients sont déjà en stock !</string>
+    <string name="toast_recipe_added_to_shopping">%1$d ingrédient(s) ajouté(s) à la liste de courses</string>
+    <string name="toast_recipe_already_on_shopping">Ces ingrédients sont déjà sur votre liste de courses</string>
+    <string name="toast_recipe_no_ingredients">Cette recette ne contient aucun ingrédient</string>
     <string name="edit_ingredient_is_organic">🌿 Produit Bio</string>
     <string name="badge_organic">🌿 Bio</string>
 

@@ -76,4 +76,40 @@ class ShoppingListActivityUiTest {
             .that(tvEmpty.text.toString())
             .contains("pantry")
     }
+
+    @Test
+    fun testShoppingListActivity_MenuClearCheckedVisibilityAndAction() {
+        val controller = Robolectric.buildActivity(ShoppingListActivity::class.java)
+            .create()
+        val activity = controller.get()
+
+        try {
+            val menu = org.robolectric.fakes.RoboMenu(activity)
+            val created = activity.onCreateOptionsMenu(menu)
+            assertWithMessage("Le menu shopping_list_menu doit être inflaté")
+                .that(created)
+                .isTrue()
+
+            activity.onPrepareOptionsMenu(menu)
+            val clearItem = menu.findItem(R.id.action_clear_checked)
+            assertWithMessage("L'action Effacer les barrés doit exister dans le menu")
+                .that(clearItem)
+                .isNotNull()
+            assertWithMessage("L'action Effacer les barrés doit être masquée quand aucun article n'est barré")
+                .that(clearItem.isVisible)
+                .isFalse()
+
+            val clearHandled = activity.onOptionsItemSelected(RoboMenuItem(R.id.action_clear_checked))
+            assertWithMessage("Le clic sur Effacer les barrés doit être consommé")
+                .that(clearHandled)
+                .isTrue()
+
+            val unknownHandled = activity.onOptionsItemSelected(RoboMenuItem(99999))
+            assertWithMessage("Un item de menu inconnu ne doit pas être consommé")
+                .that(unknownHandled)
+                .isFalse()
+        } finally {
+            controller.destroy()
+        }
+    }
 }

@@ -13,6 +13,7 @@ import com.chefinventory.app.utils.RecipeMatchResult
 import com.chefinventory.app.utils.setOnSingleClickListener
 
 class MatchRecipeAdapter(
+    private val onAddMissingClicked: ((RecipeMatchResult) -> Unit)? = null,
     private val onRecipeClicked: (RecipeMatchResult) -> Unit
 ) : ListAdapter<RecipeMatchResult, MatchRecipeAdapter.ViewHolder>(DiffCallback) {
 
@@ -36,12 +37,23 @@ class MatchRecipeAdapter(
             binding.tvMatchPercentage.setBackgroundColor(ContextCompat.getColor(context, android.R.color.holo_green_dark))
             binding.tvStockDetails.text = context.getString(R.string.match_details_100_format, item.totalInStock, item.totalRequired)
             binding.tvMissingDetails.visibility = View.GONE
+            binding.btnAddMissingToShopping.visibility = View.GONE
+            binding.btnAddMissingToShopping.setOnClickListener(null)
         } else {
             val color = if (pctInt >= 50) android.R.color.holo_orange_dark else android.R.color.holo_red_dark
             binding.tvMatchPercentage.setBackgroundColor(ContextCompat.getColor(context, color))
             binding.tvStockDetails.text = context.getString(R.string.match_details_partial_format, item.totalInStock, item.totalRequired)
             binding.tvMissingDetails.visibility = View.VISIBLE
             binding.tvMissingDetails.text = context.getString(R.string.match_details_missing_format, item.missingIngredients.joinToString(", "))
+            if (item.missingIngredients.isNotEmpty()) {
+                binding.btnAddMissingToShopping.visibility = View.VISIBLE
+                binding.btnAddMissingToShopping.setOnSingleClickListener {
+                    onAddMissingClicked?.invoke(item)
+                }
+            } else {
+                binding.btnAddMissingToShopping.visibility = View.GONE
+                binding.btnAddMissingToShopping.setOnClickListener(null)
+            }
         }
 
         binding.root.setOnSingleClickListener {

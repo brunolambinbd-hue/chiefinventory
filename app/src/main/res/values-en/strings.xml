@@ -501,6 +501,19 @@
     <string name="edit_ingredient_barcode_action_search">Search</string>
     <string name="edit_ingredient_barcode_action_camera">📷 Camera</string>
     <string name="shopping_item_photo_description">Packaging photo</string>
+    <string name="shopping_default_category">Grocery</string>
+    <string name="shopping_clear_checked">Clear checked</string>
+    <string name="shopping_recipe_source_format">📖 Recipe: %1$s</string>
+    <string name="btn_add_missing_to_shopping">🛒 Add missing to shopping list</string>
+    <string name="btn_match_add_missing">🛒 Add to shopping</string>
+    <string name="dialog_add_missing_title">Prepare: %1$s</string>
+    <string name="dialog_add_missing_summary">%1$d in stock • %2$d missing</string>
+    <string name="dialog_add_missing_already_in_list_suffix">(already on shopping list)</string>
+    <string name="dialog_add_missing_confirm">Add to shopping list</string>
+    <string name="toast_recipe_all_in_stock">All ingredients are already in stock!</string>
+    <string name="toast_recipe_added_to_shopping">%1$d ingredient(s) added to shopping list</string>
+    <string name="toast_recipe_already_on_shopping">These ingredients are already on your shopping list</string>
+    <string name="toast_recipe_no_ingredients">This recipe has no ingredients</string>
     <string name="edit_ingredient_is_organic">🌿 Organic product</string>
     <string name="badge_organic">🌿 Organic</string>
 

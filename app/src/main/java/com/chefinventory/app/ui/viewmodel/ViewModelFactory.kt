@@ -20,7 +20,12 @@ class ViewModelFactory(
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         return when {
-            modelClass.isAssignableFrom(MainViewModel::class.java) -> MainViewModel(ingredientRepository, recipeRepository, locationRepository) as T
+            modelClass.isAssignableFrom(MainViewModel::class.java) -> MainViewModel(
+                ingredientRepository,
+                recipeRepository,
+                locationRepository,
+                com.chefinventory.app.data.AppDatabase.getDatabase(application).recipeShoppingItemDao()
+            ) as T
             modelClass.isAssignableFrom(LocationViewModel::class.java) -> LocationViewModel(locationRepository) as T
             modelClass.isAssignableFrom(InventoryViewModel::class.java) -> InventoryViewModel(application) as T
             modelClass.isAssignableFrom(BackupViewModel::class.java) -> BackupViewModel(application) as T

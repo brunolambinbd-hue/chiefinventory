@@ -62,5 +62,18 @@
             android:visibility="gone"
             tools:text="🔴 Ingrédients à racheter : Jambon de Parme"
             tools:visibility="visible" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnAddMissingToShopping"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:minHeight="40dp"
+            android:text="@string/btn_match_add_missing"
+            android:textAllCaps="false"
+            android:textSize="13sp"
+            android:visibility="gone"
+            tools:visibility="visible" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

@@ -133,7 +133,21 @@ class AppDatabaseMigrationsTest {
         assertThat(taxoColumns).contains("canonicalId")
         assertThat(taxoColumns).contains("multilingualNames")
 
-        assertThat(AppDatabase.DATABASE_VERSION).isEqualTo(40)
+        // Verify MIGRATION_40_41 created recipe_shopping_items table
+        val cursorRecipeShopping = db.query("PRAGMA table_info(recipe_shopping_items)")
+        val recipeShoppingColumns = mutableListOf<String>()
+        while (cursorRecipeShopping.moveToNext()) {
+            val colNameIdx = cursorRecipeShopping.getColumnIndex("name")
+            if (colNameIdx >= 0) {
+                recipeShoppingColumns.add(cursorRecipeShopping.getString(colNameIdx))
+            }
+        }
+        cursorRecipeShopping.close()
+        assertThat(recipeShoppingColumns).containsAtLeast(
+            "id", "recipeId", "recipeTitle", "ingredientName", "quantity", "unit", "supplementalInfo", "isBought", "createdAt"
+        )
+
+        assertThat(AppDatabase.DATABASE_VERSION).isEqualTo(41)
         assertThat(AppDatabase.DATABASE_NAME).isEqualTo("chiefinventory_database")
     }
 

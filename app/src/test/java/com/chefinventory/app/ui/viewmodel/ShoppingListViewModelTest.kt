@@ -1,10 +1,13 @@
 package com.chefinventory.app.ui.viewmodel
 
 import android.app.Application
+import android.content.Context
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.lifecycle.MutableLiveData
 import androidx.test.core.app.ApplicationProvider
 import com.chefinventory.app.dao.IngredientDao
+import com.chefinventory.app.data.CheckedShoppingEntry
+import com.chefinventory.app.data.ShoppingSessionStore
 import com.chefinventory.app.model.Ingredient
 import com.google.common.truth.Truth.assertThat
 import com.parabd.lib.traceability.CoveredRequirement
@@ -16,7 +19,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
@@ -32,12 +37,18 @@ class ShoppingListViewModelTest {
 
     private lateinit var app: Application
     private lateinit var mockIngrDao: IngredientDao
+    private lateinit var sessionStore: ShoppingSessionStore
     private val testDispatcher = UnconfinedTestDispatcher()
 
     @Before
     fun setUp() {
         app = ApplicationProvider.getApplicationContext()
+        app.getSharedPreferences(ShoppingSessionStore.DEFAULT_PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .commit()
         mockIngrDao = mock()
+        sessionStore = ShoppingSessionStore(app)
     }
 
     @Test
@@ -56,7 +67,7 @@ class ShoppingListViewModelTest {
         val ingr = Ingredient(id = 1L, name = "Beurre", quantity = 0.0, packSize = 1.0)
         whenever(mockIngrDao.getOutOfStockIngredients()).thenReturn(MutableLiveData(listOf(ingr)))
 
-        val viewModel = ShoppingListViewModel(app, mockIngrDao, testDispatcher)
+        val viewModel = ShoppingListViewModel(app, mockIngrDao, testDispatcher, sessionStore)
         assertThat(viewModel.outOfStockIngredients.value).containsExactly(ingr)
 
         viewModel.markItemBought(ingr, isBought = true).join()
@@ -73,5 +84,167 @@ class ShoppingListViewModelTest {
 
         // Is bought = false
         assertThat(ShoppingListViewModel.calculateBoughtQuantity(currentQty = 5.0, packSize = 1.0, isBought = false)).isEqualTo(0.0)
+    }
+
+    @Test
+    fun `checking item keeps it visible in displayedIngredients and unchecking restores exact original stock`() = runTest(testDispatcher) {
+        val water = Ingredient(
+            id = 10L,
+            name = "Eau plate",
+            quantity = 2.0,
+            unit = "L",
+            minThreshold = 6.0,
+            packSize = 6.0,
+            category = "Boissons"
+        )
+        val flour = Ingredient(
+            id = 11L,
+            name = "Farine",
+            quantity = 0.0,
+            unit = "kg",
+            minThreshold = 1.0,
+            packSize = 1.0,
+            category = "Épicerie"
+        )
+        val outOfStockLiveData = MutableLiveData(listOf(water, flour))
+        whenever(mockIngrDao.getOutOfStockIngredients()).thenReturn(outOfStockLiveData)
+
+        val viewModel = ShoppingListViewModel(app, mockIngrDao, testDispatcher, sessionStore)
+        val observedLists = mutableListOf<List<Ingredient>>()
+        viewModel.displayedIngredients.observeForever { observedLists.add(it) }
+
+        // 1. Cocher Eau plate : stock passe de 2 L à 8 L (2 + 6), Room retire Eau plate de outOfStock
+        viewModel.markItemBought(water, isBought = true).join()
+        outOfStockLiveData.value = listOf(flour)
+
+        val afterCheck = observedLists.last()
+        assertThat(afterCheck.map { it.id }).containsExactly(10L, 11L).inOrder()
+        assertThat(afterCheck.first().quantity).isEqualTo(8.0)
+        val persistedEntry = sessionStore.loadCheckedEntries()[10L]
+        assertThat(persistedEntry).isEqualTo(
+            CheckedShoppingEntry(
+                ingredientId = 10L,
+                originalQuantity = 2.0,
+                boughtQuantityToDisplay = 6.0,
+                boughtNumPacksToDisplay = 1
+            )
+        )
+
+        // Re-cocher le même item conserve son originalQuantity d'origine (2.0)
+        viewModel.markItemBought(afterCheck.first(), isBought = true).join()
+        assertThat(sessionStore.loadCheckedEntries()[10L]?.originalQuantity).isEqualTo(2.0)
+
+        // 2. Décocher Eau plate : le stock d'origine (2.0 L, et non 0.0 !) est restauré
+        viewModel.markItemBought(afterCheck.first(), isBought = false).join()
+
+        val captor = argumentCaptor<Ingredient>()
+        verify(mockIngrDao, times(3)).update(captor.capture())
+        assertThat(captor.firstValue.quantity).isEqualTo(8.0)
+        assertThat(captor.lastValue.quantity).isEqualTo(2.0)
+        assertThat(sessionStore.loadCheckedEntries()).isEmpty()
+    }
+
+    @Test
+    fun `unchecking item not in memory falls back to persisted store or zero`() = runTest(testDispatcher) {
+        val milk = Ingredient(id = 30L, name = "Lait", quantity = 7.0, minThreshold = 6.0, packSize = 6.0)
+        val salt = Ingredient(id = 31L, name = "Sel", quantity = 1.0, minThreshold = 0.0, packSize = 1.0)
+        whenever(mockIngrDao.getOutOfStockIngredients()).thenReturn(MutableLiveData(emptyList()))
+
+        sessionStore.saveEntry(CheckedShoppingEntry(30L, 1.0, 6.0, 1))
+        val viewModel = ShoppingListViewModel(app, mockIngrDao, testDispatcher, sessionStore)
+
+        // Cas 1 : absent de la mémoire, présent dans le store persisté -> restaure 1.0
+        viewModel.markItemBought(milk, isBought = false).join()
+        // Cas 2 : absent partout -> repli sur 0.0
+        viewModel.markItemBought(salt, isBought = false).join()
+
+        val captor = argumentCaptor<Ingredient>()
+        verify(mockIngrDao, times(2)).update(captor.capture())
+        assertThat(captor.firstValue.quantity).isEqualTo(1.0)
+        assertThat(captor.secondValue.quantity).isEqualTo(0.0)
+    }
+
+    @Test
+    fun `refreshPersistedCheckedItems reloads existing items purges deleted ones and clearCheckedItems clears list`() = runTest(testDispatcher) {
+        val outOfStockLiveData = MutableLiveData<List<Ingredient>>(emptyList())
+        whenever(mockIngrDao.getOutOfStockIngredients()).thenReturn(outOfStockLiveData)
+
+        val viewModel = ShoppingListViewModel(app, mockIngrDao, testDispatcher, sessionStore, null)
+        viewModel.displayedIngredients.observeForever {}
+
+        // Cas vide au départ
+        viewModel.refreshPersistedCheckedItems().join()
+        assertThat(viewModel.checkedEntries.value).isEmpty()
+        assertThat(viewModel.displayedIngredients.value).isEmpty()
+
+        // Persistance de 2 articles dont 1 supprimé depuis
+        val keptIngredient = Ingredient(id = 40L, name = "Café", quantity = 2.0, category = "Boissons")
+        sessionStore.saveEntry(CheckedShoppingEntry(40L, 1.0, 1.0, 1))
+        sessionStore.saveEntry(CheckedShoppingEntry(41L, 0.0, 1.0, 1))
+        whenever(mockIngrDao.getById(40L)).thenReturn(keptIngredient)
+        whenever(mockIngrDao.getById(41L)).thenReturn(null)
+
+        viewModel.refreshPersistedCheckedItems().join()
+        assertThat(viewModel.checkedEntries.value?.keys).containsExactly(40L)
+        assertThat(viewModel.displayedIngredients.value).containsExactly(keptIngredient)
+        assertThat(sessionStore.loadCheckedEntries().keys).containsExactly(40L)
+
+        // Effacer les barrés
+        viewModel.clearCheckedItems()
+        assertThat(viewModel.checkedEntries.value).isEmpty()
+        assertThat(viewModel.displayedIngredients.value).isEmpty()
+        assertThat(sessionStore.loadCheckedEntries()).isEmpty()
+    }
+
+    @Test
+    fun `mergeDisplayedIngredients deduplicates and sorts by category name and id`() {
+        val itemA = Ingredient(id = 2L, name = "Beurre", quantity = 0.0, category = null)
+        val itemB = Ingredient(id = 1L, name = "Beurre", quantity = 0.0, category = null)
+        val itemC = Ingredient(id = 3L, name = "Lait", quantity = 0.0, category = "Crèmerie")
+        val itemCUpdated = itemC.copy(quantity = 6.0)
+
+        val merged = ShoppingListViewModel.mergeDisplayedIngredients(
+            outOfStock = listOf(itemC, itemA, itemB),
+            checkedIngredients = mapOf(3L to itemCUpdated)
+        )
+
+        assertThat(merged).containsExactly(itemB, itemA, itemCUpdated).inOrder()
+    }
+
+    @Test
+    fun `recipe shopping items update hasAnyCheckedItems toggle bought and deleteBought on clearCheckedItems`() = runTest(testDispatcher) {
+        val mockRecipeShoppingDao = mock<com.chefinventory.app.dao.RecipeShoppingItemDao>()
+        val recipeItemsLive = MutableLiveData<List<com.chefinventory.app.model.RecipeShoppingItem>>(emptyList())
+        whenever(mockIngrDao.getOutOfStockIngredients()).thenReturn(MutableLiveData(emptyList()))
+        whenever(mockRecipeShoppingDao.getAll()).thenReturn(recipeItemsLive)
+
+        val viewModel = ShoppingListViewModel(app, mockIngrDao, testDispatcher, sessionStore, mockRecipeShoppingDao)
+        val hasCheckedValues = mutableListOf<Boolean>()
+        viewModel.hasAnyCheckedItems.observeForever { hasCheckedValues.add(it) }
+
+        val ricotta = com.chefinventory.app.model.RecipeShoppingItem(
+            id = 55L,
+            recipeId = 9L,
+            recipeTitle = "Lasagnes",
+            ingredientName = "Ricotta",
+            isBought = false
+        )
+        recipeItemsLive.value = listOf(ricotta)
+        assertThat(hasCheckedValues.last()).isFalse()
+
+        viewModel.markRecipeItemBought(ricotta, true).join()
+        verify(mockRecipeShoppingDao).updateBought(55L, true)
+
+        recipeItemsLive.value = listOf(ricotta.copy(isBought = true))
+        assertThat(hasCheckedValues.last()).isTrue()
+
+        viewModel.clearCheckedItems().join()
+        verify(mockRecipeShoppingDao).deleteBought()
+
+        // Cas recipeShoppingItemDao == null (fallback sécurisé)
+        val vmNoDao = ShoppingListViewModel(app, mockIngrDao, testDispatcher, sessionStore, null)
+        assertThat(vmNoDao.recipeShoppingItems.value).isEmpty()
+        vmNoDao.markRecipeItemBought(ricotta, false).join()
+        vmNoDao.clearCheckedItems().join()
     }
 }

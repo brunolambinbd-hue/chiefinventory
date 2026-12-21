@@ -90,6 +90,7 @@ class EditRecipeActivity : AppCompatActivity() {
 
         if (recipeId != -1L) {
             binding.btnDelete.isVisible = true
+            binding.btnAddMissingToShopping.isVisible = true
             viewModel.loadRecipe(recipeId)
             viewModel.recipe.observe(this) { recipe ->
                 if (recipe != null) {
@@ -104,6 +105,14 @@ class EditRecipeActivity : AppCompatActivity() {
         binding.btnPickFile.setOnClickListener { imageGallery() }
         binding.btnSave.setOnClickListener { saveRecipe() }
         binding.btnDelete.setOnClickListener { showDeleteConfirmation() }
+        binding.btnAddMissingToShopping.setOnClickListener {
+            currentRecipe?.let { recipe ->
+                com.chefinventory.app.ui.dialog.AddRecipeMissingToShoppingDialog.launchForRecipe(
+                    activity = this,
+                    recipe = recipe
+                )
+            }
+        }
         binding.ivRecipe.setOnClickListener {
             val uriStr = lastImageUri?.toString() ?: currentRecipe?.imageUri
             if (!uriStr.isNullOrBlank()) {

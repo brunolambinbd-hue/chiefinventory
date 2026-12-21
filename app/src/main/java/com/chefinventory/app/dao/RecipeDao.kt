@@ -81,6 +81,9 @@ interface RecipeDao {
     @Query("SELECT * FROM recipe_ingredients WHERE recipeId = :recipeId")
     fun getIngredientsForRecipe(recipeId: Long): LiveData<List<RecipeIngredient>>
 
+    @Query("SELECT * FROM recipe_ingredients WHERE recipeId = :recipeId")
+    suspend fun getIngredientsForRecipeSync(recipeId: Long): List<RecipeIngredient>
+
     @Query("DELETE FROM recipe_ingredients WHERE recipeId = :recipeId")
     suspend fun deleteIngredientsByRecipeId(recipeId: Long)
 

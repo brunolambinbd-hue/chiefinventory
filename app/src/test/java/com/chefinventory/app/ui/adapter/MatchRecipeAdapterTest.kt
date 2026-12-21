@@ -117,4 +117,51 @@ class MatchRecipeAdapterTest {
         assertThat(MatchRecipeAdapter.DiffCallback.areContentsTheSame(match1, match1Same)).isTrue()
         assertThat(MatchRecipeAdapter.DiffCallback.areContentsTheSame(match1, match2)).isFalse()
     }
+
+    @Test
+    fun `MatchRecipeAdapter shows add missing button only when missing ingredients exist and invokes callback`() {
+        var addedMissingResult: RecipeMatchResult? = null
+        val adapter = MatchRecipeAdapter(
+            onAddMissingClicked = { addedMissingResult = it },
+            onRecipeClicked = {}
+        )
+
+        val ready = RecipeMatchResult(
+            recipe = Recipe(id = 1L, title = "Crêpes"),
+            totalRequired = 2,
+            totalInStock = 2,
+            missingIngredients = emptyList(),
+            matchPercentage = 100.0
+        )
+        val partial = RecipeMatchResult(
+            recipe = Recipe(id = 2L, title = "Lasagnes"),
+            totalRequired = 4,
+            totalInStock = 2,
+            missingIngredients = listOf("Ricotta", "Basilic"),
+            matchPercentage = 50.0
+        )
+        val emptyRecipe = RecipeMatchResult(
+            recipe = Recipe(id = 3L, title = "Recette vide"),
+            totalRequired = 0,
+            totalInStock = 0,
+            missingIngredients = emptyList(),
+            matchPercentage = 0.0
+        )
+
+        adapter.submitList(listOf(ready, partial, emptyRecipe))
+
+        val vhReady = adapter.onCreateViewHolder(parentContainer, 0)
+        adapter.onBindViewHolder(vhReady, 0)
+        assertThat(vhReady.binding.btnAddMissingToShopping.visibility).isEqualTo(View.GONE)
+
+        val vhPartial = adapter.onCreateViewHolder(parentContainer, 0)
+        adapter.onBindViewHolder(vhPartial, 1)
+        assertThat(vhPartial.binding.btnAddMissingToShopping.visibility).isEqualTo(View.VISIBLE)
+        vhPartial.binding.btnAddMissingToShopping.performClick()
+        assertThat(addedMissingResult).isEqualTo(partial)
+
+        val vhEmpty = adapter.onCreateViewHolder(parentContainer, 0)
+        adapter.onBindViewHolder(vhEmpty, 2)
+        assertThat(vhEmpty.binding.btnAddMissingToShopping.visibility).isEqualTo(View.GONE)
+    }
 }

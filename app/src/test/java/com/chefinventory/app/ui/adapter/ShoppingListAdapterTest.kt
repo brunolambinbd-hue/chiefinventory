@@ -80,7 +80,8 @@ class ShoppingListAdapterTest {
             val h0 = adapter.onCreateViewHolder(parentContainer, 0)
             adapter.onBindViewHolder(h0, 0)
             assertThat(h0.binding.tvQuantityToBuy.text.toString()).contains("6 pcs")
-            assertThat(h0.binding.tvCategoryAndLocation.text.toString()).isEqualTo("Épicerie") // Null category fallback
+            assertThat(h0.binding.tvCategoryAndLocation.text.toString())
+                .isEqualTo(context.getString(com.chefinventory.app.R.string.shopping_default_category)) // Null category fallback
 
             val h1 = adapter.onCreateViewHolder(parentContainer, 0)
             adapter.onBindViewHolder(h1, 1)
@@ -112,7 +113,8 @@ class ShoppingListAdapterTest {
             adapter.onBindViewHolder(vh, 0)
 
             assertThat(vh.binding.tvQuantityToBuy.text.toString()).isEqualTo("1")
-            assertThat(vh.binding.tvCategoryAndLocation.text.toString()).isEqualTo("Épicerie")
+            assertThat(vh.binding.tvCategoryAndLocation.text.toString())
+                .isEqualTo(context.getString(com.chefinventory.app.R.string.shopping_default_category))
             assertThat(vh.binding.cbBought.isChecked).isFalse()
 
             // Card click toggle 1: isChecked = false -> toggles to true
@@ -239,15 +241,16 @@ class ShoppingListAdapterTest {
     }
 
     @Test
-    fun `shopping list item displays Bio badge only for organic ingredients`() {
+    fun `shopping list item displays Bio badge on line 1 and supplemental info on line 2 when present`() {
         val adapter = ShoppingListAdapter { _, _ -> }
         val organicLasagna = Ingredient(
             id = 70L,
-            name = "Feuilles de lasagnes",
+            name = "Lasagnes",
             quantity = 0.0,
             unit = "boîte",
             minThreshold = 1.0,
             category = "Pâtes",
+            supplementalInfo = "Lasaña integral • A. Barbagallo Di Mauro srl • 250 g",
             isOrganic = true
         )
         val regularWater = Ingredient(
@@ -257,18 +260,107 @@ class ShoppingListAdapterTest {
             unit = "l",
             minThreshold = 2.0,
             category = "Boissons",
+            supplementalInfo = "   ",
+            isOrganic = false
+        )
+        val boughtWithInfo = Ingredient(
+            id = 72L,
+            name = "Café",
+            quantity = 3.0,
+            unit = "paquet",
+            minThreshold = 1.0,
+            category = null,
+            supplementalInfo = "Jacqmotte Koffie Moka • 500 g",
             isOrganic = false
         )
 
-        adapter.submitList(listOf(organicLasagna, regularWater))
+        adapter.submitList(listOf(organicLasagna, regularWater, boughtWithInfo))
 
         val organicBadge = context.getString(com.chefinventory.app.R.string.badge_organic)
         val vhBio = adapter.onCreateViewHolder(parentContainer, 0)
         adapter.onBindViewHolder(vhBio, 0)
-        assertThat(vhBio.binding.tvCategoryAndLocation.text.toString()).contains(organicBadge)
+        assertThat(vhBio.binding.tvOrganicBadge.visibility).isEqualTo(android.view.View.VISIBLE)
+        assertThat(vhBio.binding.tvOrganicBadge.text.toString()).isEqualTo(organicBadge)
+        assertThat(vhBio.binding.tvSupplementalInfo.visibility).isEqualTo(android.view.View.VISIBLE)
+        assertThat(vhBio.binding.tvSupplementalInfo.text.toString())
+            .isEqualTo("Lasaña integral • A. Barbagallo Di Mauro srl • 250 g")
+        assertThat(vhBio.binding.tvCategoryAndLocation.text.toString()).isEqualTo("Pâtes")
+        assertThat(vhBio.binding.tvSupplementalInfo.paintFlags and android.graphics.Paint.STRIKE_THRU_TEXT_FLAG)
+            .isEqualTo(0)
 
         val vhRegular = adapter.onCreateViewHolder(parentContainer, 0)
         adapter.onBindViewHolder(vhRegular, 1)
-        assertThat(vhRegular.binding.tvCategoryAndLocation.text.toString()).doesNotContain(organicBadge)
+        assertThat(vhRegular.binding.tvOrganicBadge.visibility).isEqualTo(android.view.View.GONE)
+        assertThat(vhRegular.binding.tvSupplementalInfo.visibility).isEqualTo(android.view.View.GONE)
+        assertThat(vhRegular.binding.tvSupplementalInfo.text.toString()).isEmpty()
+        assertThat(vhRegular.binding.tvCategoryAndLocation.text.toString()).isEqualTo("Boissons")
+
+        val vhBought = adapter.onCreateViewHolder(parentContainer, 0)
+        adapter.onBindViewHolder(vhBought, 2)
+        assertThat(vhBought.binding.tvSupplementalInfo.visibility).isEqualTo(android.view.View.VISIBLE)
+        assertThat(vhBought.binding.tvSupplementalInfo.text.toString()).isEqualTo("Jacqmotte Koffie Moka • 500 g")
+        assertThat(vhBought.binding.tvSupplementalInfo.paintFlags and android.graphics.Paint.STRIKE_THRU_TEXT_FLAG)
+            .isNotEqualTo(0)
+        assertThat(vhBought.binding.tvCategoryAndLocation.text.toString())
+            .isEqualTo(context.getString(com.chefinventory.app.R.string.shopping_default_category))
+    }
+
+    @Test
+    fun `checked session entry freezes displayed pack quantity strikes through text and dims card`() {
+        val adapter = ShoppingListAdapter { _, _ -> }
+        val water = Ingredient(
+            id = 80L,
+            name = "Eau plate",
+            quantity = 8.0, // Déjà réapprovisionné (2 L + 6 L) mais toujours affiché barré sur la feuille
+            unit = "L",
+            minThreshold = 6.0,
+            packSize = 6.0,
+            category = "Boissons",
+            supplementalInfo = "Spa Reine • 6 x 1 L"
+        )
+        val flour = Ingredient(
+            id = 81L,
+            name = "Farine",
+            quantity = 0.0,
+            unit = "kg",
+            minThreshold = 1.0,
+            packSize = 1.0,
+            category = "Épicerie"
+        )
+
+        adapter.submitList(listOf(water, flour))
+        adapter.setCheckedEntries(
+            mapOf(
+                80L to com.chefinventory.app.data.CheckedShoppingEntry(
+                    ingredientId = 80L,
+                    originalQuantity = 2.0,
+                    boughtQuantityToDisplay = 6.0,
+                    boughtNumPacksToDisplay = 1
+                )
+            )
+        )
+
+        val vhChecked = adapter.onCreateViewHolder(parentContainer, 0)
+        adapter.onBindViewHolder(vhChecked, 0)
+        assertThat(vhChecked.binding.cbBought.isChecked).isTrue()
+        assertThat(vhChecked.binding.tvQuantityToBuy.text.toString()).isEqualTo("6 L")
+        assertThat(vhChecked.binding.tvItemName.text.toString()).contains("Eau plate (1 pack de 6)")
+        assertThat(vhChecked.binding.tvItemName.paintFlags and android.graphics.Paint.STRIKE_THRU_TEXT_FLAG)
+            .isNotEqualTo(0)
+        assertThat(vhChecked.binding.cardShoppingItem.alpha).isEqualTo(ShoppingListAdapter.BOUGHT_CARD_ALPHA)
+
+        val vhActive = adapter.onCreateViewHolder(parentContainer, 0)
+        adapter.onBindViewHolder(vhActive, 1)
+        assertThat(vhActive.binding.cbBought.isChecked).isFalse()
+        assertThat(vhActive.binding.cardShoppingItem.alpha).isEqualTo(ShoppingListAdapter.ACTIVE_CARD_ALPHA)
+
+        // Retrait de la session -> repasse actif
+        adapter.setCheckedEntries(emptyMap())
+        val waterReset = water.copy(quantity = 2.0)
+        adapter.submitList(null)
+        adapter.submitList(listOf(waterReset, flour))
+        adapter.onBindViewHolder(vhChecked, 0)
+        assertThat(vhChecked.binding.cbBought.isChecked).isFalse()
+        assertThat(vhChecked.binding.cardShoppingItem.alpha).isEqualTo(ShoppingListAdapter.ACTIVE_CARD_ALPHA)
     }
 }

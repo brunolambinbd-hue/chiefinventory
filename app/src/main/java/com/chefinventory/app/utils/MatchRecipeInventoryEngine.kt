@@ -19,7 +19,8 @@ public data class RecipeMatchResult(
     public val totalRequired: Int,
     public val totalInStock: Int,
     public val missingIngredients: List<String>,
-    public val matchPercentage: Double
+    public val matchPercentage: Double,
+    public val missingRecipeIngredients: List<RecipeIngredient> = emptyList()
 )
 
 /**
@@ -112,6 +113,38 @@ public object MatchRecipeInventoryEngine {
         return " (${info.trim()})"
     }
 
+    internal fun formatMissingIngredient(req: RecipeIngredient): String {
+        val formattedQty = formatQuantity(req.quantityRequired)
+        val unitStr = formatUnit(req.unit)
+        val infoStr = formatSupplementalInfo(req.supplementalInfo)
+        val fullFormatted = "$formattedQty $unitStr${req.ingredientName}$infoStr".replace(Regex("\\s+"), " ").trim()
+        return if (fullFormatted.isNotBlank()) fullFormatted else req.ingredientName
+    }
+
+    internal fun matchesIngredientName(
+        pantryName: String,
+        recipeIngredientName: String,
+        canonicalResolver: CanonicalIngredientResolver? = null
+    ): Boolean {
+        val cleanReq = cleanNameForMatching(recipeIngredientName)
+        val cleanPantry = cleanNameForMatching(pantryName)
+        if (cleanReq.isBlank() || cleanPantry.isBlank()) {
+            return false
+        }
+        val isSeasoningReq = cleanReq.contains("sel") || cleanReq.contains("poivre")
+        if (isSeasoningReq && (cleanPantry.contains("sel") || cleanPantry.contains("poivre"))) {
+            return true
+        }
+        val reqCanonical = canonicalResolver?.resolve(recipeIngredientName)
+        if (canonicalResolver != null && reqCanonical != null) {
+            val pantryCanonical = canonicalResolver.resolve(pantryName)
+            if (pantryCanonical != null) {
+                return canonicalResolver.areEquivalent(pantryName, recipeIngredientName)
+            }
+        }
+        return cleanPantry.contains(cleanReq) || cleanReq.contains(cleanPantry)
+    }
+
     /**
      * Evaluates the feasibility of each recipe by comparing required ingredients against pantry stock.
      *
@@ -139,6 +172,7 @@ public object MatchRecipeInventoryEngine {
             val requiredList = if (reqListNull != null) reqListNull else emptyList()
             var countInStock = 0
             val missing = mutableListOf<String>()
+            val missingStructured = mutableListOf<RecipeIngredient>()
 
             for (req in requiredList) {
                 val cleanReq = cleanNameForMatching(req.ingredientName)
@@ -169,12 +203,8 @@ public object MatchRecipeInventoryEngine {
                 if (isPresent) {
                     countInStock++
                 } else {
-                    val formattedQty = formatQuantity(req.quantityRequired)
-                    val unitStr = formatUnit(req.unit)
-                    val infoStr = formatSupplementalInfo(req.supplementalInfo)
-                    val fullFormatted = "$formattedQty $unitStr${req.ingredientName}$infoStr".replace(Regex("\\s+"), " ").trim()
-
-                    missing.add(if (fullFormatted.isNotBlank()) fullFormatted else req.ingredientName)
+                    missing.add(formatMissingIngredient(req))
+                    missingStructured.add(req)
                 }
             }
 
@@ -186,7 +216,8 @@ public object MatchRecipeInventoryEngine {
                 totalRequired = total,
                 totalInStock = countInStock,
                 missingIngredients = missing,
-                matchPercentage = percentage
+                matchPercentage = percentage,
+                missingRecipeIngredients = missingStructured
             )
         }
 

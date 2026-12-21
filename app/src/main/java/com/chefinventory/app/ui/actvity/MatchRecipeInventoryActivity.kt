@@ -26,6 +26,12 @@ import kotlinx.coroutines.withContext
 
 class MatchRecipeInventoryActivity : AppCompatActivity() {
 
+    companion object {
+        /** Permet aux tests UI purement layout/insets d'éviter les accès SQLite disque asynchrones sous Windows/Robolectric. */
+        @Volatile
+        internal var skipAutoLoadForTests: Boolean = false
+    }
+
     private lateinit var binding: ActivityMatchRecipeInventoryBinding
     private val viewModel: MatchRecipeViewModel by viewModels {
         val app = application as ChefInventoryApplication
@@ -65,33 +71,43 @@ class MatchRecipeInventoryActivity : AppCompatActivity() {
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
-        adapter = MatchRecipeAdapter { matchResult ->
-            val intent = Intent(this, EditRecipeActivity::class.java).apply {
-                putExtra(EditRecipeActivity.EXTRA_RECIPE_ID, matchResult.recipe.id)
+        adapter = MatchRecipeAdapter(
+            onAddMissingClicked = { matchResult ->
+                com.chefinventory.app.ui.dialog.AddRecipeMissingToShoppingDialog.launchForRecipe(
+                    activity = this,
+                    recipe = matchResult.recipe
+                )
+            },
+            onRecipeClicked = { matchResult ->
+                val intent = Intent(this, EditRecipeActivity::class.java).apply {
+                    putExtra(EditRecipeActivity.EXTRA_RECIPE_ID, matchResult.recipe.id)
+                }
+                startActivity(intent)
             }
-            startActivity(intent)
-        }
+        )
         binding.rvMatchRecipes.adapter = adapter
 
         setupCourseTabs()
         setupCuisineDropdown()
         setupTextSearch()
 
-        viewModel.matchedRecipes.observe(this) { matches ->
-            allMatchResults = matches ?: emptyList()
-            applyFilters()
-        }
-
-        lifecycleScope.launch(Dispatchers.IO) {
-            val db = com.chefinventory.app.data.AppDatabase.getDatabase(applicationContext)
-            val locations = db.locationDao().getAllSync()
-            locationNamesMap = locations.associate { it.id to it.name }
-            withContext(Dispatchers.Main) {
+        if (!skipAutoLoadForTests) {
+            viewModel.matchedRecipes.observe(this) { matches ->
+                allMatchResults = matches ?: emptyList()
                 applyFilters()
             }
-        }
 
-        viewModel.calculateMatches()
+            lifecycleScope.launch(Dispatchers.IO) {
+                val db = com.chefinventory.app.data.AppDatabase.getDatabase(applicationContext)
+                val locations = db.locationDao().getAllSync()
+                locationNamesMap = locations.associate { it.id to it.name }
+                withContext(Dispatchers.Main) {
+                    applyFilters()
+                }
+            }
+
+            viewModel.calculateMatches()
+        }
     }
 
     private fun stripAccents(text: String): String {

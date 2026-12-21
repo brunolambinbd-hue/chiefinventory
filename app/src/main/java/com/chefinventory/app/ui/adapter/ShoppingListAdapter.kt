@@ -9,6 +9,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.chefinventory.app.R
+import com.chefinventory.app.data.CheckedShoppingEntry
 import com.chefinventory.app.databinding.ItemShoppingListBinding
 import com.chefinventory.app.model.Ingredient
 import com.chefinventory.app.model.effectiveMinThreshold
@@ -27,6 +28,18 @@ class ShoppingListAdapter(
     private val onItemBoughtChanged: (Ingredient, Boolean) -> Unit
 ) : ListAdapter<Ingredient, ShoppingListAdapter.ViewHolder>(DiffCallback) {
 
+    private var checkedEntries: Map<Long, CheckedShoppingEntry> = emptyMap()
+
+    fun setCheckedEntries(entries: Map<Long, CheckedShoppingEntry>) {
+        val previous = checkedEntries
+        checkedEntries = entries
+        currentList.forEachIndexed { index, item ->
+            if (previous[item.id] != entries[item.id]) {
+                notifyItemChanged(index)
+            }
+        }
+    }
+
     class ViewHolder(val binding: ItemShoppingListBinding) : RecyclerView.ViewHolder(binding.root)
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -44,9 +57,17 @@ class ShoppingListAdapter(
         val targetThreshold = ingredient.effectiveMinThreshold
         val packSize = ingredient.effectivePackSize
 
-        val netMissing = calculateNetMissing(currentQty, targetThreshold)
-        val numPacks = kotlin.math.ceil(netMissing / packSize).toInt().coerceAtLeast(1)
-        val qtyToBuy = numPacks * packSize
+        val checkedEntry = checkedEntries[ingredient.id]
+        val numPacks: Int
+        val qtyToBuy: Double
+        if (checkedEntry != null) {
+            numPacks = checkedEntry.boughtNumPacksToDisplay
+            qtyToBuy = checkedEntry.boughtQuantityToDisplay
+        } else {
+            val netMissing = calculateNetMissing(currentQty, targetThreshold)
+            numPacks = kotlin.math.ceil(netMissing / packSize).toInt().coerceAtLeast(1)
+            qtyToBuy = numPacks * packSize
+        }
 
         val formattedQty = IngredientAdapter.formatDoubleValue(qtyToBuy)
         val unitStr = if (!ingredient.unit.isNullOrBlank()) {
@@ -61,27 +82,43 @@ class ShoppingListAdapter(
         val packInfoStr = formatPackInfo(packSize, numPacks)
         binding.tvItemName.text = context.getString(R.string.shopping_item_name_format, ingredient.name, packInfoStr)
 
+        if (ingredient.isOrganic) {
+            binding.tvOrganicBadge.text = context.getString(R.string.badge_organic)
+            binding.tvOrganicBadge.visibility = View.VISIBLE
+        } else {
+            binding.tvOrganicBadge.visibility = View.GONE
+        }
+
+        val supplemental = ingredient.supplementalInfo?.trim()?.takeIf { it.isNotEmpty() }
+        if (supplemental != null) {
+            binding.tvSupplementalInfo.text = supplemental
+            binding.tvSupplementalInfo.visibility = View.VISIBLE
+        } else {
+            binding.tvSupplementalInfo.text = ""
+            binding.tvSupplementalInfo.visibility = View.GONE
+        }
+
         val categoryStr = if (!ingredient.category.isNullOrBlank()) {
             ingredient.category
         } else {
-            "Épicerie"
+            context.getString(R.string.shopping_default_category)
         }
-        binding.tvCategoryAndLocation.text = if (ingredient.isOrganic) {
-            "$categoryStr • ${context.getString(R.string.badge_organic)}"
-        } else {
-            categoryStr
-        }
+        binding.tvCategoryAndLocation.text = categoryStr
 
-        val isBought = isItemBought(currentQty, targetThreshold)
+        val isBought = checkedEntry != null || isItemBought(currentQty, targetThreshold)
         binding.cbBought.setOnCheckedChangeListener(null)
         binding.cbBought.isChecked = isBought
 
         if (isBought) {
             binding.tvQuantityToBuy.paintFlags = binding.tvQuantityToBuy.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
             binding.tvItemName.paintFlags = binding.tvItemName.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+            binding.tvSupplementalInfo.paintFlags = binding.tvSupplementalInfo.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+            binding.cardShoppingItem.alpha = BOUGHT_CARD_ALPHA
         } else {
             binding.tvQuantityToBuy.paintFlags = binding.tvQuantityToBuy.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
             binding.tvItemName.paintFlags = binding.tvItemName.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
+            binding.tvSupplementalInfo.paintFlags = binding.tvSupplementalInfo.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
+            binding.cardShoppingItem.alpha = ACTIVE_CARD_ALPHA
         }
 
         binding.cbBought.setOnCheckedChangeListener { _, isChecked ->
@@ -112,6 +149,9 @@ class ShoppingListAdapter(
     }
 
     companion object {
+        const val ACTIVE_CARD_ALPHA = 1.0f
+        const val BOUGHT_CARD_ALPHA = 0.55f
+
         /**
          * Détermine si l'article est considéré comme déjà acheté/reconstitué :
          * strictement au-dessus du seuil d'alerte (évite qu'un article en Stock Faible avec `qty > 0`

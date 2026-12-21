@@ -30,11 +30,9 @@
             android:layout_weight="1"
             android:orientation="vertical">
 
-            <LinearLayout
+            <androidx.constraintlayout.widget.ConstraintLayout
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:layout_height="wrap_content">
 
                 <TextView
                     android:id="@+id/tvQuantityToBuy"
@@ -43,6 +41,11 @@
                     android:textColor="#D32F2F"
                     android:textSize="17sp"
                     android:textStyle="bold"
+                    app:layout_constraintBaseline_toBaselineOf="@id/tvItemName"
+                    app:layout_constraintEnd_toStartOf="@id/tvItemName"
+                    app:layout_constraintHorizontal_bias="0"
+                    app:layout_constraintHorizontal_chainStyle="packed"
+                    app:layout_constraintStart_toStartOf="parent"
                     tools:text="6 L" />
 
                 <TextView
@@ -50,19 +53,55 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
+                    android:ellipsize="end"
+                    android:maxLines="2"
                     android:textColor="?android:attr/textColorPrimary"
                     android:textSize="16sp"
                     android:textStyle="bold"
-                    tools:text="— Lait demi-écrémé" />
-            </LinearLayout>
+                    app:layout_constrainedWidth="true"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintEnd_toStartOf="@id/tvOrganicBadge"
+                    app:layout_constraintStart_toEndOf="@id/tvQuantityToBuy"
+                    app:layout_constraintTop_toTopOf="parent"
+                    tools:text="— Lasagnes" />
+
+                <TextView
+                    android:id="@+id/tvOrganicBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:text="@string/badge_organic"
+                    android:textColor="?attr/colorSecondary"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:visibility="gone"
+                    app:layout_constraintBaseline_toBaselineOf="@id/tvItemName"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toEndOf="@id/tvItemName"
+                    tools:visibility="visible" />
+            </androidx.constraintlayout.widget.ConstraintLayout>
+
+            <TextView
+                android:id="@+id/tvSupplementalInfo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:textColor="?android:attr/textColorSecondary"
+                android:textSize="13sp"
+                android:visibility="gone"
+                tools:text="Lasaña integral • A. Barbagallo Di Mauro srl • 250 g"
+                tools:visibility="visible" />
 
             <TextView
                 android:id="@+id/tvCategoryAndLocation"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
                 android:textColor="?android:attr/textColorSecondary"
-                android:textSize="13sp"
-                tools:text="Crémerie • Frigo" />
+                android:textSize="12sp"
+                tools:text="Crémerie" />
         </LinearLayout>
 
         <ImageView

@@ -30,6 +30,7 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
     private lateinit var toggle: ActionBarDrawerToggle
     private var latestTotalIngredientsCount: Int = 0
     private var latestOutOfStockIngredients: List<Ingredient> = emptyList()
+    private var latestRecipeShoppingItems: List<com.chefinventory.app.model.RecipeShoppingItem> = emptyList()
 
     private val viewModel: MainViewModel by viewModels {
         val app = application as ChefInventoryApplication
@@ -108,6 +109,11 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
             updateShoppingSummaryCard()
         }
 
+        viewModel.recipeShoppingItems?.observe(this) { recipeItems ->
+            latestRecipeShoppingItems = (recipeItems ?: emptyList()).filter { !it.isBought }
+            updateShoppingSummaryCard()
+        }
+
         viewModel.ingredientLocations?.observe(this) { locations ->
             binding.totalLocationsText.text = formatLocationsSummary(this, locations ?: emptyList())
         }
@@ -119,15 +125,18 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
     }
 
     private fun updateShoppingSummaryCard() {
-        val outOfStockCount = latestOutOfStockIngredients.size
+        val totalShoppingCount = latestOutOfStockIngredients.size + latestRecipeShoppingItems.size
         binding.totalShoppingItemsText.text = formatShoppingSummary(
             context = this,
             totalIngredientsCount = latestTotalIngredientsCount,
-            outOfStockCount = outOfStockCount
+            outOfStockCount = totalShoppingCount
         )
-        if (outOfStockCount > 0) {
-            val preview = latestOutOfStockIngredients.joinToString("\n") { "• ${it.name}" }
-            binding.shoppingPreviewText.text = preview
+        if (totalShoppingCount > 0) {
+            val previewLines = buildList {
+                latestOutOfStockIngredients.forEach { add("• ${it.name}") }
+                latestRecipeShoppingItems.forEach { add("• ${it.ingredientName} (${it.recipeTitle})") }
+            }
+            binding.shoppingPreviewText.text = previewLines.joinToString("\n")
             binding.shoppingPreviewText.isVisible = true
         } else {
             binding.shoppingPreviewText.isVisible = false
