@@ -125,7 +125,9 @@ class OpenFoodFactsTaxonomyLoaderTest {
                 "ciqualName": "Pomme fraiche",
                 "ecobalyseCategory": "fruits",
                 "parentsStr": "fruits",
-                "childrenStr": "pomme rouge"
+                "childrenStr": "pomme rouge",
+                "canonicalId": "en:apple",
+                "multilingualNames": "apple, appel, manzana"
               }
             ]
         """.trimIndent()
@@ -141,6 +143,8 @@ class OpenFoodFactsTaxonomyLoaderTest {
         assertThat(items[0].ecobalyseCategory).isEqualTo("fruits")
         assertThat(items[0].parentsStr).isEqualTo("fruits")
         assertThat(items[0].childrenStr).isEqualTo("pomme rouge")
+        assertThat(items[0].canonicalId).isEqualTo("en:apple")
+        assertThat(items[0].multilingualNames).isEqualTo("apple, appel, manzana")
     }
 
     @Test
@@ -151,10 +155,31 @@ class OpenFoodFactsTaxonomyLoaderTest {
 
         val countInDb = database.openFoodFactsDao().getTaxonomyCount()
         assertThat(countInDb).isEqualTo(insertedCount)
+        assertThat(database.openFoodFactsDao().getCanonicalIdCount()).isGreaterThan(1000)
 
-        // Second call should return 0 because count > 0 and synonymsCount >= 100
+        // Second call should return 0 because count > 0, synonymsCount >= 100 and canonicalIdCount >= 100
         val secondCallCount = OpenFoodFactsTaxonomyLoader.seedTaxonomyIfEmpty(context, database)
         assertThat(secondCallCount).isEqualTo(0)
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testSeedTaxonomyIfEmpty_ReseedsWhenCanonicalIdsMissing() = runBlocking {
+        val mockContext = mock<Context>()
+        val mockAssets = mock<AssetManager>()
+        whenever(mockContext.assets).thenReturn(mockAssets)
+        whenever(mockAssets.open("off_french_taxonomy.json")).thenReturn("[]".byteInputStream())
+
+        val mockDb = mock<AppDatabase>()
+        val mockDao = mock<OpenFoodFactsDao>()
+        whenever(mockDb.openFoodFactsDao()).thenReturn(mockDao)
+        whenever(mockDao.getTaxonomyCount()).thenReturn(5000)
+        whenever(mockDao.getSynonymsCount()).thenReturn(4500)
+        whenever(mockDao.getCanonicalIdCount()).thenReturn(0)
+
+        val result = OpenFoodFactsTaxonomyLoader.seedTaxonomyIfEmpty(mockContext, mockDb)
+        assertThat(result).isEqualTo(0)
+        org.mockito.kotlin.verify(mockDao).clearTaxonomy()
     }
 
     @Test

@@ -266,4 +266,77 @@ class MatchRecipeInventoryEngineTypeBTest {
         val result = matches.first()
         assertThat(result.totalInStock).isEqualTo(0)
     }
+
+    @Test
+    fun `evaluateRecipesFeasibility matches multilingual pantry ingredients via CanonicalIngredientResolver`() {
+        val taxonomy = listOf(
+            com.chefinventory.app.model.OpenFoodFactsTaxonomy(
+                cleanName = "lasagnes",
+                synonyms = "lasagne, lasaña",
+                parentsStr = "en:pasta",
+                canonicalId = "en:lasagne"
+            ),
+            com.chefinventory.app.model.OpenFoodFactsTaxonomy(
+                cleanName = "lait",
+                synonyms = "melk, milk, leche",
+                parentsStr = "en:dairy",
+                canonicalId = "en:milk"
+            ),
+            com.chefinventory.app.model.OpenFoodFactsTaxonomy(
+                cleanName = "lait entier",
+                synonyms = "volle melk, whole milk",
+                parentsStr = "en:milk",
+                canonicalId = "en:whole-milk"
+            ),
+            com.chefinventory.app.model.OpenFoodFactsTaxonomy(
+                cleanName = "beurre",
+                synonyms = "boter, roomboter, butter",
+                parentsStr = "en:dairy",
+                canonicalId = "en:butter"
+            ),
+            com.chefinventory.app.model.OpenFoodFactsTaxonomy(
+                cleanName = "lait de coco",
+                synonyms = "kokosmelk, coconut milk",
+                parentsStr = "en:plant-milk",
+                canonicalId = "en:coconut-milk"
+            )
+        )
+        val resolver = CanonicalIngredientResolver(taxonomy)
+
+        val recipeLasagne = Recipe(id = 70L, title = "Lasagnes maison")
+        val recipeIngredients = listOf(
+            RecipeIngredient(recipeId = 70L, ingredientName = "Feuilles de lasagnes", quantityRequired = 250.0, unit = "g"),
+            RecipeIngredient(recipeId = 70L, ingredientName = "Lait", quantityRequired = 500.0, unit = "ml"),
+            RecipeIngredient(recipeId = 70L, ingredientName = "Beurre", quantityRequired = 50.0, unit = "g")
+        )
+
+        val multilingualPantry = listOf(
+            Ingredient(id = 1L, name = "Lasaña integral", quantity = 1.0),
+            Ingredient(id = 2L, name = "Volle melk", quantity = 2.0, unit = "L"),
+            Ingredient(id = 3L, name = "Roomboter", quantity = 250.0, unit = "g")
+        )
+
+        val matches = MatchRecipeInventoryEngine.evaluateRecipesFeasibility(
+            recipes = listOf(recipeLasagne),
+            recipeIngredientsMap = mapOf(70L to recipeIngredients),
+            pantryIngredients = multilingualPantry,
+            canonicalResolver = resolver
+        )
+
+        val result = matches.first()
+        assertThat(result.totalRequired).isEqualTo(3)
+        assertThat(result.totalInStock).isEqualTo(3)
+        assertThat(result.missingIngredients).isEmpty()
+        assertThat(result.matchPercentage).isEqualTo(100.0)
+
+        // Vérifie que "Lait de coco" ne satisfait PAS "Lait"
+        val coconutOnlyPantry = listOf(Ingredient(id = 4L, name = "Lait de coco", quantity = 1.0))
+        val coconutMatch = MatchRecipeInventoryEngine.evaluateRecipesFeasibility(
+            recipes = listOf(recipeLasagne),
+            recipeIngredientsMap = mapOf(70L to listOf(RecipeIngredient(recipeId = 70L, ingredientName = "Lait"))),
+            pantryIngredients = coconutOnlyPantry,
+            canonicalResolver = resolver
+        ).first()
+        assertThat(coconutMatch.totalInStock).isEqualTo(0)
+    }
 }

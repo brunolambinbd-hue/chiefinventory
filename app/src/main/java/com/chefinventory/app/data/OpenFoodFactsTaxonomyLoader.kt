@@ -39,6 +39,8 @@ object OpenFoodFactsTaxonomyLoader {
                     val rawEcobalyse = optCleanString(obj, "ecobalyseCategory")
                     val rawParents = optCleanString(obj, "parentsStr")
                     val rawChildren = optCleanString(obj, "childrenStr")
+                    val rawCanonicalId = optCleanString(obj, "canonicalId")
+                    val rawMultilingualNames = optCleanString(obj, "multilingualNames")
 
                     list.add(
                         OpenFoodFactsTaxonomy(
@@ -52,7 +54,9 @@ object OpenFoodFactsTaxonomyLoader {
                             ciqualName = rawCiqual.ifBlank { null },
                             ecobalyseCategory = rawEcobalyse.ifBlank { null },
                             parentsStr = rawParents.ifBlank { null },
-                            childrenStr = rawChildren.ifBlank { null }
+                            childrenStr = rawChildren.ifBlank { null },
+                            canonicalId = rawCanonicalId.ifBlank { null },
+                            multilingualNames = rawMultilingualNames.ifBlank { null }
                         )
                     )
                 }
@@ -95,12 +99,17 @@ object OpenFoodFactsTaxonomyLoader {
         val dao = database.openFoodFactsDao()
         val currentCount = dao.getTaxonomyCount()
         val synonymsCount = dao.getSynonymsCount()
+        val canonicalCount = if (currentCount > 0 && synonymsCount >= 100) {
+            dao.getCanonicalIdCount()
+        } else {
+            0
+        }
 
-        if (currentCount > 0 && synonymsCount >= 100) {
-            LogManager.d(TAG, "Taxonomie Open Food Facts déjà alimentée avec synonymes (count=$currentCount, synonymsCount=$synonymsCount). Seeding ignoré.")
+        if (currentCount > 0 && synonymsCount >= 100 && canonicalCount >= 100) {
+            LogManager.d(TAG, "Taxonomie Open Food Facts déjà alimentée avec clés canoniques et synonymes (count=$currentCount, synonymsCount=$synonymsCount, canonicalCount=$canonicalCount). Seeding ignoré.")
             return 0
         } else {
-            LogManager.d(TAG, "Ré-initialisation de la taxonomie pour chargement des synonymes/pluriels (count=$currentCount, synonymsCount=$synonymsCount)")
+            LogManager.d(TAG, "Ré-initialisation de la taxonomie pour chargement des clés canoniques/synonymes (count=$currentCount, synonymsCount=$synonymsCount, canonicalCount=$canonicalCount)")
             dao.clearTaxonomy()
         }
 

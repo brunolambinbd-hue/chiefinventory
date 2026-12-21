@@ -18,6 +18,9 @@ import androidx.room.PrimaryKey
  * @property ecobalyseCategory La catégorie Écobalyse brute Open Food Facts.
  * @property parentsStr Le parent ontologique mondial dans Open Food Facts (ex: "en:fruit-vegetable").
  * @property childrenStr Les sous-déclinaisons dérivées d'ingrédients (ex: "en:dried-courgette, fr:courgettes-en-rondelles").
+ * @property canonicalId L'identifiant canonique mondial Open Food Facts (ex: "en:lasagne", "en:milk").
+ * @property multilingualNames Les noms canoniques multilingues officiels (FR/NL/EN/DE/ES/IT) séparés par une virgule,
+ *   isolés de [synonyms] pour préserver le dictionnaire OCR français.
  */
 @Entity(tableName = "openfoodfacts_taxonomy")
 data class OpenFoodFactsTaxonomy(
@@ -33,5 +36,7 @@ data class OpenFoodFactsTaxonomy(
     val ciqualName: String? = null,
     val ecobalyseCategory: String? = null,
     val parentsStr: String? = null,
-    val childrenStr: String? = null
+    val childrenStr: String? = null,
+    val canonicalId: String? = null,
+    val multilingualNames: String? = null
 )

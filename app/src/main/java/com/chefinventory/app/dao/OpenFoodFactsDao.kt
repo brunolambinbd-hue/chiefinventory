@@ -61,6 +61,9 @@ interface OpenFoodFactsDao {
     @Query("SELECT COUNT(*) FROM openfoodfacts_taxonomy WHERE synonyms IS NOT NULL")
     suspend fun getSynonymsCount(): Int
 
+    @Query("SELECT COUNT(*) FROM openfoodfacts_taxonomy WHERE canonicalId IS NOT NULL AND canonicalId != ''")
+    suspend fun getCanonicalIdCount(): Int
+
     @Query("SELECT COUNT(*) FROM openfoodfacts_taxonomy WHERE categoryCode = 3 OR category LIKE '%Huiles%'")
     suspend fun getHuilesGraissesCount(): Int
 

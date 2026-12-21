@@ -120,7 +120,20 @@ class AppDatabaseMigrationsTest {
         cursorOff.close()
         assertThat(offColumns).contains("isOrganic")
 
-        assertThat(AppDatabase.DATABASE_VERSION).isEqualTo(39)
+        // Verify MIGRATION_39_40 added canonicalId and multilingualNames columns to openfoodfacts_taxonomy
+        val cursorTaxo = db.query("PRAGMA table_info(openfoodfacts_taxonomy)")
+        val taxoColumns = mutableListOf<String>()
+        while (cursorTaxo.moveToNext()) {
+            val colNameIdx = cursorTaxo.getColumnIndex("name")
+            if (colNameIdx >= 0) {
+                taxoColumns.add(cursorTaxo.getString(colNameIdx))
+            }
+        }
+        cursorTaxo.close()
+        assertThat(taxoColumns).contains("canonicalId")
+        assertThat(taxoColumns).contains("multilingualNames")
+
+        assertThat(AppDatabase.DATABASE_VERSION).isEqualTo(40)
         assertThat(AppDatabase.DATABASE_NAME).isEqualTo("chiefinventory_database")
     }
 

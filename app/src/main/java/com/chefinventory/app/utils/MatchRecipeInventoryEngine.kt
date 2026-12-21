@@ -118,17 +118,20 @@ public object MatchRecipeInventoryEngine {
      * @param recipes The list of candidate recipes.
      * @param recipeIngredientsMap Map associating recipe ID to required ingredients.
      * @param pantryIngredients The list of available pantry ingredients.
+     * @param canonicalResolver Optional offline Open Food Facts canonical resolver enabling multilingual
+     *   matching (e.g. `Lasaña integral` ↔ `lasagnes`) and safe parent matching (e.g. `lait entier` → `lait`).
      * @return The list of match results sorted by match percentage descending.
      */
     public fun evaluateRecipesFeasibility(
         recipes: List<Recipe>,
         recipeIngredientsMap: Map<Long, List<RecipeIngredient>>,
-        pantryIngredients: List<Ingredient>
+        pantryIngredients: List<Ingredient>,
+        canonicalResolver: CanonicalIngredientResolver? = null
     ): List<RecipeMatchResult> {
-        val inStockMap = pantryIngredients.associate {
+        val availablePantryEntries = pantryIngredients.mapNotNull {
             val qty = it.quantity
             val isPositive = if (qty != null) qty > 0.0 else false
-            cleanNameForMatching(it.name) to isPositive
+            if (isPositive) cleanNameForMatching(it.name) to it.name else null
         }
 
         val results = recipes.map { recipe ->
@@ -142,18 +145,24 @@ public object MatchRecipeInventoryEngine {
                 val isSel = cleanReq.contains("sel")
                 val isPoivre = cleanReq.contains("poivre")
                 val isSeasoningReq = if (isSel) true else isPoivre
+                val reqCanonical = canonicalResolver?.resolve(req.ingredientName)
 
-                val isPresent = inStockMap.entries.any { (cleanPantry, inStock) ->
-                    if (!inStock) {
-                        false
-                    } else if (cleanReq.isBlank()) {
-                        false
-                    } else if (cleanPantry.contains(cleanReq) || cleanReq.contains(cleanPantry)) {
-                        true
-                    } else if (isSeasoningReq && (cleanPantry.contains("sel") || cleanPantry.contains("poivre"))) {
-                        true
-                    } else {
-                        false
+                val isPresent = if (cleanReq.isBlank()) {
+                    false
+                } else {
+                    availablePantryEntries.any { (cleanPantry, rawPantry) ->
+                        if (isSeasoningReq && (cleanPantry.contains("sel") || cleanPantry.contains("poivre"))) {
+                            true
+                        } else if (canonicalResolver != null && reqCanonical != null) {
+                            val pantryCanonical = canonicalResolver.resolve(rawPantry)
+                            if (pantryCanonical != null) {
+                                canonicalResolver.areEquivalent(rawPantry, req.ingredientName)
+                            } else {
+                                cleanPantry.contains(cleanReq) || cleanReq.contains(cleanPantry)
+                            }
+                        } else {
+                            cleanPantry.contains(cleanReq) || cleanReq.contains(cleanPantry)
+                        }
                     }
                 }
 

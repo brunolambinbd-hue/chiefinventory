@@ -26,7 +26,11 @@ class ViewModelFactory(
             modelClass.isAssignableFrom(BackupViewModel::class.java) -> BackupViewModel(application) as T
             modelClass.isAssignableFrom(IngredientViewModel::class.java) -> IngredientViewModel(ingredientRepository, locationRepository) as T
             modelClass.isAssignableFrom(EditIngredientViewModel::class.java) -> EditIngredientViewModel(application, ingredientRepository, locationRepository) as T
-            modelClass.isAssignableFrom(MatchRecipeViewModel::class.java) -> MatchRecipeViewModel(application, ioDispatcher) as T
+            modelClass.isAssignableFrom(MatchRecipeViewModel::class.java) -> MatchRecipeViewModel(
+                application = application,
+                ioDispatcher = ioDispatcher,
+                openFoodFactsDao = com.chefinventory.app.data.AppDatabase.getDatabase(application).openFoodFactsDao()
+            ) as T
             modelClass.isAssignableFrom(SetupInventoryViewModel::class.java) -> SetupInventoryViewModel(application, ioDispatcher = ioDispatcher) as T
             modelClass.isAssignableFrom(ShoppingListViewModel::class.java) -> ShoppingListViewModel(application, ioDispatcher = ioDispatcher) as T
             modelClass.isAssignableFrom(SearchRecipeViewModel::class.java) -> {
