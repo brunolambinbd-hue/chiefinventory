@@ -16,7 +16,8 @@
       "1 feuille de laurier",
       "1 jaune d'œuf",
       "4 fines tranches de pain de campagne un peu rassis",
-      "huile d'olive et poivre noir au moulin"
+      "huile d'olive",
+      "poivre noir au moulin"
     ],
     "instructions": [
       "Peler les gousses d'ail et les écraser grossièrement. Verser 1l d'eau dans une casserole, ajouter les gousses d'ail et le sel. Laisser bouillir 10 minutes environ.",
@@ -36,12 +37,13 @@
     "servings": 4,
     "imageUrl": null,
     "ingredients": [
-      "1 kg de côte de blette,",
-      "1 jus de viande (ex: 30 cl de bouillon de bœuf),",
-      "80 g de beurre,",
-      "50 g de gruyère râpé,",
-      "2 œufs,",
-      "Poivre et sel."
+      "1 kg de côte de blette",
+      "1 jus de viande (ex: 30 cl de bouillon de bœuf)",
+      "80 g de beurre",
+      "50 g de gruyère râpé",
+      "2 œufs",
+      "Poivre",
+      "sel"
     ],
     "instructions": [
       "Préparer les côtes de bettes; retirer la verdure, les éplucher et couper les côtes en tronçons de 5 cm de long maximum,",
@@ -66,14 +68,14 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/ca_on.jpg",
     "ingredients": [
-      "un décilitre de crème double,",
-      "croûtons frits,",
-      "saindoux,",
-      "beurre,",
-      "vin blanc,",
-      "viande de porc,",
-      "farine,",
-      "un peu de vin."
+      "un décilitre de crème double",
+      "croûtons frits",
+      "saindoux",
+      "beurre",
+      "vin blanc",
+      "viande de porc",
+      "farine",
+      "un peu de vin"
     ],
     "instructions": [
       "À mettre mariner dans de l'huile ou du vin blanc, durant toute une nuit, de la viande de porc “ caïon ” (en patois) coupée en plusieurs quartiers.",
@@ -100,7 +102,7 @@
       "75 g de sucre",
       "20 cl de lait",
       "un peu de gingembre en poudre",
-      "du sucre glace."
+      "du sucre glace"
     ],
     "instructions": [
       "Mettre dans le mixer les œufs, le beurre fondu, la farine, le sucre, le lait et le gingembre, faire tourner.",
@@ -122,21 +124,23 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/coq_au_vin.jpg",
     "ingredients": [
-      "2,5 kg de poulet en morceaux (conserver le sang s'il est fraîchement abattu),",
-      "24 petits oignons blancs,",
-      "2 gousses d'ail,",
-      "200 g de lardons,",
-      "1 cuillère à soupe d'huile d'olive ou autre,",
-      "80 g de beurre,",
-      "1 verre à liqueur de cognac ou marc de Bourgogne,",
-      "1 l de vin rouge,",
-      "1 bouquet garni,",
-      "2 carottes,",
-      "200 g de champignons de Paris (ou de morilles),",
-      "1 cuillère à soupe de farine,",
-      "persil, laurier et thym,",
-      "sel,",
-      "poivre."
+      "2,5 kg de poulet en morceaux (conserver le sang s'il est fraîchement abattu)",
+      "24 petits oignons blancs",
+      "2 gousses d'ail",
+      "200 g de lardons",
+      "1 cuillère à soupe d'huile d'olive ou autre",
+      "80 g de beurre",
+      "1 verre à liqueur de cognac ou marc de Bourgogne",
+      "1 l de vin rouge",
+      "1 bouquet garni",
+      "2 carottes",
+      "200 g de champignons de Paris (ou de morilles)",
+      "1 cuillère à soupe de farine",
+      "persil",
+      "laurier",
+      "thym",
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Faire une marinade avec le vin, l'huile, le poivre moulu, une gousse d'ail écrasée et des herbes : le persil haché, le laurier et le thym. Laisser le poulet mariner de six à douze heures.",
@@ -192,13 +196,13 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/cr_pe_suzette.jpg",
     "ingredients": [
-      "3 crêpes,",
-      "60 g de sucre en morceaux,",
-      "60 g de beurre,",
-      "2 oranges,",
-      "2 citrons,",
-      "10 cl de liqueur d'orange,",
-      "10 g de sucre en poudre."
+      "3 crêpes",
+      "60 g de sucre en morceaux",
+      "60 g de beurre",
+      "2 oranges",
+      "2 citrons",
+      "10 cl de liqueur d'orange",
+      "10 g de sucre en poudre"
     ],
     "instructions": [
       "Frotter les arêtes de 30g de morceaux de sucre sur une orange et 30 g sur un citron ;",
@@ -223,15 +227,15 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/croque_monsieur.jpg",
     "ingredients": [
-      "pain de mie (2 tranches par croque-monsieur),",
-      "emmental en tranches (peut être remplacé par du fromage à croque-monsieur ou de la mozzarella et cuit à la poêle sans gruyère râpé parsemé) (1 tranche par croque),",
-      "jambon blanc (1/2 ou 1/4 de tranche par croque),",
-      "beurre demi-sel (peut-être remplacé par du beurre doux ou de la margarine suivant les régions ou les préférences),",
-      "gruyère râpé (1 petit sachet).",
-      "mozzarella,",
-      "fromage de chèvre,",
-      "chorizo,",
-      "basilic."
+      "pain de mie (2 tranches par croque-monsieur)",
+      "emmental en tranches (peut être remplacé par du fromage à croque-monsieur ou de la mozzarella et cuit à la poêle sans gruyère râpé parsemé) (1 tranche par croque)",
+      "jambon blanc (1/2 ou 1/4 de tranche par croque)",
+      "beurre demi-sel (peut-être remplacé par du beurre doux ou de la margarine suivant les régions ou les préférences)",
+      "gruyère râpé (1 petit sachet)",
+      "mozzarella",
+      "fromage de chèvre",
+      "chorizo",
+      "basilic"
     ],
     "instructions": [
       "Râper le gruyère et couper le jambon en carré de la taille des tranches du pain de mie.",
@@ -308,24 +312,25 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/escargot_de_bourgogne.jpg",
     "ingredients": [
-      "=== Pour le court-bouillon ===",
       "100 Escargots de Bourgogne",
-      "1 morceau de lard,",
-      "vin blanc,",
-      "1 carotte,",
-      "1 oignon,",
-      "2 ou 3 gousses  d'ail,",
-      "1 bouquet garni,",
-      "Eau, sel, poivre.",
-      "=== Pour le beurre d'escargot ===",
-      "400 g de beurre,",
-      "persil,",
-      "Un peu de cerfeuil,",
-      "2 échalottes,",
-      "5 gousses d'ail,",
-      "1 petite tranche de lard cru,",
-      "1 jus de citron,",
-      "Sel, poivre."
+      "1 morceau de lard",
+      "vin blanc",
+      "1 carotte",
+      "1 oignon",
+      "2 ou 3 gousses d'ail",
+      "1 bouquet garni",
+      "Eau",
+      "sel",
+      "poivre",
+      "400 g de beurre",
+      "persil",
+      "Un peu de cerfeuil",
+      "2 échalottes",
+      "5 gousses d'ail",
+      "1 petite tranche de lard cru",
+      "1 jus de citron",
+      "Sel",
+      "poivre"
     ],
     "instructions": [
       "Cuisez pendant 2 h ou plus les escargots lavés et brossés",
@@ -348,14 +353,11 @@
     "servings": 4,
     "imageUrl": "file:///android_asset/recipe_images/farinade.jpg",
     "ingredients": [
-      "Farinade auvergnate (pour 4 personnes)",
-      "300 g de farine de seigle,",
-      "de l'eau,",
-      "des pommes de terre,",
-      "2 gousses d’échalote,",
-      "3 généreuses tranches de fromages du pays.",
-      "La recette se compose de 2 parties : la pâte de la farinade et la farce.",
-      "=== Pâte ==="
+      "300 g de farine de seigle",
+      "de l'eau",
+      "des pommes de terre",
+      "2 gousses d’échalote",
+      "3 généreuses tranches de fromages du pays"
     ],
     "instructions": [
       "Mélanger, à la main, dans un saladier la farine et l'eau, jusqu'à obtenir une consistance pâteuse.",
@@ -367,7 +369,8 @@
       "Verser au sein de la pâte, le contenu de la poêlée encore chaude.",
       "Coiffer le tout de tranches de fromage du pays et refermer la pâte afin de donner une forme de papillote à la farinade.",
       "Placer la farinade au four à 120°C et laisser cuire pendant 13 min (10 min pour les fours à chaleur tournante).",
-      "Couper en 4 la farinade ainsi cuite."
+      "Couper en 4 la farinade ainsi cuite.",
+      "La recette se compose de 2 parties : la pâte de la farinade et la farce."
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Farinade",
     "license": "CC-BY-SA 3.0"
@@ -381,17 +384,16 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/ficelle_picarde.jpg",
     "ingredients": [
-      "Pâte à crêpes :",
-      "250 g de farine,",
-      "3 œufs,",
-      "0.50 l de lait,",
-      "30 g  de beurre,",
-      "1 pincée de sel ;",
-      "4 tranches fines de jambon blanc,",
-      "560 g de champignons de Paris,",
-      "100 g d' échalotes (environ 3),",
-      "50 cl de crème fraîche,",
-      "200 g de fromage râpé."
+      "250 g de farine",
+      "3 œufs",
+      "0.50 l de lait",
+      "30 g de beurre",
+      "1 pincée de sel",
+      "4 tranches fines de jambon blanc",
+      "560 g de champignons de Paris",
+      "100 g d' échalotes (environ 3)",
+      "50 cl de crème fraîche",
+      "200 g de fromage râpé"
     ],
     "instructions": [
       "Cuire les crêpes et réserver.",
@@ -448,23 +450,23 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/flaugnarde.jpg",
     "ingredients": [
-      "3 œufs,",
-      "2 tasses de sucre,",
-      "2 tasses de farine,",
-      "1 boîte de lait,",
-      "2 sachets de sucre vanillé,",
-      "1/2 sachet de levure,",
-      "4 pommes à cuire.",
-      "100 g de raisins secs,",
-      "100 g de sucre semoule,",
-      "100 g de farine,",
-      "4 œufs,",
-      "8 pruneaux,",
-      "4 abricots secs,",
-      "40 g de beurre,",
-      "1 dl de rhum,",
-      "13 g de sel,",
-      "1 l de lait."
+      "3 œufs",
+      "2 tasses de sucre",
+      "2 tasses de farine",
+      "1 boîte de lait",
+      "2 sachets de sucre vanillé",
+      "1/2 sachet de levure",
+      "4 pommes à cuire",
+      "100 g de raisins secs",
+      "100 g de sucre semoule",
+      "100 g de farine",
+      "4 œufs",
+      "8 pruneaux",
+      "4 abricots secs",
+      "40 g de beurre",
+      "1 dl de rhum",
+      "13 g de sel",
+      "1 l de lait"
     ],
     "instructions": [
       "Mélanger les trois œufs battus avec le sucre, la farine, le lait, le sucre vanillé et la levure.",
@@ -499,7 +501,8 @@
       "un œuf",
       "de la chapelure",
       "diverses sauces",
-      "du sel et du poivre"
+      "du sel",
+      "du poivre"
     ],
     "instructions": [
       "Découper les blancs de poulet en morceaux pas trop gros car contrairement à la Fondue bourguignonne où la viande peut être mangée saignante, le poulet doit être cuit à cœur.",
@@ -521,10 +524,10 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/fou_e.jpg",
     "ingredients": [
-      "500 g de farine,",
-      "10 g de sel,",
-      "15 g de levure de boulanger,",
-      "30 cl d'eau tiède."
+      "500 g de farine",
+      "10 g de sel",
+      "15 g de levure de boulanger",
+      "30 cl d'eau tiède"
     ],
     "instructions": [
       "Mettre la farine dans une bassine avec le sel ;",
@@ -604,7 +607,8 @@
       "4 gousses d'ail",
       "3 grosses échalotes",
       "1 bouquet de persil plat",
-      "sel, poivre"
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Faites blanchir les lardons à l'eau bouillante 1 min, égouttez-les.",
@@ -651,8 +655,11 @@
       "1 kg de pommes de terre à chair ferme (Charlotte)",
       "250 ml de crème fraîche",
       "1/4 litre de lait",
-      "sel, poivre, muscade râpée, ail",
-      "1 jaune d'œuf."
+      "sel",
+      "poivre",
+      "muscade râpée",
+      "ail",
+      "1 jaune d'œuf"
     ],
     "instructions": [
       "Frotter le fond d'un plat à gratin avec la gousse d'ail hachée",
@@ -681,8 +688,9 @@
       "250 grammes de pommes de terre",
       "2 œufs",
       "100 grammes de gruyère ou comté",
-      "50 grammes de beurre ou un peu d'huile (exclusivement de l'huile d'olive en Provence).",
-      "Sel, poivre (suivant goût)"
+      "50 grammes de beurre ou un peu d'huile (exclusivement de l'huile d'olive en Provence)",
+      "Sel",
+      "poivre (suivant goût)"
     ],
     "instructions": [
       "Éplucher le quartier de potiron",
@@ -741,12 +749,12 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/lapin_chasseur.jpg",
     "ingredients": [
-      "Un lapin découpé en morceaux.",
-      "Une cuillère à soupe de farine.",
+      "Un lapin découpé en morceaux",
+      "Une cuillère à soupe de farine",
       "Une cuillère à soupe de matière grasse. (huile ou gras de canard)",
       "Une branchette de thym",
       "Un bon verre de vin blanc sec. (15 à 20 cl)",
-      "Deux carottes en rondelles.",
+      "Deux carottes en rondelles",
       "Un oignon émincé. (deux ou trois échalotes)",
       "Des champignons en tranches. (de couche ou sylvestre selon la saison)"
     ],
@@ -772,13 +780,13 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/madeleine.jpg",
     "ingredients": [
-      "2 œufs,",
-      "1 jaune d'œuf,",
-      "100 g de sucre en poudre,",
-      "125 g de farine,",
-      "1/2 sachet de levure chimique 1 sachet = 14 grammes pour 500 grammes de farine,",
-      "90 g de beurre,",
-      "un peu de beurre et de farine pour les moules."
+      "2 œufs",
+      "1 jaune d'œuf",
+      "100 g de sucre en poudre",
+      "125 g de farine",
+      "1/2 sachet de levure chimique 1 sachet = 14 grammes pour 500 grammes de farine",
+      "90 g de beurre",
+      "un peu de beurre et de farine pour les moules"
     ],
     "instructions": [
       "Mélangez au fouet que le blanc des œufs, le jaune d'œuf et le sucre. Le mélange doit être mousseux sans être trop ferme.",
@@ -811,13 +819,13 @@
     "servings": 4,
     "imageUrl": "file:///android_asset/recipe_images/magret_de_canard_au_miel.jpg",
     "ingredients": [
-      "Un magret de canard de 400g,",
-      "1 cuillère à café de miel,",
-      "1 cuillère à soupe de vinaigre balsamique,",
-      "cumin,",
-      "curry en poudre,",
-      "poivre,",
-      "sel."
+      "Un magret de canard de 400g",
+      "1 cuillère à café de miel",
+      "1 cuillère à soupe de vinaigre balsamique",
+      "cumin",
+      "curry en poudre",
+      "poivre",
+      "sel"
     ],
     "instructions": [
       "Mettre le four a préchauffer à 175°C chaleur tournante avec un plat.",
@@ -840,9 +848,10 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/pissaladi_re.jpg",
     "ingredients": [
-      "Il s'agit d'une sorte de tarte.",
-      "La pâte était faite anciennement à la maison, mais il s'agit d'une pâte à pain.",
-      "La garniture est composée d'oignons blancs, de pissala et d'olives dites \"de Nice\" (petites et amères)."
+      "1 pâte à pain",
+      "oignons blancs",
+      "pissala",
+      "olives de Nice"
     ],
     "instructions": [
       "Faire cuire environ 800 grammes d'oignons blancs découpés en lamelles jusqu'à ce qu'ils soient transparents, soit à la casserole en remuant très souvent, soit au micro-onde dans un saladier couvert adéquat, humecté d'un demi-verre d'eau, 30 minutes environ. Retirer ensuite l'excès d'eau des oignons, ajouter 3 cuillères à soupe de pissala et autant d'huile d'olive et bien remuer le tout avant de l'étaler sur la pâte.",
@@ -850,7 +859,10 @@
       "=== Commentaire ===",
       "C'est excellent, mais, vous ne savez toujours pas ce qu'est le pissala. Sur le littoral des Alpes Maritimes il y a beaucoup d'interprétations familiales de cette préparation y compris des variantes que certains parisiens de l'entre deux guerres sont venus apporter.",
       "Le Pissala: À Antibes et sur la côte d'Azur, le pissala est une préparation à base d'anchois. À la saison des anchois, l'été, les gros sujets étaient mis au sel pour en faire des filets. Les sujets plus petits servaient directement à la préparation du pissala, sorte de pâte d'anchois. Pendant 40 jours environ, les petits anchois vidés mais non étêtés sont régulièrement et fortement mélangés à la saumure aromatisée dans laquelle ils ont été installés. Au terme de cette période, en fonction de l'aspect de ce mélange, la pâte ainsi constituée est passée dans une moulinette pour retenir tout ce qui est arêtes et la crème exprimée est conservée dans de petits pots de verres dont la surface supérieure est recouverte d'huile d'olive pour que le pissala ne sèche pas.",
-      "Le pissala, outre son usage dans la pissaladière, sert de condiment dans de nombreux plats locaux y compris dans ce que certains appellent l'anchoïade. Dans cette dernière préparation, il est mélangé à de l'huile d'olive et tiédi avant d'être servi dans de petits raviers en accompagnement de légumes de saison crus."
+      "Le pissala, outre son usage dans la pissaladière, sert de condiment dans de nombreux plats locaux y compris dans ce que certains appellent l'anchoïade. Dans cette dernière préparation, il est mélangé à de l'huile d'olive et tiédi avant d'être servi dans de petits raviers en accompagnement de légumes de saison crus.",
+      "Il s'agit d'une sorte de tarte.",
+      "La pâte était faite anciennement à la maison, mais il s'agit d'une pâte à pain.",
+      "La garniture est composée d'oignons blancs, de pissala et d'olives dites \"de Nice\" (petites et amères)."
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Pissaladi%C3%A8re",
     "license": "CC-BY-SA 3.0"
@@ -890,10 +902,10 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/macarons_de_montmorillon.jpg",
     "ingredients": [
-      "40 g de sucre glace,",
-      "40 g de sucre en poudre (la quantité peut être ajustée selon les goûts personnels),",
-      "60 g blancs d'œufs (2 blancs d'œufs),",
-      "100 g de poudre d'amande tamisée."
+      "40 g de sucre glace",
+      "40 g de sucre en poudre (la quantité peut être ajustée selon les goûts personnels)",
+      "60 g blancs d'œufs (2 blancs d'œufs)",
+      "100 g de poudre d'amande tamisée"
     ],
     "instructions": [
       "Mélanger le sucre glace et la poudre d'amande, passer à travers un tamis à poudre dans un autre bol et réserver pour une utilisation ultérieure.",
@@ -915,11 +927,11 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/macarons_parisiens.jpg",
     "ingredients": [
-      "125 g sucre en poudre,",
-      "125 g sucre glace,",
-      "125 g poudre d'amande tamisée,",
-      "90 g blancs d'œufs (3 blancs d'œufs),",
-      "colorant alimentaire."
+      "125 g sucre en poudre",
+      "125 g sucre glace",
+      "125 g poudre d'amande tamisée",
+      "90 g blancs d'œufs (3 blancs d'œufs)",
+      "colorant alimentaire"
     ],
     "instructions": [
       "Mélanger la poudre d'amande et le sucre glace. Réserver.",
@@ -948,11 +960,15 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/magret_de_canard.jpg",
     "ingredients": [
+      "1 magret de canard",
+      "sel",
+      "poivre"
+    ],
+    "instructions": [
       "Le magret de canard peut être cuisiné à la poêle ou au four. Il est recommandé de préserver la couche de gras qui l'entoure, qui réduit à la cuisson.",
       "Avant la cuisson, le magret doit être salé et poivré. Il est d'abord saisi (à feu vif ou au grill) puis il cuit à feu doux ou à chaleur moyenne (180-200°C). Comme le foie gras, le magret de canard est excellent avec toutes sortes de fruits : pommes, pêches, griottes, raisins, fruits tropicaux... On peut cuire ces fruits avec le magret, ou bien les cuisiner à part dans une casserole, en ajoutant des épices cannelle, noix de muscade ...), des graines (amandes, noix), et éventuellement avec du vin rouge (pour les fruits rouges). Il est également délicieux au miel et aux épices (cumin, curry : un peu de chaque). Et bien entendu, les pommes de terre restent aussi idéales pour réveiller le subtil goût du magret, particulièrement les pommes de terre sarladaises, avec lesquelles on peut servir quelques cèpes pour être bien périgourdin.",
       "À noter la sauce au poivre vert dont le magret de canard s'accommode également à merveille."
     ],
-    "instructions": [],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Magret%20de%20canard",
     "license": "CC-BY-SA 3.0"
   },
@@ -969,7 +985,11 @@
       "200 g de farine",
       "100 g de lait entier",
       "120 g d’eau",
-      "sel, poivre, muscade, huile, beurre"
+      "sel",
+      "poivre",
+      "muscade",
+      "huile",
+      "beurre"
     ],
     "instructions": [
       "Mélanger la farine, le comté et assaisonner. Ajouter le lait et l’eau.",
@@ -1126,7 +1146,7 @@
     "ingredients": [
       "200 g de chocolat",
       "3 blancs d'œufs",
-      "2 cl de lait ou d'eau."
+      "2 cl de lait ou d'eau"
     ],
     "instructions": [
       "Fondre le chocolat avec le lait au bain-marie",
@@ -1151,7 +1171,7 @@
       "50 g de beurre",
       "3 œufs",
       "300 g de farine",
-      "4.5 cl  d'eau",
+      "4.5 cl d'eau",
       "13 g de levure sèche de boulanger",
       "2 g de sel",
       "3 cl de liqueur d'anis",
@@ -1207,16 +1227,16 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/pot_au_feu.jpg",
     "ingredients": [
-      "LA recette de pot au feu n’existe pas, il en existe de très nombreuses variantes.",
-      "Viande : il s’agit de bœuf à bouillir. On peut utiliser plusieurs types de viande, par exemple macreuse (maigre), flanchet ou plat de cote (plus gras), gîte ou jumeau (gélatineux), joue de bœuf, queue de bœuf. Mettre 2 kg d’une combinaison de plusieurs morceaux.",
+      "2 kg de bœuf à bouillir (macreuse, flanchet, plat de côte, gîte, jumeau, joue ou queue)",
       "3 ou 4 os à moelles (os du jarret de bœuf scié par le boucher)",
-      "Légumes :",
       "500 g de poireaux",
       "500 g de carottes",
       "1 branche de céleri",
       "1 oignon piqué de clous de girofle",
-      "4 ou 5 pommes de terre (une par personne).",
-      "Bouquet garni, sel, poivre"
+      "4 ou 5 pommes de terre (une par personne)",
+      "Bouquet garni",
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Mettre la viande dans l’eau.",
@@ -1233,7 +1253,9 @@
       "=== Service ===",
       "Servir d’abord le bouillon. En même temps proposer les os à moelle et du sel que les convives peuvent manger en tartine.",
       "Puis servir la viande et les légumes en les accompagnant de moutarde, de cornichons et de gros sel. On peut également préparer une vinaigrette pour accompagner les poireaux.",
-      "Les restes de viande peuvent être utilisés pour la confection d'un hachis parmentier ou d'un bœuf miroton."
+      "Les restes de viande peuvent être utilisés pour la confection d'un hachis parmentier ou d'un bœuf miroton.",
+      "LA recette de pot au feu n’existe pas, il en existe de très nombreuses variantes.",
+      "Viande : il s’agit de bœuf à bouillir. On peut utiliser plusieurs types de viande, par exemple macreuse (maigre), flanchet ou plat de cote (plus gras), gîte ou jumeau (gélatineux), joue de bœuf, queue de bœuf. Mettre 2 kg d’une combinaison de plusieurs morceaux."
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Pot-au-feu",
     "license": "CC-BY-SA 3.0"
@@ -1278,16 +1300,19 @@
     "servings": 6,
     "imageUrl": null,
     "ingredients": [
-      "poulet (300 grammes),",
-      "lapin (300 grammes),",
-      "veau (300 grammes de flanchet),",
-      "poitrine de lard (200 grammes)+200 g échine de porc,",
-      "oignons ou échalotes (200 grammes),",
-      "sel, poivre,",
-      "thym, laurier, baies de genévrier,",
-      "vin blanc sec (½ litre) (ou vinaigre de vin) ou bière des trois monts dans laquelle on ajoute des feuilles de gélatine,",
-      "eau,",
-      "1 sachet de gelée au madère."
+      "poulet (300 grammes)",
+      "lapin (300 grammes)",
+      "veau (300 grammes de flanchet)",
+      "poitrine de lard (200 grammes)+200 g échine de porc",
+      "oignons ou échalotes (200 grammes)",
+      "sel",
+      "poivre",
+      "thym",
+      "laurier",
+      "baies de genévrier",
+      "vin blanc sec (½ litre) (ou vinaigre de vin) ou bière des trois monts dans laquelle on ajoute des feuilles de gélatine",
+      "eau",
+      "1 sachet de gelée au madère"
     ],
     "instructions": [
       "minutes",
@@ -1313,12 +1338,13 @@
     "imageUrl": "file:///android_asset/recipe_images/poulet_basquaise.jpg",
     "ingredients": [
       "1 poulet",
-      "2 poivrons : un rouge, un vert (à l'origine du piment doux du Pays basque).",
+      "2 poivrons : un rouge, un vert (à l'origine du piment doux du Pays basque)",
       "6 tomates",
       "2 oignons",
       "4 gousses d'ail",
       "huile d'olive",
-      "sel et piment d'Espelette.",
+      "sel",
+      "piment d'Espelette",
       "1 sauteuse ou un autocuiseur"
     ],
     "instructions": [
@@ -1358,9 +1384,7 @@
       "sel",
       "poivre",
       "huile",
-      "beurre",
-      "Ustensiles :",
-      "1 sauteuse"
+      "beurre"
     ],
     "instructions": [
       "Coupez le poulet en morceaux.",
@@ -1369,7 +1393,8 @@
       "Rajoutez les morceaux de poulet et lorsque c’est bien chaud, flambez le tout avec le calvados puis ajoutez le cidre.",
       "Faites mijoter cette préparation pendant 1h30 environ.",
       "Après ce temps, réservez de nouveau les morceaux de poulet afin de faire réduire le jus de cuisson en y incorporant la crème fraiche.",
-      "Y remettre ensuite les morceaux de poulet pour les servir bien chaud marinés."
+      "Y remettre ensuite les morceaux de poulet pour les servir bien chaud marinés.",
+      "Ustensiles : 1 sauteuse."
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Poulet%20de%20Janz%C3%A9%20%C3%A0%20la%20normande",
     "license": "CC-BY-SA 3.0"
@@ -1386,7 +1411,8 @@
       "4 pommes de terre",
       "1 œuf",
       "Huile d'arachide",
-      "Sel, poivre"
+      "Sel",
+      "poivre"
     ],
     "instructions": [
       "Râper les pommes de terres épluchées, mélanger à l'œuf battu",
@@ -1421,7 +1447,8 @@
       "2 cuillère de saindoux (ou d'huile d'olive)",
       "4 g de safran",
       "1 cuillère à soupe de concentré de tomate",
-      "sel et poivre"
+      "sel",
+      "poivre"
     ],
     "instructions": [],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Riz%20%C3%A0%20la%20Catalane",
@@ -1436,12 +1463,12 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/r_ti_de_porc.jpg",
     "ingredients": [
-      "Une grosse poignée d’olives noires à la grecque coupées en 4,",
-      "4 belles gousses d’ail pour piquer dans le rôti,",
-      "1 grosse boîte de champignons de Paris (800 g), ou mieux : frais et émincés,",
-      "150 g de lardon nature,",
-      "4 grosses pommes,",
-      "Wedges surgelées (Picard) : sortes de frites épicées (ou pâtes). Des frites conviennent également."
+      "Une grosse poignée d’olives noires à la grecque coupées en 4",
+      "4 belles gousses d’ail pour piquer dans le rôti",
+      "1 grosse boîte de champignons de Paris (800 g), ou mieux : frais et émincés",
+      "150 g de lardon nature",
+      "4 grosses pommes",
+      "Wedges surgelées (Picard) : sortes de frites épicées (ou pâtes). Des frites conviennent également"
     ],
     "instructions": [
       "Faire dorer à la poêle les champignons bien égouttés avec de l’ail (une gousse hachée finement) et du persil.",
@@ -1503,21 +1530,22 @@
     "servings": 4,
     "imageUrl": "file:///android_asset/recipe_images/salade_landaise.jpg",
     "ingredients": [
-      "Salades variées de saison,",
-      "4 gésiers de canard confits,",
-      "8 aiguillettes de magret de canard,",
-      "1 magret séché en tranches fines,",
-      "100 g de pignons,",
-      "2 grosses tomates,",
-      "1 concombre coupé en rondelles,",
-      "1 pomme coupée en fines lamelles,",
-      "1 médaillon de foie gras (facultatif),",
-      "8 croûtons de pain aillés et grillés,",
-      "1 cuillère à soupe d’huile,",
-      "1 cuillère à soupe de vinaigre de vin,",
-      "sel et poivre,",
-      "cerfeuil et/ou persil,",
-      "une dizaine d'asperges (facultatif)."
+      "Salades variées de saison",
+      "4 gésiers de canard confits",
+      "8 aiguillettes de magret de canard",
+      "1 magret séché en tranches fines",
+      "100 g de pignons",
+      "2 grosses tomates",
+      "1 concombre coupé en rondelles",
+      "1 pomme coupée en fines lamelles",
+      "1 médaillon de foie gras (facultatif)",
+      "8 croûtons de pain aillés et grillés",
+      "1 cuillère à soupe d’huile",
+      "1 cuillère à soupe de vinaigre de vin",
+      "sel",
+      "poivre",
+      "cerfeuil et/ou persil",
+      "une dizaine d'asperges (facultatif)"
     ],
     "instructions": [
       "Laver et essorer les salades,",
@@ -1572,11 +1600,30 @@
     "servings": 12,
     "imageUrl": "file:///android_asset/recipe_images/salmis.jpg",
     "ingredients": [
-      "Le gibier : 2 beaux faisans - 2 canards Col vert - 2 perdrix (rouges ou grises) -  2 pigeons ramiers (ou palombes) - et idéalement 2 bécasses.",
-      "Les éléments de la sauce :  75 cl de vin rouge ( de préférence Bourgogne) -  15 cl de Cognac 3 cuillères à soupe de gelée de groseille -  75 g de Farine -  3 cuillères à soupe de crème fraîche épaisse -  4 cuillère d’huile d’olive . Pour la Mirepoix : 8 Carottes - 4 Oignons – 6 gousses d’ail - 1 Céleri (4 belles branches) - 200 g de morilles, ou, à défaut, de champignons de Paris - 100 g de poitrine de porc ou de dés de lardons, non fumé(s), un citron.",
-      "Le choix du vin est important, il faut un vin de qualité, mais on peut choisir en fonction de ses préférences un bourgogne ou un bordeaux :",
-      "«  Dites-moi, que préférez-vous, un vin de Bordeaux ou un vin de Bourgogne? -  Voilà, Madame, une question pour laquelle j'éprouve tellement de plaisir à scruter, que je reporte semaine après semaine le prononcé du verdict » .",
-      "Épices/aromates : Sel – Gros sel - Poivre - 1 feuille de laurier - une branche de thym – quelques baies de genièvre (1 par espèce de gibier, donc 4 ou 5)."
+      "2 beaux faisans",
+      "2 canards colvert",
+      "2 perdrix (rouges ou grises)",
+      "2 pigeons ramiers (ou palombes)",
+      "2 bécasses (idéalement)",
+      "75 cl de vin rouge (de préférence Bourgogne)",
+      "15 cl de Cognac",
+      "3 cuillères à soupe de gelée de groseille",
+      "75 g de farine",
+      "3 cuillères à soupe de crème fraîche épaisse",
+      "4 cuillères d'huile d'olive",
+      "8 carottes",
+      "4 oignons",
+      "6 gousses d'ail",
+      "1 céleri (4 belles branches)",
+      "200 g de morilles (ou champignons de Paris)",
+      "100 g de poitrine de porc (ou lardons non fumés)",
+      "1 citron",
+      "sel",
+      "gros sel",
+      "poivre",
+      "1 feuille de laurier",
+      "1 branche de thym",
+      "4 à 5 baies de genièvre"
     ],
     "instructions": [
       "« Celui qui reçoit ses amis et ne donne aucun soin personnel au repas qui leur est préparé, n'est pas digne d'avoir des amis » .",
@@ -1600,7 +1647,8 @@
       "Accompagner le plat d’un bon vin de Bourgogne ou de Bordeaux, et de préférence celui ayant servi à la préparation de la sauce.",
       "Le conseil de Jacqueline : un vin de Bourgogne, Corton, \"Aloxe Corton\" ou \"Corton-Rognet\" (vin corsé, riche en tanin, robe rubis, dominante de cassis) , ou à défaut un Pommard (vin charpenté, puissant, robe foncée, senteur de violette).",
       "\"Meilleur est le vin meilleure est la sauce\".",
-      "Plat et vin à consommer bien entendu avec modération …. : « Ceux qui s’indigèrent ou qui s’enivrent ne savent ni boire ni manger »."
+      "Plat et vin à consommer bien entendu avec modération …. : « Ceux qui s’indigèrent ou qui s’enivrent ne savent ni boire ni manger ».",
+      "Le choix du vin est important, il faut un vin de qualité, mais on peut choisir en fonction de ses préférences un bourgogne ou un bordeaux : « Dites-moi, que préférez-vous, un vin de Bordeaux ou un vin de Bourgogne ? - Voilà, Madame, une question pour laquelle j'éprouve tellement de plaisir à scruter, que je reporte semaine après semaine le prononcé du verdict. »"
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Salmis",
     "license": "CC-BY-SA 3.0"
@@ -1618,7 +1666,8 @@
       "10 noisettes toastées",
       "2 oignons",
       "4 gousses d'ail",
-      "entre 0,5 et 6 piments",
+      "entre 0,5",
+      "6 piments",
       "300 g de tomates (ou 2 fruits)",
       "200 g de poivrons",
       "3 nöres ou 3 cuillères à soupe de poulpe de nöra",
@@ -1685,14 +1734,14 @@
     "servings": null,
     "imageUrl": null,
     "ingredients": [
-      "25 cl de lait,",
-      "3 jaunes d’œufs,",
-      "4 blancs d’œufs,",
-      "30 g de farine,",
-      "50 g de sucre,",
-      "2 sachets d’infusion au jasmin,",
-      "sucre glace,",
-      "beurre."
+      "25 cl de lait",
+      "3 jaunes d’œufs",
+      "4 blancs d’œufs",
+      "30 g de farine",
+      "50 g de sucre",
+      "2 sachets d’infusion au jasmin",
+      "sucre glace",
+      "beurre"
     ],
     "instructions": [
       "Beurrer l’intérieur de 4 bols en métal, verser le sucre dedans et donner un mouvement pour qu’il se fixe sur les parois.",
@@ -1725,7 +1774,10 @@
       "300 g de comté râpé",
       "4 grosses pommes de terre",
       "3 grosses cuillère à soupe de crème fraîche",
-      "huile d'olive, sel, poivre, muscade"
+      "huile d'olive",
+      "sel",
+      "poivre",
+      "muscade"
     ],
     "instructions": [
       "Préparer une pâte brisée et une sauce béchamel",
@@ -1748,21 +1800,19 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/tarte_en_quemeu.jpg",
     "ingredients": [
-      "1 pâte brisée,",
-      "3 œufs,",
-      "125 g de sucre en poudre,",
-      "80 g de farine,",
-      "750 ml de lait,",
-      "=== Ustensiles spécifiques ===",
-      "1 moule à tarte.",
-      "1 pâte brisée,",
-      "1 langres choisi jeune pour une recette sucrée, non affiné pour une recette salée,",
-      "150 g de sucre en poudre pour une recette sucrée, du sel et du poivre pour une recette salée,",
-      "4 œufs,",
-      "10 g de farine,",
-      "40 g de crème fraiche,",
-      "=== Ustensiles spécifiques ===",
-      "1 moule à tarte."
+      "1 pâte brisée",
+      "3 œufs",
+      "125 g de sucre en poudre",
+      "80 g de farine",
+      "750 ml de lait",
+      "1 pâte brisée",
+      "1 langres choisi jeune pour une recette sucrée, non affiné pour une recette salée",
+      "150 g de sucre en poudre pour une recette sucrée",
+      "du sel",
+      "du poivre pour une recette salée",
+      "4 œufs",
+      "10 g de farine",
+      "40 g de crème fraiche"
     ],
     "instructions": [
       "Dans une gamelle, mélanger doucement au fouet le sucre, la farine et le lait, puis incorporer les oeufs.",
@@ -1773,7 +1823,8 @@
       "Dans une gamelle, mélanger doucement au fouet le fromage, la farine et la crème, et le sucre ou le sel et le poivre puis incorporer les oeufs.",
       "Étaler la pâte sur le moule à tarte. La piquer avec une fourchette pour éviter qu'elle ne gonfle pendant la cuisson.",
       "Déposer la crème précédemment réalisée sur la pâte.",
-      "Enfourner à 180°C jusqu'à ce que la crème devienne dorée et gonflée."
+      "Enfourner à 180°C jusqu'à ce que la crème devienne dorée et gonflée.",
+      "Ustensiles : 1 moule à tarte."
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Tarte%20en%20quemeu",
     "license": "CC-BY-SA 3.0"
@@ -1787,17 +1838,14 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/tarte_flamb_e.jpg",
     "ingredients": [
-      "On comptera 1,3 tarte par personne au delà de 20 personnes.",
-      "Ingrédients pour dix personnes :",
-      "1200 g de crème (fromage blanc + crème épaisse pour obtenir 50%MG),",
-      "1 œuf entier (l'albumine (le blanc d'œuf) fera office de liant),",
-      "1 poignée de farine (pour éviter que la crème ne pénètre trop la pâte pendant la cuisson),",
-      "2 à 5 grammes de sel (attention oignons et lardons sont aussi salés),",
-      "3 grammes de poivre,",
-      "2 pincées de noix de muscade,",
-      "10 oignons diamètre de 6 cm,",
-      "400 grammes de lardons.",
-      "Si vous avez de bonnes relations avec ce dernier, n’hésitez pas à lui demander de les couper en petits lardons très fins (on compte 40 g de lardons par tarte flambée)."
+      "1200 g de crème (fromage blanc + crème épaisse pour obtenir 50%MG)",
+      "1 œuf entier (l'albumine (le blanc d'œuf) fera office de liant)",
+      "1 poignée de farine (pour éviter que la crème ne pénètre trop la pâte pendant la cuisson)",
+      "2 à 5 grammes de sel (attention oignons et lardons sont aussi salés)",
+      "3 grammes de poivre",
+      "2 pincées de noix de muscade",
+      "10 oignons diamètre de 6 cm",
+      "400 grammes de lardons"
     ],
     "instructions": [
       "Préparer les oignons environ 1 heure avant utilisation :",
@@ -1806,7 +1854,9 @@
       "Le sel permet de ramollir les oignons qui seront d'autant plus digestes.",
       "Les fonds de tarte sont faits à base de farine, d'eau, de levure de boulanger et d'une pincée de sel, finement laminée d'une forme ovaloïde de la taille d'une feuille A3.",
       "Variante: on utilisera du saumon cuit à la place des lardons.",
-      "P.S. Traditionnellement ajouter quelques gouttes d'huile de colza avant d'enfourner la tarte."
+      "P.S. Traditionnellement ajouter quelques gouttes d'huile de colza avant d'enfourner la tarte.",
+      "On comptera 1,3 tarte par personne au delà de 20 personnes.",
+      "Si vous avez de bonnes relations avec ce dernier, n’hésitez pas à lui demander de les couper en petits lardons très fins (on compte 40 g de lardons par tarte flambée)."
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Tarte%20flamb%C3%A9e",
     "license": "CC-BY-SA 3.0"
@@ -1820,20 +1870,18 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/tarte_tatin.jpg",
     "ingredients": [
-      "1 pâte brisée,",
-      "6 belles pommes,",
-      "60 g de beurre,",
-      "50 g de sucre en poudre,",
-      "100 g de sucre en morceaux,",
-      "=== Ustensiles spécifiques ===",
-      "1 moule à manqué.",
-      "250 g de farine,",
-      "220 g de beurre,",
-      "150 g de sucre,",
-      "6 pommes,",
-      "un œuf,",
-      "10 cl de citron,",
-      "2 g de cannelle,"
+      "1 pâte brisée",
+      "6 belles pommes",
+      "60 g de beurre",
+      "50 g de sucre en poudre",
+      "100 g de sucre en morceaux",
+      "250 g de farine",
+      "220 g de beurre",
+      "150 g de sucre",
+      "6 pommes",
+      "un œuf",
+      "10 cl de citron",
+      "2 g de cannelle"
     ],
     "instructions": [
       "Mettre le sucre en morceau et le beurre dans le moule à manqué. Poser celui-ci sur le feu pour faire fondre le sucre en morceau jusqu' au caramel. Lorsque le caramel commence à brunir, enlever le moule du feu et poser le sur l'eau pour arrêter la cuisson.",
@@ -1852,7 +1900,8 @@
       "Cuire sur le feu 5 minutes. Il faut que le jus des pommes et le caramel se mélangent.",
       "Étaler la pâte. La piquer avec une fourchette.",
       "Poser la pâte sur les pommes et faire un ourlet sur les bords. Aménager une petite cheminée au centre de la pâte.",
-      "Mettre au four 30 minutes, attendre 10 minutes avant de démouler."
+      "Mettre au four 30 minutes, attendre 10 minutes avant de démouler.",
+      "Ustensiles : 1 moule à manqué."
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Tarte%20Tatin",
     "license": "CC-BY-SA 3.0"
@@ -1866,14 +1915,17 @@
     "servings": 6,
     "imageUrl": null,
     "ingredients": [
-      "6 larges tartines, d'au moins 1 cm d'épaisseur, coupées dans du pain de campagne,",
-      "200 grammes de sainte-maure de Touraine râpé, très sec,",
-      "120 g de crème fraîche, du beurre,",
-      "3 œufs durs écalés et finement hachés, et 2 œufs entiers,",
-      "2 tranches de jambon de pays coupées en petits morceaux,",
-      "6 branches de persil haché,",
-      "6 cuillers à café de ciboulette ciselée.",
-      "Sel et poivre du moulin."
+      "6 larges tartines, d'au moins 1 cm d'épaisseur, coupées dans du pain de campagne",
+      "200 grammes de sainte-maure de Touraine râpé, très sec",
+      "120 g de crème fraîche",
+      "du beurre",
+      "3 œufs durs écalés et finement hachés",
+      "2 œufs entiers",
+      "2 tranches de jambon de pays coupées en petits morceaux",
+      "6 branches de persil haché",
+      "6 cuillers à café de ciboulette ciselée",
+      "Sel",
+      "poivre du moulin"
     ],
     "instructions": [
       "Faire blondir les tartines, à la poêle dans le beurre chaud.",
@@ -1920,7 +1972,8 @@
       "3 cl d'huile d'olive",
       "1 œuf",
       "1 cl de vinaigre",
-      "Poivre, sel",
+      "Poivre",
+      "sel",
       "Des tranches de pain rassis",
       "Eau"
     ],
@@ -1950,8 +2003,7 @@
       "100 g de farine de blé type 55 (1/3)",
       "5 g de levure de boulanger (fraîche en cube)",
       "3/4 litre d'eau ou de mélange eau lait 2/3 pour 1/3, tiède",
-      "sel (10 g suivant votre goût)",
-      "=== Variante ==="
+      "sel (10 g suivant votre goût)"
     ],
     "instructions": [
       "Entre parenthèses = variante",
@@ -1977,12 +2029,15 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/truite_au_vin_jaune.jpg",
     "ingredients": [
-      "De belles truites,",
-      "1 verre de vin jaune du Jura,",
-      "De la crème fraîche,",
-      "De l'huile d'olive,",
-      "Une échalote, sel, poivre, persil,",
-      "Une petite cuillère de moutarde."
+      "De belles truites",
+      "1 verre de vin jaune du Jura",
+      "De la crème fraîche",
+      "De l'huile d'olive",
+      "Une échalote",
+      "sel",
+      "poivre",
+      "persil",
+      "Une petite cuillère de moutarde"
     ],
     "instructions": [
       "Laver les truites,",
@@ -2006,10 +2061,15 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/a_oli.jpg",
     "ingredients": [
+      "ail",
+      "huile d'olive",
+      "1 jaune d'œuf (facultatif)",
+      "jus de citron (facultatif)"
+    ],
+    "instructions": [
       "Comme la mayonnaise, l'aïoli est une émulsion, un mélange de deux substances liquides non miscibles. Il faut donc nécessairement faire intervenir un liquide autre que l'huile pour que l'aïoli prenne. Dans la version traditionnelle, conforme à l'étymologie, la sauce est uniquement composée d’aï (ail) et d’olì (huile d'olive). C'est alors le jus de l'ail qui joue le rôle de deuxième liquide.",
       "La difficulté de faire prendre un tel mélange a amené la plupart des cuisiniers à ajouter un autre liquide pour faciliter la prise de l'émulsion, le plus souvent du jaune d'œuf ou du jus de citron. Il est possible de remplacer le jaune d'œuf par de la mie de pain détrempée, mais dans ce cas, il est plus difficile de monter l'aïoli. La sauce étant utilisée sur des aliments chauds, l'ajout d'une pomme de terre ou l'utilisation de mie de pain permet de lui assurer une meilleure tenue à la chaleur."
     ],
-    "instructions": [],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/A%C3%AFoli",
     "license": "CC-BY-SA 3.0"
   },
@@ -2022,9 +2082,9 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/ancho_ade.jpg",
     "ingredients": [
-      "anchois,",
-      "huile d'olive,",
-      "crudités de saison."
+      "anchois",
+      "huile d'olive",
+      "crudités de saison"
     ],
     "instructions": [
       "Le principe de préparation d'une bonne anchoïade est simple :",
@@ -2054,12 +2114,13 @@
     "servings": 6,
     "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/7/78/Zucchini_flowers_in_beignets.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
     "ingredients": [
-      "3 douzaines de fleurs de courgettes,",
-      "1 bouquet de persil,",
-      "150 g de farine,",
-      "2 œufs entiers,",
-      "25 cl de lait froid,",
-      "Sel et poivre."
+      "3 douzaines de fleurs de courgettes",
+      "1 bouquet de persil",
+      "150 g de farine",
+      "2 œufs entiers",
+      "25 cl de lait froid",
+      "Sel",
+      "poivre"
     ],
     "instructions": [
       "Nettoyer les fleurs de courgettes, les débarrasser de leur tige et du fort pistil qui se trouve dans leur centre, les réserver en les renversant sur une table, ou à défaut sur une planche à découper.",
@@ -2080,7 +2141,6 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/bouillabaisse.jpg",
     "ingredients": [
-      "=== Soupe ===",
       "2 kg de soupe de roche (ou à la rigueur 1 kg de soupe de roche et 1 kg de soupe chalut - moins chère) ou les têtes de gros poissons",
       "200 g de petits crabes",
       "200 g d'oignons",
@@ -2090,33 +2150,29 @@
       "2 gousses d'ail",
       "3 cuillerées à soupe d'huile d'olive",
       "2 g de safran",
-      "sel fin.",
-      "=== Bouillabaisse ===",
-      "Nombre idéals de convives : 7 à 8 personnes.",
-      "\"Poissons fermes\" : rascasse, grondin, vive, fielas, baudroie (contestée),",
-      "\"crustacés\": petits crabes verts, \"cigales\", moules (contestés),",
-      "\"Poissons tendres\" : loup, roucaou, saint-pierre,",
-      "1 oignons,",
-      "1 blanc de poireau,",
-      "2 tomates,",
-      "4 gousses d'ail,",
-      "Fenouil sec (peut être remplacé par un peu de pastis),",
-      "1 feuille de laurier,",
-      "½ verre d'huile d'olive,",
-      "Sel,",
-      "Poivre,",
-      "1 cuillère à soupe de farine,",
-      "1 écorce d'orange,",
-      "safran,",
-      "1 verre de vin blanc sec,",
-      "1 cl de cognac.",
-      "Rouille :",
-      "2 gousses d'ail,",
-      "2 piments rouges d'Espagne,",
-      "1 grosse noix de mie de pain,",
-      "2 cuillerées d'huile d'olive,",
-      "2 décilitres environ du bouillon de la bouillabaisse,",
-      "OU: ail huile d'olive piment safran sel 2 jaunes d’œufs, à monter comme une mayonnaise."
+      "sel fin",
+      "\"Poissons fermes\" : rascasse, grondin, vive, fielas, baudroie (contestée)",
+      "\"crustacés\": petits crabes verts, \"cigales\", moules (contestés)",
+      "\"Poissons tendres\" : loup, roucaou, saint-pierre",
+      "1 oignons",
+      "1 blanc de poireau",
+      "2 tomates",
+      "4 gousses d'ail",
+      "Fenouil sec (peut être remplacé par un peu de pastis)",
+      "1 feuille de laurier",
+      "½ verre d'huile d'olive",
+      "Sel",
+      "Poivre",
+      "1 cuillère à soupe de farine",
+      "1 écorce d'orange",
+      "safran",
+      "1 verre de vin blanc sec",
+      "1 cl de cognac",
+      "2 gousses d'ail",
+      "2 piments rouges d'Espagne",
+      "1 grosse noix de mie de pain",
+      "2 cuillerées d'huile d'olive",
+      "2 décilitres environ du bouillon de la bouillabaisse"
     ],
     "instructions": [
       "=== Poissons ===",
@@ -2186,7 +2242,9 @@
       "Garnir les assiettes avec les tranches de pain, le bouillon de cuisson des poissons, puis les morceaux de poissons.",
       "Mettre la rouille à disposition, servie à part.",
       "=== NOTE ===",
-      "À noter que la bouillabaisse et la soupe de poisson sont deux plats bien distincts."
+      "À noter que la bouillabaisse et la soupe de poisson sont deux plats bien distincts.",
+      "Nombre idéals de convives : 7 à 8 personnes.",
+      "OU: ail huile d'olive piment safran sel 2 jaunes d’œufs, à monter comme une mayonnaise."
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Bouillabaisse",
     "license": "CC-BY-SA 3.0"
@@ -2200,24 +2258,29 @@
     "servings": 6,
     "imageUrl": "file:///android_asset/recipe_images/daube_proven_ale.jpg",
     "ingredients": [
-      "1,6 kg de viande de bœuf,",
-      "200 g de lard,",
-      "5 gousses d'ail,",
-      "1 morceau d'écorce d'orange,",
-      "1 gros oignon.",
-      "2 gros oignons,",
-      "4 carottes,",
-      "1 litre de vin rouge à température ambiante,",
-      "1 verre de vinaigre,",
-      "bouquet garni,",
-      "sel, poivre, clous de girofle, noix de muscade.",
+      "1,6 kg de viande de bœuf",
+      "200 g de lard",
+      "5 gousses d'ail",
+      "1 morceau d'écorce d'orange",
+      "1 gros oignon",
+      "2 gros oignons",
+      "4 carottes",
+      "1 litre de vin rouge à température ambiante",
+      "1 verre de vinaigre",
+      "bouquet garni",
+      "sel",
+      "poivre",
+      "clous de girofle",
+      "noix de muscade",
       "1,6 kg de viande de bœuf",
       "1 gros oignon",
       "1 morceau d'écorce d'orange",
       "1 litre de vin rouge",
       "1 c.à s. de farine de maïs",
       "5 clous de girofle",
-      "sel, poivre, noix de muscade",
+      "sel",
+      "poivre",
+      "noix de muscade",
       "huile d'olive"
     ],
     "instructions": [
@@ -2253,12 +2316,12 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/fougasse.jpg",
     "ingredients": [
-      "500 g de farine,",
-      "10 g de levure de boulanger,",
-      "10 cl d'huile d'olive,",
-      "1 jaune d'œuf,",
-      "5 g de sel,",
-      "1/2 citron vert."
+      "500 g de farine",
+      "10 g de levure de boulanger",
+      "10 cl d'huile d'olive",
+      "1 jaune d'œuf",
+      "5 g de sel",
+      "1/2 citron vert"
     ],
     "instructions": [
       "Mettre dans un bol une poignée de farine, ajouter la levure et suffisamment d'eau pour avoir une bouillie lisse. Laisser reposer 1 heure.",
@@ -2279,14 +2342,14 @@
     "servings": 4,
     "imageUrl": "file:///android_asset/recipe_images/gardiane.jpg",
     "ingredients": [
-      "500 gr à 1 kg de viande de taureau de camargue,",
-      "1 gros oignon,",
-      "1 grosse carotte,",
-      "1 bouquet garni,",
-      "clous de girofle,",
-      "huile d'olive,",
-      "vin rouge (en fonction de la quantité de viande),",
-      "farine de blé."
+      "500 gr à 1 kg de viande de taureau de camargue",
+      "1 gros oignon",
+      "1 grosse carotte",
+      "1 bouquet garni",
+      "clous de girofle",
+      "huile d'olive",
+      "vin rouge (en fonction de la quantité de viande)",
+      "farine de blé"
     ],
     "instructions": [
       "Faire mariner, la viande 2 à 3 jours dans le vin avec tous les ingrédients.",
@@ -2310,13 +2373,13 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/g_teau_des_rois.jpg",
     "ingredients": [
-      "500 g de farine,",
-      "5 œufs,",
-      "150 g de beurre,",
-      "75 g de sucre en poudre,",
-      "200 g de fruits confits,",
-      "20 g de levure de boulanger,",
-      "une pincée de sel."
+      "500 g de farine",
+      "5 œufs",
+      "150 g de beurre",
+      "75 g de sucre en poudre",
+      "200 g de fruits confits",
+      "20 g de levure de boulanger",
+      "une pincée de sel"
     ],
     "instructions": [
       "Sortir le beurre pour qu'il ramollisse.",
@@ -2346,31 +2409,31 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/pan_bagnat.jpg",
     "ingredients": [
-      "4 pains ronds individuels.",
-      "2 à 4 tomates + 1 tomate bien mure.",
-      "4 cebettes (petits oignons frais ou à défaut 2 oignons blancs.",
-      "20 olives noires (dénoyautées).",
-      "16 févettes (fèves jeunes et tendres).",
-      "1 poivron vert.",
-      "250 g de thon.",
-      "4 filets d'anchois au sel (suivant les gouts).",
-      "16 cuillères à soupe huile d'olive vierge.",
-      "12 grosses feuilles de feuilles de basilic.",
-      "1 pincée de sel.",
-      "1 pincée de poivre.",
-      "2 cuillères à café de vinaigre.",
-      "La sauce mayonnaise, les pommes de terre, haricots, concombre ou tout légume cuit ne font pas partie de la recette traditionnelle (source=Commune libre du pan bagnat).",
-      "10 radis.",
-      "4 œufs durs.",
-      "2 cœurs de petits artichauts violets émincés (en saison).",
-      "Du mesclun (mélange de salades du sud de la france).",
-      "2 gousses d'ail. Pour frotter le pain avec."
+      "4 pains ronds individuels",
+      "2 à 4 tomates + 1 tomate bien mure",
+      "4 cebettes (petits oignons frais ou à défaut 2 oignons blancs",
+      "20 olives noires (dénoyautées)",
+      "16 févettes (fèves jeunes et tendres)",
+      "1 poivron vert",
+      "250 g de thon",
+      "4 filets d'anchois au sel (suivant les gouts)",
+      "16 cuillères à soupe huile d'olive vierge",
+      "12 grosses feuilles de feuilles de basilic",
+      "1 pincée de sel",
+      "1 pincée de poivre",
+      "2 cuillères à café de vinaigre",
+      "10 radis",
+      "4 œufs durs",
+      "2 cœurs de petits artichauts violets émincés (en saison)",
+      "Du mesclun (mélange de salades du sud de la france)",
+      "2 gousses d'ail (pour frotter le pain)"
     ],
     "instructions": [
       "Dans un saladier mettez les tomates coupées en rondelles, les cébettes émincées, les olives dénoyautées, les œufs durs coupés en rondelles ou en quartiers, les poivrons pelés et émincés en lanières, les radis coupes en rondelles, les févettes et émiettez le thon.",
       "Mélangez délicatement l'ensemble.",
       "Coupez les pains en deux (horizontalement), frottez l'intérieur avec la tomate la plus mure afin de l'imprégner avec son jus. l'ail (suivant les gouts), et imprégniez-le d'huile d'olive.",
-      "Répartissez le mélange et arrosez-le avec le vinaigre, ajoutez le filet d'anchois, la salade et le basilic, fermez l'ensemble, appuyez bien."
+      "Répartissez le mélange et arrosez-le avec le vinaigre, ajoutez le filet d'anchois, la salade et le basilic, fermez l'ensemble, appuyez bien.",
+      "La sauce mayonnaise, les pommes de terre, haricots, concombre ou tout légume cuit ne font pas partie de la recette traditionnelle (source=Commune libre du pan bagnat)."
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Pan%20bagnat",
     "license": "CC-BY-SA 3.0"
@@ -2384,7 +2447,9 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/panisse.jpg",
     "ingredients": [
-      "Prendre 240 g de farine de pois chiches, 1 litre d'eau et 2 décilitres d'huile d'olive."
+      "Prendre 240 g de farine de pois chiches",
+      "1 litre d'eau",
+      "2 décilitres d'huile d'olive"
     ],
     "instructions": [
       "Faire cuire à la casserole jusqu'à ébullition, puis à feu doux ; ne pas cessez de mélanger jusqu'à obtenir une pâte uniforme, épaisse et élastique.",
@@ -2404,13 +2469,13 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/pompe_l_huile.jpg",
     "ingredients": [
-      "500 g de farine pour la pâte,",
-      "125 g de farine pour le levain,",
-      "25 g de levure de boulanger,",
-      "90 g de sucre,",
-      "25 cl d'huile d'olive,",
-      "25 cl d'eau de fleur d'oranger,",
-      "1 zeste d'orange."
+      "500 g de farine pour la pâte",
+      "125 g de farine pour le levain",
+      "25 g de levure de boulanger",
+      "90 g de sucre",
+      "25 cl d'huile d'olive",
+      "25 cl d'eau de fleur d'oranger",
+      "1 zeste d'orange"
     ],
     "instructions": [
       "Pour le levain :",
@@ -2442,14 +2507,17 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/ratatouille.jpg",
     "ingredients": [
-      "3 aubergines,",
-      "2 courgettes,",
-      "2 poivrons,",
-      "400 g de tomates,",
-      "2 gousses d’ail,",
-      "3 oignons blancs,",
-      "2 cl d’huile d’olive à chaque cuisson de légume,",
-      "sel, laurier, thym, romarin."
+      "3 aubergines",
+      "2 courgettes",
+      "2 poivrons",
+      "400 g de tomates",
+      "2 gousses d’ail",
+      "3 oignons blancs",
+      "2 cl d’huile d’olive à chaque cuisson de légume",
+      "sel",
+      "laurier",
+      "thym",
+      "romarin"
     ],
     "instructions": [
       "Couper les aubergines en petits morceaux (~ 2 cm de côté).",
@@ -2478,8 +2546,11 @@
       "4 tomates coupées en petits morceaux",
       "3 oignons moyens hachés finement",
       "5 gousses d’ail hachées finement",
-      "1 branche de basilic, 1 feuille séchée de laurier",
-      "6 cuillers à soupe d’huile d’olive, sel, poivre"
+      "1 branche de basilic",
+      "1 feuille séchée de laurier",
+      "6 cuillers à soupe d’huile d’olive",
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Lavez et coupez tous les légumes.",
@@ -2503,10 +2574,13 @@
       "3 courgettes",
       "1 poivron jaune",
       "6 tomates",
-      "1  oignon",
+      "1 oignon",
       "2 gousses d’ail",
-      "2 branches de thym, 1 feuille de laurier",
-      "10 cl d’huile d’olive, sel, poivre"
+      "2 branches de thym",
+      "1 feuille de laurier",
+      "10 cl d’huile d’olive",
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Laver et couper tous les légumes.",
@@ -2526,19 +2600,17 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/soupe_au_pistou.jpg",
     "ingredients": [
-      "2 litres d'eau environ,",
-      "Des haricots (verts,marbrés rouges et blancs frais à égrener, 300 à 500 g de chaque),",
-      "1 à 2 courgettes,",
-      "1 à 2 pommes de terre (en dés, leur présence est parfois discutée),",
-      "2 à 3 tomates,",
-      "Des pâtes (pas de pâtes fines) des petits coudes rayés,ou spaghettis coupés ou coquillettes,",
-      "La pommade (le pistou) :",
-      "1 à 2 gousses d'ail (germe ôté),",
-      "3 pieds de basilic,",
-      "huile d'olive,",
-      "la tomate mondée.",
-      "hollande sec rouge râpé (on peut aussi en ajouter dans l'assiette, à volonté).",
-      "Ajouter l'huile en mélangeant comme pour une mayonnaise."
+      "2 litres d'eau environ",
+      "Des haricots (verts,marbrés rouges et blancs frais à égrener, 300 à 500 g de chaque)",
+      "1 à 2 courgettes",
+      "1 à 2 pommes de terre (en dés, leur présence est parfois discutée)",
+      "2 à 3 tomates",
+      "Des pâtes (pas de pâtes fines) des petits coudes rayés,ou spaghettis coupés ou coquillettes",
+      "1 à 2 gousses d'ail (germe ôté)",
+      "3 pieds de basilic",
+      "huile d'olive",
+      "la tomate mondée",
+      "hollande sec rouge râpé (on peut aussi en ajouter dans l'assiette, à volonté)"
     ],
     "instructions": [
       "La pommade ainsi obtenue sera ajoutée au dernier moment à la soupe (par les convives) dont les légumes, généreux en quantité, ne doivent pas être trop nombreux mais doivent être très frais.",
@@ -2550,7 +2622,8 @@
       "Salez peu, surtout pas de poivre !",
       "Il est vivement conseillé de ne pas mettre la pommade dans la soupière, chacun se sert à discrétion. D'une part la force de la soupe sera ainsi ajustée au goût de chacun, mais surtout en cas de reste cela évitera de faire cuire la pommade lors du réchauffage de la soupe, car la pommade ne supporte pas la cuisson (les soupes au pistou toutes prêtes à réchauffer sont une aberration).",
       "La soupe se mange chaude. Le fromage rouge sec peut être remplacé par du parmesan ou de l'emmental dans les régions les plus alpines ou la région de Nice, mais le fromage ne doit pas faire \"le fil\", alors...",
-      "Attention aux recettes édulcorées qui la transforment en minestrone ! L'important est de respecter la règle d'or: légumes de saison, fraîcheur des produits, ne pas faire cuire la pommade."
+      "Attention aux recettes édulcorées qui la transforment en minestrone ! L'important est de respecter la règle d'or: légumes de saison, fraîcheur des produits, ne pas faire cuire la pommade.",
+      "Ajouter l'huile en mélangeant comme pour une mayonnaise."
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Soupe%20au%20pistou",
     "license": "CC-BY-SA 3.0"
@@ -2564,7 +2637,8 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/tapenade.jpg",
     "ingredients": [
-      "Suivant les habitudes de chacun, les proportions peuvent changer.",
+      "Suivant les habitudes de chacun",
+      "les proportions peuvent changer",
       "200 g d'olives noires",
       "6 filet d'anchois",
       "2 cuillères à café de câpres",
@@ -2593,14 +2667,15 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/tarte_proven_ale.jpg",
     "ingredients": [
-      "1 pâte brisée,",
-      "1 aubergine,",
-      "2 poivrons,",
-      "4 tomates,",
-      "olives noires,",
-      "herbes de Provence,",
-      "huile d'olive,",
-      "sel, poivre."
+      "1 pâte brisée",
+      "1 aubergine",
+      "2 poivrons",
+      "4 tomates",
+      "olives noires",
+      "herbes de Provence",
+      "huile d'olive",
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Coupez l'aubergine et la tomate en fines rondelles, les poivrons en lamelles.",
@@ -2632,7 +2707,8 @@
       "100 g de gruyère ou d'emmental",
       "huile d'olive",
       "herbes de Provence",
-      "sel, poivre"
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Peler et émincer les oignons, le mettre dans une poêle à petit feu avec un fond d'huile d'olive.",
@@ -2659,7 +2735,8 @@
       "3 c.c de persil haché",
       "3 c.s. de chapelure",
       "huile d'olive",
-      "sel, poivre noir"
+      "sel",
+      "poivre noir"
     ],
     "instructions": [
       "Laver les tomates, enlever le trognon et les couper en deux dans le sens de la largeur.",
@@ -2680,19 +2757,22 @@
     "servings": 6,
     "imageUrl": "file:///android_asset/recipe_images/baeckeoffe.jpg",
     "ingredients": [
-      "700 g de paleron de bœuf (il est possible d'utiliser du gîte),",
-      "700 g d'épaule de porc,",
-      "700 g d'épaule d'agneau,",
-      "1 queue ou 1 pied de porc (facultatif),",
-      "1,5 kg de pommes de terre,",
-      "2 gros oignons,",
-      "2 gousses d'ail,",
-      "2 blancs de poireaux (facultatif)*,",
-      "3 grosses carottes (facultatif)*,",
-      "Persil, thym, laurier, clous de girofle, baies de genièvre,",
-      "75 cl de vin blanc d'Alsace, de préférence du pinot blanc,",
-      "4 cl de cognac (facultatif).",
-      "Comme pour tous les plats traditionnels, plusieurs écoles s'affrontent assez durement sur la recette dite \"originale\" - il est ainsi à noter que seuls les pommes de terre et les oignons sont incontestés, tandis que l'ajout de carottes ou de poireaux relève, selon certaines sources, de l'hérésie pure."
+      "700 g de paleron de bœuf (il est possible d'utiliser du gîte)",
+      "700 g d'épaule de porc",
+      "700 g d'épaule d'agneau",
+      "1 queue ou 1 pied de porc (facultatif)",
+      "1,5 kg de pommes de terre",
+      "2 gros oignons",
+      "2 gousses d'ail",
+      "2 blancs de poireaux (facultatif)*",
+      "3 grosses carottes (facultatif)*",
+      "Persil",
+      "thym",
+      "laurier",
+      "clous de girofle",
+      "baies de genièvre",
+      "75 cl de vin blanc d'Alsace, de préférence du pinot blanc",
+      "4 cl de cognac (facultatif)"
     ],
     "instructions": [
       "Couper les carottes et les blancs de poireaux en grosses rondelles (éventuellement) ;",
@@ -2710,7 +2790,8 @@
       "saler et poivrer légèrement le dessus ;",
       "la terrine avec le couvercle, et le luter avec une pâte faite d'un mélange de farine et d'eau (attention : le couvercle doit avoir un petit trou. Si ce n'est pas le cas, ne pas luter complètement) ;",
       "cuire 1 h (ou jusqu'à débordement) à 230 °C (thermostat 7), puis 1 h à 170 °C (thermostat 5) et enfin 1 h à 110 °C (thermostat 3).",
-      "Servir avec un riesling et une salade verte."
+      "Servir avec un riesling et une salade verte.",
+      "Comme pour tous les plats traditionnels, plusieurs écoles s'affrontent assez durement sur la recette dite \"originale\" - il est ainsi à noter que seuls les pommes de terre et les oignons sont incontestés, tandis que l'ajout de carottes ou de poireaux relève, selon certaines sources, de l'hérésie pure."
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Baeckeoffe",
     "license": "CC-BY-SA 3.0"
@@ -2766,9 +2847,11 @@
       "1 oignon",
       "40g de beurre",
       "1 ou 1/2 l de bouillon de viande",
-      "25 ou 33  cl de bière blonde ou brune",
+      "25 ou 33 cl de bière blonde ou brune",
       "125 g de chapelure blonde ou de mie de pain",
-      "Noix de muscade, Sel, Poivre",
+      "Noix de muscade",
+      "Sel",
+      "Poivre",
       "Tranches de pain rassis pour les croûtons"
     ],
     "instructions": [
@@ -2847,13 +2930,15 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/carpe_frite.jpg",
     "ingredients": [
-      "1 belle carpe de 1,2 kg, écaillée",
-      "la couper en darnes de 2cm d'épaisseur.",
+      "1 belle carpe de 1,2 kg",
+      "écaillée",
+      "la couper en darnes de 2cm d'épaisseur",
       "1 œuf entier + 1 jaune",
       "125 g de semoule de blé fine",
       "huile pour friture",
       "1 petit bouquet de persil",
-      "sel, poivre"
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Dans une assiette creuse, battez à la fourchette l'œuf entier et le jaune avec le sel et le poivre. Versez la semoule de blé dans une autre assiette.",
@@ -2874,20 +2959,21 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/choucroute.jpg",
     "ingredients": [
-      "Les proportions suivantes sont données pour 4 à 6 personnes. Compte tenu du nombre d'ingrédients, il parait en effet difficile de réaliser une choucroute pour un nombre plus réduit de convives.",
-      "750 g de choucroute,",
-      "500 g de pommes de terre,",
-      "300 g de collet (échine de porc) salé,",
-      "300 g de palette fumée,",
-      "4 paires de saucisses de Strasbourg, appelées « knacks »,",
-      "4 saucisses de Montbéliard, ou 4 gendarmes,",
-      "300 g de lard fumé et/ou salé,",
-      "une dizaine de baies de genièvre,",
-      "1 oignon,",
-      "1 gousse d'ail,",
-      "saindoux,",
-      "vin blanc sec,",
-      "sel, poivre."
+      "750 g de choucroute",
+      "500 g de pommes de terre",
+      "300 g de collet (échine de porc) salé",
+      "300 g de palette fumée",
+      "4 paires de saucisses de Strasbourg",
+      "appelées « knacks »",
+      "4 saucisses de Montbéliard, ou 4 gendarmes",
+      "300 g de lard fumé et/ou salé",
+      "une dizaine de baies de genièvre",
+      "1 oignon",
+      "1 gousse d'ail",
+      "saindoux",
+      "vin blanc sec",
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Macéré de longues semaines dans sa saumure, le chou doit en premier lieu être lavé soigneusement dans plusieurs eaux afin de le dessaler. Il est même recommandé de le blanchir, c’est-à-dire de le plonger quelques minutes dans l'eau bouillante après lui avoir fait subir un premier lavage sommaire à l'eau courante, puis de le rincer et de l’égoutter. Il est alors prêt à être cuisiné.",
@@ -2897,7 +2983,8 @@
       "Mettre à cuire 1h30 à feu doux à moyen, de sorte que l'ensemble soit porté à ébullition. L'utilisation d'un autocuiseur permet de ramener le temps de cuisson à 3/4 h / 1 h, à compter de la mise sous pression. Ce plat peut être réchauffé avec bonheur en vue d'une consommation au cours des jours suivants, il prend en effet des arômes plus prononcés à chaque fois.",
       "Accompagner de pommes de terre cuites à la vapeur et de knacks pochés (10 min).",
       "La composition de la choucroute fait l'objet de multiples variantes, selon les goûts et les traditions locales et familiales. C'est notamment le cas de la garniture qui peut parfaitement incorporer, outre les ingrédients ci-dessus: un jarret de porc, cuit avec la choucroute; du cervelas, à rajouter dans la choucroute 15/20 minutes avant la fin, ou à pocher à part (10 min); du boudin noir, cuit à la poêle; des cotelettes de porc, cuites à la poêle; des quenelles de foie de porc, à pocher (10 min).",
-      "Retour aux recettes alsaciennes / aux recettes françaises / au sommaire"
+      "Retour aux recettes alsaciennes / aux recettes françaises / au sommaire",
+      "Les proportions suivantes sont données pour 4 à 6 personnes. Compte tenu du nombre d'ingrédients, il parait en effet difficile de réaliser une choucroute pour un nombre plus réduit de convives."
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Choucroute",
     "license": "CC-BY-SA 3.0"
@@ -2911,20 +2998,21 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/choucroute_2.jpg",
     "ingredients": [
-      "Les proportions suivantes sont données pour 4 à 6 personnes. Compte tenu du nombre d'ingrédients, il parait en effet difficile de réaliser une choucroute pour un nombre plus réduit de convives.",
       "1,5 kg de choucroute crue",
       "500 g de pommes de terre",
       "300 g de palette fumée",
-      "4 à 6 paires de saucisses de Strasbourg, appelées « knacks »",
+      "4 à 6 paires de saucisses de Strasbourg",
+      "appelées « knacks »",
       "4 à 6 saucisses de Montbéliard, ou 6 gendarmes",
       "300 g de lard fumé et/ou salé",
-      "une dizaine de baies de genièvre et clous de girofle",
+      "une dizaine de baies de genièvre",
+      "clous de girofle",
       "1 oignon",
       "1 gousse d'ail",
       "saindoux (facultatif)",
       "vin blanc sec",
-      "sel, poivre",
-      "de la place et du papier"
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Macéré de longues semaines dans sa saumure, le chou doit en premier lieu être lavé soigneusement dans plusieurs eaux afin de le dessaler. Il est même recommandé de le blanchir, c’est-à-dire de le plonger quelques minutes dans l'eau bouillante après lui avoir fait subir un premier lavage sommaire à l'eau courante, puis de le rincer et de l'égoutter. Il est alors prêt à être cuisiné.",
@@ -2934,7 +3022,8 @@
       "Il peut par ailleurs être réchauffé avec bonheur en vue d'une consommation au cours des jours suivants, il prend en effet des arômes plus prononcés à chaque fois.",
       "La composition de la choucroute et la proportion des différents ingrédients font l'objet de multiples variantes, selon les goûts et les traditions locales et familiales. C'est notamment le cas de la garniture qui peut parfaitement incorporer, outre les ingrédients ci-dessus: un jarret et/ou du collet salé (échine) de porc, cuit(s) avec la choucroute; du cervelas, à rajouter dans la choucroute 15/20 minutes avant la fin, ou à pocher à part (10 min); du boudin noir et/ou des saucisses blanches, cuits à la poêle; des côtelettes de porc, cuites à la poêle; des quenelles de foie de porc, à pocher (10 min).",
       "Au rayon des épices, on peut ajouter le cumin.",
-      "La choucroute peut également se cuire au four. Pour cela, un récipient couvert est nécessaire, tel une terrine ou mieux, un römertopf. Pour ce faire, et à titre d'exemple, on peut couper grossièrement les pommes de terre, en garnir le fond du plat, puis disposer par dessus une épaisse couche de choucroute dans laquelle on insère les charcuteries. Le cas échéant, on peut laisser dépasser par le dessus le lard ou la palette fumée afin qu'ils grillent légèrement. Mouiller abondamment l'ensemble au vin et à l'eau, fermer, puis mettre au four à feu moyen (180 °C) une bonne heure. Peu avant de servir, ajouter les saucisses de Strasbourg à l'ensemble."
+      "La choucroute peut également se cuire au four. Pour cela, un récipient couvert est nécessaire, tel une terrine ou mieux, un römertopf. Pour ce faire, et à titre d'exemple, on peut couper grossièrement les pommes de terre, en garnir le fond du plat, puis disposer par dessus une épaisse couche de choucroute dans laquelle on insère les charcuteries. Le cas échéant, on peut laisser dépasser par le dessus le lard ou la palette fumée afin qu'ils grillent légèrement. Mouiller abondamment l'ensemble au vin et à l'eau, fermer, puis mettre au four à feu moyen (180 °C) une bonne heure. Peu avant de servir, ajouter les saucisses de Strasbourg à l'ensemble.",
+      "Les proportions suivantes sont données pour 4 à 6 personnes. Compte tenu du nombre d'ingrédients, il parait en effet difficile de réaliser une choucroute pour un nombre plus réduit de convives."
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Choucroute%202",
     "license": "CC-BY-SA 3.0"
@@ -2948,22 +3037,17 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/fleischschnacka.jpg",
     "ingredients": [
-      "Pâte à nouilles :",
-      "500 g de farine,",
-      "4 œufs,",
-      "sel.",
-      "1 kg de viande cuite (genre pot-au-feu),",
-      "1 l de bouillon,",
-      "20 cl de blanc d'Alsace,",
-      "1 œuf,",
-      "1 gros oignon,",
-      "1 petite botte de persil,",
-      "sel, poivre.",
-      "=== Mise en œuvre ===",
-      "Les Fleischschnacka se préparent en 3 temps :",
-      "Pot-au-feu (Fleischsupp) :",
-      "Un bon kilogramme de viande cuite + le bouillon = 15 Fleischschnacka = 3-4 personnes.",
-      "Pâte à nouilles (Nüdladaïg) :"
+      "500 g de farine",
+      "4 œufs",
+      "sel",
+      "1 kg de viande cuite (genre pot-au-feu)",
+      "1 l de bouillon",
+      "20 cl de blanc d'Alsace",
+      "1 œuf",
+      "1 gros oignon",
+      "1 petite botte de persil",
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Battre 4 œufs en omelette. Salez.",
@@ -2977,7 +3061,8 @@
       "Couper ce rouleau en tranches de 2-3 cm d’épaisseur.",
       "Faire dorer les tranches des 2 côtés dans l'huile bien chaude.",
       "Placer les Fleischschnacka dans un plat allant au four. Couvrir du bouillon du pot-au-feu et du vin, puis mettre au four (th.6/180°C) 20 à 30 minutes. Retourner à mi-cuisson pour permettre à la pâte de gonfler sur tous les côtés. Rajouter du bouillon si nécessaire.",
-      "Servir avec une salade verte."
+      "Servir avec une salade verte.",
+      "Un bon kilogramme de viande cuite + le bouillon = 15 Fleischschnacka = 3-4 personnes."
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Fleischschnacka",
     "license": "CC-BY-SA 3.0"
@@ -2991,15 +3076,17 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/fleischschnacka_2.jpg",
     "ingredients": [
-      "1.200 kg de viande hachée,",
-      "1 litre de bouillon de bœuf,",
-      "600 g de farine,",
-      "7 œufs,",
-      "3 caïeux d'ail,",
-      "2 dl d'eau,",
-      "1 oignon,",
-      "50 g de persil,",
-      "sel, poivre, muscade."
+      "1.200 kg de viande hachée",
+      "1 litre de bouillon de bœuf",
+      "600 g de farine",
+      "7 œufs",
+      "3 caïeux d'ail",
+      "2 dl d'eau",
+      "1 oignon",
+      "50 g de persil",
+      "sel",
+      "poivre",
+      "muscade"
     ],
     "instructions": [
       "Travailler la farine et 5 œufs, ajouter l'eau et le sel.",
@@ -3101,7 +3188,8 @@
       "1 gousse d'ail",
       "1 bouquet de persil",
       "Noix de muscade râpée",
-      "sel, poivre"
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Couper les champignons en lamelles, émincer les échalotes, hacher le persil et écraser la gousse d'ail",
@@ -3123,14 +3211,16 @@
     "servings": 6,
     "imageUrl": "file:///android_asset/recipe_images/tarte_l_oignon.jpg",
     "ingredients": [
-      "1 pâte brisée,",
-      "650 g d'oignons en rondelle fine,",
-      "40 g de farine,",
-      "3 œufs,",
-      "40 g de beurre,",
-      "sel et poivre.",
-      "Une recette traditionnelle venant d'Alsace.",
-      "Il n'y a pas de lard dans la véritable tarte à l'oignon alsacienne, seulement de l'oignon."
+      "1 pâte brisée",
+      "650 g d'oignons en rondelle fine",
+      "40 g de farine",
+      "3 œufs",
+      "40 g de beurre",
+      "sel",
+      "poivre",
+      "Une recette traditionnelle venant d'Alsace",
+      "Il n'y a pas de lard dans la véritable tarte à l'oignon alsacienne",
+      "seulement de l'oignon"
     ],
     "instructions": [
       "Recette tarte à l'oignon (pour 6 personnes)",
@@ -3216,8 +3306,12 @@
       "6 carottes",
       "1 bouquet garni",
       "1 branche de céleri",
-      "1 petit pain de campagne et du beurre demi-sel",
-      "sel, piment de Cayenne, persil, ciboulette",
+      "1 petit pain de campagne",
+      "du beurre demi-sel",
+      "sel",
+      "piment de Cayenne",
+      "persil",
+      "ciboulette",
       "1 dl de muscadet"
     ],
     "instructions": [
@@ -3253,14 +3347,18 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/cr_pe_bretonne.jpg",
     "ingredients": [
-      "La crêpe bretonne, ou krampouezh, comporte soit de la farine de sarrasin (appelée également blé noir), soit de la farine de froment, selon les régions bretonnes la crêpe bretonne peut être un mélange de farine de blé noir et de farine de froment (ex : Brest)",
-      "Crêpe de froment : farine de froment, œuf, lait",
-      "Crêpe de sarrasin : farine de blé noir, sel et eau"
+      "farine de froment (crêpe de froment)",
+      "œuf",
+      "lait",
+      "farine de blé noir (crêpe de sarrasin)",
+      "sel",
+      "eau"
     ],
     "instructions": [
       "La plaque de préparation est circulaire et généralement sans bords. On l'appelle galétoire en français et pillig en breton (on trouve de plus en plus bil(l)ig par erreur, cette forme étant la forme mutée après l'article d'un mot féminin). L'instrument de l'opérateur est un petit rouable (rozell en breton) qui permet en effectuant des mouvements horizontaux et circulaires d'étaler la pâte en une couche plus ou moins fine.",
       "Dans l'ancienne Bretagne rurale, la galétoire était posée sur un trépied placé dans l'âtre où on faisait du feu en permanence. La galétoire est préchauffée et enduite de beurre. Par économie, les plus pauvres utilisaient une graisse animale moins coûteuse (graisse salée de porc en général, le saindoux). De nos jours, les galétoires sont souvent des réchauds incluant un chauffage au gaz ou à l'électricité.",
-      "Dans les années 1960 a été inventée une machine à confectionner des crêpes utilisée dans certains ateliers, mais pas dans les crêperies de dégustation. La fabrication des crêpes est pratiquée dans de nombreuses petites usines en Bretagne et même à l'extérieur de la Bretagne."
+      "Dans les années 1960 a été inventée une machine à confectionner des crêpes utilisée dans certains ateliers, mais pas dans les crêperies de dégustation. La fabrication des crêpes est pratiquée dans de nombreuses petites usines en Bretagne et même à l'extérieur de la Bretagne.",
+      "La crêpe bretonne, ou krampouezh, comporte soit de la farine de sarrasin (appelée également blé noir), soit de la farine de froment, selon les régions bretonnes la crêpe bretonne peut être un mélange de farine de blé noir et de farine de froment (ex : Brest)"
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Cr%C3%AApe%20bretonne",
     "license": "CC-BY-SA 3.0"
@@ -3282,13 +3380,13 @@
       "100 g de pruneaux dénoyautés",
       "1 sachet de sucre vanillé",
       "2 cuillère à soupe de rhum (facultatif)",
-      "sel",
+      "sel"
+    ],
+    "instructions": [
+      "Verser l'ensemble dans un moule et faire cuire à 220°C pendant 40 min dans le four préchauffé. Servir tiède ou froid.",
       "Dans une terrine, mélanger la farine, le sucre, le sucre vanillé et une petite pincée de sel.",
       "Creuser un puits, y casser les œufs entiers. Mélanger à l'aide d'une cuillère en bois.",
       "Dans une casserole, faire chauffer le lait avec le rhum et le beurre, ajouter les pruneaux (et faire cuire le tout 2 min, puis verser doucement sur la pâte tout en remuant vivement."
-    ],
-    "instructions": [
-      "Verser l'ensemble dans un moule et faire cuire à 220°C pendant 40 min dans le four préchauffé. Servir tiède ou froid."
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Far%20breton",
     "license": "CC-BY-SA 3.0"
@@ -3302,14 +3400,11 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/kig_ha_farz.jpg",
     "ingredients": [
-      "Viande :",
       "500 g de jarret de porc",
       "250 de lard",
       "250 g de bœuf",
-      "Légumes :",
       "Quelques légumes du potager (carottes, navet, chou, pommes de terre, poireaux)",
       "3 oignons",
-      "Farz :",
       "500 g de farine de blé noir (sarrasin)",
       "du lait",
       "50 g de beurre",
@@ -3345,12 +3440,12 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/kouign_amann.jpg",
     "ingredients": [
-      "250 g de farine type 55,",
-      "250 g de beurre demi-sel,",
-      "250 g de sucre,",
-      "165 ml d'eau tiède,",
-      "un creux de main de sel (mettre plutôt avec la farine et non avec l'eau et levure),",
-      "10 g de levure de boulanger déshydratée."
+      "250 g de farine type 55",
+      "250 g de beurre demi-sel",
+      "250 g de sucre",
+      "165 ml d'eau tiède",
+      "un creux de main de sel (mettre plutôt avec la farine et non avec l'eau et levure)",
+      "10 g de levure de boulanger déshydratée"
     ],
     "instructions": [
       "Dans le verre mesureur contenant l'eau tiède, ajouter la levure de boulanger et le sel et mélanger pour réhydrater la levure ;",
@@ -3383,23 +3478,20 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/vitr_ais.jpg",
     "ingredients": [
-      "=== Biscuit aux amandes ===",
-      "30 g de sucre,",
-      "40 g de poudre d'amandes,",
-      "35 g de farine,",
-      "20 g de beurre,",
-      "2 jaunes d'œufs,",
-      "1 œuf entier,",
-      "2 blancs d'œufs + 10 g de sucre.",
-      "=== Pommes ===",
+      "30 g de sucre",
+      "40 g de poudre d'amandes",
+      "35 g de farine",
+      "20 g de beurre",
+      "2 jaunes d'œufs",
+      "1 œuf entier",
+      "2 blancs d'œufs + 10 g de sucre",
       "250 g de Pommes",
       "50 g de sucre",
-      "25 g de beurre,",
-      "50 g de crème liquide.",
-      "=== Finition ===",
-      "1 blanc d'œuf,",
-      "20 g de sucre glace + extra pour saupoudrage,",
-      "amandes effilées."
+      "25 g de beurre",
+      "50 g de crème liquide",
+      "1 blanc d'œuf",
+      "20 g de sucre glace + extra pour saupoudrage",
+      "amandes effilées"
     ],
     "instructions": [
       "Fouetter les jaunes et les œufs entiers avec le sucre et la poudre d'amandes jusqu'à blanchissement. Ajouter la farine et le beurre fondu.",
@@ -3514,16 +3606,17 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/poulet_vall_e_d_auge.jpg",
     "ingredients": [
-      "1 poulet découpé en morceaux, avec la peau;",
-      "1 noix de beurre;",
-      "4 échalotes émincées;",
-      "250g de champignons de Paris;",
-      "1 verre de calvados (4 cl);",
-      "20 cl de cidre;",
-      "4 pommes type Boskoop;",
-      "25 cl de crème fraîche;",
-      "(facultatif) 1 cuiller à café de fécule de maïs;",
-      "Sel, poivre."
+      "1 poulet découpé en morceaux, avec la peau",
+      "1 noix de beurre",
+      "4 échalotes émincées",
+      "250g de champignons de Paris",
+      "1 verre de calvados (4 cl)",
+      "20 cl de cidre",
+      "4 pommes type Boskoop",
+      "25 cl de crème fraîche",
+      "(facultatif) 1 cuiller à café de fécule de maïs",
+      "Sel",
+      "poivre"
     ],
     "instructions": [
       "Faire fondre le beurre et, quand il est chaud, déposer les morceaux de poulet avec la peau du côté de la poële. Faire bien dorer à feu vif (environ 10'), puis retourner. Ajouter les échalotes, les faire fondre à feu moyen (2-3 min).",
@@ -3543,20 +3636,20 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/tripes_la_mode_de_caen.jpg",
     "ingredients": [
-      "Préparation : 30 minutes. Cuisson : 15 heures.",
-      "3,5 kg de tripes de bœuf (panse, feuillet, bonnet, caillette) blanchies,",
-      "1 pied de bœuf cuit et coupé en deux,",
-      "1 kg de carottes,",
-      "2 gros oignons,",
-      "1 poireau,",
-      "8 gousses d’ail,",
-      "3 clous de girofle,",
-      "1 vingtaine de grains de poivre entiers,",
-      "1 bouquet garni (thym, laurier et persil),",
-      "1 bouteille de cidre brut,",
-      "1 petit verre de calvados,",
-      "1 verre de farine,",
-      "sel."
+      "Préparation : 30 minutes. Cuisson : 15 heures",
+      "3,5 kg de tripes de bœuf (panse, feuillet, bonnet, caillette) blanchies",
+      "1 pied de bœuf cuit et coupé en deux",
+      "1 kg de carottes",
+      "2 gros oignons",
+      "1 poireau",
+      "8 gousses d’ail",
+      "3 clous de girofle",
+      "1 vingtaine de grains de poivre entiers",
+      "1 bouquet garni (thym, laurier et persil)",
+      "1 bouteille de cidre brut",
+      "1 petit verre de calvados",
+      "1 verre de farine",
+      "sel"
     ],
     "instructions": [
       "Se procurer les tripes blanchies ainsi que le pied de bœuf chez le tripier. Placer une assiette retournée au fond de la tripière pour éviter que les tripes n’attachent. Couper les tripes en carrés de 4 à 5 cm. Peler, laver et couper les carottes en rondelles. Peler et couper les oignons en quartiers. Laver et couper le poireau en fines rondelles. Enfermer les aromates (bouquet garni, gousses d’ail pelées, clous de girofle, grains de poivre, quartiers d’oignons, rondelles de poireau) dans un carré de mousseline. Disposer au fond de la tripière tout ce qui n’est pas tripes (légumes et aromates) de façon à créer un lit confortable. Saler de haut goût. Ajouter les tripes. Mouiller de cidre et d’un verre de calvados, à hauteur des viandes. Préparer le lutage en malaxant la farine avec de l’eau. Placer le couvercle sur la tripière et le souder hermétiquement en le lutant. Cuire à four très doux (100°C) pendant quinze heures : les tripes doivent cuire à petit frémissement sans jamais bouillir. En fin de cuisson, dégager le couvercle, le soulever, attendre quelques minutes et dégraisser le bouillon. Ôter les os du pied de bœuf et le sachet d’aromates. Les tripes devant impérativement se déguster bien chaudes sous peine d’être indigestes. Les arroser de cidre bouché.",
@@ -3597,13 +3690,14 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/lapin_en_terrine.jpg",
     "ingredients": [
-      "Un lapin découpé,",
-      "De poitrine fumée en tranches,",
-      "Une dizaine d'oignons,",
-      "Une dizaine de gousses d'ail,",
-      "Une bouteille de vin blanc,",
-      "Un citron,",
-      "Du sel et du poivre."
+      "Un lapin découpé",
+      "De poitrine fumée en tranches",
+      "Une dizaine d'oignons",
+      "Une dizaine de gousses d'ail",
+      "Une bouteille de vin blanc",
+      "Un citron",
+      "Du sel",
+      "du poivre"
     ],
     "instructions": [
       "Découper les oignons en tranches ;",
@@ -3636,7 +3730,8 @@
       "25 cl d'eau",
       "40 g de gingembre frais râpé",
       "60 g de raisins noirs séchés",
-      "sel et poivre"
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Epluchez les carottes et coupez-les en rondelles.",
@@ -3660,13 +3755,12 @@
     "imageUrl": "file:///android_asset/recipe_images/chawanmushi.jpg",
     "ingredients": [
       "4 œufs",
-      "600ml de bouillon à base de :",
+      "600 ml de bouillon",
       "graines de ginkgo (peut être omis)",
       "4g de dashi (poudre de bonite)",
       "du saké ou du mirin (vin japonais)",
       "2 cuillères à soupe de sauce soja",
       "1 cuillères à café de sel",
-      "Ingrédients de décoration tels que :",
       "des crevettes",
       "du blanc de poulet",
       "des haricots verts",
@@ -3756,7 +3850,10 @@
       "Oignon",
       "Carottes",
       "Cèleris",
-      "sel, poivre, laurier, ail",
+      "sel",
+      "poivre",
+      "laurier",
+      "ail",
       "Gélatine"
     ],
     "instructions": [
@@ -3782,15 +3879,16 @@
     "servings": null,
     "imageUrl": null,
     "ingredients": [
-      "200 g de foies de volailles,",
-      "100 g de lardons,",
-      "3 œufs,",
-      "80 g de mie de pain,",
-      "Lait,",
-      "1/2 gousse d’ail, 2 échalotes,",
-      "Persil,",
-      "Beurre,",
-      "Coulis de tomates."
+      "200 g de foies de volailles",
+      "100 g de lardons",
+      "3 œufs",
+      "80 g de mie de pain",
+      "Lait",
+      "1/2 gousse d’ail",
+      "2 échalotes",
+      "Persil",
+      "Beurre",
+      "Coulis de tomates"
     ],
     "instructions": [
       "Nettoyer les foies, tremper la mie de pain dans du lait, égoutter.",
@@ -3822,7 +3920,8 @@
       "3 gousses d'ail",
       "4 cuilleres à soupe d'huile d'olive",
       "2 cuilleres à soupe de vinaigre (par ex. vinaigre de xerès)",
-      "sel et poivre"
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Prendre une tranche de pain, en faire des croûtons et réserver.",
@@ -3877,7 +3976,8 @@
       "1 ou 2 œufs (qui durciront la farce cuite)",
       "ni lait ni eau",
       "cumin",
-      "poivre et piment de Cayenne",
+      "poivre",
+      "piment de Cayenne",
       "ail",
       "persil",
       "sel"
@@ -3930,7 +4030,6 @@
     "servings": 5,
     "imageUrl": null,
     "ingredients": [
-      "La recette de base est pour 5 personnes. Ajouter un œuf par personne supplémentaire (ainsi, 7 œufs pour six personnes) et ajuster les autres ingrédients.",
       "Six œufs",
       "30 grammes de beurre salé",
       "Une pincée de sel (suivant goût)",
@@ -3938,12 +4037,9 @@
       "60 grammes de gruyère",
       "Un petit bouquet de persil (ou de ciboulette)",
       "75 grammes de lardons",
-      "Une grosse pomme de terre épluchée et coupée en petits cubes.",
+      "Une grosse pomme de terre épluchée et coupée en petits cubes",
       "Un blanc de poireau nettoyé et coupé en petits cubes",
-      "Vous pouvez accommoder le plat en servant les œufs avec une tranche de jambon cuit ou cru (actuellement dans les supermarchés on trouve du jambon de poulet..à voir) et rajouter un peu de persil haché ou de ciboulette pour agrémenter le tout.",
-      "Une fine tranche de jambon",
-      "Rajouter le persil pour décorer le plat.",
-      "Retour aux recettes rapides / au sommaire"
+      "Une fine tranche de jambon"
     ],
     "instructions": [
       "==== Temps ====",
@@ -3963,7 +4059,10 @@
       "Battre dans le saladier les six œufs à l’aide d’une fourchette pendant la cuisson des légumes.",
       "Verser les œufs battus dans la poêle avec les autres ingrédients et remuer énergiquement.",
       "Une fois bien mélangé, ne plus y toucher et faire cuire rapidement les deux faces de l'omelette.",
-      "Une bonne omelette doit être légèrement baveuse, mais pour le pique-nique il est nécessaire de bien la cuire."
+      "Une bonne omelette doit être légèrement baveuse, mais pour le pique-nique il est nécessaire de bien la cuire.",
+      "La recette de base est pour 5 personnes. Ajouter un œuf par personne supplémentaire (ainsi, 7 œufs pour six personnes) et ajuster les autres ingrédients.",
+      "Vous pouvez accommoder le plat en servant les œufs avec une tranche de jambon cuit ou cru (actuellement dans les supermarchés on trouve du jambon de poulet..à voir) et rajouter un peu de persil haché ou de ciboulette pour agrémenter le tout.",
+      "Rajouter le persil pour décorer le plat."
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Omelette%20Angevine",
     "license": "CC-BY-SA 3.0"
@@ -3977,12 +4076,12 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/pa_amb_tom_quet.jpg",
     "ingredients": [
-      "pain de campagne,",
-      "200g de jambon serrano, ibérique ou \"de bellota\" (facultatif),",
-      "3 tomates bien mûres,",
-      "1 gousse d'ail,",
-      "huile d'olive,",
-      "sel."
+      "pain de campagne",
+      "200g de jambon serrano, ibérique ou \"de bellota\" (facultatif)",
+      "3 tomates bien mûres",
+      "1 gousse d'ail",
+      "huile d'olive",
+      "sel"
     ],
     "instructions": [
       "Découper le pain en tranches d'environ un centimètre d'épaisseur.",
@@ -4020,7 +4119,8 @@
       "2 œufs",
       "1 blanc d'œuf",
       "cannelle en poudre",
-      "sel et poivre"
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Vider et couper les pigeons en morceaux. Frotter chaque morceau avec du gros sel, puis laisser reposer 1 heure. Rincer les pièces, puis essuyez les avec du papier absorbant",
@@ -4107,14 +4207,14 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/r_tie.jpg",
     "ingredients": [
-      "La rôtie peut être considérée comme une soupe froide constituée de :",
       "tranches de pain",
       "sucre en poudre",
       "eau (+ glaçons)",
       "vin rouge"
     ],
     "instructions": [
-      "Faire griller les tranches de pain et les réduire en morceaux dans un saladier. Ajouter ensuite de l'eau et des glaçons. Verser du sucre en poudre et ajouter du vin rouge. La quantité de sucre et de vin rouge à ajouter est subjective. Il est pour cela conseillé de goûter la rôtie après chaque ajout d'un des deux ingrédients pour arriver à trouver la proportion qui convient le plus."
+      "Faire griller les tranches de pain et les réduire en morceaux dans un saladier. Ajouter ensuite de l'eau et des glaçons. Verser du sucre en poudre et ajouter du vin rouge. La quantité de sucre et de vin rouge à ajouter est subjective. Il est pour cela conseillé de goûter la rôtie après chaque ajout d'un des deux ingrédients pour arriver à trouver la proportion qui convient le plus.",
+      "La rôtie peut être considérée comme une soupe froide constituée de"
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/R%C3%B4tie",
     "license": "CC-BY-SA 3.0"
@@ -4138,7 +4238,10 @@
       "4 œufs",
       "3 poivrons (vert, rouge, jaune)",
       "2 échalotes vertes",
-      "moutarde, sel, poivre et fines herbes (thym, basilic, persil, romarin, sauge)"
+      "moutarde",
+      "sel",
+      "poivre",
+      "fines herbes (thym, basilic, persil, romarin, sauge)"
     ],
     "instructions": [
       "Cuire les pâtes (un peu moins que \"al dente\"), le bacon croustillant et les œufs durs, laisser refroidir",
@@ -4157,7 +4260,8 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/salade_de_morue.jpg",
     "ingredients": [
-      "1 kg de morue séchée, épaisse",
+      "1 kg de morue séchée",
+      "épaisse",
       "2 citrons",
       "2 cuillères à soupe de vinaigre de xérès",
       "1 kg de tomates",
@@ -4166,7 +4270,8 @@
       "1 gousse d'ail",
       "1 petit bouquet de persil",
       "huile d'olive",
-      "sel, poivre"
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "La veille :",
@@ -4219,13 +4324,13 @@
     "servings": null,
     "imageUrl": null,
     "ingredients": [
-      "2 pommes de terre bouillies avec la peau,",
-      "1 carotte,",
-      "1 poignée de petits pois,",
-      "1/4 de poivron rouge,",
-      "1 boite de thon à l'huile,",
-      "1 tasse de mayonnaise,",
-      "sel."
+      "2 pommes de terre bouillies avec la peau",
+      "1 carotte",
+      "1 poignée de petits pois",
+      "1/4 de poivron rouge",
+      "1 boite de thon à l'huile",
+      "1 tasse de mayonnaise",
+      "sel"
     ],
     "instructions": [
       "Éplucher les pommes de terre et les couper en tout petits cubes.",
@@ -4322,11 +4427,12 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/tomates_mozzarella.jpg",
     "ingredients": [
-      "8 tomates grappe,",
-      "250 g de mozzarella,",
-      "bouquet de basilic,",
-      "3 cuillerées à soupe d'huile d'olive,",
-      "sel, poivre."
+      "8 tomates grappe",
+      "250 g de mozzarella",
+      "bouquet de basilic",
+      "3 cuillerées à soupe d'huile d'olive",
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Laver les tomates puis les sécher. Couper les tomates en rondelles.",
@@ -4354,7 +4460,8 @@
       "1 pomme",
       "4 œufs",
       "1 oignon",
-      "mayonnaise et assaisonnement suivant le goût"
+      "mayonnaise",
+      "assaisonnement suivant le goût"
     ],
     "instructions": [
       "Cuire les œufs et les pommes de terre.",
@@ -4401,11 +4508,11 @@
     "servings": 1,
     "imageUrl": "file:///android_asset/recipe_images/banana_split.jpg",
     "ingredients": [
-      "1 banane ;",
-      "glace (parfum(s) de votre choix) ;",
+      "1 banane",
+      "glace (parfum(s) de votre choix)",
       "nappage de votre choix (caramel liquide}, coulis de fraise, sauce chocolat...)",
-      "fruits rouges et/ou amandes effilées et grillées et/ou vermicelles et/ou copeaux de chocolats...",
-      "crème chantilly."
+      "fruits rouges et/ou amandes effilées et grillées et/ou vermicelles et/ou copeaux de chocolats",
+      "crème chantilly"
     ],
     "instructions": [
       "Peler la banane et coupez-la en deux dans le sens de la longueur. Placez-la dans le plat où elle sera servit.",
@@ -4426,9 +4533,9 @@
     "servings": 1,
     "imageUrl": "file:///android_asset/recipe_images/banane_au_chocolat.jpg",
     "ingredients": [
-      "1 banane ;",
-      "3 carreaux de chocolat ;",
-      "quelques pignons de pin ou noisettes ;"
+      "1 banane",
+      "3 carreaux de chocolat",
+      "quelques pignons de pin ou noisettes"
     ],
     "instructions": [
       "Couper la banane en rondelles, la placer dans un ramequin avec le chocolat.",
@@ -4469,12 +4576,12 @@
     "servings": 6,
     "imageUrl": null,
     "ingredients": [
-      "500 g de patates douces,",
-      "5 bananes à cuire,",
-      "20 cl de lait de noix de coco,",
-      "180 g de sucre roux de canne,",
-      "1 gousse de vanille,",
-      "5 cl de jus d'ananas."
+      "500 g de patates douces",
+      "5 bananes à cuire",
+      "20 cl de lait de noix de coco",
+      "180 g de sucre roux de canne",
+      "1 gousse de vanille",
+      "5 cl de jus d'ananas"
     ],
     "instructions": [
       "Mettez à chauffer les patates douces dans une casserole d'eau froide et laissez les cuire pendant 30 minutes comptées à partir du début de l'ébullition.",
@@ -4579,11 +4686,11 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/bienmesabe.jpg",
     "ingredients": [
-      "500 g de poudre d'amandes,",
-      "500 g de sucre,",
-      "500 ml d'eau,",
-      "8 jaunes d’œuf,",
-      "1 cuillerée à café de cannelle en poudre."
+      "500 g de poudre d'amandes",
+      "500 g de sucre",
+      "500 ml d'eau",
+      "8 jaunes d’œuf",
+      "1 cuillerée à café de cannelle en poudre"
     ],
     "instructions": [
       "Mettre l'eau et le sucre en une petite casserole et cuire en remuant jusqu'à obtenir un sirop.",
@@ -4607,11 +4714,11 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/bonbons_pralin_s_au_chocolat.jpg",
     "ingredients": [
-      "1/2 tablette de chocolat noir ou au lait ou blanc;",
-      "20 g. de beurre;",
-      "1/2 tablette de chocolat ;",
-      "2 paquets de crêpes dentelles (4 crêpes dentelles);",
-      "fruits secs (noisettes par exemple)."
+      "1/2 tablette de chocolat noir ou au lait ou blanc",
+      "20 g. de beurre",
+      "1/2 tablette de chocolat",
+      "2 paquets de crêpes dentelles (4 crêpes dentelles)",
+      "fruits secs (noisettes par exemple)"
     ],
     "instructions": [
       "Faire fondre 1/2 tablette de chocolat avec 20 g. de beurre (1mn3O au micro-ondes).",
@@ -4662,7 +4769,6 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/brioche.jpg",
     "ingredients": [
-      "=== Première version ===",
       "400 grammes de farine",
       "50 grammes de sucre en poudre",
       "1 cuiller à café de sel fin",
@@ -4670,7 +4776,6 @@
       "180 grammes de beurre",
       "20 gramme de levure de boulanger",
       "1 cuiller à soupe d'eau froide",
-      "=== Seconde version ===",
       "500 g de farine (type 45)",
       "150 g de sucre",
       "1 pincée de sel",
@@ -4730,12 +4835,12 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/brownies.jpg",
     "ingredients": [
-      "120 g de chocolat noir,",
-      "125 g de beurre mou,",
-      "2 œufs,",
-      "60 g de farine,",
-      "125 g de sucre en poudre,",
-      "50 g de noix de pécan hachées."
+      "120 g de chocolat noir",
+      "125 g de beurre mou",
+      "2 œufs",
+      "60 g de farine",
+      "125 g de sucre en poudre",
+      "50 g de noix de pécan hachées"
     ],
     "instructions": [
       "Faire fondre le chocolat au bain-marie ;",
@@ -4758,11 +4863,11 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/b_che_aux_marrons.jpg",
     "ingredients": [
-      "crème de marrons : une boîte de 500 g,",
-      "biscuits à la cuillère ou à champagne : une vingtaine pour un moule à cake,",
-      "rhum ou liqueur de génépi : un verre à liqueur de génépi pour un verre d'eau,",
-      "chocolat noir : 200 g,",
-      "crème fraîche : 50 ml."
+      "crème de marrons : une boîte de 500 g",
+      "biscuits à la cuillère ou à champagne : une vingtaine pour un moule à cake",
+      "rhum ou liqueur de génépi : un verre à liqueur de génépi pour un verre d'eau",
+      "chocolat noir : 200 g",
+      "crème fraîche : 50 ml"
     ],
     "instructions": [
       "Tapisser un moule de forme rectangulaire d’une feuille de papier aluminium.",
@@ -4787,12 +4892,12 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/b_che_aux_marrons_et_au_chocolat.jpg",
     "ingredients": [
-      "1 kg de marrons ;",
-      "2 grosses cuillerées à soupe de sucre en poudre de sucre ;",
-      "3/4 de litre de lait ;",
-      "1 paquet de sucre vanillé;",
-      "1 pincée de sel;",
-      "100 g de beurre;",
+      "1 kg de marrons",
+      "2 grosses cuillerées à soupe de sucre en poudre de sucre",
+      "3/4 de litre de lait",
+      "1 paquet de sucre vanillé",
+      "1 pincée de sel",
+      "100 g de beurre",
       "250 g de chocolat",
       "un peu de Kirsch"
     ],
@@ -4818,14 +4923,14 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/b_che_de_no_l.jpg",
     "ingredients": [
-      "100 g de farine ;",
-      "100 g de sucre ;",
-      "4 œufs ;",
-      "1 pincée de cannelle ;",
-      "1 pincée de sel.",
-      "350 g de chocolat noir amer ;",
-      "75 g de beurre ;",
-      "4 œufs."
+      "100 g de farine",
+      "100 g de sucre",
+      "4 œufs",
+      "1 pincée de cannelle",
+      "1 pincée de sel",
+      "350 g de chocolat noir amer",
+      "75 g de beurre",
+      "4 œufs"
     ],
     "instructions": [
       "=== Biscuit ===",
@@ -4865,13 +4970,13 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/b_che_de_no_l_facile.jpg",
     "ingredients": [
-      "6 œufs,",
-      "210 g de sucre,",
-      "150 g de farine,",
-      "15 g de levure chimique,",
-      "375 g de chocolat noir,",
-      "300 g de beurre,",
-      "4 cuillères à soupe d'eau tiède."
+      "6 œufs",
+      "210 g de sucre",
+      "150 g de farine",
+      "15 g de levure chimique",
+      "375 g de chocolat noir",
+      "300 g de beurre",
+      "4 cuillères à soupe d'eau tiède"
     ],
     "instructions": [
       "Préchauffer le four à 180°C.",
@@ -4905,17 +5010,17 @@
     "servings": 4,
     "imageUrl": "file:///android_asset/recipe_images/bugnes.jpg",
     "ingredients": [
-      "250 g de farine,",
-      "50 g de sucre,",
-      "50 g de beurre,",
-      "1 pincée de sel,",
-      "1 paquet de levure de boulanger,",
-      "2 œufs,",
-      "100 ml de lait,",
-      "le jus d'un demi-citron,",
-      "1 cuillère à soupe de rhum,",
-      "huile à friture,",
-      "sucre glace."
+      "250 g de farine",
+      "50 g de sucre",
+      "50 g de beurre",
+      "1 pincée de sel",
+      "1 paquet de levure de boulanger",
+      "2 œufs",
+      "100 ml de lait",
+      "le jus d'un demi-citron",
+      "1 cuillère à soupe de rhum",
+      "huile à friture",
+      "sucre glace"
     ],
     "instructions": [
       "Mélangez farine, sucre, levure et sel.",
@@ -4941,16 +5046,15 @@
     "imageUrl": "file:///android_asset/recipe_images/caillebotte_fromage.jpg",
     "ingredients": [
       "1 l de lait entier cru",
-      "Un petit flacon de « présure » (se trouve en pharmacie)",
-      "Nota :",
-      "Il n'est en aucun cas nécessaire de faire bouillir le lait cru, celui-ci est consommable tel quel, et peut donc être directement utilisé dans les recettes. Le faire bouillir augmente seulement la durée de conservation."
+      "Un petit flacon de « présure » (se trouve en pharmacie)"
     ],
     "instructions": [
       "Verser le lait dans une casserole.",
       "Faire chauffer jusqu'à 37 °C (tiède, vous ne devez pas vous brûler le doigt).",
       "Ajouter une cuillère à soupe de présure dans le lait tiède.",
       "Verser le lait dans les ramequins, puis les ranger au réfrigérateur après refroidissement.",
-      "On peut sucrer les caillebottes à la préparation ce qui préservera leur texture (au lieu de la sensation des grains de sucre quand on sucre au moment de la dégustation). Dans ce cas ajouter 3 cuillères à soupe de sucre par litre de lait."
+      "On peut sucrer les caillebottes à la préparation ce qui préservera leur texture (au lieu de la sensation des grains de sucre quand on sucre au moment de la dégustation). Dans ce cas ajouter 3 cuillères à soupe de sucre par litre de lait.",
+      "Il n'est en aucun cas nécessaire de faire bouillir le lait cru, celui-ci est consommable tel quel, et peut donc être directement utilisé dans les recettes. Le faire bouillir augmente seulement la durée de conservation."
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Caillebotte%20%28fromage%29",
     "license": "CC-BY-SA 3.0"
@@ -4992,19 +5096,18 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/cake_citron_orange.jpg",
     "ingredients": [
-      "=== Pâte et farce ===",
-      "50 g farine riz-millet,",
-      "2 dl lait soja (ou autre lait),",
-      "50 g fécule de maïs, 100 g sucre,",
-      "70 g margarine,",
-      "50 g de morceaux d'écorce d'orange confite,",
-      "50 g de morceaux de zeste de citron confit,",
-      "100 g raisins secs (lavés),",
-      "1 sachet de levure sans gluten,",
-      "sel.",
-      "=== Glaçage ===",
-      "jus d'un demi-citron,",
-      "100 g de sucre glace sans amidon."
+      "50 g farine riz-millet",
+      "2 dl lait soja (ou autre lait)",
+      "50 g fécule de maïs",
+      "100 g sucre",
+      "70 g margarine",
+      "50 g de morceaux d'écorce d'orange confite",
+      "50 g de morceaux de zeste de citron confit",
+      "100 g raisins secs (lavés)",
+      "1 sachet de levure sans gluten",
+      "sel",
+      "jus d'un demi-citron",
+      "100 g de sucre glace sans amidon"
     ],
     "instructions": [
       "Préchauffer le four th.5.",
@@ -5025,10 +5128,10 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/cake_moelleux_au_chocolat.jpg",
     "ingredients": [
-      "600 g de chocolat,",
-      "400 g de beurre,",
-      "120 g de sucre,",
-      "4 œufs extra frais."
+      "600 g de chocolat",
+      "400 g de beurre",
+      "120 g de sucre",
+      "4 œufs extra frais"
     ],
     "instructions": [
       "Préchauffer le four à 180°C.",
@@ -5054,12 +5157,12 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/cake_nature.jpg",
     "ingredients": [
-      "2 kg de farine,",
-      "8 g de levure,",
-      "240 g de margarine végétale ou d’huile d’arachide,",
-      "240 g de sucre brun,",
+      "2 kg de farine",
+      "8 g de levure",
+      "240 g de margarine végétale ou d’huile d’arachide",
+      "240 g de sucre brun",
       "2 cuillères à thé de fécule de maïs diluée dans 2 cuillères à soupe d’eau",
-      "2 bananes écrasées en purées."
+      "2 bananes écrasées en purées"
     ],
     "instructions": [
       "Mélanger l’huile (ou la margarine fondue) avec le sucre. Ajouter les bananes écrasées, puis la farine et la levure, petit à petit. Mouiller avec le mélange eau / fécule (ajouter un peu d’eau si la pâte est trop sèche).",
@@ -5120,11 +5223,11 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/charlotte_au_chocolat.jpg",
     "ingredients": [
-      "200 g de mousse au chocolat,",
-      "30 biscuits à la cuillère,",
-      "6 cuillerées à soupe de sirop de sucre de canne,",
-      "½ cuillère à café d’extrait de vanille,",
-      "5 cuillerées à soupe d'eau.",
+      "200 g de mousse au chocolat",
+      "30 biscuits à la cuillère",
+      "6 cuillerées à soupe de sirop de sucre de canne",
+      "½ cuillère à café d’extrait de vanille",
+      "5 cuillerées à soupe d'eau",
       "200 g de mousse au chocolat",
       "2 boites de Livre de cuisine/Biscuit|biscuits à la cuiller",
       "Jus d'orange"
@@ -5239,7 +5342,9 @@
       "Mirabelles (compter 20 à 30 mirabelles par personne)",
       "Sucre",
       "Glace au caramel Attention: peut contenir du gluten !",
-      "Éventuellement pour les flamber un peu d'alcool fort, mirabelle, cognac..."
+      "Éventuellement pour les flamber un peu d'alcool fort",
+      "mirabelle",
+      "cognac"
     ],
     "instructions": [
       "Nettoyer et dénoyauter les mirabelles",
@@ -5261,11 +5366,11 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/chaudeau.jpg",
     "ingredients": [
-      "1 litre de lait.",
-      "3 œufs.",
-      "1 gousse de vanille.",
+      "1 litre de lait",
+      "3 œufs",
+      "1 gousse de vanille",
       "Muscade",
-      "1 zeste de citron vert.",
+      "1 zeste de citron vert",
       "Cannelle"
     ],
     "instructions": [
@@ -5291,7 +5396,7 @@
       "100 cl de crème liquide",
       "100 g de sucre roux",
       "2 bâtons de cannelle",
-      "150 g de chocolat noir à 70%  Attention : peut contenir du gluten !"
+      "150 g de chocolat noir à 70% Attention : peut contenir du gluten !"
     ],
     "instructions": [
       "Mettez le chocolat noir à fondre dans une petite casserole au bain-marie.",
@@ -5340,14 +5445,14 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/clafoutis.jpg",
     "ingredients": [
-      "500 g de cerises noires,",
-      "4 œufs entiers,",
-      "125 g sucre semoule,",
-      "1 pincée de sel fin,",
-      "80 g de farine,",
-      "½ l de lait,",
-      "1 sachet de sucre vanillé,",
-      "40 g de beurre."
+      "500 g de cerises noires",
+      "4 œufs entiers",
+      "125 g sucre semoule",
+      "1 pincée de sel fin",
+      "80 g de farine",
+      "½ l de lait",
+      "1 sachet de sucre vanillé",
+      "40 g de beurre"
     ],
     "instructions": [
       "Laver à l'eau froide et équeuter les cerises, les disposer dans un plat bien beurré.",
@@ -5368,12 +5473,13 @@
     "servings": null,
     "imageUrl": null,
     "ingredients": [
-      "500 g d'abricots bien mûrs,",
-      "50 à 100 g de sucre,",
-      "100 ml/3 cuiller à soupe d'eau,",
-      "éventuellement 10 g de beurre,",
-      "éventuellement un peu de cannelle : 1 bâton ou une cuiller à café en poudre,",
-      "on peut si on veut ajouter un jus de citron, de la menthe…"
+      "500 g d'abricots bien mûrs",
+      "50 à 100 g de sucre",
+      "100 ml/3 cuiller à soupe d'eau",
+      "éventuellement 10 g de beurre",
+      "éventuellement un peu de cannelle : 1 bâton ou une cuiller à café en poudre",
+      "on peut si on veut ajouter un jus de citron",
+      "de la menthe…"
     ],
     "instructions": [
       "Laver les abricots.",
@@ -5394,8 +5500,8 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/compote_de_pommes.jpg",
     "ingredients": [
-      "20 pommes fraîches,",
-      "1 tasse de sucre."
+      "20 pommes fraîches",
+      "1 tasse de sucre"
     ],
     "instructions": [
       "Peler les pommes et les déposer dans un grand bol d'eau pour qu'elles ne brunissent pas.",
@@ -5418,13 +5524,13 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/concorde.jpg",
     "ingredients": [
-      "9 blancs d'œuf,",
-      "3 jaunes d'œuf,",
-      "150 g de sucre glace,",
-      "170 g de sucre en poudre,",
-      "35 g de poudre de cacao amer,",
-      "120 g de chocolat à croquer,",
-      "75 g de beurre."
+      "9 blancs d'œuf",
+      "3 jaunes d'œuf",
+      "150 g de sucre glace",
+      "170 g de sucre en poudre",
+      "35 g de poudre de cacao amer",
+      "120 g de chocolat à croquer",
+      "75 g de beurre"
     ],
     "instructions": [
       "=== Meringue au chocolat ===",
@@ -5481,16 +5587,16 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/cookies_aux_p_pites_de_chocolat_2.jpg",
     "ingredients": [
-      "450g de farine,",
-      "2 œufs,",
-      "200g de cassonade,",
-      "150g de sucre en poudre,",
-      "200g de beurre,",
-      "300g de chocolat noir (au moins 50% de cacao),",
-      "1 cuillerée à soupe d'extrait de vanille,",
-      "1 pincée de sel,",
-      "1 cuillère d'huile d'olive,",
-      "1 sachet de 10g de levure."
+      "450g de farine",
+      "2 œufs",
+      "200g de cassonade",
+      "150g de sucre en poudre",
+      "200g de beurre",
+      "300g de chocolat noir (au moins 50% de cacao)",
+      "1 cuillerée à soupe d'extrait de vanille",
+      "1 pincée de sel",
+      "1 cuillère d'huile d'olive",
+      "1 sachet de 10g de levure"
     ],
     "instructions": [
       "Dans une casserole à fond épais, mettez le beurre à fondre à feu très doux.",
@@ -5521,12 +5627,12 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/cookies_aux_p_pites_de_chocolat_3.jpg",
     "ingredients": [
-      "250 g de farine,",
-      "1 œuf,",
-      "100 g de sucre en poudre,",
-      "100 g de beurre,",
-      "1 cuillère à café de levure,",
-      "100 g de pépites de chocolat."
+      "250 g de farine",
+      "1 œuf",
+      "100 g de sucre en poudre",
+      "100 g de beurre",
+      "1 cuillère à café de levure",
+      "100 g de pépites de chocolat"
     ],
     "instructions": [
       "Faire ramollir le beurre.",
@@ -5548,11 +5654,11 @@
     "servings": null,
     "imageUrl": null,
     "ingredients": [
-      "8 petits-suisses double crème,",
-      "4 œufs,",
-      "4 cuillerées à soupe de sucre en poudre,",
-      "1 cuillerée à soupe de kirsch,",
-      "8 cerises confites."
+      "8 petits-suisses double crème",
+      "4 œufs",
+      "4 cuillerées à soupe de sucre en poudre",
+      "1 cuillerée à soupe de kirsch",
+      "8 cerises confites"
     ],
     "instructions": [
       "Séparez les blancs et les jaunes des œufs.",
@@ -5577,12 +5683,10 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/cr_me_anglaise.jpg",
     "ingredients": [
-      "1 litre de lait,",
-      "de 4 à 12 jaunes d'œuf (plus il y a de jaunes, plus la crème sera onctueuse),",
-      "de 100 à 300 g de sucre (utiliser du sucre blond ou de la cassonade plutôt que du sucre raffiné.),",
-      "de 2 à 4 gousses de vanille bourbon, ou de 1 à 3 gousses de vanille de Tahiti.",
-      "=== Ustensiles ===",
-      "un saladier de préparation"
+      "1 litre de lait",
+      "de 4 à 12 jaunes d'œuf (plus il y a de jaunes, plus la crème sera onctueuse)",
+      "de 100 à 300 g de sucre (utiliser du sucre blond ou de la cassonade plutôt que du sucre raffiné.)",
+      "de 2 à 4 gousses de vanille bourbon, ou de 1 à 3 gousses de vanille de Tahiti"
     ],
     "instructions": [
       "Faites chauffer le lait.",
@@ -5596,7 +5700,8 @@
       "Cette préparation se sert froide (après passage au réfrigérateur) ou à température de la pièce. Elle donnera dans ce dernier cas toute la profondeur de ses arômes",
       "=== Conseils ===",
       "Si par mégarde la crème venait à coaguler (ce qui ne change pas le goût mais elle est quand même nettement moins belle), verser la crème dans une bouteille, mettre le bouchon et secouer énergiquement jusqu'à obtenir un mélange lisse. Cela ne fonctionne pas toujours mais cette pratique peut permettre de rattraper des crèmes ayant légèrement tourné.",
-      "On peut aussi la passer au mixeur à soupe, ça marche très bien !"
+      "On peut aussi la passer au mixeur à soupe, ça marche très bien !",
+      "Ustensiles : un saladier de préparation."
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Cr%C3%A8me%20anglaise",
     "license": "CC-BY-SA 3.0"
@@ -5610,16 +5715,14 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/cr_me_anglaise.jpg",
     "ingredients": [
-      "Ingrédients pour une recette riche :",
-      "1/2 litre de lait ;",
-      "6 jaunes d'œuf ;",
-      "125 g de sucre ;",
-      "1 gousse de vanille.",
-      "Ingrédients pour une recette sucrée :",
-      "1/2 litre de lait ;",
-      "4 jaunes d'œuf ;",
-      "200 g de sucre ;",
-      "une gousse de vanille ou un sachet de sucre vanillé."
+      "1/2 litre de lait",
+      "6 jaunes d'œuf",
+      "125 g de sucre",
+      "1 gousse de vanille",
+      "1/2 litre de lait",
+      "4 jaunes d'œuf",
+      "200 g de sucre",
+      "une gousse de vanille ou un sachet de sucre vanillé"
     ],
     "instructions": [
       "Faites bouillir le lait avec une petite pincée de sel et la gousse de vanille (ou le sucre vanillé). Vous pouvez éventuellement fendre la gousse et en extraire les graines.",
@@ -5687,16 +5790,11 @@
     "servings": 4,
     "imageUrl": "file:///android_asset/recipe_images/cr_me_br_l_e.jpg",
     "ingredients": [
-      "5 jaunes d'œuf ;",
-      "100 g de sucre ;",
-      "500 ml de crème fraîche liquide (la crème fraîche épaisse est acide) ;",
-      "1 gousse de vanille ;",
-      "cassonade.",
-      "Ustensiles :",
-      "4 ramequins ;",
-      "1 saladier ;",
-      "1 fouet ;",
-      "1 chalumeau de cuisine."
+      "5 jaunes d'œuf",
+      "100 g de sucre",
+      "500 ml de crème fraîche liquide (la crème fraîche épaisse est acide)",
+      "1 gousse de vanille",
+      "cassonade"
     ],
     "instructions": [
       "Fouettez les jaunes d'œufs avec le sucre pour les faire blanchir et obtenir un mélange bien mousseux.",
@@ -5711,7 +5809,8 @@
       "Saupoudrez de cassonade, de sucre roux ou de sucre en poudre classique.",
       "Caramélisez la cassonade à l'aide d'un chalumeau, au grill du four ou d'un fer rond du diamètre des ramequins ou d'une salamandre.",
       "Servir avec fruit et/ou bâton de cannelle (pour les friands).",
-      "Note : pour cette opération, la lampe à souder est infiniment plus efficace…"
+      "Note : pour cette opération, la lampe à souder est infiniment plus efficace…",
+      "Ustensiles : 4 ramequins , 1 saladier , 1 fouet , 1 chalumeau de cuisine."
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Cr%C3%A8me%20br%C3%BBl%C3%A9e",
     "license": "CC-BY-SA 3.0"
@@ -5725,9 +5824,9 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/cr_me_chantilly.jpg",
     "ingredients": [
-      "100 g de crème fraîche,",
-      "25 g de sucre,",
-      "1 cuillère à soupe de lait."
+      "100 g de crème fraîche",
+      "25 g de sucre",
+      "1 cuillère à soupe de lait"
     ],
     "instructions": [
       "Mélanger le lait et la crème pour obtenir un lait épais.",
@@ -5746,10 +5845,10 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/cr_me_de_citron.jpg",
     "ingredients": [
-      "4 citrons,",
-      "3 œufs,",
-      "100 g de sucre,",
-      "1 cuillère-à-soupe de fécule de maïs."
+      "4 citrons",
+      "3 œufs",
+      "100 g de sucre",
+      "1 cuillère-à-soupe de fécule de maïs"
     ],
     "instructions": [
       "Laver les citrons ;",
@@ -5822,10 +5921,10 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/cr_me_p_tissi_re.jpg",
     "ingredients": [
-      "1/4 de litre de lait,",
-      "2 jaunes d'œufs,",
-      "50 g de sucre,",
-      "25 g de farine."
+      "1/4 de litre de lait",
+      "2 jaunes d'œufs",
+      "50 g de sucre",
+      "25 g de farine"
     ],
     "instructions": [
       "Faire chauffer le lait.",
@@ -5850,7 +5949,7 @@
       "1 sachet de poudre à crème anglaise",
       "de l'extrait de vanille",
       "50 g de sucre",
-      "250 g de margarine végétale dont la consistance à température ambiante reste relativement ferme."
+      "250 g de margarine végétale dont la consistance à température ambiante reste relativement ferme"
     ],
     "instructions": [
       "Mélangez 5 cuillers à soupe de lait de soja à la poudre à crème anglaise.",
@@ -5873,7 +5972,7 @@
     "imageUrl": null,
     "ingredients": [
       "75 cl de lait",
-      "25 cl de  liquide",
+      "25 cl de liquide",
       "6 œufs",
       "100 g de Maïzena®",
       "150 g de sucre",
@@ -5929,11 +6028,11 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/fiadone.jpg",
     "ingredients": [
-      "500 g de brocciu frais,",
-      "6 œufs entiers,",
-      "200 g de sucre semoule,",
-      "un zeste finement émincé de citron,",
-      "une cuillère à café d'eau de vie de myrte, de cédrat ou de cointreau."
+      "500 g de brocciu frais",
+      "6 œufs entiers",
+      "200 g de sucre semoule",
+      "un zeste finement émincé de citron",
+      "une cuillère à café d'eau de vie de myrte, de cédrat ou de cointreau"
     ],
     "instructions": [
       "Écraser délicatement le brocciu avec une fourchette.",
@@ -5959,7 +6058,7 @@
       "4 à 6 œufs (suivant le calibre)",
       "6 décilitres de lait",
       "100 grammes de sucre en poudre",
-      "1 sachet de sucre vanillé (ou une gousse de vanille)  Attention : peut contenir du gluten !"
+      "1 sachet de sucre vanillé (ou une gousse de vanille) Attention : peut contenir du gluten !"
     ],
     "instructions": [
       "(environ 30 minutes de préparation)",
@@ -5999,7 +6098,7 @@
       "2 œufs",
       "50 cl de lait",
       "10 cuillères à soupe de sucre en poudre",
-      "10 cl d'eau."
+      "10 cl d'eau"
     ],
     "instructions": [
       "Dans un saladier, délayez la farine et un verre de lait. Mettez le reste du lait à chauffer dans une casserole, sur feu doux.",
@@ -6045,7 +6144,7 @@
     "ingredients": [
       "1/2 litre de lait",
       "4 œufs",
-      "50 grammes de chocolat  Attention : peut contenir du gluten !",
+      "50 grammes de chocolat Attention : peut contenir du gluten !",
       "100 grammes de sucre",
       "zestes de citron selon goût"
     ],
@@ -6069,13 +6168,13 @@
     "imageUrl": "file:///android_asset/recipe_images/flan_blanc.jpg",
     "ingredients": [
       "(4 parts environ)",
-      "1 à 2 blanc d’œufs (suivant le calibre),",
-      "10 décilitres de lait,",
-      "150 grammes de sucre en poudre,",
-      "100 grammes de farine,",
-      "3 sachet de sucre vanillé (ou une gousse de vanille),",
-      "une pincée de sel,",
-      "coulis de fruits rouges."
+      "1 à 2 blanc d’œufs (suivant le calibre)",
+      "10 décilitres de lait",
+      "150 grammes de sucre en poudre",
+      "100 grammes de farine",
+      "3 sachet de sucre vanillé (ou une gousse de vanille)",
+      "une pincée de sel",
+      "coulis de fruits rouges"
     ],
     "instructions": [
       "(30 minutes de préparation environ)",
@@ -6106,11 +6205,11 @@
       "250 g de chocolat à cuire (blanc, noir ou au lait, selon les goûts)",
       "125 ml de crème fraîche épaisse",
       "30 ml de kirsch ou de rhum",
-      "500 g de fruits frais : pomme, poires, fraises, pamplemousse, Bananes, ananas...",
-      "Les gourmands peuvent également remplacer les fruits par des Chamallows, et préparer des assiettes de noix de coco en miettes et de cacahuètes, des graines de sésame, pour y rouler les fruits après les avoir trempés dans le chocolat."
+      "500 g de fruits frais : pomme, poires, fraises, pamplemousse, Bananes, ananas"
     ],
     "instructions": [
-      "Les convives piquent un fruit ou un bonbon de guimauve sur une fourchette à fondue, et le trempent dans la fondue ; ils peuvent ensuite saupoudrer leur portion avec les miettes mises à disposition"
+      "Les convives piquent un fruit ou un bonbon de guimauve sur une fourchette à fondue, et le trempent dans la fondue ; ils peuvent ensuite saupoudrer leur portion avec les miettes mises à disposition",
+      "Les gourmands peuvent également remplacer les fruits par des Chamallows, et préparer des assiettes de noix de coco en miettes et de cacahuètes, des graines de sésame, pour y rouler les fruits après les avoir trempés dans le chocolat."
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Fondue%20au%20chocolat",
     "license": "CC-BY-SA 3.0"
@@ -6124,13 +6223,13 @@
     "servings": null,
     "imageUrl": null,
     "ingredients": [
-      "500 g de fraises,",
-      "2 cuillerées à soupe de sucre,",
-      "2 cuillerées à soupe de curaçao,",
-      "une orange,",
-      "1/4 de litre de crème chantilly,",
-      "un peu de sucre vanillé,",
-      "glace à la vanille."
+      "500 g de fraises",
+      "2 cuillerées à soupe de sucre",
+      "2 cuillerées à soupe de curaçao",
+      "une orange",
+      "1/4 de litre de crème chantilly",
+      "un peu de sucre vanillé",
+      "glace à la vanille"
     ],
     "instructions": [
       "Laver et égoutter les fraises.",
@@ -6153,25 +6252,20 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/fraisier.jpg",
     "ingredients": [
-      "=== Génoise ===",
       "125g de farine",
       "125g de sucre",
       "4 Œufs",
       "80g de beurre",
-      "=== Crème mousseline au kirch ===",
       "500ml de Lait",
       "4 jaunes d'œuf",
       "100g de sucre semoule",
       "65g de farine",
-      "=== Gélatine ===",
       "3 feuilles",
       "250g de beurre",
       "50ml de Kirsch",
-      "=== Sirop ===",
       "300ml d'eau",
       "300g de sucre semoule",
       "50ml d'alcool de fraise",
-      "=== Décoration ===",
       "750g de fraises",
       "100g de sucre glace",
       "250g de fondant",
@@ -6203,11 +6297,11 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/frangipane.jpg",
     "ingredients": [
-      "150 g de poudre d'amande,",
-      "75 g de sucre blanc ou sucre glace,",
-      "50 g de beurre (peut être réduit jusqu'à 25 g),",
-      "1 œuf,",
-      "1 cuillerée à soupe d'extrait de vanille."
+      "150 g de poudre d'amande",
+      "75 g de sucre blanc ou sucre glace",
+      "50 g de beurre (peut être réduit jusqu'à 25 g)",
+      "1 œuf",
+      "1 cuillerée à soupe d'extrait de vanille"
     ],
     "instructions": [
       "Mettre le beurre un peu mou dans un saladier et l'écraser avec un fouet.",
@@ -6289,7 +6383,6 @@
       "2 dl de crème",
       "400 g de chocolat",
       "50 g de beurre",
-      "Arôme (au choix, facultatif) :",
       "1 gousse de vanille",
       "10 g de café",
       "1 sachet de thé",
@@ -6344,26 +6437,26 @@
     "imageUrl": "file:///android_asset/recipe_images/gaufre.jpg",
     "ingredients": [
       "(Pour 15 à 25 gaufres)",
-      "1 kg de farine,",
-      "75 g de levure de boulanger,",
-      "5 dl de lait et eau (tempérés),",
-      "50 g de sucre fin,",
-      "2 œufs,",
-      "500 g de margarine,",
-      "50 g de miel,",
-      "10 g de sel,",
-      "un peu de vanilline ou de cannelle,",
-      "3 g de bicarbonate de sodium,",
-      "600 g de sucre perlé (gros).",
+      "1 kg de farine",
+      "75 g de levure de boulanger",
+      "5 dl de lait et eau (tempérés)",
+      "50 g de sucre fin",
+      "2 œufs",
+      "500 g de margarine",
+      "50 g de miel",
+      "10 g de sel",
+      "un peu de vanilline ou de cannelle",
+      "3 g de bicarbonate de sodium",
+      "600 g de sucre perlé (gros)",
       "(pour une vingtaines de gaufres)",
-      "250 g de farine,",
-      "125 g de sucre,",
-      "10 g de levure chimique,",
-      "une pincée de sel,",
-      "3 œufs,",
-      "125 g de beurre fondu,",
-      "25 ou 33 cl de bière (le choix de la bière influence grandement le goût),",
-      "(optionnel) une lichette de fleur d'oranger ou de rhum."
+      "250 g de farine",
+      "125 g de sucre",
+      "10 g de levure chimique",
+      "une pincée de sel",
+      "3 œufs",
+      "125 g de beurre fondu",
+      "25 ou 33 cl de bière (le choix de la bière influence grandement le goût)",
+      "(optionnel) une lichette de fleur d'oranger ou de rhum"
     ],
     "instructions": [
       "Faites une pâte levain avec 800 g de farine, la levure, le lait et l'eau, le sucre fin et les œufs. Laissez pousser pendant 15 minutes puis ajouter la margarine, le miel, 200 g de farine, le sel et la vanille ainsi que le bicarbonate de soude.",
@@ -6448,10 +6541,10 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/le_flottante.jpg",
     "ingredients": [
-      "3 blancs d'œufs.",
-      "1 pincée de sel.",
-      "40 grammes de sucre en poudre.",
-      "crème anglaise."
+      "3 blancs d'œufs",
+      "1 pincée de sel",
+      "40 grammes de sucre en poudre",
+      "crème anglaise"
     ],
     "instructions": [
       "Casser les œufs et séparez les blancs des jaunes (qui peuvent servir à la crème anglaise).",
@@ -6507,7 +6600,8 @@
       "une brique de crème fraîche liquide + une autre pour la décoration",
       "50 g d'amandes en poudre",
       "50 g de pistaches concassées",
-      "Facultatif : une pincée de cardamome en poudre, un peu de colorant alimentaire vert"
+      "une pincée de cardamome en poudre (facultatif)",
+      "un peu de colorant alimentaire vert (facultatif)"
     ],
     "instructions": [
       "Mélanger tous les ingrédients; verser dans des ramequins ou des moules de forme coniques, faire prendre au congélateur durant 3 à 4 heures.",
@@ -6553,7 +6647,8 @@
     "ingredients": [
       "2 tasses de sucre",
       "1/2 tasse de fécule de maïs",
-      "1 et 1/2 tasse d'eau",
+      "1",
+      "1/2 tasse d'eau",
       "1/2 cuillères à café de crème de tartre",
       "2 cuillères à soupe d'eau de rose ou au choix",
       "1/4 tasse de jus de fruits (orange ou autre)",
@@ -6563,7 +6658,6 @@
       "colorant alimentaire (rouge ou autre)",
       "1/2 tasse de pistaches coupées et grillées ou amandes (facultatif)",
       "sucre glace pour enrobage (remplaçable par du sucre en poudre, ou de la poudre de noix de coco) (le sucre glace est préféré)",
-      "Note : une tasse équivaut à 250 ml.",
       "4 tasses de sucre",
       "4 tasses 1/2 d'eau",
       "2 cuillères à café de jus de citron",
@@ -6588,7 +6682,8 @@
       "Ajouter lentement le sirop chaud dans le mélange d'amidon, sans arrêter de mélanger. Faire mijoter à feu doux une heure environ, en remuant souvent pour empêcher de coller, jusqu'à obtention d'une couleur dorée (plus pâle que du miel).",
       "Ajouter l'eau de rose et, éventuellement, le colorant alimentaire, puis les noix. Verser dans le moule, et laisser refroidir une nuit à température ambiante sans couvrir.",
       "Mélanger le sucre glace et 1/4 de tasse de fécule de maïs, et étaler cette poudre au pinceau. Démouler, et étaler le mélange sur l'envers, puis découper en morceaux de 2 cm de côté avec un bon couteau légèrement huilé, et rouler les loukoums dans le mélange sucre glace/fécule de maïs.",
-      "Ranger dans une boîte hermétique, en séparant chaque couche avec du papier paraffiné (sulfurisé) saupoudré du mélange sucre/fécule de maïs."
+      "Ranger dans une boîte hermétique, en séparant chaque couche avec du papier paraffiné (sulfurisé) saupoudré du mélange sucre/fécule de maïs.",
+      "Note : une tasse équivaut à 250 ml."
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Loukoum",
     "license": "CC-BY-SA 3.0"
@@ -6647,9 +6742,9 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/meringue_italienne.jpg",
     "ingredients": [
-      "10 cl d'eau,",
-      "blanc d'œuf,",
-      "sucre."
+      "10 cl d'eau",
+      "blanc d'œuf",
+      "sucre"
     ],
     "instructions": [
       "Pour 1 dl d'eau :",
@@ -6669,12 +6764,13 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/miel_de_pissenlits.jpg",
     "ingredients": [
-      "~ 500 fleurs de pissenlit représentent un volume de 2 litres - ~ 260 g ;",
-      "500 g de sucre ;",
-      "500 g de sucre gélifiant, ou mettre 1 kg de sucre et 2 g d'agar-agar ;",
-      "le jus d'un demi citron et une demi orange avec l'écorce coupée en fines lamelles ainsi que les pépins ;",
-      "1,5 l d'eau.",
-      "On peut épicer avec un peu de cannelle."
+      "~ 500 fleurs de pissenlit représentent un volume de 2 litres - ~ 260 g",
+      "500 g de sucre",
+      "500 g de sucre gélifiant, ou mettre 1 kg de sucre et 2 g d'agar-agar",
+      "le jus d'un demi citron",
+      "une demi orange avec l'écorce coupée en fines lamelles ainsi que les pépins",
+      "1,5 l d'eau",
+      "On peut épicer avec un peu de cannelle"
     ],
     "instructions": [
       "Cueillir 5 centaines (les compter !) de fleurs fraîchement ouvertes, ne conserver que les pétales (ôter les parties vertes), les laver puis les laisser égoutter en les étalant au soleil quelques heures.",
@@ -6720,15 +6816,15 @@
     "servings": null,
     "imageUrl": null,
     "ingredients": [
-      "90 g de chocolat noir.",
-      "90 g de beurre.",
-      "3 œufs.",
-      "45 g de farine en poudre.",
-      "100 g de beurre fondu.",
-      "90 g de chocolat noir.",
-      "6 morceaux de sucre.",
-      "1 noix de  beurre.",
-      "4 cuillère à soupe de lait."
+      "90 g de chocolat noir",
+      "90 g de beurre",
+      "3 œufs",
+      "45 g de farine en poudre",
+      "100 g de beurre fondu",
+      "90 g de chocolat noir",
+      "6 morceaux de sucre",
+      "1 noix de beurre",
+      "4 cuillère à soupe de lait"
     ],
     "instructions": [
       "Pour le gâteau :",
@@ -6754,15 +6850,15 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/mont_blanc.jpg",
     "ingredients": [
-      "5 œufs,",
-      "200 g de sucre roux de canne,",
-      "150 g de fécule (j'ai mis 50 g de maïzena et 100 g de farine de riz),",
-      "le zeste d'un citron vert,",
-      "2 c. à soupe de rhum.",
-      "40 cl de lait de coco,",
-      "1 boîte de lait concentré sucré (410 g),",
-      "2 cuillères à soupe rases de farine ou maïzena,",
-      "2 cuillères à soupe de rhum."
+      "5 œufs",
+      "200 g de sucre roux de canne",
+      "150 g de fécule (j'ai mis 50 g de maïzena et 100 g de farine de riz)",
+      "le zeste d'un citron vert",
+      "2 c. à soupe de rhum",
+      "40 cl de lait de coco",
+      "1 boîte de lait concentré sucré (410 g)",
+      "2 cuillères à soupe rases de farine ou maïzena",
+      "2 cuillères à soupe de rhum"
     ],
     "instructions": [
       "Mettre les jaunes d'œufs, le rhum et le sucre dans une jatte et battre au fouet jusqu'à ce que le sucre soit fondu.",
@@ -6815,14 +6911,10 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/jus_de_tamarin.jpg",
     "ingredients": [
-      "Ingrédients pour le Tommy Dji",
-      "4 bonnes poignées de tommy ;",
-      "½ kg de sucre roux ;",
-      "De l’arôme de vanille ;",
-      "2 sachets de sucre vanillé.",
-      "=== Ustensiles ===",
-      "Une bassine",
-      "Un chinois (Tamis, passoire)"
+      "4 bonnes poignées de tommy",
+      "½ kg de sucre roux",
+      "De l’arôme de vanille",
+      "2 sachets de sucre vanillé"
     ],
     "instructions": [
       "Préparation du Tommy Dji",
@@ -6833,7 +6925,8 @@
       "Quand vous ajoutez le sucre, prenez le temps de remuez et de gouter de temps en temps pour voir si le jus est assez sucré pour vous ou non.",
       "Rajoutez de l’eau si vous trouvez le jus trop épais.",
       "Quand le jus est à votre convenance, ajoutez-y 2 gouttes d’arôme de vanille (ou autre), remuez bien et conservez au frais dans 2 ou 3 bouteilles.",
-      "Il pourra être conservé 5 jours au plus au réfrigérateur et un peu plus d'un mois au congélateur."
+      "Il pourra être conservé 5 jours au plus au réfrigérateur et un peu plus d'un mois au congélateur.",
+      "Ustensiles : Une bassine, Un chinois (Tamis, passoire)."
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Jus%20de%20Tamarin",
     "license": "CC-BY-SA 3.0"
@@ -6884,8 +6977,8 @@
     "servings": null,
     "imageUrl": null,
     "ingredients": [
-      "50 cl de  rhum",
-      "50 cl de  lait de coco",
+      "50 cl de rhum",
+      "50 cl de lait de coco",
       "150 g de sucre roux",
       "10 cl de lait concentré",
       "1 jus de citron",
@@ -6995,12 +7088,16 @@
     "servings": null,
     "imageUrl": null,
     "ingredients": [
-      "1,5 l de vin rouge,",
-      "150 g de sucre,",
-      "30 cl de rhum,",
-      "200 g de fruits ; citron, orange, figue sèche, raisin sec, amande effilée,",
-      "15 g d'épices diverses : anis étoilé, clou de girofle, noix de muscade,",
-      "1 bâton de cannelle."
+      "1,5 l de vin rouge",
+      "150 g de sucre",
+      "30 cl de rhum",
+      "200 g de fruits ; citron",
+      "orange",
+      "figue sèche",
+      "raisin sec",
+      "amande effilée",
+      "15 g d'épices diverses : anis étoilé, clou de girofle, noix de muscade",
+      "1 bâton de cannelle"
     ],
     "instructions": [
       "À préparer la veille :",
@@ -7148,8 +7245,8 @@
     "servings": null,
     "imageUrl": null,
     "ingredients": [
-      "20 cl  de jus de citrons",
-      "70 cl  d'eau",
+      "20 cl de jus de citrons",
+      "70 cl d'eau",
       "20 grammes de sucre"
     ],
     "instructions": [
@@ -7189,11 +7286,11 @@
     "servings": null,
     "imageUrl": null,
     "ingredients": [
-      "cynorhodons,",
-      "Eau,",
-      "sucre complet ou miel (facultatif),",
-      "Une grande bouteille en verre ou un pot en terre,",
-      "Des bouteilles à fermeture hermétique type bouteille de bière."
+      "cynorhodons",
+      "Eau",
+      "sucre complet ou miel (facultatif)",
+      "Une grande bouteille en verre ou un pot en terre",
+      "Des bouteilles à fermeture hermétique type bouteille de bière"
     ],
     "instructions": [
       "Équeuter les cynorhodons si besoin,",
@@ -7217,16 +7314,14 @@
     "servings": null,
     "imageUrl": null,
     "ingredients": [
-      "=== Version sucrée aromatisée à la rose ===",
       "1 litre de yaourt",
       "750 millilitres d'eau froide",
       "250 millilitres de glace pilée",
       "6 cuillers à soupe de sucre ou de miel",
       "1 cuillère à soupe d'eau de rose",
       "Un quart de cuiller à thé de cardamome verte (elaichi)",
-      "Vous pouvez décorer en mettant une feuille de menthe.",
-      "Il est préférable de le servir frais.",
-      "=== Version aromatisée à la mangue ===",
+      "Vous pouvez décorer en mettant une feuille de menthe",
+      "Il est préférable de le servir frais",
       "2 pots de yaourt",
       "même quantité d'eau (à doser selon votre goût)",
       "morceaux de mangue fraîche sans la peau",
@@ -7246,15 +7341,15 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/vin_de_rhubarbe.jpg",
     "ingredients": [
-      "Des jeunes tiges de rhubarbe,",
-      "4 litres d'eau,",
-      "2,5 kg de sucre,",
-      "Un pot en grès,",
-      "Un linge propre,",
-      "Un verre doseur,",
-      "Une dame-jeanne,",
-      "Une casserole,",
-      "Des bouteilles."
+      "Des jeunes tiges de rhubarbe",
+      "4 litres d'eau",
+      "2,5 kg de sucre",
+      "Un pot en grès",
+      "Un linge propre",
+      "Un verre doseur",
+      "Une dame-jeanne",
+      "Une casserole",
+      "Des bouteilles"
     ],
     "instructions": [
       "Laver, éplucher et couper les tiges en tronçons,",
@@ -7311,11 +7406,12 @@
     "servings": null,
     "imageUrl": null,
     "ingredients": [
-      "500 g de cèpes frais,",
-      "150 g de farine blanche,",
-      "2 œufs,",
-      "25 cl d'eau,",
-      "6 cl d'huile d'olive, sel."
+      "500 g de cèpes frais",
+      "150 g de farine blanche",
+      "2 œufs",
+      "25 cl d'eau",
+      "6 cl d'huile d'olive",
+      "sel"
     ],
     "instructions": [
       "Battre les œufs en omelette, verser petit à petit la farine en remuant. Saler, ajouter l'huile d'olive et l'eau.",
@@ -7370,10 +7466,13 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/beignets_de_pommes_de_terre.jpg",
     "ingredients": [
-      "1 kg de Pommes de terre,",
-      "1 cuillère à soupe de Farine,",
-      "3 œufs,",
-      "un peu de Poivre, sel, ail, ciboulette."
+      "1 kg de Pommes de terre",
+      "1 cuillère à soupe de Farine",
+      "3 œufs",
+      "un peu de Poivre",
+      "sel",
+      "ail",
+      "ciboulette"
     ],
     "instructions": [
       "Râper finement les pommes de terre.",
@@ -7393,19 +7492,19 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/champignons_farcis.jpg",
     "ingredients": [
-      "2 échalotes,",
-      "25 g de beurre,",
-      "100 g de poireaux,",
-      "huile d'olive,",
-      "4 gros champignons,",
-      "100 g lardons,",
-      "2 tomates,",
-      "1/6 bûchette de chèvre,",
-      "1 œuf,",
-      "Sel,",
-      "poivre noir,",
-      "Une pointe de muscade,",
-      "emmental."
+      "2 échalotes",
+      "25 g de beurre",
+      "100 g de poireaux",
+      "huile d'olive",
+      "4 gros champignons",
+      "100 g lardons",
+      "2 tomates",
+      "1/6 bûchette de chèvre",
+      "1 œuf",
+      "Sel",
+      "poivre noir",
+      "Une pointe de muscade",
+      "emmental"
     ],
     "instructions": [
       "Émincer les échalotes puis les faire dorer dans le beurre.",
@@ -7510,11 +7609,11 @@
     "servings": null,
     "imageUrl": null,
     "ingredients": [
-      "500 g d’épinards surgelés,",
-      "10 cl de lait,",
-      "une cuillère à café de farine,",
-      "10 cl de crème,",
-      "sel."
+      "500 g d’épinards surgelés",
+      "10 cl de lait",
+      "une cuillère à café de farine",
+      "10 cl de crème",
+      "sel"
     ],
     "instructions": [
       "Placer les épinards surgelés dans une assiette creuse ou un plat allant au micro-ondes.",
@@ -7543,7 +7642,11 @@
       "1/2 l de lait",
       "4 œufs",
       "150 g de gruyère",
-      "Huile d'olive, persil, noix de muscade, sel, poivre"
+      "Huile d'olive",
+      "persil",
+      "noix de muscade",
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Faire revenir les courgettes coupées en rondelles de 1 cm d'épaisseur dans une sauteuse de l'huile d'olive 5 min.",
@@ -7567,7 +7670,8 @@
       "25 g de beurre",
       "2 échalotes",
       "3 beaux poireaux",
-      "sel, Poivre blanc",
+      "sel",
+      "Poivre blanc",
       "20 g de fromage blanc"
     ],
     "instructions": [
@@ -7592,7 +7696,8 @@
       "200 g de courgettes",
       "2 à 3 œufs",
       "1 Oignon",
-      "Sel, poivre",
+      "Sel",
+      "poivre",
       "Huile d'olive"
     ],
     "instructions": [
@@ -7616,11 +7721,12 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/golabkis.jpg",
     "ingredients": [
-      "1 chou vert,",
-      "800 g de bœuf ou de porc,",
-      "200 g de riz,",
-      "200 g d'oignons,",
-      "Sel, poivre."
+      "1 chou vert",
+      "800 g de bœuf ou de porc",
+      "200 g de riz",
+      "200 g d'oignons",
+      "Sel",
+      "poivre"
     ],
     "instructions": [
       "Laver le chou, enlever le trognon,",
@@ -7677,7 +7783,8 @@
       "50 cl de lait",
       "40 g de beurre",
       "20 g de farine",
-      "sel, poivre"
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Cuire les poireaux coupés en biseaux et les champignons émincées dans une casserole d'eau bouillante salée 10 min",
@@ -7705,7 +7812,11 @@
       "1 oignon",
       "6 g de poudre d'oignon",
       "6 g de sauce de soja",
-      "1,5 g de sel, basilic, poudre d’ail, poivre noir, huile."
+      "1,5 g de sel",
+      "basilic",
+      "poudre d’ail",
+      "poivre noir",
+      "huile"
     ],
     "instructions": [
       "Mélanger les ingrédients, les mixer",
@@ -7732,7 +7843,10 @@
       "4 tranches de pain",
       "20 g de levure maltée en paillettes",
       "10 g de concentré de tomates",
-      "sel, poivre, curry, huile"
+      "sel",
+      "poivre",
+      "curry",
+      "huile"
     ],
     "instructions": [
       "Mélanger les ingrédients, les mixer",
@@ -7751,16 +7865,17 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/kluski.jpg",
     "ingredients": [
-      "300 g de farine,",
-      "100 g de sucre (facultatif),",
-      "100 g de beurre,",
-      "15 g de levure,",
-      "2 œufs,",
-      "5 cl d’eau, sel,",
-      "lait,",
-      "champignons,",
-      "jambon,",
-      "farine."
+      "300 g de farine",
+      "100 g de sucre (facultatif)",
+      "100 g de beurre",
+      "15 g de levure",
+      "2 œufs",
+      "5 cl d’eau",
+      "sel",
+      "lait",
+      "champignons",
+      "jambon",
+      "farine"
     ],
     "instructions": [
       "Faites cuire les pommes de terre au préalable.",
@@ -7790,8 +7905,14 @@
       "1 carotte",
       "1 oignon",
       "2 échalotes",
-      "Sel, poivre noir, Poivre blanc, 3 g de paprika, 1 g de muscade",
-      "1 cubes de bouillon, une branche de thym, une feuille de laurier",
+      "Sel",
+      "poivre noir",
+      "Poivre blanc",
+      "3 g de paprika",
+      "1 g de muscade",
+      "1 cubes de bouillon",
+      "une branche de thym",
+      "une feuille de laurier",
       "Huile d'olive"
     ],
     "instructions": [
@@ -7825,10 +7946,16 @@
       "1/2 litre d’eau chaude",
       "1 oignon",
       "2 échalotes",
-      "2 tomates, une feuille de laurier, une branche de thym",
-      "sel, poivre, 1 g de noix de muscade, paprika",
+      "2 tomates",
+      "une feuille de laurier",
+      "une branche de thym",
+      "sel",
+      "poivre",
+      "1 g de noix de muscade",
+      "paprika",
       "1 cube de bouillon",
-      "huile d'olive, huile de noix"
+      "huile d'olive",
+      "huile de noix"
     ],
     "instructions": [
       "Recouvrir les haricots d'eau et  cuire 30 minutes",
@@ -7849,11 +7976,14 @@
     "servings": null,
     "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/f/fc/Paris_comique_sous_le_second_Empire.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
     "ingredients": [
-      "100 g de pommes de terre,",
-      "1 oignon,",
-      "1 œuf,",
-      "sel, poivre, paprika, muscade,",
-      "Huile d’olive."
+      "100 g de pommes de terre",
+      "1 oignon",
+      "1 œuf",
+      "sel",
+      "poivre",
+      "paprika",
+      "muscade",
+      "Huile d’olive"
     ],
     "instructions": [
       "Éplucher la pomme de terre et la râper, hacher l’oignon.",
@@ -7880,7 +8010,8 @@
       "2 oignons",
       "3 œufs",
       "farine",
-      "sel, poivre"
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Mixer les pommes de terre, les oignons, ajouter les œufs ;",
@@ -7904,7 +8035,8 @@
     "ingredients": [
       "5 poivrons : 2 rouges, 3 verts",
       "huile d'olive",
-      "sel, poivre",
+      "sel",
+      "poivre",
       "piment doux en poudre"
     ],
     "instructions": [
@@ -7956,7 +8088,8 @@
       "1/2 l de lait",
       "30 g de beurre",
       "3 échalotes",
-      "sel, poivre"
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Chauffer le bouillon.",
@@ -7975,14 +8108,14 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/pommes_dauphines.jpg",
     "ingredients": [
-      "350 g de pommes de terre,",
-      "80 g de beurre,",
-      "25cl d'eau,",
-      "125 g de farine,",
-      "4 œufs,",
-      "sel,",
-      "poivre,",
-      "noix de muscade."
+      "350 g de pommes de terre",
+      "80 g de beurre",
+      "25cl d'eau",
+      "125 g de farine",
+      "4 œufs",
+      "sel",
+      "poivre",
+      "noix de muscade"
     ],
     "instructions": [
       "Faire cuire les pommes de terre à l'eau bouillante, puis les peler et les mettre en purée.",
@@ -8008,14 +8141,14 @@
     "servings": null,
     "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/d/d4/Pot%C3%A9e_de_chou_blanc.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
     "ingredients": [
-      "1 chou blanc,",
-      "100 g de tofu fumé,",
-      "100 g de gros haricots blancs secs,",
-      "15 cl d'huile,",
-      "7 cl d’huile d'arachide,",
-      "5 g de moutarde au poivre,",
-      "1 bouquet garni,",
-      "sel."
+      "1 chou blanc",
+      "100 g de tofu fumé",
+      "100 g de gros haricots blancs secs",
+      "15 cl d'huile",
+      "7 cl d’huile d'arachide",
+      "5 g de moutarde au poivre",
+      "1 bouquet garni",
+      "sel"
     ],
     "instructions": [
       "Tremper les haricots dans de l’eau 12 h.",
@@ -8038,10 +8171,10 @@
     "servings": null,
     "imageUrl": null,
     "ingredients": [
-      "6 pommes de terre,",
-      "1 gousse d'ail ou échalotes grises,",
-      "50 g de brèdes mafanes,",
-      "40 cl de lait."
+      "6 pommes de terre",
+      "1 gousse d'ail ou échalotes grises",
+      "50 g de brèdes mafanes",
+      "40 cl de lait"
     ],
     "instructions": [
       "Cuire les pommes de terre à l'eau sans la peau jusqu'à ce qu'elles soient molles.",
@@ -8086,8 +8219,8 @@
       "300 g de céleris rave",
       "150 g de pommes de terre",
       "20 cl de lait",
-      "10 g  de beurre",
-      "20 g  de crème de fraîche",
+      "10 g de beurre",
+      "20 g de crème de fraîche",
       "sel"
     ],
     "instructions": [
@@ -8108,7 +8241,7 @@
     "imageUrl": "file:///android_asset/recipe_images/pur_e_de_courgettes.jpg",
     "ingredients": [
       "200 g de courgettes",
-      "200 g de  pommes de terre",
+      "200 g de pommes de terre",
       "20 cl de lait",
       "10 g de beurre",
       "20 g de crème de fraîche",
@@ -8133,7 +8266,7 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/pur_e_de_navets.jpg",
     "ingredients": [
-      "200 g de  pommes de terre",
+      "200 g de pommes de terre",
       "200 g de navets",
       "20 cl de lait",
       "10 g de beurre",
@@ -8187,7 +8320,7 @@
       "4 ou 5 feuilles de salade verte",
       "1 petites poignée de feuilles de menthe",
       "1 petites poignée de persil",
-      "1 tasse à café pleine de boulghour fin.",
+      "1 tasse à café pleine de boulghour fin",
       "1/2 tasse à café de jus de citron vert",
       "1/2 tasse à café d'huile d'olive",
       "Du sel"
@@ -8303,13 +8436,15 @@
     "imageUrl": "file:///android_asset/recipe_images/tian_de_courgettes.jpg",
     "ingredients": [
       "200 g de courgettes",
-      "100 g  de riz",
+      "100 g de riz",
       "3 Oeufs",
       "3 Gousses d’ail",
       "2 oignons",
       "40 g de chapelure",
       "Huile d’olive",
-      "Persil, sel, poivre"
+      "Persil",
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Cuire les courgettes à l’eau salée, égoutter, enfourner  à 180°C.",
@@ -8337,7 +8472,8 @@
       "125 g de sucre",
       "75 g de farine",
       "2 œufs",
-      "+ un peu de sel et du rhum brun ..."
+      "+ un peu de sel",
+      "du rhum brun"
     ],
     "instructions": [
       "Mixer les cerneaux de noix",
@@ -8363,7 +8499,8 @@
       "1/3 cuillerée à thé de levure chimique",
       "3 oignons moyens coupés en rondelles",
       "2 cuillerées à thé de graines de nigelle",
-      "sel, huile",
+      "sel",
+      "huile",
       "1 citron vert",
       "200 ml d'eau environ"
     ],

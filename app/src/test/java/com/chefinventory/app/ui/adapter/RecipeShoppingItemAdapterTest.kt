@@ -240,4 +240,152 @@ class RecipeShoppingItemAdapterTest {
         assertThat(vh.binding.tvSupplementalInfo.visibility).isEqualTo(View.VISIBLE)
         assertThat(vh.binding.tvSupplementalInfo.text.toString()).isEqualTo("Environ")
     }
+
+    /**
+     * Vérifie le rendu complet avec et sans ingrédient `ON_DEMAND` lié :
+     * - sans `ON_DEMAND` : pas de photo, pas de badge Bio, champs strictement issus de la recette ;
+     * - avec `ON_DEMAND` complet (marque + photo + Bio) : marque fusionnée, badge Bio visible, photo visible et cliquable ;
+     * - avec `ON_DEMAND` partiel (sans photo/Bio, unité comptable en repli) ;
+     * - recyclage du ViewHolder réinitialisant proprement photo et badge Bio.
+     */
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testBind_WithAndWithoutLinkedOnDemandIngredient_RendersBrandBioPhotoAndHandlesRecycling() {
+        var clickedPhotoIngredient: com.chefinventory.app.model.Ingredient? = null
+        var toggled = false
+        val adapter = RecipeShoppingItemAdapter(
+            onPhotoClick = { clickedPhotoIngredient = it },
+            onItemBoughtChanged = { _, _ -> toggled = true }
+        )
+
+        val onDemandFull = com.chefinventory.app.model.Ingredient(
+            id = 501L,
+            name = "Coulis de tomates",
+            quantity = 0.0,
+            unit = "g",
+            supplementalInfo = "Mutti • 400 g",
+            imageUri = "content://photos/mutti.jpg",
+            stockPolicy = com.chefinventory.app.model.StockPolicy.ON_DEMAND,
+            isOrganic = true
+        )
+        val onDemandPartial = com.chefinventory.app.model.Ingredient(
+            id = 502L,
+            name = "Mozzarella",
+            quantity = 0.0,
+            unit = "boule",
+            packSize = 2.0,
+            supplementalInfo = "Galbani • 125 g",
+            imageUri = "   ",
+            stockPolicy = com.chefinventory.app.model.StockPolicy.ON_DEMAND,
+            isOrganic = false
+        )
+
+        val itemWithoutOnDemand = RecipeShoppingItem(
+            id = 1L,
+            recipeId = 77L,
+            recipeTitle = "Lasagnes faciles",
+            ingredientName = "oignon",
+            quantity = 1.0,
+            unit = null,
+            supplementalInfo = null,
+            linkedIngredientId = null
+        )
+        val itemWithFullOnDemand = RecipeShoppingItem(
+            id = 2L,
+            recipeId = 77L,
+            recipeTitle = "Lasagnes faciles",
+            ingredientName = "coulis de tomates",
+            quantity = 600.0,
+            unit = "g",
+            supplementalInfo = "Environ",
+            linkedIngredientId = 501L
+        )
+        val itemWithPartialOnDemand = RecipeShoppingItem(
+            id = 3L,
+            recipeId = 77L,
+            recipeTitle = "Lasagnes faciles",
+            ingredientName = "mozzarella",
+            quantity = null,
+            unit = null,
+            supplementalInfo = null,
+            linkedIngredientId = 502L
+        )
+        val itemWithMissingId = RecipeShoppingItem(
+            id = 4L,
+            recipeId = 77L,
+            recipeTitle = "Lasagnes faciles",
+            ingredientName = "basilic",
+            quantity = null,
+            unit = null,
+            linkedIngredientId = 999L
+        )
+
+        adapter.submitList(
+            listOf(itemWithoutOnDemand, itemWithFullOnDemand, itemWithPartialOnDemand, itemWithMissingId)
+        )
+        adapter.setLinkedIngredients(mapOf(501L to onDemandFull, 502L to onDemandPartial))
+        // Deuxième appel identique -> aucune branche non couverte sur l'égalité
+        adapter.setLinkedIngredients(mapOf(501L to onDemandFull, 502L to onDemandPartial))
+
+        val vh = adapter.onCreateViewHolder(parent, 0)
+
+        // 1. Cas AVEC fiche ON_DEMAND complète (marque + photo + Bio)
+        adapter.onBindViewHolder(vh, 1)
+        assertThat(vh.binding.tvQuantityToBuy.text.toString()).isEqualTo("600 g")
+        assertThat(vh.binding.tvItemName.text.toString()).isEqualTo("— coulis de tomates")
+        assertThat(vh.binding.tvSupplementalInfo.visibility).isEqualTo(View.VISIBLE)
+        assertThat(vh.binding.tvSupplementalInfo.text.toString()).isEqualTo("Environ • Mutti • 400 g")
+        assertThat(vh.binding.tvOrganicBadge.visibility).isEqualTo(View.VISIBLE)
+        assertThat(vh.binding.ivItemPhoto.visibility).isEqualTo(View.VISIBLE)
+        assertThat(vh.binding.ivItemPhoto.isClickable).isTrue()
+
+        vh.binding.ivItemPhoto.performClick()
+        assertThat(clickedPhotoIngredient).isEqualTo(onDemandFull)
+        assertThat(toggled).isFalse()
+
+        // 2. Recyclage du même ViewHolder sur un article SANS ON_DEMAND -> photo et Bio masqués
+        adapter.onBindViewHolder(vh, 0)
+        assertThat(vh.binding.tvQuantityToBuy.text.toString()).isEqualTo("1")
+        assertThat(vh.binding.tvItemName.text.toString()).isEqualTo("— oignon")
+        assertThat(vh.binding.tvSupplementalInfo.visibility).isEqualTo(View.GONE)
+        assertThat(vh.binding.tvOrganicBadge.visibility).isEqualTo(View.GONE)
+        assertThat(vh.binding.ivItemPhoto.visibility).isEqualTo(View.GONE)
+        assertThat(vh.binding.ivItemPhoto.isClickable).isFalse()
+
+        // 3. Cas AVEC fiche ON_DEMAND partielle (marque + unité/pack en repli, mais sans photo ni Bio)
+        adapter.onBindViewHolder(vh, 2)
+        assertThat(vh.binding.tvQuantityToBuy.text.toString()).isEqualTo("2 boule")
+        assertThat(vh.binding.tvItemName.text.toString()).isEqualTo("— mozzarella")
+        assertThat(vh.binding.tvSupplementalInfo.visibility).isEqualTo(View.VISIBLE)
+        assertThat(vh.binding.tvSupplementalInfo.text.toString()).isEqualTo("Galbani • 125 g")
+        assertThat(vh.binding.tvOrganicBadge.visibility).isEqualTo(View.GONE)
+        assertThat(vh.binding.ivItemPhoto.visibility).isEqualTo(View.GONE)
+
+        // 4. Cas ID absent de la map -> repli gracieux comme sans ON_DEMAND
+        adapter.onBindViewHolder(vh, 3)
+        assertThat(vh.binding.tvQuantityToBuy.visibility).isEqualTo(View.GONE)
+        assertThat(vh.binding.tvItemName.text.toString()).isEqualTo("basilic")
+        assertThat(vh.binding.tvOrganicBadge.visibility).isEqualTo(View.GONE)
+        assertThat(vh.binding.ivItemPhoto.visibility).isEqualTo(View.GONE)
+
+        // 5. Photo présente mais onPhotoClick == null -> photo visible mais non cliquable
+        val adapterNoPhotoClick = RecipeShoppingItemAdapter(
+            onPhotoClick = null,
+            onItemBoughtChanged = { _, _ -> }
+        )
+        adapterNoPhotoClick.submitList(listOf(itemWithFullOnDemand, itemWithPartialOnDemand))
+        adapterNoPhotoClick.setLinkedIngredients(
+            mapOf(
+                501L to onDemandFull,
+                502L to onDemandPartial.copy(imageUri = null)
+            )
+        )
+        val vhNoClick = adapterNoPhotoClick.onCreateViewHolder(parent, 0)
+        adapterNoPhotoClick.onBindViewHolder(vhNoClick, 0)
+        assertThat(vhNoClick.binding.ivItemPhoto.visibility).isEqualTo(View.VISIBLE)
+        assertThat(vhNoClick.binding.ivItemPhoto.isClickable).isFalse()
+
+        adapterNoPhotoClick.onBindViewHolder(vhNoClick, 1)
+        assertThat(vhNoClick.binding.ivItemPhoto.visibility).isEqualTo(View.GONE)
+    }
 }

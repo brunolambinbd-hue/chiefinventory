@@ -104,4 +104,61 @@ class RecipeShoppingItemDaoTest {
         assertThat(remaining).hasSize(1)
         assertThat(remaining.first().recipeId).isEqualTo(r2)
     }
+
+    /**
+     * Vérifie la persistance de `linkedIngredientId` (cas avec et sans ingrédient `ON_DEMAND`)
+     * et le comportement `ON DELETE SET NULL` lors de la suppression de la fiche `ON_DEMAND`.
+     */
+    @Test
+    fun testLinkedIngredientId_PersistsAndSetsNullWhenOnDemandIngredientDeleted() = runTest {
+        val ingredientDao = db.ingredientDao()
+        val recipeId = recipeDao.insertRecipe(Recipe(title = "Lasagnes faciles"))
+        val onDemandMozzaId = ingredientDao.insert(
+            com.chefinventory.app.model.Ingredient(
+                name = "Mozzarella",
+                quantity = 0.0,
+                unit = "boule",
+                supplementalInfo = "Galbani • 125 g",
+                imageUri = "content://photos/mozzarella.jpg",
+                stockPolicy = com.chefinventory.app.model.StockPolicy.ON_DEMAND,
+                isOrganic = true
+            )
+        )
+
+        val itemWithoutLink = RecipeShoppingItem(
+            recipeId = recipeId,
+            recipeTitle = "Lasagnes faciles",
+            ingredientName = "coulis de tomates",
+            quantity = 600.0,
+            unit = "g",
+            supplementalInfo = "Environ",
+            linkedIngredientId = null
+        )
+        val itemWithLink = RecipeShoppingItem(
+            recipeId = recipeId,
+            recipeTitle = "Lasagnes faciles",
+            ingredientName = "mozzarella",
+            quantity = 1.0,
+            unit = "boule",
+            linkedIngredientId = onDemandMozzaId
+        )
+
+        shoppingDao.insertAll(listOf(itemWithoutLink, itemWithLink))
+
+        val loaded = shoppingDao.getByRecipeId(recipeId)
+        assertThat(loaded).hasSize(2)
+        val loadedCoulis = loaded.first { it.ingredientName == "coulis de tomates" }
+        val loadedMozza = loaded.first { it.ingredientName == "mozzarella" }
+        assertThat(loadedCoulis.linkedIngredientId).isNull()
+        assertThat(loadedMozza.linkedIngredientId).isEqualTo(onDemandMozzaId)
+
+        // Supprimer la fiche ON_DEMAND ne supprime pas l'article de courses mais remet linkedIngredientId à null
+        val savedOnDemand = ingredientDao.getById(onDemandMozzaId)!!
+        ingredientDao.delete(savedOnDemand)
+
+        val afterDelete = shoppingDao.getByRecipeId(recipeId)
+        assertThat(afterDelete).hasSize(2)
+        assertThat(afterDelete.first { it.ingredientName == "mozzarella" }.linkedIngredientId).isNull()
+        assertThat(afterDelete.first { it.ingredientName == "coulis de tomates" }.linkedIngredientId).isNull()
+    }
 }

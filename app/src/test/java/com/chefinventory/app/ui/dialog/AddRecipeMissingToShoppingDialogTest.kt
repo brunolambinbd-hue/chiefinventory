@@ -209,4 +209,88 @@ class AddRecipeMissingToShoppingDialogTest {
             controller.destroy()
         }
     }
+
+    /**
+     * Vérifie le libellé du dialogue et la persistance de `linkedIngredientId` pour un mélange
+     * d'ingrédient AVEC fiche `ON_DEMAND` (marque, unité, Bio, photo) et d'ingrédient SANS fiche `ON_DEMAND`,
+     * sans jamais ajouter de ligne dans `ingredients`.
+     */
+    @Test
+    fun testLaunchForRecipe_LinksOnDemandIngredientAndLeavesUnmatchedNullWithoutModifyingPantry() {
+        val controller = Robolectric.buildActivity(MatchRecipeInventoryActivity::class.java).setup()
+        val activity: AppCompatActivity = controller.get()
+        try {
+            val onDemandMozza = Ingredient(
+                name = "Mozzarella",
+                quantity = 0.0,
+                unit = "boule",
+                supplementalInfo = "Galbani • 125 g",
+                imageUri = "content://photos/mozzarella.jpg",
+                stockPolicy = StockPolicy.ON_DEMAND,
+                isOrganic = true
+            )
+            val onDemandNoHint = Ingredient(
+                name = "Basilic",
+                quantity = 0.0,
+                supplementalInfo = "   ",
+                stockPolicy = StockPolicy.ON_DEMAND
+            )
+
+            // Vérification du formatage du libellé avec et sans indice ON_DEMAND
+            val candidateWithHint = MissingShoppingCandidate(
+                recipeIngredient = RecipeIngredient(recipeId = 1L, ingredientName = "mozzarella", quantityRequired = 1.0, unit = "boule"),
+                displayLabel = "1 boule mozzarella",
+                alreadyInStockShoppingList = false,
+                preselected = true,
+                matchedOnDemandIngredient = onDemandMozza
+            )
+            val candidateWithBlankHint = candidateWithHint.copy(matchedOnDemandIngredient = onDemandNoHint)
+            val candidateWithNullHint = candidateWithHint.copy(
+                matchedOnDemandIngredient = onDemandNoHint.copy(supplementalInfo = null)
+            )
+            assertThat(AddRecipeMissingToShoppingDialog.formatCandidateLabel(activity, candidateWithHint))
+                .isEqualTo("1 boule mozzarella — Galbani • 125 g")
+            assertThat(AddRecipeMissingToShoppingDialog.formatCandidateLabel(activity, candidateWithBlankHint))
+                .isEqualTo("1 boule mozzarella")
+            assertThat(AddRecipeMissingToShoppingDialog.formatCandidateLabel(activity, candidateWithNullHint))
+                .isEqualTo("1 boule mozzarella")
+
+            // Test bout-en-bout en base Room
+            val (savedRecipe, mozzaId) = runBlocking {
+                val idMozza = db.ingredientDao().insert(onDemandMozza)
+                val recipeId = db.recipeDao().insertRecipe(Recipe(title = "Lasagnes faciles"))
+                db.recipeDao().insertRecipeIngredients(
+                    listOf(
+                        RecipeIngredient(recipeId = recipeId, ingredientName = "mozzarella", quantityRequired = 1.0, unit = "boule"),
+                        RecipeIngredient(recipeId = recipeId, ingredientName = "coulis de tomates", quantityRequired = 600.0, unit = "g", supplementalInfo = "Environ")
+                    )
+                )
+                db.recipeDao().getRecipeById(recipeId)!! to idMozza
+            }
+
+            runBlocking {
+                AddRecipeMissingToShoppingDialog.launchForRecipe(
+                    activity = activity,
+                    recipe = savedRecipe,
+                    ioDispatcher = testDispatcher,
+                    mainDispatcher = testDispatcher,
+                    databaseProvider = { db },
+                    seedTaxonomy = {}
+                ).join()
+            }
+
+            val dialog = ShadowAlertDialog.getLatestDialog() as AlertDialog
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+            val inserted = runBlocking { db.recipeShoppingItemDao().getByRecipeId(savedRecipe.id) }
+            assertThat(inserted).hasSize(2)
+            assertThat(inserted.first { it.ingredientName == "mozzarella" }.linkedIngredientId).isEqualTo(mozzaId)
+            assertThat(inserted.first { it.ingredientName == "coulis de tomates" }.linkedIngredientId).isNull()
+            // Le garde-manger ne doit pas être pollué par l'ajout de "coulis de tomates"
+            assertThat(runBlocking { db.ingredientDao().getAllSync() }).hasSize(1)
+        } finally {
+            controller.destroy()
+        }
+    }
 }

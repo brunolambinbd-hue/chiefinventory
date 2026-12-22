@@ -33,18 +33,17 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/cougnou.jpg",
     "ingredients": [
-      "Les ingrédients indispensables pour un grand cougnou sont les suivants :",
-      "250 g de farine,",
-      "15 g de levure,",
-      "15 cl de lait,",
-      "un œuf et un jaune d'œuf,",
-      "50 g de sucre,",
-      "du sel,",
-      "et 75 g de beurre.",
-      "Les ingrédients facultatifs sont :",
-      "des raisins secs,",
-      "du sucre perlé,",
-      "et des pépites de chocolat."
+      "250 g de farine",
+      "15 g de levure",
+      "15 cl de lait",
+      "un œuf",
+      "un jaune d'œuf",
+      "50 g de sucre",
+      "du sel",
+      "75 g de beurre",
+      "des raisins secs",
+      "du sucre perlé",
+      "des pépites de chocolat"
     ],
     "instructions": [
       "Dans un grand plat, tamiser la farine et y réaliser une fontaine.",
@@ -72,14 +71,14 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/glace_aux_speculoos.jpg",
     "ingredients": [
-      "200 g de spéculoos,",
-      "4 jaunes d'œufs,",
-      "2,5 dl de crème fraîche liquide,",
-      "100 g de sucre,",
-      "40 cl de lait,",
-      "1 sachet de sucre vanillé,",
-      "3 g de cannelle,",
-      "2 g de sel."
+      "200 g de spéculoos",
+      "4 jaunes d'œufs",
+      "2,5 dl de crème fraîche liquide",
+      "100 g de sucre",
+      "40 cl de lait",
+      "1 sachet de sucre vanillé",
+      "3 g de cannelle",
+      "2 g de sel"
     ],
     "instructions": [
       "Mélanger le sucre, le sel et les jaunes d’œufs et les battre afin d'obtenir une mousse.",
@@ -103,7 +102,6 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/glace_aux_sp_culoos.jpg",
     "ingredients": [
-      "Variante A :",
       "1 litre de lait",
       "6 jaunes d'œuf",
       "4 bâtonnets de vanille",
@@ -112,7 +110,6 @@
       "100 g de beurre",
       "100 g de crème fraîche",
       "200 g de spéculoos",
-      "Variante B :",
       "200 g de spéculoos",
       "7 jaunes d'œuf",
       "2,5 décilitre de crème fraîche",
@@ -153,9 +150,11 @@
       "1 oignon",
       "40g de beurre",
       "1 ou 1/2 l de bouillon de viande",
-      "25 ou 33  cl de bière blonde ou brune",
+      "25 ou 33 cl de bière blonde ou brune",
       "125 g de chapelure blonde ou de mie de pain",
-      "Noix de muscade, Sel, Poivre",
+      "Noix de muscade",
+      "Sel",
+      "Poivre",
       "Tranches de pain rassis pour les croûtons"
     ],
     "instructions": [
@@ -175,17 +174,18 @@
     "servings": 6,
     "imageUrl": "file:///android_asset/recipe_images/carbonade_flamande.jpg",
     "ingredients": [
-      "1 kg de bœuf (typiquement de la joue ou du paleron) ou de porc à braiser,",
-      "3 oignons,",
-      "50 g de saindoux ou de beurre,",
-      "1/3 de litre de bière brune,",
-      "2 cuillères à soupe de sucre roux,",
-      "thym,",
-      "laurier,",
-      "sel et poivre,",
-      "50 g de farine,",
-      "100 g de pain d'épices au miel,",
-      "moutarde."
+      "1 kg de bœuf (typiquement de la joue ou du paleron) ou de porc à braiser",
+      "3 oignons",
+      "50 g de saindoux ou de beurre",
+      "1/3 de litre de bière brune",
+      "2 cuillères à soupe de sucre roux",
+      "thym",
+      "laurier",
+      "sel",
+      "poivre",
+      "50 g de farine",
+      "100 g de pain d'épices au miel",
+      "moutarde"
     ],
     "instructions": [
       "Préparation : 15 minutes",
@@ -210,14 +210,18 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/carbonnade_flamande.jpg",
     "ingredients": [
-      "2 kg de macreuse de bœuf,",
-      "500 g d’oignons,",
-      "100 g de carottes,",
-      "1 l de bière,",
-      "1 tranche de pain de mie,",
-      "15 g de cassonade,",
-      "moutarde,",
-      "laurier, thym, baie de genièvre, sel, poivre."
+      "2 kg de macreuse de bœuf",
+      "500 g d’oignons",
+      "100 g de carottes",
+      "1 l de bière",
+      "1 tranche de pain de mie",
+      "15 g de cassonade",
+      "moutarde",
+      "laurier",
+      "thym",
+      "baie de genièvre",
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Dans une cocotte, sauter au saindoux la macreuse coupée en dés de 3 cm ;",
@@ -239,15 +243,16 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/carbonnade_flamande_2.jpg",
     "ingredients": [
-      "1 kg de bœuf à braiser,",
-      "3 oignons,",
-      "50 g de saindoux ou de beurre,",
-      "1/3 de litre de bière brune,",
-      "2 cuillères à soupe de sucre roux (cassonade),",
-      "thym,",
-      "laurier,",
-      "sel et poivre,",
-      "50 g de farine."
+      "1 kg de bœuf à braiser",
+      "3 oignons",
+      "50 g de saindoux ou de beurre",
+      "1/3 de litre de bière brune",
+      "2 cuillères à soupe de sucre roux (cassonade)",
+      "thym",
+      "laurier",
+      "sel",
+      "poivre",
+      "50 g de farine"
     ],
     "instructions": [
       "Couper la viande de bœuf en gros cube, les rouler dans la farine.",
@@ -318,7 +323,8 @@
       "100 g de farine",
       "1 litre de lait ou bien 2/3 litre de lait et 1/3 litre d'eau",
       "500 g de lardons (découpé en morceux de 0,5cm)",
-      "sel (pas nécessaire si déjà présent dans le lard) et poivre (pas nécessaire non plus)",
+      "sel (pas nécessaire si déjà présent dans le lard)",
+      "poivre (pas nécessaire non plus)",
       "tranches de pain"
     ],
     "instructions": [
@@ -388,7 +394,9 @@
       "1 dl d'eau",
       "1 cuillerée à café de sucre cristallisé",
       "1 petite tasse de lait tiède",
-      "poivre, sel, noix de muscade"
+      "poivre",
+      "sel",
+      "noix de muscade"
     ],
     "instructions": [
       "Débarrassez l'oie de sa peau et conservez celle-ci.",
@@ -421,16 +429,19 @@
     "servings": 6,
     "imageUrl": null,
     "ingredients": [
-      "poulet (300 grammes),",
-      "lapin (300 grammes),",
-      "veau (300 grammes de flanchet),",
-      "poitrine de lard (200 grammes)+200 g échine de porc,",
-      "oignons ou échalotes (200 grammes),",
-      "sel, poivre,",
-      "thym, laurier, baies de genévrier,",
-      "vin blanc sec (½ litre) (ou vinaigre de vin) ou bière des trois monts dans laquelle on ajoute des feuilles de gélatine,",
-      "eau,",
-      "1 sachet de gelée au madère."
+      "poulet (300 grammes)",
+      "lapin (300 grammes)",
+      "veau (300 grammes de flanchet)",
+      "poitrine de lard (200 grammes)+200 g échine de porc",
+      "oignons ou échalotes (200 grammes)",
+      "sel",
+      "poivre",
+      "thym",
+      "laurier",
+      "baies de genévrier",
+      "vin blanc sec (½ litre) (ou vinaigre de vin) ou bière des trois monts dans laquelle on ajoute des feuilles de gélatine",
+      "eau",
+      "1 sachet de gelée au madère"
     ],
     "instructions": [
       "minutes",
@@ -480,7 +491,6 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/tarte_masteilles.jpg",
     "ingredients": [
-      "La « tarte à masteilles » ou « tarte Gouyasse » est une préparation typique de la Ducasse d'Ath, en Belgique. L’origine de cette tarte se perd dans les brumes de l’histoire. L’existence d’une tarte d’Ath est attestée en 1529. En 1810, c’est la première mention d’une tarte Goliath. Chaque famille a sa recette, ses proportions d'ingrédients. Le moment privilégié pour la dégustation de la tarte à masteilles est, sans conteste, les instants qui suivent le combat entre David et Goliath. Le « vrai » Athois n'en mangera que jusqu'au « 8 de septembre » et attendra la prochaine ducasse pour la déguster à nouveau. Une recette parmi d'autres, sachant que la tradition veut que cette recette ne se transmette que de mère en fille ... ce qui se perd un peu:",
       "4 grandes masteilles ou 7 petites (la masteille est un petit pain sec, arrondi, plat et croquant)",
       "200 g. de sucre",
       "1 litre de lait",
@@ -512,7 +522,8 @@
       "Mélanger les jaunes d'œuf à la préparation,",
       "Battre les blancs et les intégrer délicatement à la préparation,",
       "Étaler le tout sur la pâte (feuilletée de préférence, ou brisée).",
-      "¾ d'heure à température moyenne."
+      "¾ d'heure à température moyenne.",
+      "La « tarte à masteilles » ou « tarte Gouyasse » est une préparation typique de la Ducasse d'Ath, en Belgique. L’origine de cette tarte se perd dans les brumes de l’histoire. L’existence d’une tarte d’Ath est attestée en 1529. En 1810, c’est la première mention d’une tarte Goliath. Chaque famille a sa recette, ses proportions d'ingrédients. Le moment privilégié pour la dégustation de la tarte à masteilles est, sans conteste, les instants qui suivent le combat entre David et Goliath. Le « vrai » Athois n'en mangera que jusqu'au « 8 de septembre » et attendra la prochaine ducasse pour la déguster à nouveau. Une recette parmi d'autres, sachant que la tradition veut que cette recette ne se transmette que de mère en fille ... ce qui se perd un peu"
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Tarte%20%C3%A0%20masteilles",
     "license": "CC-BY-SA 3.0",
@@ -527,9 +538,6 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/tarte_au_riz.jpg",
     "ingredients": [
-      "Cette tarte est une spécialité belge provenant de la région de Verviers en province de Liège, mais aussi en Limbourg belge et néerlandais.",
-      "Depuis des générations des petites tartes au riz de ce genre, font partie de l'approvisionnement journalier de cyclistes du tour de France.",
-      "Les Verviétois aiment leur tarte avec une abaisse de macarons sous le riz, dans d'autres régions on les garnit de cerises ou d'autres fruits.",
       "2 l de lait",
       "350 g de sucre",
       "une pincée de sel",
@@ -537,7 +545,6 @@
       "½ gousse de vanille",
       "1 bâton de cannelle",
       "4 œufs",
-      "Pâte levée :",
       "200 g de farine",
       "1 jaune d'œuf",
       "1 pointe de couteau de sel",
@@ -545,7 +552,6 @@
       "15 g de levure",
       "1 dl de lait",
       "30 g de beurre",
-      "Riz au lait :",
       "150 g de riz",
       "1 dl d'eau",
       "1 pointe de couteau de sel",
@@ -578,7 +584,10 @@
       "Incorporer les jaunes d'œufs et les blancs battus en neige.",
       "Verser le riz sur la pâte piquée et faire cuire 15 à 20 minutes à four chaud.",
       "Démouler sur claie.",
-      "Au moment de la présentation, saupoudrer de sucre impalpable."
+      "Au moment de la présentation, saupoudrer de sucre impalpable.",
+      "Cette tarte est une spécialité belge provenant de la région de Verviers en province de Liège, mais aussi en Limbourg belge et néerlandais.",
+      "Depuis des générations des petites tartes au riz de ce genre, font partie de l'approvisionnement journalier de cyclistes du tour de France.",
+      "Les Verviétois aiment leur tarte avec une abaisse de macarons sous le riz, dans d'autres régions on les garnit de cerises ou d'autres fruits."
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Tarte%20au%20riz",
     "license": "CC-BY-SA 3.0",
@@ -597,7 +606,7 @@
       "2 poireaux",
       "2 truites fraîche",
       "4 œufs entiers",
-      "400 ml de lait."
+      "400 ml de lait"
     ],
     "instructions": [
       "Cuire le fond de la pâte feuilletée. Entre temps, émincer les poireaux et les cuire avec du beurre, du sel et du poivre. Pocher les truites dans court-bouillon. Quand elles sont cuites, ôter la peau et les arêtes et les couper en petits morceaux. Disposer les poireaux étuvés et les morceaux de truites sur le fond de la pâte cuite. Battre les œufs avec le lait, du sel et du poivre. Verser ce mélange dans la tarte. Cuite au four pendant 15 à 20 minutes."
@@ -614,7 +623,7 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/waterzoo.jpg",
     "ingredients": [
-      "Soupe verte ou au cerfeuil.",
+      "Soupe verte ou au cerfeuil",
       "2 poireaux",
       "2 oignons",
       "1 branche de céleri",

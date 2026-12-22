@@ -81,9 +81,29 @@ class RecipeShoppingBeautifier(
     companion object {
         private const val SINGULAR_UNIT_QUANTITY = 1.0
         private const val MIN_ADJECTIVE_ARTICLE_TOKENS = 2
+        private const val MAX_COMPOUND_LINE_LENGTH = 110
         private const val TRAILING_PUNCTUATION_CHARS = ",;."
 
         private val MULTI_WHITESPACE_REGEX = Regex("\\s+")
+        private val LEADING_CONJUNCTION_ET_REGEX = Regex("^et\\s+", RegexOption.IGNORE_CASE)
+        private val ALTERNATIVE_OU_REGEX = Regex("\\b(?:et/ou|ou)\\b", RegexOption.IGNORE_CASE)
+        private val QUANTIFIED_SEGMENT_START_REGEX = Regex(
+            "^(?:\\d|un\\s+peu\\b|une?\\s+pinc[ée]e?\\b|quelques\\b|plusieurs\\b|environ\\b|env\\.?\\s*\\d|[±~]\\s*\\d|à\\s+peu\\s+près\\b)",
+            RegexOption.IGNORE_CASE
+        )
+        private val STANDALONE_QTY_OR_ARTICLE_START_REGEX = Regex(
+            "^(?:\\d|un\\s+|une\\s+|des\\s+|du\\s+|de\\s+la\\s+|de\\s+l['’])",
+            RegexOption.IGNORE_CASE
+        )
+        private val MODIFIER_SEGMENT_PREFIX_REGEX = Regex(
+            "^(?:(?:sans|avec|non|bien|très|tres|plus|puis|soit|dont|comme|surtout|idéalement|idealement|préférablement|preferablement|selon|pour|en|de(?!\\s+(?:la\\b|l['’])))\\s+|d['’])",
+            RegexOption.IGNORE_CASE
+        )
+        private val PREPARATION_PARTICIPLE_REGEX = Regex(
+            "^(?:épluché|epluche|pelé|pele|coupé|coupe|haché|hache|lavé|lave|égoutté|egoutte|dénoyauté|denoyaute|ébouillanté|ebouillante|râpé|rape|mixé|mixe|battu|fondu|grillé|grille|émincé|emince|écrasé|ecrase|dessalé|dessale|moulu|concassé|concasse|grossièrement|grossierement|finement|légèrement|legerement|frais|fraîche|fraiche|fraîches|fraiches|sec|sèche|seche|secs|sèches|seches)[es]*(?=$|[\\s,;.)])",
+            RegexOption.IGNORE_CASE
+        )
+        private val PARENTHESES_BLOCK_REGEX = Regex("\\([^)]*\\)")
         private val LEADING_PREPOSITION_REGEX = Regex(
             "^(?:de\\s+la\\s+|de\\s+l['’]\\s*|du\\s+|des\\s+|de\\s+|d['’]\\s*)",
             RegexOption.IGNORE_CASE
@@ -294,6 +314,236 @@ class RecipeShoppingBeautifier(
                 unit = cleaned.unit,
                 supplementalInfo = cleaned.supplementalInfo
             )
+        }
+
+        /**
+         * Découpe défensivement une ligne brute potentiellement multi-ingrédients
+         * (ex. `"Du sel, du poivre et un morceau de sucre"`) via [splitCompoundIngredientLine],
+         * puis parse et embellit chaque ingrédient individuel en [RecipeIngredient].
+         *
+         * @param rawLine Ligne brute d'ingrédient issue d'un pack, d'un import Web ou d'une saisie.
+         * @param recipeId Identifiant de la recette parente.
+         * @param context Contexte Android optionnel pour charger `R.array.culinary_measurement_units`.
+         * @param culinaryUnits Unités culinaires autorisées (*Longest Match First*).
+         * @return Liste d'un ou plusieurs [RecipeIngredient] nettoyés prêts à être persistés.
+         */
+        @SatisfiesRequirement("4.5.1.2")
+        fun parseToRecipeIngredients(
+            rawLine: String,
+            recipeId: Long,
+            context: Context? = null,
+            culinaryUnits: List<String> = loadCulinaryUnits(context)
+        ): List<RecipeIngredient> {
+            val segments = splitCompoundIngredientLine(rawLine)
+            val result = mutableListOf<RecipeIngredient>()
+            for (segment in segments) {
+                val parsed = parseToRecipeIngredient(segment, recipeId, context, culinaryUnits)
+                if (parsed.ingredientName.isNotEmpty()) {
+                    result.add(parsed)
+                }
+            }
+            return result
+        }
+
+        /**
+         * Découpe de manière **défensive et conservatrice** une ligne d'ingrédient énumérant plusieurs
+         * ingrédients distincts sur une même ligne (ex. `"Du sel, du poivre et un morceau de sucre"`,
+         * `"sel et poivre"`, `"thym, romarin, sel, poivre, basilic, huile d'olive"`), tout en préservant
+         * intactes les parenthèses, les décimales (`1,5`), les alternatives (`ou`, `et/ou`), les textes
+         * narratifs longs, les participes de préparation (`tomates épluchées et coupées`,
+         * `brocciu sec, dessalé puis écrasé`) et les compléments partagés (`500 g de feuilles et tiges`).
+         *
+         * @param rawLine Ligne brute d'ingrédient.
+         * @return Liste ordonnée des lignes d'ingrédients élémentaires (ou liste vide si blanche).
+         */
+        @SatisfiesRequirement("4.5.1.2")
+        fun splitCompoundIngredientLine(rawLine: String): List<String> {
+            val cleaned = stripLeadingConjunction(cleanNameText(rawLine))
+            if (cleaned.isEmpty()) {
+                return emptyList()
+            }
+            if (isNonSplittableLine(cleaned)) {
+                return listOf(cleaned)
+            }
+
+            val commaCandidates = splitTopLevelCommas(cleaned)
+            val afterComma = if (commaCandidates.size > 1 && areValidCommaSegments(commaCandidates)) {
+                commaCandidates
+            } else {
+                listOf(cleaned)
+            }
+
+            val finalParts = mutableListOf<String>()
+            for (segment in afterComma) {
+                finalParts.addAll(splitTopLevelEt(segment))
+            }
+            return finalParts
+        }
+
+        /**
+         * Retire une conjonction `"et "` orpheline en tout début de ligne (ex. `"et 75 g de beurre"`).
+         *
+         * @param text Ligne déjà trimmée.
+         * @return Ligne sans `"et "` initial.
+         */
+        private fun stripLeadingConjunction(text: String): String {
+            return LEADING_CONJUNCTION_ET_REGEX.replaceFirst(text, "").trim()
+        }
+
+        /**
+         * Indique si la ligne ne doit jamais être découpée (trop longue/narrative, contient `": "` ou
+         * une phrase `. `, ou une alternative `ou` / `et/ou` hors parenthèses).
+         *
+         * @param line Ligne nettoyée.
+         * @return `true` si la ligne doit rester d'un seul bloc.
+         */
+        private fun isNonSplittableLine(line: String): Boolean {
+            if (line.length > MAX_COMPOUND_LINE_LENGTH) {
+                return true
+            }
+            if (line.contains(": ") || line.contains(". ")) {
+                return true
+            }
+            val topLevelOnly = PARENTHESES_BLOCK_REGEX.replace(line, " ")
+            return ALTERNATIVE_OU_REGEX.containsMatchIn(topLevelOnly)
+        }
+
+        /**
+         * Découpe [text] sur les virgules hors parenthèses qui ne sont pas des séparateurs décimaux (`1,5`).
+         *
+         * @param text Texte source.
+         * @return Liste des segments trimmés non vides.
+         */
+        private fun splitTopLevelCommas(text: String): List<String> {
+            val parts = mutableListOf<String>()
+            val current = StringBuilder()
+            var depth = 0
+            for (i in text.indices) {
+                val ch = text[i]
+                if (ch == '(') {
+                    depth++
+                    current.append(ch)
+                } else if (ch == ')') {
+                    if (depth > 0) {
+                        depth--
+                    }
+                    current.append(ch)
+                } else if (ch == ',' && depth == 0 && !isDecimalComma(text, i)) {
+                    val piece = current.toString().trim()
+                    if (piece.isNotEmpty()) {
+                        parts.add(piece)
+                    }
+                    current.setLength(0)
+                } else {
+                    current.append(ch)
+                }
+            }
+            val lastPiece = current.toString().trim()
+            parts.add(lastPiece)
+            return parts
+        }
+
+        /**
+         * Indique si la virgule à l'index [index] dans [text] est un séparateur décimal entouré de chiffres.
+         *
+         * @param text Texte complet sans virgule terminale.
+         * @param index Position de la virgule.
+         * @return `true` si précédée et suivie d'un chiffre.
+         */
+        private fun isDecimalComma(text: String, index: Int): Boolean {
+            if (index == 0) {
+                return false
+            }
+            return text[index - 1].isDigit() && text[index + 1].isDigit()
+        }
+
+        /**
+         * Vérifie que tous les segments suivant le premier après découpage sur virgule représentent
+         * bien des ingrédients autonomes (et non des qualificatifs de préparation ou compléments).
+         *
+         * @param segments Segments candidats (`size > 1`).
+         * @return `true` si tous les segments secondaires sont sûrs à découper.
+         */
+        private fun areValidCommaSegments(segments: List<String>): Boolean {
+            for (i in 1 until segments.size) {
+                if (isModifierOrParticipleSegment(segments[i])) {
+                    return false
+                }
+            }
+            return true
+        }
+
+        /**
+         * Découpe un segment sur la première conjonction `" et "` hors parenthèses lorsque les deux côtés
+         * forment des ingrédients distincts sûrs (et non deux adjectifs ou un complément de quantité partagé).
+         *
+         * @param segment Segment candidat trimmé.
+         * @return Liste de 1 ou 2 segments résultants.
+         */
+        private fun splitTopLevelEt(segment: String): List<String> {
+            val splitIndex = findTopLevelEtIndex(segment)
+            if (splitIndex < 0) {
+                return listOf(segment)
+            }
+            val left = segment.substring(0, splitIndex).trim()
+            val right = segment.substring(splitIndex + 4).trim()
+            if (isModifierOrParticipleSegment(right) || endsWithPreparationParticiple(left)) {
+                return listOf(segment)
+            }
+            if (QUANTIFIED_SEGMENT_START_REGEX.containsMatchIn(left) &&
+                !STANDALONE_QTY_OR_ARTICLE_START_REGEX.containsMatchIn(right)
+            ) {
+                return listOf(segment)
+            }
+            return listOf(left, right)
+        }
+
+        /**
+         * Recherche l'index de la première occurrence de `" et "` (insensible à la casse) hors parenthèses.
+         *
+         * @param text Texte à parcourir.
+         * @return L'index de l'espace précédant `"et "` ou `-1` si absent.
+         */
+        private fun findTopLevelEtIndex(text: String): Int {
+            var depth = 0
+            val lower = text.lowercase(Locale.ROOT)
+            for (i in lower.indices) {
+                val ch = lower[i]
+                if (ch == '(') {
+                    depth++
+                } else if (ch == ')' && depth > 0) {
+                    depth--
+                } else if (depth == 0 && lower.startsWith(" et ", i)) {
+                    return i
+                }
+            }
+            return -1
+        }
+
+        /**
+         * Indique si [segment] débute par un préfixe modificatif (`sans`, `non`, `de`, `d'`, `puis`…)
+         * ou par un participe/adjectif de préparation (`dessalé`, `grossièrement`, `coupées`…).
+         *
+         * @param segment Segment trimmé.
+         * @return `true` si le segment décrit le précédent plutôt qu'un nouvel ingrédient.
+         */
+        private fun isModifierOrParticipleSegment(segment: String): Boolean {
+            if (MODIFIER_SEGMENT_PREFIX_REGEX.containsMatchIn(segment)) {
+                return true
+            }
+            return PREPARATION_PARTICIPLE_REGEX.containsMatchIn(segment)
+        }
+
+        /**
+         * Indique si le dernier mot de [segment] est un participe/adjectif de préparation
+         * (ex. `"3 tomates épluchées"`, `"olives vertes dénoyautées"`).
+         *
+         * @param segment Segment de gauche avant `" et "`.
+         * @return `true` si le dernier token est un participe de préparation.
+         */
+        private fun endsWithPreparationParticiple(segment: String): Boolean {
+            val lastToken = segment.substringAfterLast(' ').trim()
+            return PREPARATION_PARTICIPLE_REGEX.containsMatchIn(lastToken)
         }
 
         /**

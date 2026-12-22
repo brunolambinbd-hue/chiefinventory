@@ -339,4 +339,86 @@ class ShoppingListViewModelTest {
         assertThat(viewModel.findExistingIngredientIdByName("Mozzarella")).isNull()
         assertThat(viewModel.findExistingIngredientIdByName("   ")).isNull()
     }
+
+    /**
+     * Vérifie l'exposition en direct de `linkedIngredientsById` (avec et sans fiche `ON_DEMAND`)
+     * ainsi que l'auto-liaison rétroactive dans `beautifyPersistedRecipeItems()`.
+     */
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testLinkedIngredientsLiveMapAndAutoLinkingOfLegacyRecipeItems() = runTest(testDispatcher) {
+        val allIngredientsLive = MutableLiveData<List<Ingredient>>(emptyList())
+        val mockRecipeShoppingDao = mock<com.chefinventory.app.dao.RecipeShoppingItemDao>()
+        whenever(mockIngrDao.getOutOfStockIngredients()).thenReturn(MutableLiveData(emptyList()))
+        whenever(mockIngrDao.getAll()).thenReturn(allIngredientsLive)
+        whenever(mockRecipeShoppingDao.getAll()).thenReturn(MutableLiveData(emptyList()))
+
+        val viewModel = ShoppingListViewModel(app, mockIngrDao, testDispatcher, sessionStore, mockRecipeShoppingDao)
+        val observedMaps = mutableListOf<Map<Long, Ingredient>>()
+        viewModel.linkedIngredientsById.observeForever { observedMaps.add(it) }
+
+        // 1. Cas sans aucun ingrédient en base -> map vide
+        assertThat(observedMaps.last()).isEmpty()
+        assertThat(ShoppingListViewModel.indexIngredientsById(null)).isEmpty()
+        assertThat(ShoppingListViewModel.indexIngredientsById(emptyList())).isEmpty()
+
+        // 2. Ajout et mise à jour live d'une fiche ON_DEMAND (marque + Bio + photo)
+        val mozzaOnDemand = Ingredient(
+            id = 301L,
+            name = "Mozzarella",
+            quantity = 0.0,
+            unit = "boule",
+            supplementalInfo = "Galbani • 125 g",
+            imageUri = "content://photos/mozza.jpg",
+            stockPolicy = com.chefinventory.app.model.StockPolicy.ON_DEMAND,
+            isOrganic = true
+        )
+        allIngredientsLive.value = listOf(mozzaOnDemand)
+        assertThat(observedMaps.last()[301L]).isEqualTo(mozzaOnDemand)
+
+        val mozzaUpdated = mozzaOnDemand.copy(supplementalInfo = "Bufala • 150 g")
+        allIngredientsLive.value = listOf(mozzaUpdated)
+        assertThat(observedMaps.last()[301L]?.supplementalInfo).isEqualTo("Bufala • 150 g")
+
+        // 3. Auto-liaison rétroactive : ligne legacy sans linkedIngredientId -> liée si ON_DEMAND existe,
+        //    non liée si absent, et ligne déjà liée conservée intacte
+        val unlinkedMatched = com.chefinventory.app.model.RecipeShoppingItem(
+            id = 1L,
+            recipeId = 10L,
+            recipeTitle = "Lasagnes faciles",
+            ingredientName = "mozzarella",
+            quantity = 1.0,
+            unit = "boule",
+            linkedIngredientId = null
+        )
+        val unlinkedNoMatch = com.chefinventory.app.model.RecipeShoppingItem(
+            id = 2L,
+            recipeId = 10L,
+            recipeTitle = "Lasagnes faciles",
+            ingredientName = "coulis de tomates",
+            quantity = 600.0,
+            unit = "g",
+            supplementalInfo = "Environ",
+            linkedIngredientId = null
+        )
+        val alreadyLinked = com.chefinventory.app.model.RecipeShoppingItem(
+            id = 3L,
+            recipeId = 10L,
+            recipeTitle = "Lasagnes faciles",
+            ingredientName = "mozzarella",
+            quantity = 1.0,
+            unit = "boule",
+            linkedIngredientId = 301L
+        )
+        whenever(mockIngrDao.getAllSync()).thenReturn(listOf(mozzaUpdated))
+        whenever(mockRecipeShoppingDao.getAllSync()).thenReturn(
+            listOf(unlinkedMatched, unlinkedNoMatch, alreadyLinked)
+        )
+
+        viewModel.beautifyPersistedRecipeItems().join()
+
+        val captor = argumentCaptor<List<com.chefinventory.app.model.RecipeShoppingItem>>()
+        verify(mockRecipeShoppingDao, times(1)).insertAll(captor.capture())
+        assertThat(captor.firstValue).containsExactly(unlinkedMatched.copy(linkedIngredientId = 301L))
+    }
 }

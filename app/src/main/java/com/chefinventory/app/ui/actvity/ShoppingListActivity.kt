@@ -83,6 +83,12 @@ class ShoppingListActivity : AppCompatActivity() {
             updateEmptyStateVisibility()
         }
 
+        viewModel.linkedIngredientsById.observe(this) { ingredientsById ->
+            val map = ingredientsById ?: emptyMap()
+            unboughtRecipeAdapter.setLinkedIngredients(map)
+            boughtRecipeAdapter.setLinkedIngredients(map)
+        }
+
         viewModel.refreshPersistedCheckedItems()
         viewModel.beautifyPersistedRecipeItems()
     }
@@ -98,19 +104,12 @@ class ShoppingListActivity : AppCompatActivity() {
                 viewModel.markItemBought(ingredient, isBought)
             },
             onIngredientClick = { ingredient -> openIngredientDetail(ingredient.id) },
-            onPhotoClick = { ingredient ->
-                val uri = ingredient.imageUri?.takeIf { it.isNotBlank() } ?: return@ShoppingListAdapter
-                val intent = Intent(this, FullScreenImageActivity::class.java).apply {
-                    putExtra(FullScreenImageActivity.EXTRA_IMAGE_URI, uri)
-                    putExtra(FullScreenImageActivity.EXTRA_TITLE, ingredient.name)
-                }
-                startActivity(intent)
-            }
+            onPhotoClick = { ingredient -> openIngredientPhoto(ingredient) }
         )
     }
 
     /**
-     * Crée un [RecipeShoppingItemAdapter] configuré avec les callbacks recette, ingrédient et coche.
+     * Crée un [RecipeShoppingItemAdapter] configuré avec les callbacks recette, ingrédient, photo et coche.
      *
      * @return Une instance de [RecipeShoppingItemAdapter] prête à être attachée au [ConcatAdapter].
      */
@@ -118,6 +117,7 @@ class ShoppingListActivity : AppCompatActivity() {
         return RecipeShoppingItemAdapter(
             onRecipeClick = { item -> openRecipeDetail(item.recipeId) },
             onIngredientClick = { item -> openRecipeIngredientDetail(item) },
+            onPhotoClick = { ingredient -> openIngredientPhoto(ingredient) },
             onItemBoughtChanged = { item, isBought ->
                 viewModel.markRecipeItemBought(item, isBought)
             }
@@ -175,12 +175,34 @@ class ShoppingListActivity : AppCompatActivity() {
     }
 
     /**
-     * Ouvre la fiche d'un ingrédient issu d'une recette : en modification s'il existe déjà dans le stock,
-     * sinon en création pré-remplie (nom, quantité, unité).
+     * Ouvre la photo d'un ingrédient (stock permanent ou fiche `ON_DEMAND` liée) en plein écran.
+     *
+     * @param ingredient Ingrédient dont la photo doit être affichée.
+     */
+    internal fun openIngredientPhoto(ingredient: Ingredient) {
+        val rawUri = ingredient.imageUri
+        if (rawUri == null || rawUri.isBlank()) {
+            return
+        }
+        val intent = Intent(this, FullScreenImageActivity::class.java).apply {
+            putExtra(FullScreenImageActivity.EXTRA_IMAGE_URI, rawUri)
+            putExtra(FullScreenImageActivity.EXTRA_TITLE, ingredient.name)
+        }
+        startActivity(intent)
+    }
+
+    /**
+     * Ouvre la fiche d'un ingrédient issu d'une recette : directement via `linkedIngredientId` s'il est lié,
+     * sinon en modification s'il existe déjà dans le stock, sinon en création pré-remplie (nom, quantité, unité).
      *
      * @param item Article de recette sur lequel l'utilisateur a cliqué.
      */
     internal fun openRecipeIngredientDetail(item: RecipeShoppingItem) {
+        val linkedId = item.linkedIngredientId
+        if (linkedId != null) {
+            openIngredientDetail(linkedId)
+            return
+        }
         lifecycleScope.launch {
             val existingId = viewModel.findExistingIngredientIdByName(item.ingredientName)
             startActivity(buildRecipeIngredientIntent(item, existingId))

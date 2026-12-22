@@ -131,8 +131,8 @@ class ImportWebRecipeActivity : AppCompatActivity() {
             val recipeId = app.recipeRepository.insertRecipe(recipe)
 
             val culinaryUnits = RecipeShoppingBeautifier.loadCulinaryUnits(this@ImportWebRecipeActivity)
-            val recipeIngredients = result.ingredients.map { rawIng ->
-                RecipeShoppingBeautifier.parseToRecipeIngredient(
+            val recipeIngredients = result.ingredients.flatMap { rawIng ->
+                RecipeShoppingBeautifier.parseToRecipeIngredients(
                     rawLine = rawIng,
                     recipeId = recipeId,
                     context = this@ImportWebRecipeActivity,

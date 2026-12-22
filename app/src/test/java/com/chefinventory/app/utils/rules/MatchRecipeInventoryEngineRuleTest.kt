@@ -74,4 +74,130 @@ class MatchRecipeInventoryEngineRuleTest {
             .that(secondMatch.missingIngredients.first())
             .contains("jambon de Parme")
     }
+
+    /**
+     * Vérifie le cas réel : un ingrédient `ON_DEMAND` en stock nommé `"Mozarella"` (1 seul `z`, quantité 1)
+     * satisfait bien `"mozzarella"` (2 `z`) dans *Lasagnes faciles*, avec et sans [com.chefinventory.app.utils.CanonicalIngredientResolver].
+     */
+    @Test
+    fun testEvaluateRecipesFeasibility_DoubleLetterVariantMozarellaMatchesMozzarella() {
+        val lasagnes = Recipe(id = 42L, title = "Lasagnes faciles")
+        val recipeIngredients = listOf(
+            RecipeIngredient(recipeId = 42L, ingredientName = "mozzarella", quantityRequired = 1.0, unit = "boule"),
+            RecipeIngredient(recipeId = 42L, ingredientName = "mozzarella di buffala", quantityRequired = 1.0, unit = "boule"),
+            RecipeIngredient(recipeId = 42L, ingredientName = "cannelle", quantityRequired = 1.0, unit = "pincée"),
+            RecipeIngredient(recipeId = 42L, ingredientName = "parmesan", quantityRequired = 50.0, unit = "g")
+        )
+        val pantry = listOf(
+            Ingredient(
+                id = 5L,
+                name = "Mozarella",
+                quantity = 1.0,
+                unit = "",
+                stockPolicy = com.chefinventory.app.model.StockPolicy.ON_DEMAND,
+                supplementalInfo = "Delhaize • 200g"
+            ),
+            Ingredient(
+                id = 6L,
+                name = "Canelle moulue",
+                quantity = 1.0,
+                stockPolicy = com.chefinventory.app.model.StockPolicy.PERMANENT
+            )
+        )
+
+        // 1. Sans resolver canonique (repli texte dédoublé dans les 2 sens : pantry⊃req et req⊃pantry)
+        val matchNoResolver = MatchRecipeInventoryEngine.evaluateRecipesFeasibility(
+            recipes = listOf(lasagnes),
+            recipeIngredientsMap = mapOf(42L to recipeIngredients),
+            pantryIngredients = pantry,
+            canonicalResolver = null
+        ).first()
+        assertWithMessage("Mozarella et Canelle moulue doivent être reconnus en stock (3/4)")
+            .that(matchNoResolver.totalInStock)
+            .isEqualTo(3)
+        assertWithMessage("Seul le parmesan doit rester manquant")
+            .that(matchNoResolver.missingRecipeIngredients.map { it.ingredientName })
+            .containsExactly("parmesan")
+
+        // 2. Avec resolver canonique OpenFoodFacts
+        val resolver = com.chefinventory.app.utils.CanonicalIngredientResolver(
+            listOf(
+                com.chefinventory.app.model.OpenFoodFactsTaxonomy(cleanName = "mozzarella", canonicalId = "en:mozzarella"),
+                com.chefinventory.app.model.OpenFoodFactsTaxonomy(cleanName = "cannelle", canonicalId = "en:cinnamon"),
+                com.chefinventory.app.model.OpenFoodFactsTaxonomy(cleanName = "parmesan", canonicalId = "en:parmesan")
+            )
+        )
+        val matchWithResolver = MatchRecipeInventoryEngine.evaluateRecipesFeasibility(
+            recipes = listOf(lasagnes),
+            recipeIngredientsMap = mapOf(42L to recipeIngredients),
+            pantryIngredients = pantry,
+            canonicalResolver = resolver
+        ).first()
+        assertWithMessage("Mozarella et Canelle moulue doivent être reconnus via la taxonomie dédoublée (3/4)")
+            .that(matchWithResolver.totalInStock)
+            .isEqualTo(3)
+        assertWithMessage("Seul le parmesan doit rester manquant avec resolver")
+            .that(matchWithResolver.missingRecipeIngredients.map { it.ingredientName })
+            .containsExactly("parmesan")
+    }
+
+    /**
+     * Vérifie le cas réel `"Soupe d'oignons maison"` vs `"oignon"` (ainsi que `"Confiture de fraises"`,
+     * `"Tomates"` vs `"coulis de tomates"`, `"Huile d'olive"` vs `"olives"`), tout en préservant les
+     * correspondances légitimes (`"Soupe d'oignons maison"` ↔ `"soupe d'oignons"`, `"Courgettes en dés"` ↔ `"courgettes"`).
+     */
+    @Test
+    fun testEvaluateRecipesFeasibility_PreparedDishDoesNotSatisfyRawIngredientComplement() {
+        val lasagnes = Recipe(id = 50L, title = "Lasagnes faciles")
+        val lasagnesIngredients = listOf(
+            RecipeIngredient(recipeId = 50L, ingredientName = "oignon", quantityRequired = 1.0),
+            RecipeIngredient(recipeId = 50L, ingredientName = "coulis de tomates", quantityRequired = 600.0, unit = "g"),
+            RecipeIngredient(recipeId = 50L, ingredientName = "olives", quantityRequired = 50.0, unit = "g"),
+            RecipeIngredient(recipeId = 50L, ingredientName = "courgettes", quantityRequired = 2.0)
+        )
+        val soupeRecipe = Recipe(id = 51L, title = "Soupe à l'oignon express")
+        val soupeIngredients = listOf(
+            RecipeIngredient(recipeId = 51L, ingredientName = "soupe d'oignons", quantityRequired = 1.0),
+            RecipeIngredient(recipeId = 51L, ingredientName = "huile d'olive", quantityRequired = 1.0, unit = "c. à soupe")
+        )
+
+        val pantry = listOf(
+            Ingredient(id = 4L, name = "Soupe d'oignons maison", quantity = 2.0, unit = "boîtes", stockPolicy = com.chefinventory.app.model.StockPolicy.GARDEN),
+            Ingredient(id = 7L, name = "Tomates", quantity = 3.0, unit = "pièces"),
+            Ingredient(id = 8L, name = "Huile d'olive vierge extra", quantity = 1.0, unit = "L"),
+            Ingredient(id = 9L, name = "Courgettes en dés", quantity = 3.0, unit = "sachets", stockPolicy = com.chefinventory.app.model.StockPolicy.GARDEN)
+        )
+
+        val resolver = com.chefinventory.app.utils.CanonicalIngredientResolver(
+            listOf(
+                com.chefinventory.app.model.OpenFoodFactsTaxonomy(cleanName = "oignon", canonicalId = "en:onion"),
+                com.chefinventory.app.model.OpenFoodFactsTaxonomy(cleanName = "tomate", canonicalId = "en:tomato"),
+                com.chefinventory.app.model.OpenFoodFactsTaxonomy(cleanName = "olive", canonicalId = "en:olive"),
+                com.chefinventory.app.model.OpenFoodFactsTaxonomy(cleanName = "huile d'olive", canonicalId = "en:olive-oil"),
+                com.chefinventory.app.model.OpenFoodFactsTaxonomy(cleanName = "courgette", canonicalId = "en:courgette")
+            )
+        )
+
+        for (activeResolver in listOf(null, resolver)) {
+            val matches = MatchRecipeInventoryEngine.evaluateRecipesFeasibility(
+                recipes = listOf(lasagnes, soupeRecipe),
+                recipeIngredientsMap = mapOf(50L to lasagnesIngredients, 51L to soupeIngredients),
+                pantryIngredients = pantry,
+                canonicalResolver = activeResolver
+            )
+
+            val lasagnesMatch = matches.first { it.recipe.id == 50L }
+            assertWithMessage("Seules les courgettes sont en stock (Soupe d'oignons != oignon, Tomates != coulis, Huile != olives)")
+                .that(lasagnesMatch.totalInStock)
+                .isEqualTo(1)
+            assertWithMessage("oignon, coulis de tomates et olives doivent rester manquants")
+                .that(lasagnesMatch.missingRecipeIngredients.map { it.ingredientName })
+                .containsExactly("oignon", "coulis de tomates", "olives")
+
+            val soupeMatch = matches.first { it.recipe.id == 51L }
+            assertWithMessage("Soupe d'oignons maison et Huile d'olive satisfont bien soupe d'oignons + huile d'olive")
+                .that(soupeMatch.totalInStock)
+                .isEqualTo(2)
+        }
+    }
 }

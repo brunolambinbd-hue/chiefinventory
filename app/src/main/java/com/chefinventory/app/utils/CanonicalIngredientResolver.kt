@@ -25,6 +25,7 @@ class CanonicalIngredientResolver(
     taxonomies: List<OpenFoodFactsTaxonomy>
 ) {
     private val exactIndex = HashMap<String, CanonicalMatch>()
+    private val foldedExactIndex = HashMap<String, CanonicalMatch>()
     private val foreignOnlyIndex = HashMap<String, CanonicalMatch>()
     private val parentsByCanonicalId = HashMap<String, Set<String>>()
 
@@ -103,11 +104,20 @@ class CanonicalIngredientResolver(
         for ((key, match) in singularAdditions) {
             exactIndex.putIfAbsent(key, match)
         }
+
+        // Passe 4 : index secondaire à lettres doublées réduites (repli orthographique ex. "mozarella" -> "mozzarella")
+        for ((key, match) in exactIndex) {
+            val folded = foldDoubleLetters(key)
+            if (folded != key) {
+                foldedExactIndex.putIfAbsent(folded, match)
+            }
+        }
     }
 
     /**
      * Résout un libellé brut d'ingrédient (stock ou recette) vers son [CanonicalMatch],
-     * en privilégiant toujours la correspondance exacte puis le n-gramme le plus long.
+     * en privilégiant toujours la correspondance exacte, puis le n-gramme le plus long,
+     * puis le repli orthographique sur lettres doublées.
      */
     fun resolve(rawText: String?): CanonicalMatch? {
         if (rawText.isNullOrBlank()) return null
@@ -123,21 +133,67 @@ class CanonicalIngredientResolver(
 
         // 2. N-grammes les plus longs d'abord : compare la chaîne brute (préserve "huile d'olive",
         //    "lait de coco", "aceite de oliva") et la chaîne filtrée des mots de bruit
-        //    (préserve "lait bio demi-écrémé" -> "lait demi ecreme" sur 3 tokens plutôt que "lait" sur 1 token)
+        //    (préserve "lait bio demi-écrémé" -> "lait demi ecreme" sur 3 tokens plutôt que "lait" sur 1 token).
+        //    Si le libellé commence par un mot-tête de plat préparé / produit transformé ("soupe",
+        //    "tarte", "confiture", "huile"...), on ancre le n-gramme à l'index 0 pour éviter qu'une
+        //    "Soupe d'oignons maison" ne se réduise à son complément "oignon".
         val rawTokens = norm.split(" ").filter { it.isNotBlank() }
-        val rawBest = findLongestNgramMatch(rawTokens)
+        val requireRawHead = startsWithPreparedHead(rawTokens)
+        val rawBest = findLongestNgramMatch(rawTokens, requireRawHead)
         val strippedTokens = rawTokens.filter { it !in STRIPPED_NOISE_TOKENS }
         val strippedBest = if (strippedTokens.isNotEmpty() && strippedTokens != rawTokens) {
-            findLongestNgramMatch(strippedTokens)
+            findLongestNgramMatch(strippedTokens, startsWithPreparedHead(strippedTokens))
         } else {
             null
         }
 
-        return when {
+        val ngramResult = when {
             rawBest == null -> strippedBest?.second
             strippedBest != null && strippedBest.first > rawBest.first -> strippedBest.second
             else -> rawBest.second
         }
+        if (ngramResult != null) {
+            return ngramResult
+        }
+
+        // 3. Repli orthographique sur lettres consécutives doublées ("Mozarella" -> "mozzarella", "canelle" -> "cannelle")
+        return resolveFoldedFallback(norm, singularNorm, strippedTokens)
+    }
+
+    /**
+     * Recherche un [CanonicalMatch] dans [foldedExactIndex] après réduction des lettres doublées,
+     * sur la forme normalisée, sa forme singularisée, puis la forme filtrée des mots de bruit.
+     *
+     * @param norm Libellé normalisé.
+     * @param singularNorm Libellé singularisé.
+     * @param strippedTokens Tokens filtrés des mots de bruit.
+     * @return Le [CanonicalMatch] trouvé ou `null`.
+     */
+    private fun resolveFoldedFallback(
+        norm: String,
+        singularNorm: String,
+        strippedTokens: List<String>
+    ): CanonicalMatch? {
+        val foldedNorm = foldDoubleLetters(norm)
+        val directMatch = foldedExactIndex[foldedNorm]
+        if (directMatch != null) {
+            return directMatch
+        }
+        val foldedSingular = foldDoubleLetters(singularNorm)
+        if (foldedSingular != foldedNorm) {
+            val singularMatch = foldedExactIndex[foldedSingular]
+            if (singularMatch != null) {
+                return singularMatch
+            }
+        }
+        if (strippedTokens.isNotEmpty()) {
+            val strippedPhrase = strippedTokens.joinToString(" ")
+            if (strippedPhrase != norm) {
+                val foldedStripped = foldDoubleLetters(singularizePhrase(strippedPhrase))
+                return foldedExactIndex[foldedStripped]
+            }
+        }
+        return null
     }
 
     /**
@@ -191,11 +247,15 @@ class CanonicalIngredientResolver(
         return collectAncestors(pantryMatch.canonicalId).contains(targetId)
     }
 
-    private fun findLongestNgramMatch(tokens: List<String>): Pair<Int, CanonicalMatch>? {
+    private fun findLongestNgramMatch(
+        tokens: List<String>,
+        requireHeadAnchor: Boolean = false
+    ): Pair<Int, CanonicalMatch>? {
         if (tokens.isEmpty()) return null
         val maxWindow = minOf(tokens.size, 5)
         for (window in maxWindow downTo 1) {
-            for (start in 0..(tokens.size - window)) {
+            val maxStart = if (requireHeadAnchor) 0 else tokens.size - window
+            for (start in 0..maxStart) {
                 val slice = tokens.subList(start, start + window)
                 if (window == 1 && slice[0] in IGNORED_SINGLE_TOKENS) continue
                 val phrase = slice.joinToString(" ")
@@ -207,6 +267,17 @@ class CanonicalIngredientResolver(
             }
         }
         return null
+    }
+
+    /**
+     * Indique si [tokens] commence par un mot-tête de plat préparé ou produit transformé
+     * (`soupe`, `confiture`, `tarte`, `sauce`, `huile`, `jus`…).
+     *
+     * @param tokens Tokens normalisés.
+     * @return `true` si le premier token appartient à [PREPARED_OR_DERIVED_HEAD_WORDS].
+     */
+    private fun startsWithPreparedHead(tokens: List<String>): Boolean {
+        return tokens[0] in PREPARED_OR_DERIVED_HEAD_WORDS
     }
 
     private fun collectAncestors(canonicalId: String): Set<String> {
@@ -228,6 +299,7 @@ class CanonicalIngredientResolver(
 
     companion object {
         private const val MAX_ANCESTOR_DEPTH = 2
+        private val DOUBLE_LETTER_REGEX = Regex("([a-z])\\1+")
 
         /**
          * Normalise un libellé : minuscules, ligatures, suppression des accents (`ñ → n`, `é → e`),
@@ -245,6 +317,22 @@ class CanonicalIngredientResolver(
                 .trim()
         }
 
+        /**
+         * Normalise un libellé puis réduit les lettres consécutives identiques (`zz → z`, `ll → l`, `nn → n`…)
+         * afin de tolérer les variations de consonnes doublées en passe de repli
+         * (ex. `"Mozarella"` ↔ `"mozzarella"`, `"canelle"` ↔ `"cannelle"`, `"courgete"` ↔ `"courgette"`).
+         *
+         * @param text Libellé brut ou déjà normalisé.
+         * @return Chaîne normalisée sans lettres consécutives doublées.
+         */
+        fun foldDoubleLetters(text: String): String {
+            val normalized = normalize(text)
+            if (normalized.isEmpty()) {
+                return ""
+            }
+            return DOUBLE_LETTER_REGEX.replace(normalized, "$1")
+        }
+
         private fun singularizePhrase(phrase: String): String {
             return phrase.split(" ").joinToString(" ") { token ->
                 when {
@@ -253,6 +341,52 @@ class CanonicalIngredientResolver(
                     else -> token
                 }
             }
+        }
+
+        /**
+         * Mots-têtes de plats préparés ou produits transformés dont le complément ne doit jamais
+         * être extrait comme identité autonome (ex. `"Soupe d'oignons maison"` ≠ `"oignon"`,
+         * `"Confiture de fraises"` ≠ `"fraise"`, `"Huile d'olive"` ≠ `"olive"`).
+         */
+        internal val PREPARED_OR_DERIVED_HEAD_WORDS: Set<String> = setOf(
+            "soupe", "soupes",
+            "veloute", "veloutes",
+            "potage", "potages",
+            "bouillon", "bouillons",
+            "puree", "purees",
+            "compote", "compotes",
+            "confiture", "confitures",
+            "gelee", "gelees",
+            "sauce", "sauces",
+            "coulis",
+            "pesto",
+            "tarte", "tartes",
+            "gateau", "gateaux",
+            "cake", "cakes",
+            "quiche", "quiches",
+            "gratin", "gratins",
+            "salade", "salades",
+            "jus",
+            "sirop", "sirops",
+            "huile", "huiles",
+            "vinaigre", "vinaigres",
+            "liqueur", "liqueurs",
+            "creme", "cremes",
+            "mousse", "mousses"
+        )
+
+        /**
+         * Retourne la forme singulière de base d'un mot-tête préparé/dérivé pour comparer
+         * `"soupes"` et `"soupe"` ou `"gateaux"` et `"gateau"`.
+         *
+         * @param token Token déjà normalisé (minuscules sans accents).
+         * @return Radical singulier du token.
+         */
+        internal fun preparedHeadStem(token: String): String {
+            if (token.length > 4 && (token.endsWith("s") || token.endsWith("x"))) {
+                return token.dropLast(1)
+            }
+            return token
         }
 
         private val STRIPPED_NOISE_TOKENS = setOf(

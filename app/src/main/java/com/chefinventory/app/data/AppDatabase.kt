@@ -30,7 +30,7 @@ import com.chefinventory.app.model.RecipeShoppingItem
         OpenFoodFactsTaxonomy::class,
         RecipeShoppingItem::class
     ],
-    version = 41,
+    version = 42,
     exportSchema = false
 )
 @TypeConverters(com.chefinventory.app.data.TypeConverters::class)
@@ -42,7 +42,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun recipeShoppingItemDao(): RecipeShoppingItemDao
 
     companion object {
-        const val DATABASE_VERSION: Int = 41
+        const val DATABASE_VERSION: Int = 42
         const val DATABASE_NAME: String = "chiefinventory_database"
 
         private val MIGRATION_18_19 = object : Migration(18, 19) {
@@ -245,15 +245,57 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_41_42 = object : Migration(41, 42) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `recipe_shopping_items_new` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `recipeId` INTEGER NOT NULL,
+                        `recipeTitle` TEXT NOT NULL,
+                        `ingredientName` TEXT NOT NULL,
+                        `quantity` REAL,
+                        `unit` TEXT,
+                        `supplementalInfo` TEXT,
+                        `isBought` INTEGER NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `linkedIngredientId` INTEGER,
+                        FOREIGN KEY(`recipeId`) REFERENCES `recipes`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                        FOREIGN KEY(`linkedIngredientId`) REFERENCES `ingredients`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO `recipe_shopping_items_new` (
+                        `id`, `recipeId`, `recipeTitle`, `ingredientName`,
+                        `quantity`, `unit`, `supplementalInfo`, `isBought`, `createdAt`, `linkedIngredientId`
+                    )
+                    SELECT `id`, `recipeId`, `recipeTitle`, `ingredientName`,
+                        `quantity`, `unit`, `supplementalInfo`, `isBought`, `createdAt`, NULL
+                    FROM `recipe_shopping_items`
+                    """.trimIndent()
+                )
+                db.execSQL("DROP TABLE `recipe_shopping_items`")
+                db.execSQL("ALTER TABLE `recipe_shopping_items_new` RENAME TO `recipe_shopping_items`")
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_recipe_shopping_items_recipeId` ON `recipe_shopping_items` (`recipeId`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_recipe_shopping_items_linkedIngredientId` ON `recipe_shopping_items` (`linkedIngredientId`)"
+                )
+            }
+        }
+
         val ALL_MIGRATIONS = arrayOf(
-            MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, 
-            MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, 
+            MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21,
+            MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24,
             MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27,
-            MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, 
+            MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30,
             MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33,
             MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36,
             MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39,
-            MIGRATION_39_40, MIGRATION_40_41
+            MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42
         )
 
         val DB_CALLBACK = object : RoomDatabase.Callback() {

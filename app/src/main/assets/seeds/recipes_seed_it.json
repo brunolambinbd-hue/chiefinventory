@@ -8,9 +8,9 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/boissons_cocktails_americano.jpg",
     "ingredients": [
-      "5 cl de Campari soit 7/10,",
-      "2 cl de vermouth rouge (Martini, Cinzano) soit 3/10,",
-      "5 cl d'eau gazeuse (Perrier)."
+      "5 cl de Campari soit 7/10",
+      "2 cl de vermouth rouge (Martini, Cinzano) soit 3/10",
+      "5 cl d'eau gazeuse (Perrier)"
     ],
     "instructions": [
       "Verser les ingrédients dans un tumbler rempli de glace.",
@@ -54,7 +54,9 @@
       "2 cl d'eau très pétillante (Perrier, San Pellegrino)",
       "quelques cubes de glace",
       "une tranche d'orange immergée",
-      "3, 2, 1 Aperol Spritz"
+      "3",
+      "2",
+      "1 Aperol Spritz"
     ],
     "instructions": [
       "directement dans le verre (idéalement un tumbler)."
@@ -72,27 +74,31 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/cannelloni.jpg",
     "ingredients": [
-      "On utilise la même pâte et la même farce que pour les ravioli. Si vous ne pouvez confectionner la pâte, achetez des boîtes de carrés de cannelloni, prêts à farcir.",
-      "2 boîtes de 12 carrés de cannelloni,",
-      "60 g de beurre,",
-      "2 cuillerées à soupe de concentré de tomate,",
-      "1 verre de vin blanc sec,",
-      "1 bouquet garni,",
-      "50 g de parmesan râpé,",
-      "1 cuillerée à soupe d’huile,",
-      "Sel & poivre.",
-      "200 g de viande de veau ou de reste de daube ou de rôti,",
-      "100 g de jambon cru de pays ou de lard fumé,",
-      "1 poignée de feuilles de blettes blanchies,",
-      "60 à 80 g de brocciu sec, dessalé puis écrasé à la fourchette,",
-      "50 g de mie de pain trempée,",
-      "1 oignon,",
-      "1 œuf,",
-      "1 cuillerée à soupe d’huile d’olive ou de jus de viande,",
-      "Sel & poivre,",
-      "Ail et persil hachés."
+      "2 boîtes de 12 carrés de cannelloni",
+      "60 g de beurre",
+      "2 cuillerées à soupe de concentré de tomate",
+      "1 verre de vin blanc sec",
+      "1 bouquet garni",
+      "50 g de parmesan râpé",
+      "1 cuillerée à soupe d’huile",
+      "Sel",
+      "Poivre",
+      "200 g de viande de veau ou de reste de daube ou de rôti",
+      "100 g de jambon cru de pays ou de lard fumé",
+      "1 poignée de feuilles de blettes blanchies",
+      "60 à 80 g de brocciu sec, dessalé puis écrasé à la fourchette",
+      "50 g de mie de pain trempée",
+      "1 oignon",
+      "1 œuf",
+      "1 cuillerée à soupe d’huile d’olive ou de jus de viande",
+      "Sel",
+      "Poivre",
+      "Ail",
+      "persil hachés"
     ],
-    "instructions": [],
+    "instructions": [
+      "On utilise la même pâte et la même farce que pour les ravioli. Si vous ne pouvez confectionner la pâte, achetez des boîtes de carrés de cannelloni, prêts à farcir."
+    ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Cannelloni",
     "license": "CC-BY-SA 3.0",
     "imageUri": "file:///android_asset/recipe_images/cannelloni.jpg"
@@ -137,10 +143,12 @@
     "ingredients": [
       "Un oignon",
       "500 g de bœuf haché",
-      "Une boule de  mozzarella",
+      "Une boule de mozzarella",
       "Environ 600 g de coulis de tomates",
       "Environ 12 plaques de lasagnes sèches",
-      "Du sel, du poivre et un morceau de sucre"
+      "Sel",
+      "Poivre",
+      "1 morceau de sucre"
     ],
     "instructions": [
       "Émincer l'oignon.",
@@ -172,24 +180,23 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/osso_bucco.jpg",
     "ingredients": [
-      "4 jarrets de veau,",
-      "3 carottes,",
-      "2 oignons,",
-      "2 côtes de céleri,",
-      "4 tomates,",
-      "25 cl de vin blanc sec,",
-      "25 cl de bouillon de poule,",
-      "1 bouquet garni,",
-      "1 branche de basilic frais,",
-      "2 cuillerées à soupe de farine,",
-      "3 cuillerées à soupe d'huile d'olive,",
-      "sel,",
-      "poivre.",
-      "=== Pour la gremolata ===",
-      "le zeste d'un citron râpé,",
-      "1 cuillerée à soupe de persil plat haché,",
-      "1 gousse d'ail écrasée,",
-      "1 filet d'anchois à l'huile."
+      "4 jarrets de veau",
+      "3 carottes",
+      "2 oignons",
+      "2 côtes de céleri",
+      "4 tomates",
+      "25 cl de vin blanc sec",
+      "25 cl de bouillon de poule",
+      "1 bouquet garni",
+      "1 branche de basilic frais",
+      "2 cuillerées à soupe de farine",
+      "3 cuillerées à soupe d'huile d'olive",
+      "sel",
+      "poivre",
+      "le zeste d'un citron râpé",
+      "1 cuillerée à soupe de persil plat haché",
+      "1 gousse d'ail écrasée",
+      "1 filet d'anchois à l'huile"
     ],
     "instructions": [
       "Éplucher les carottes et les oignons, les laver ainsi que les côtes de céleri.",
@@ -216,16 +223,16 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/panettone.jpg",
     "ingredients": [
-      "6 jaunes d'œufs,",
-      "250 g de farine,",
-      "150 g de raisins secs de Corinthe,",
-      "125 g de beurre,",
-      "80 g de sucre,",
-      "50 g de fruits confits,",
-      "10 g d'écorce de citron et d'orange râpées,",
-      "un sachet de levure de boulanger,",
-      "1 sachet de sucre vanillé,",
-      "une pincée de sel."
+      "6 jaunes d'œufs",
+      "250 g de farine",
+      "150 g de raisins secs de Corinthe",
+      "125 g de beurre",
+      "80 g de sucre",
+      "50 g de fruits confits",
+      "10 g d'écorce de citron et d'orange râpées",
+      "un sachet de levure de boulanger",
+      "1 sachet de sucre vanillé",
+      "une pincée de sel"
     ],
     "instructions": [
       "Réhydrater la levure pendant 10 minutes dans une tasse d’eau tiède et attendre 15 minutes ;",
@@ -313,7 +320,8 @@
       "4 gousses d'ail",
       "Un oignon émincé",
       "2 piments rouges",
-      "sel & Poivre"
+      "Sel",
+      "Poivre"
     ],
     "instructions": [
       "Faites cuire les penne et laisser cuire 12 min.",
@@ -366,17 +374,19 @@
     "servings": null,
     "imageUrl": null,
     "ingredients": [
-      "250 g de farine,",
-      "15 g de levure fraîche de boulanger,",
-      "Une pincée de sucre ½ cuillerée à café de sel,",
-      "2 cuillerées à soupe d’huile d'olive,",
-      "4 tomates,",
-      "125 g de fromage,",
-      "1 petite boîte de filets d’anchois,",
-      "3 cuillerées à soupe d’olives fourrées,",
-      "2 cuillerées à soupe de câpres,",
-      "1 petite boîte de thon,",
-      "Sel, poivre Origan."
+      "250 g de farine",
+      "15 g de levure fraîche de boulanger",
+      "Une pincée de sucre ½ cuillerée à café de sel",
+      "2 cuillerées à soupe d’huile d'olive",
+      "4 tomates",
+      "125 g de fromage",
+      "1 petite boîte de filets d’anchois",
+      "3 cuillerées à soupe d’olives fourrées",
+      "2 cuillerées à soupe de câpres",
+      "1 petite boîte de thon",
+      "Sel",
+      "Poivre",
+      "Origan"
     ],
     "instructions": [
       "Chauffez le four (200°C).",
@@ -401,12 +411,12 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/poisson_au_guazzetto.jpg",
     "ingredients": [
-      "Outre le poisson :",
       "2 gousses d'ail",
       "persil",
       "un jus de citron",
       "romarin",
-      "sel et poivre"
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Dans une poêle de préférence oblongue, faire revenir une gousse d'ail et du persil hachés dans un peu d'huile d'olive extra-vierge. Avant même que l'ail n'ait doré, mettre le poisson (ou les praires, ou les gambas ou langoustines) dans la poêle, le faire revenir rapidement sur les deux côtés en salant et poivrant légèrement, avant d'ajouter un quart de verre de vin blanc sec et corsé (en Italie on utilise le plus souvent du Verdicchio, de la Vernaccia de San Gimignano, ou de l'Orvieto).",
@@ -444,13 +454,13 @@
     "servings": 4,
     "imageUrl": "file:///android_asset/recipe_images/risotto.jpg",
     "ingredients": [
-      "1 oignon,",
-      "2 cuillères d'huile d'olive,",
-      "300 g de riz italien,",
-      "1/2 verre de vin blanc sec,",
-      "1 l de bouillon,",
-      "1 noix de beurre,",
-      "30 g de parmesan râpé."
+      "1 oignon",
+      "2 cuillères d'huile d'olive",
+      "300 g de riz italien",
+      "1/2 verre de vin blanc sec",
+      "1 l de bouillon",
+      "1 noix de beurre",
+      "30 g de parmesan râpé"
     ],
     "instructions": [
       "Émincer l'oignon et le faire fondre dans deux cuillères d'huile d'olive.",
@@ -478,14 +488,14 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/risotto_la_milanaise.jpg",
     "ingredients": [
-      "riz (de qualité « Arborio » du département « Lomellina» (située au sud-ouest de Milan, entre les fleuves « Po » et « Ticino »),",
-      "échalotes,",
-      "bouillon de qualité (viandes et légumes façon pot-au-feu),",
-      "vin blanc sec,",
-      "safran,",
-      "beurre,",
-      "huile d'olive,",
-      "grana padano."
+      "riz (de qualité « Arborio » du département « Lomellina» (située au sud-ouest de Milan, entre les fleuves « Po » et « Ticino »)",
+      "échalotes",
+      "bouillon de qualité (viandes et légumes façon pot-au-feu)",
+      "vin blanc sec",
+      "safran",
+      "beurre",
+      "huile d'olive",
+      "grana padano"
     ],
     "instructions": [
       "Couper les échalotes en rondelles,",
@@ -549,13 +559,15 @@
     "servings": 4,
     "imageUrl": "file:///android_asset/recipe_images/risotto_au_poulet.jpg",
     "ingredients": [
-      "200 g de blanc de poulet coupés en fines lanières ;",
-      "300 g de riz Arborio, Carnaroli ou Vialone Nano ;",
-      "250 g de tomate pelée (en boîte) et coupée en quartiers ;",
-      "1 oignon émincé, ou échalote... ;",
-      "1 litre de bouillon de volaille ;",
-      "2 cuillères à soupe de persil haché ;",
-      "250 ml (1 tasse) de vin blanc, sel et poivre du moulin."
+      "200 g de blanc de poulet coupés en fines lanières",
+      "300 g de riz Arborio, Carnaroli ou Vialone Nano",
+      "250 g de tomate pelée (en boîte) et coupée en quartiers",
+      "1 oignon émincé, ou échalote...",
+      "1 litre de bouillon de volaille",
+      "2 cuillères à soupe de persil haché",
+      "250 ml (1 tasse) de vin blanc",
+      "sel",
+      "poivre du moulin"
     ],
     "instructions": [
       "Dans une cocotte à fond épais, faire revenir l'oignon haché, et dès qu'il commence à blondir, ajouter les lanières de blanc de poulet, et faire rissoler le tout.",
@@ -616,7 +628,10 @@
       "4 œufs",
       "3 poivrons (vert, rouge, jaune)",
       "2 échalotes vertes",
-      "moutarde, sel, poivre et fines herbes (thym, basilic, persil, romarin, sauge)"
+      "moutarde",
+      "sel",
+      "poivre",
+      "fines herbes (thym, basilic, persil, romarin, sauge)"
     ],
     "instructions": [
       "Cuire les pâtes (un peu moins que \"al dente\"), le bacon croustillant et les œufs durs, laisser refroidir",
@@ -636,16 +651,16 @@
     "servings": null,
     "imageUrl": null,
     "ingredients": [
-      "Panna (crème),",
-      "Pomodoro (Tomate),",
-      "Parmigiano (Parmesan),",
-      "Prezzemolo (Persil),",
-      "Pepe (Poivre).",
-      "2 dl de crème,",
-      "2 cuillères à soupe de concentré de tomate,",
-      "2 cuillères à soupe de parmesan,",
-      "1/2 bouquet de persil,",
-      "à volonté poivre."
+      "Panna (crème)",
+      "Pomodoro (Tomate)",
+      "Parmigiano (Parmesan)",
+      "Prezzemolo (Persil)",
+      "Pepe (Poivre)",
+      "2 dl de crème",
+      "2 cuillères à soupe de concentré de tomate",
+      "2 cuillères à soupe de parmesan",
+      "1/2 bouquet de persil",
+      "à volonté poivre"
     ],
     "instructions": [
       "Mettre le tout dans une casserole, porter à ébullition, cuire à feu doux pendant 5 min."
@@ -672,7 +687,12 @@
       "1 oignon",
       "1 gousse d’ail",
       "2L de Bouillon de légumes",
-      "thym, romarin, sel, poivre, basilic, huile d’olive"
+      "thym",
+      "romarin",
+      "sel",
+      "poivre",
+      "basilic",
+      "huile d’olive"
     ],
     "instructions": [
       "Mettre les haricots à tremper 12 heures",
@@ -697,13 +717,13 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/tiramisu.jpg",
     "ingredients": [
-      "3 œufs,",
-      "500 g de mascarpone,",
-      "250 g de biscuits à la cuillère,",
-      "100 g de sucre,",
-      "15 cl de café très fort,",
-      "2 cuillerées de cacao en poudre,",
-      "un peu de Marsala."
+      "3 œufs",
+      "500 g de mascarpone",
+      "250 g de biscuits à la cuillère",
+      "100 g de sucre",
+      "15 cl de café très fort",
+      "2 cuillerées de cacao en poudre",
+      "un peu de Marsala"
     ],
     "instructions": [
       "Séparer les blancs des jaunes d'œuf ; battre les jaunes avec le sucre. Ajouter le mascarpone.",
@@ -728,11 +748,12 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/tomates_mozzarella.jpg",
     "ingredients": [
-      "8 tomates grappe,",
-      "250 g de mozzarella,",
-      "bouquet de basilic,",
-      "3 cuillerées à soupe d'huile d'olive,",
-      "sel, poivre."
+      "8 tomates grappe",
+      "250 g de mozzarella",
+      "bouquet de basilic",
+      "3 cuillerées à soupe d'huile d'olive",
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Laver les tomates puis les sécher. Couper les tomates en rondelles.",
@@ -757,7 +778,8 @@
       "1 rôti de veau",
       "quelques feuilles de laurier, de sauge",
       "3 clous de girofle",
-      "des câpres, des anchois",
+      "des câpres",
+      "des anchois",
       "3 œufs durs",
       "300 g de thon à l'huile",
       "un jus de citron",
@@ -787,11 +809,12 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/p_tes_la_carbonara.jpg",
     "ingredients": [
-      "360 g de pâtes,",
-      "200 g de guanciale,",
-      "120 g de pecorino,",
-      "4 œufs,",
-      "Poivre, Sel"
+      "360 g de pâtes",
+      "200 g de guanciale",
+      "120 g de pecorino",
+      "4 œufs",
+      "Poivre",
+      "Sel"
     ],
     "instructions": [
       "Faire chauffer une grande casserole d'eau légèrement salée ;",
@@ -816,19 +839,19 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/pizza_au_tofu_et_aux_champignons2.jpg",
     "ingredients": [
-      "=== Pâte ===",
-      "300 g de farine,",
-      "2 cuillères à soupe d’huile d'olive,",
-      "150 ml d’eau tiède,",
-      "0,5 sachet de levure,",
-      "sel.",
-      "=== Garniture ===",
-      "300 g de tomates en morceaux,",
-      "150 g de tofu écrasé,",
-      "350 g de champignons hachés,",
-      "6 tomates séchées conservées dans l’huile,",
-      "1 cuillères à soupe d’huile d’olive,",
-      "origan, sel, poivre."
+      "300 g de farine",
+      "2 cuillères à soupe d’huile d'olive",
+      "150 ml d’eau tiède",
+      "0,5 sachet de levure",
+      "sel",
+      "300 g de tomates en morceaux",
+      "150 g de tofu écrasé",
+      "350 g de champignons hachés",
+      "6 tomates séchées conservées dans l’huile",
+      "1 cuillères à soupe d’huile d’olive",
+      "origan",
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Préchauffer le four à 220°C.",
@@ -852,15 +875,15 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/pizza_margherita.jpg",
     "ingredients": [
-      "200ml d'eau,",
-      "350g de farine,",
-      "25g de levure fraîche (ou l'équivalent de levure sèche),",
-      "2 cuillère à soupe d'huile d'olive,",
-      "2 cuillère à café de sel,",
-      "éventuellement 2 cuillère à café de sucre pour obtenir une croûte croustillante,",
-      "de la sauce tomate,",
-      "de la mozzarella,",
-      "du basilic."
+      "200ml d'eau",
+      "350g de farine",
+      "25g de levure fraîche (ou l'équivalent de levure sèche)",
+      "2 cuillère à soupe d'huile d'olive",
+      "2 cuillère à café de sel",
+      "éventuellement 2 cuillère à café de sucre pour obtenir une croûte croustillante",
+      "de la sauce tomate",
+      "de la mozzarella",
+      "du basilic"
     ],
     "instructions": [
       "Tamiser la farine et la mélanger à la levure, le sel et le sucre.",
@@ -887,21 +910,21 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/cassata.jpg",
     "ingredients": [
-      "50 g de pépites de chocolat noir,",
-      "600 g de ricotta de brebis,",
-      "5 œufs moyennes,",
-      "175 g de sucre,",
-      "¼ de verre de marasquin,",
-      "315 g de sucre glace,",
-      "Fruits confits (surtout les oranges),",
-      "10 g de pâte de pistache,",
-      "100 g de massepain,",
-      "1 blanc d'œuf,",
-      "150 g de farine T45,",
-      "Une pincée de sel fin,",
-      "75 ml d’eau,",
-      "½ zeste de citron,",
-      "75 g de sucre glace vanillé."
+      "50 g de pépites de chocolat noir",
+      "600 g de ricotta de brebis",
+      "5 œufs moyennes",
+      "175 g de sucre",
+      "¼ de verre de marasquin",
+      "315 g de sucre glace",
+      "Fruits confits (surtout les oranges)",
+      "10 g de pâte de pistache",
+      "100 g de massepain",
+      "1 blanc d'œuf",
+      "150 g de farine T45",
+      "Une pincée de sel fin",
+      "75 ml d’eau",
+      "½ zeste de citron",
+      "75 g de sucre glace vanillé"
     ],
     "instructions": [],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Cassata",
@@ -928,7 +951,6 @@
       "huile d'olive",
       "sel",
       "poivre",
-      "Facultatif :",
       "tomates"
     ],
     "instructions": [
@@ -965,13 +987,12 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/p_te_pizza.jpg",
     "ingredients": [
-      "300 g de farine (type 45 ou 55 de préférence),",
-      "100 mL d'eau tiède (env. 35°C, c'est-à-dire ni chaud ni froid au toucher),",
-      "Levure :",
-      "soit 8 g de levure déshydratée (plus 100 mL d'eau tiède pour la réhydrater),",
-      "soit 24 g de levure fraîche,",
-      "2 pincées de sel,",
-      "Optionnel : 2 cuillères à soupe d'huile d'olive."
+      "300 g de farine (type 45 ou 55 de préférence)",
+      "100 mL d'eau tiède (env. 35°C, c'est-à-dire ni chaud ni froid au toucher)",
+      "soit 8 g de levure déshydratée (plus 100 mL d'eau tiède pour la réhydrater)",
+      "soit 24 g de levure fraîche",
+      "2 pincées de sel",
+      "2 cuillères à soupe d'huile d'olive (optionnel)"
     ],
     "instructions": [
       "=== Levure ===",
@@ -1016,7 +1037,10 @@
       "1 oignon émincé",
       "1 gousse d'ail hachée",
       "50 g de tomates séchées",
-      "sel, poivre, origan, huile d'olive."
+      "sel",
+      "poivre",
+      "origan",
+      "huile d'olive"
     ],
     "instructions": [
       "Placer les dés d'aubergine dans une passoire, les saupoudrer de sel et laisser dégorger.",
@@ -1047,7 +1071,7 @@
       "1 cuiller à soupe d'huile d'olive",
       "5 bonnes cuillers à soupe de coulis de tomate",
       "6 tranches de jambon italien tranché fin (prosciutto cotto)",
-      "une boule de mozzarella di buffala,",
+      "une boule de mozzarella di buffala",
       "40 g d'emmental râpé"
     ],
     "instructions": [
@@ -1082,12 +1106,10 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/calzone.jpg",
     "ingredients": [
-      "==== Pour la pâte ====",
       "320 grammes de farine blanche",
       "15 grammes de levure de bière",
       "2 cuillerées d'huile d'olive extravierge",
       "sel",
-      "==== Pour la farce ====",
       "350 grammes d'oignons pelés",
       "100 g. d'olives noires dénoyautées",
       "2 petits filets d'anchois désalés",
@@ -1142,11 +1164,11 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/pizza_au_ch_vre_et_aux_lardons.jpg",
     "ingredients": [
-      "1 pâte à pizza,",
-      "1 bûche de fromage de chèvre,",
-      "400 g de concassé de tomates,",
-      "100 g de lardons,",
-      "50 g de parmesan."
+      "1 pâte à pizza",
+      "1 bûche de fromage de chèvre",
+      "400 g de concassé de tomates",
+      "100 g de lardons",
+      "50 g de parmesan"
     ],
     "instructions": [
       "Faire chauffer le four à 200°C."
@@ -1165,8 +1187,10 @@
     "ingredients": [
       "Pâte à pizza",
       "Gorgonzola",
-      "Ail, huile d'olive",
-      "sel, poivre"
+      "Ail",
+      "huile d'olive",
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Garnir la pâte de gorgonzola émietté",
@@ -1209,19 +1233,19 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/pizza_au_tofu_et_aux_champignons.jpg",
     "ingredients": [
-      "Pâte",
       "300 g de farine",
       "2 cuillères à soupe d’huile d’olive",
       "150 ml d’eau tiède",
-      "0,5 sachet de levure,",
+      "0,5 sachet de levure",
       "sel",
-      "Garniture",
       "300 g de tomates en morceaux",
       "150 g de Tofu écrasé",
       "350 g de champignons hachés",
       "6 tomates séchées conservées dans l’huile",
-      "1 cuillères à soupe d’huile d’olive.",
-      "origan, sel, poivre"
+      "1 cuillères à soupe d’huile d’olive",
+      "origan",
+      "sel",
+      "poivre"
     ],
     "instructions": [
       "Quelques heures à l’avance, faire mariner le tofu écrasé avec les tomates aromatisées à l’origan.",
@@ -1241,13 +1265,14 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/pizza_aux_moules.jpg",
     "ingredients": [
-      "1 pâte à pizza,",
-      "1 kg de moules,",
-      "1 dl de crème,",
-      "120 g de mozzarella,",
-      "1 échalote,",
-      "5 cl de vin blanc,",
-      "Curry, persil."
+      "1 pâte à pizza",
+      "1 kg de moules",
+      "1 dl de crème",
+      "120 g de mozzarella",
+      "1 échalote",
+      "5 cl de vin blanc",
+      "Curry",
+      "persil"
     ],
     "instructions": [
       "Nettoyer, gratter les moules puis les laver à grande eau.",
@@ -1271,15 +1296,15 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/pizza_aux_poivrons.jpg",
     "ingredients": [
-      "1 pâte à pizza,",
-      "400 g de concassé de tomates,",
-      "1 poivron rouge,",
-      "1 poivron jaune,",
-      "1 oignon,",
-      "10 tranches de chorizo,",
-      "120 g de mozzarella,",
-      "50 g de comté,",
-      "huile."
+      "1 pâte à pizza",
+      "400 g de concassé de tomates",
+      "1 poivron rouge",
+      "1 poivron jaune",
+      "1 oignon",
+      "10 tranches de chorizo",
+      "120 g de mozzarella",
+      "50 g de comté",
+      "huile"
     ],
     "instructions": [
       "Couper les poivrons et l'oignon. Réserver quatre tranches de poivron jaune. Le faire mijoter pendant une demi heure à feu doux avec de l'huile.",
@@ -1302,8 +1327,9 @@
     "ingredients": [
       "250 g de pâte à pain",
       "3 petits poivrons multicolores émincés en lanières",
-      "origan, huile d’olive",
-      "1 bouquet de basilic mixé avec de l’huile d’olive et de l’ail ou 50 g de tofu mixé avec du basilic frais, de l’huile d’olive et de l’ail."
+      "origan",
+      "huile d’olive",
+      "1 bouquet de basilic mixé avec de l’huile d’olive et de l’ail ou 50 g de tofu mixé avec du basilic frais, de l’huile d’olive et de l’ail"
     ],
     "instructions": [
       "Étendre la pâte dans un moule à pizza huilé.",
@@ -1326,7 +1352,9 @@
     "ingredients": [
       "250 g de pâte à pain",
       "3 petits poivrons multicolores émincés en lanières",
-      "origan, huile d'olive, 3 cuillère à soupe de pesto (ou 1 bouquet de basilic mixé avec de l'huile d'olive et de l'ail ou 50 g de tofu mixé avec du basilic frais, de l'huile d'olive et de l'ail)."
+      "origan",
+      "huile d'olive",
+      "3 cuillère à soupe de pesto (ou 1 bouquet de basilic mixé avec de l'huile d'olive et de l'ail ou 50 g de tofu mixé avec du basilic frais, de l'huile d'olive et de l'ail)"
     ],
     "instructions": [
       "Etendre la pâte dans un moule à pizza huilé.",
@@ -1397,24 +1425,24 @@
     "servings": null,
     "imageUrl": null,
     "ingredients": [
-      "Pâte",
       "250 g de farine",
       "150 ml d’eau tiède",
       "1 sachet de levure boulangère",
       "2 cuillères à soupe d’huile d’olive",
       "sel",
-      "Sauce tomate",
-      "tomates, oignons, poivrons",
+      "tomates",
+      "oignons",
+      "poivrons",
       "champignons",
       "huile d’olive",
-      "sel, poivre et épices",
-      "Légumes",
+      "sel",
+      "poivre",
+      "épices",
       "maïs",
       "courgettes",
       "tofu grillé",
       "brocolis",
-      "tomates en rondelle",
-      "..."
+      "tomates en rondelle"
     ],
     "instructions": [
       "Mettre la farine dans une terrine, y faire un puits et y verser l’eau tiède et la levure. Attendre 10 min que la levure se réhydrate. Ajouter l’huile d’olive et le sel. Mélanger jusqu’à ce que la pâte se décolle des parois. Laisser lever 2 h. dans un endroit tiède.",

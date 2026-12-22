@@ -482,4 +482,108 @@ class RecipeShoppingBeautifierTest {
         val zeroDenom = RecipeShoppingBeautifier.beautifyFields("Environ 1/0 verre d'eau", null, null, null)
         assertThat(zeroDenom).isEqualTo(BeautifiedIngredientFields("Environ 1/0 verre d'eau", null, null, null))
     }
+
+    /**
+     * Vérifie le découpage défensif [RecipeShoppingBeautifier.splitCompoundIngredientLine]
+     * et [RecipeShoppingBeautifier.parseToRecipeIngredients] sur les cas réels des packs IT/BE/FR
+     * ainsi que tous les garde-fous anti-faux-découpages.
+     */
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testSplitCompoundIngredientLineAndParseToRecipeIngredients_HandlesRealCasesAndGuardrails() {
+        // 1. Cas réel "Lasagnes faciles" (pack IT) : "Du sel, du poivre et un morceau de sucre" -> 3 lignes propres
+        val lasagnesSeasoning = RecipeShoppingBeautifier.parseToRecipeIngredients(
+            "Du sel, du poivre et un morceau de sucre",
+            42L,
+            context
+        )
+        assertThat(lasagnesSeasoning).containsExactly(
+            RecipeIngredient(recipeId = 42L, ingredientName = "sel", quantityRequired = null, unit = null, supplementalInfo = null),
+            RecipeIngredient(recipeId = 42L, ingredientName = "poivre", quantityRequired = null, unit = null, supplementalInfo = null),
+            RecipeIngredient(recipeId = 42L, ingredientName = "morceau de sucre", quantityRequired = 1.0, unit = null, supplementalInfo = null)
+        ).inOrder()
+
+        // 2. Combos multi-ingrédients réels (IT, BE, FR)
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("sel et poivre"))
+            .containsExactly("sel", "poivre").inOrder()
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("thym, romarin, sel, poivre, basilic, huile d'olive"))
+            .containsExactly("thym", "romarin", "sel", "poivre", "basilic", "huile d'olive").inOrder()
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("250 ml (1 tasse) de vin blanc, sel et poivre du moulin."))
+            .containsExactly("250 ml (1 tasse) de vin blanc", "sel", "poivre du moulin").inOrder()
+        assertThat(
+            RecipeShoppingBeautifier.splitCompoundIngredientLine(
+                "moutarde, sel, poivre et fines herbes (thym, basilic, persil, romarin, sauge)"
+            )
+        ).containsExactly(
+            "moutarde",
+            "sel",
+            "poivre",
+            "fines herbes (thym, basilic, persil, romarin, sauge)"
+        ).inOrder()
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("1 cubes de bouillon, une branche de thym, une feuille de laurier"))
+            .containsExactly("1 cubes de bouillon", "une branche de thym", "une feuille de laurier").inOrder()
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("un œuf et un jaune d'œuf,"))
+            .containsExactly("un œuf", "un jaune d'œuf").inOrder()
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("Ail et persil hachés."))
+            .containsExactly("Ail", "persil hachés").inOrder()
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("100 g de farine et 2 œufs"))
+            .containsExactly("100 g de farine", "2 œufs").inOrder()
+
+        // 3. Préfixe "et " orphelin (Cougnou BE) et chaîne vide/blanche
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("et 75 g de beurre."))
+            .containsExactly("75 g de beurre")
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("   ")).isEmpty()
+        assertThat(RecipeShoppingBeautifier.parseToRecipeIngredients("   ", 42L)).isEmpty()
+        assertThat(RecipeShoppingBeautifier.parseToRecipeIngredients("(bio)", 42L)).isEmpty()
+
+        // 4. Garde-fous : décimales, parenthèses, alternatives ou / et/ou, phrases longues, ": ", ". "
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("1,5 l de lait"))
+            .containsExactly("1,5 l de lait")
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("300 g de riz Arborio, Carnaroli ou Vialone Nano ;"))
+            .containsExactly("300 g de riz Arborio, Carnaroli ou Vialone Nano")
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("cerfeuil et/ou persil,"))
+            .containsExactly("cerfeuil et/ou persil")
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("5 poivrons : 2 rouges, 3 verts"))
+            .containsExactly("5 poivrons : 2 rouges, 3 verts")
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("On utilise la même pâte. Achetez des boîtes"))
+            .containsExactly("On utilise la même pâte. Achetez des boîtes")
+        val longLine = "a".repeat(115) + ", b"
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine(longLine)).containsExactly(longLine)
+
+        // 5. Garde-fous : participes de préparation, modificatifs et compléments partagés (NE PAS découper)
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("60 à 80 g de brocciu sec, dessalé puis écrasé à la fourchette,"))
+            .containsExactly("60 à 80 g de brocciu sec, dessalé puis écrasé à la fourchette")
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("2 gousses d'ail écrasées, sans le germe vert"))
+            .containsExactly("2 gousses d'ail écrasées, sans le germe vert")
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("40 g de cacao noir, non sucré en poudre"))
+            .containsExactly("40 g de cacao noir, non sucré en poudre")
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("3 tomates épluchées et grossièrement coupées"))
+            .containsExactly("3 tomates épluchées et grossièrement coupées")
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("tomates épluchées et lavées"))
+            .containsExactly("tomates épluchées et lavées")
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("olives vertes dénoyautées et olives noires"))
+            .containsExactly("olives vertes dénoyautées et olives noires")
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("500 g de feuilles et tiges vertes de fenouil"))
+            .containsExactly("500 g de feuilles et tiges vertes de fenouil")
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("10 g d'écorce de citron et d'orange râpées,"))
+            .containsExactly("10 g d'écorce de citron et d'orange râpées")
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("un peu de beurre et de farine pour les moules."))
+            .containsExactly("un peu de beurre et de farine pour les moules")
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("quelques feuilles de laurier, de sauge"))
+            .containsExactly("quelques feuilles de laurier, de sauge")
+
+        // 6. Cas limites parenthèses déséquilibrées / virgule en début ou double virgule / " et " dans parenthèse
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("bouillon (viandes et légumes)"))
+            .containsExactly("bouillon (viandes et légumes)")
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("sel ) , poivre"))
+            .containsExactly("sel )", "poivre").inOrder()
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine(", sel,, poivre"))
+            .containsExactly("sel", "poivre").inOrder()
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("1, sel"))
+            .containsExactly("1", "sel").inOrder()
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("sel, 1"))
+            .containsExactly("sel", "1").inOrder()
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("sel ) et poivre"))
+            .containsExactly("sel )", "poivre").inOrder()
+    }
 }

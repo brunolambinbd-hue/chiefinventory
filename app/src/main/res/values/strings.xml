@@ -530,6 +530,7 @@
     <string name="dialog_add_missing_title">Préparer : %1$s</string>
     <string name="dialog_add_missing_summary">%1$d déjà en stock • %2$d manquant(s)</string>
     <string name="dialog_add_missing_already_in_list_suffix">(déjà sur la liste de courses)</string>
+    <string name="dialog_add_missing_on_demand_hint_format">%1$s — %2$s</string>
     <string name="dialog_add_missing_confirm">Ajouter aux courses</string>
     <string name="toast_recipe_all_in_stock">Tous les ingrédients sont déjà en stock !</string>
     <string name="toast_recipe_added_to_shopping">%1$d ingrédient(s) ajouté(s) à la liste de courses</string>

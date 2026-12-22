@@ -133,7 +133,7 @@ class AppDatabaseMigrationsTest {
         assertThat(taxoColumns).contains("canonicalId")
         assertThat(taxoColumns).contains("multilingualNames")
 
-        // Verify MIGRATION_40_41 created recipe_shopping_items table
+        // Verify MIGRATION_40_41 + MIGRATION_41_42 created recipe_shopping_items with linkedIngredientId
         val cursorRecipeShopping = db.query("PRAGMA table_info(recipe_shopping_items)")
         val recipeShoppingColumns = mutableListOf<String>()
         while (cursorRecipeShopping.moveToNext()) {
@@ -144,11 +144,82 @@ class AppDatabaseMigrationsTest {
         }
         cursorRecipeShopping.close()
         assertThat(recipeShoppingColumns).containsAtLeast(
-            "id", "recipeId", "recipeTitle", "ingredientName", "quantity", "unit", "supplementalInfo", "isBought", "createdAt"
+            "id", "recipeId", "recipeTitle", "ingredientName",
+            "quantity", "unit", "supplementalInfo", "isBought", "createdAt", "linkedIngredientId"
         )
 
-        assertThat(AppDatabase.DATABASE_VERSION).isEqualTo(41)
+        assertThat(AppDatabase.DATABASE_VERSION).isEqualTo(42)
         assertThat(AppDatabase.DATABASE_NAME).isEqualTo("chiefinventory_database")
+    }
+
+    /**
+     * Vérifie que [AppDatabase.MIGRATION_41_42] conserve les lignes existantes de `recipe_shopping_items`
+     * (avec `linkedIngredientId == null`), crée l'index dédié et applique `ON DELETE SET NULL` lors de
+     * la suppression d'un ingrédient lié.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testMigration41To42_PreservesExistingRowsAndAddsLinkedIngredientFkAndIndex() {
+        val db = helper.writableDatabase
+        for (migration in AppDatabase.ALL_MIGRATIONS) {
+            if (migration.endVersion <= 41) {
+                migration.migrate(db)
+            }
+        }
+
+        // Insertion d'une recette, d'un ingrédient ON_DEMAND et d'une ligne v41 existante
+        db.execSQL("INSERT INTO recipes (id, title) VALUES (10, 'Lasagnes faciles')")
+        db.execSQL("INSERT INTO ingredients (id, name, stockPolicy) VALUES (20, 'Mozzarella', 'ON_DEMAND')")
+        db.execSQL(
+            """
+            INSERT INTO recipe_shopping_items
+                (id, recipeId, recipeTitle, ingredientName, quantity, unit, supplementalInfo, isBought, createdAt)
+            VALUES (1, 10, 'Lasagnes faciles', 'coulis de tomates', 600.0, 'g', 'Environ', 0, 1000)
+            """.trimIndent()
+        )
+
+        // Exécution de la migration 41 -> 42
+        AppDatabase.MIGRATION_41_42.migrate(db)
+
+        // 1. La ligne legacy v41 est conservée avec linkedIngredientId = NULL
+        val legacyCursor = db.query("SELECT ingredientName, quantity, unit, supplementalInfo, linkedIngredientId FROM recipe_shopping_items WHERE id = 1")
+        assertThat(legacyCursor.moveToFirst()).isTrue()
+        assertThat(legacyCursor.getString(0)).isEqualTo("coulis de tomates")
+        assertThat(legacyCursor.getDouble(1)).isEqualTo(600.0)
+        assertThat(legacyCursor.getString(2)).isEqualTo("g")
+        assertThat(legacyCursor.getString(3)).isEqualTo("Environ")
+        assertThat(legacyCursor.isNull(4)).isTrue()
+        legacyCursor.close()
+
+        // 2. L'index sur linkedIngredientId est bien créé
+        val indexCursor = db.query("PRAGMA index_list(recipe_shopping_items)")
+        val indexNames = mutableListOf<String>()
+        while (indexCursor.moveToNext()) {
+            val nameIdx = indexCursor.getColumnIndex("name")
+            if (nameIdx >= 0) {
+                indexNames.add(indexCursor.getString(nameIdx))
+            }
+        }
+        indexCursor.close()
+        assertThat(indexNames).contains("index_recipe_shopping_items_linkedIngredientId")
+        assertThat(indexNames).contains("index_recipe_shopping_items_recipeId")
+
+        // 3. Une nouvelle ligne liée à l'ingrédient ON_DEMAND passe à NULL si l'ingrédient est supprimé
+        db.execSQL("PRAGMA foreign_keys = ON")
+        db.execSQL(
+            """
+            INSERT INTO recipe_shopping_items
+                (id, recipeId, recipeTitle, ingredientName, quantity, unit, supplementalInfo, isBought, createdAt, linkedIngredientId)
+            VALUES (2, 10, 'Lasagnes faciles', 'mozzarella', 1.0, 'boule', NULL, 0, 1001, 20)
+            """.trimIndent()
+        )
+        db.execSQL("DELETE FROM ingredients WHERE id = 20")
+
+        val linkedCursor = db.query("SELECT ingredientName, linkedIngredientId FROM recipe_shopping_items WHERE id = 2")
+        assertThat(linkedCursor.moveToFirst()).isTrue()
+        assertThat(linkedCursor.getString(0)).isEqualTo("mozzarella")
+        assertThat(linkedCursor.isNull(1)).isTrue()
+        linkedCursor.close()
     }
 
     @Test

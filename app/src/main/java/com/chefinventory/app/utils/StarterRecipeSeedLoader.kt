@@ -231,8 +231,8 @@ object StarterRecipeSeedLoader {
 
                 // Si la recette existante n'avait pas d'ingrédients, injecter les ingrédients du seed
                 if (existing.ingredients.isEmpty() && seed.ingredients.isNotEmpty()) {
-                    val recipeIngredients = seed.ingredients.map { raw ->
-                        RecipeShoppingBeautifier.parseToRecipeIngredient(raw, existing.recipe.id, context, culinaryUnits)
+                    val recipeIngredients = seed.ingredients.flatMap { raw ->
+                        RecipeShoppingBeautifier.parseToRecipeIngredients(raw, existing.recipe.id, context, culinaryUnits)
                     }
                     recipeDao.insertRecipeIngredients(recipeIngredients)
                 }
@@ -252,8 +252,8 @@ object StarterRecipeSeedLoader {
 
                 val recipeId = recipeDao.insertRecipe(recipe)
 
-                val recipeIngredients = seed.ingredients.map { raw ->
-                    RecipeShoppingBeautifier.parseToRecipeIngredient(raw, recipeId, context, culinaryUnits)
+                val recipeIngredients = seed.ingredients.flatMap { raw ->
+                    RecipeShoppingBeautifier.parseToRecipeIngredients(raw, recipeId, context, culinaryUnits)
                 }
 
                 recipeDao.insertRecipeIngredients(recipeIngredients)

@@ -369,8 +369,20 @@ class StarterRecipeSeedLoaderTest {
         assertThat(onion.unit).isNull()
         assertThat(onion.supplementalInfo).isNull()
 
-        val seasoning = lasagnes.ingredients.first { it.ingredientName.contains("poivre", ignoreCase = true) }
-        assertThat(seasoning.supplementalInfo).isNull()
+        val salt = lasagnes.ingredients.first { it.ingredientName.equals("sel", ignoreCase = true) }
+        assertThat(salt.quantityRequired).isNull()
+        assertThat(salt.unit).isNull()
+        assertThat(salt.supplementalInfo).isNull()
+
+        val pepper = lasagnes.ingredients.first { it.ingredientName.equals("poivre", ignoreCase = true) }
+        assertThat(pepper.quantityRequired).isNull()
+        assertThat(pepper.unit).isNull()
+        assertThat(pepper.supplementalInfo).isNull()
+
+        val sugar = lasagnes.ingredients.first { it.ingredientName.equals("morceau de sucre", ignoreCase = true) }
+        assertThat(sugar.quantityRequired).isEqualTo(1.0)
+        assertThat(sugar.unit).isNull()
+        assertThat(sugar.supplementalInfo).isNull()
 
         val coulis = lasagnes.ingredients.first { it.ingredientName.equals("coulis de tomates", ignoreCase = true) }
         assertThat(coulis.quantityRequired).isEqualTo(600.0)
@@ -383,5 +395,52 @@ class StarterRecipeSeedLoaderTest {
         assertThat(plaques.quantityRequired).isEqualTo(12.0)
         assertThat(plaques.unit).isNull()
         assertThat(plaques.supplementalInfo).isEqualTo("Environ")
+    }
+
+    /**
+     * Vérifie l'intégrité des 3 packs pays (IT, BE, FR) et de `starter_recipes_seed.json` :
+     * - aucun en-tête Wiki (`===`), sous-titre (`:`), lien de navigation ni bloc `Ustensiles` dans `ingredients`,
+     * - aucun combo non éclaté `sel, poivre` / `sel et poivre` / `sel & poivre` ni préfixe `"et "` orphelin,
+     * - conservation des textes historiques en bas des `instructions` (*Tarte à masteilles*, *Tarte au riz*),
+     * - synchronisation exacte `BE + FR + IT == starter_recipes_seed.json`.
+     */
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testSeedPacksIntegrity_CleanedIngredientsHistoricalInstructionsAndStarterSync() {
+        val beSeeds = StarterRecipeSeedLoader.loadSeedRecipesFromAssetFile(context, "seeds/recipes_seed_be.json")
+        val frSeeds = StarterRecipeSeedLoader.loadSeedRecipesFromAssetFile(context, "seeds/recipes_seed_fr.json")
+        val itSeeds = StarterRecipeSeedLoader.loadSeedRecipesFromAssetFile(context, "seeds/recipes_seed_it.json")
+        val starterSeeds = StarterRecipeSeedLoader.loadSeedRecipesFromAssets(context)
+
+        val combined = beSeeds + frSeeds + itSeeds
+        assertThat(starterSeeds).isEqualTo(combined)
+
+        val selPoivreRegex = Regex("^(?:du\\s+)?sel\\s*(?:,|et|&)\\s*(?:du\\s+)?poivre$", RegexOption.IGNORE_CASE)
+        val leadingEtRegex = Regex("^et\\s+", RegexOption.IGNORE_CASE)
+        val forbiddenNavOrUtensilRegex = Regex("Retour aux|sommaire|Ustensiles", RegexOption.IGNORE_CASE)
+
+        for (recipe in combined) {
+            for (ing in recipe.ingredients) {
+                val trimmed = ing.trim()
+                assertThat(trimmed).doesNotContain("===")
+                assertThat(trimmed.endsWith(":")).isFalse()
+                assertThat(forbiddenNavOrUtensilRegex.containsMatchIn(trimmed)).isFalse()
+                assertThat(selPoivreRegex.matches(trimmed)).isFalse()
+                assertThat(leadingEtRegex.containsMatchIn(trimmed)).isFalse()
+            }
+        }
+
+        // Vérifie que les textes historiques ont été déplacés en bas des instructions
+        val masteilles = beSeeds.first { it.title == "Tarte à masteilles" }
+        assertThat(masteilles.instructions.last()).contains("Ducasse d'Ath")
+        assertThat(masteilles.ingredients.none { it.contains("Ducasse d'Ath") }).isTrue()
+
+        val tarteRiz = beSeeds.first { it.title == "Tarte au riz" }
+        assertThat(tarteRiz.instructions.any { it.contains("Verviers") }).isTrue()
+        assertThat(tarteRiz.ingredients.none { it.contains("Verviers") }).isTrue()
+
+        // Vérifie que Lasagnes faciles dans le pack IT a déjà ses 3 ingrédients éclatés à la source
+        val lasagnesSeed = itSeeds.first { it.title == "Lasagnes faciles" }
+        assertThat(lasagnesSeed.ingredients).containsAtLeast("Sel", "Poivre", "1 morceau de sucre")
     }
 }

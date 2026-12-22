@@ -32,6 +32,8 @@ public data class RecipeMatchResult(
 @Suppress("IfThenToElvis", "FoldInitializerAndIfNull", "kotlin:S6529", "RedundantVisibilityModifier")
 public object MatchRecipeInventoryEngine {
 
+    private val NON_UNIT_FOOD_WORDS = setOf("soupe", "café", "cafe", "noix")
+
     internal fun buildUnitPrefixPattern(vocab: OcrVocabulary?): Regex {
         val loadedUnits = if (vocab != null) vocab.culinaryMeasurementUnits else emptyList()
         val loadedConnectors = if (vocab != null) vocab.ingredientConnectors else emptyList()
@@ -45,7 +47,7 @@ public object MatchRecipeInventoryEngine {
         )
         val allWords = (loadedUnits + loadedConnectors + extraWords)
             .distinct()
-            .filter { it.isNotBlank() }
+            .filter { it.isNotBlank() && it.trim().lowercase() !in NON_UNIT_FOOD_WORDS }
             .sortedByDescending { it.length }
             .joinToString("|") { Regex.escape(it) }
 
@@ -142,7 +144,57 @@ public object MatchRecipeInventoryEngine {
                 return canonicalResolver.areEquivalent(pantryName, recipeIngredientName)
             }
         }
-        return cleanPantry.contains(cleanReq) || cleanReq.contains(cleanPantry)
+        return matchesNormalizedText(cleanPantry, cleanReq)
+    }
+
+    /**
+     * Compare deux libellés déjà nettoyés par inclusion directe, avec repli orthographique
+     * sur lettres consécutives doublées (`"mozarella"` ↔ `"mozzarella"`, `"canelle"` ↔ `"cannelle"`).
+     *
+     * @param cleanPantry Nom nettoyé de l'ingrédient du garde-manger.
+     * @param cleanReq Nom nettoyé de l'ingrédient requis par la recette.
+     * @return `true` si l'un contient l'autre directement ou après réduction des lettres doublées.
+     */
+    private fun matchesNormalizedText(cleanPantry: String, cleanReq: String): Boolean {
+        if (hasIncompatiblePreparedHead(cleanPantry, cleanReq)) {
+            return false
+        }
+        if (cleanPantry.contains(cleanReq) || cleanReq.contains(cleanPantry)) {
+            return true
+        }
+        val foldedPantry = CanonicalIngredientResolver.foldDoubleLetters(cleanPantry)
+        val foldedReq = CanonicalIngredientResolver.foldDoubleLetters(cleanReq)
+        return foldedPantry.contains(foldedReq) || foldedReq.contains(foldedPantry)
+    }
+
+    /**
+     * Détecte si l'un des deux libellés commence par un mot-tête de plat préparé ou produit transformé
+     * (`soupe`, `confiture`, `tarte`, `sauce`, `coulis`, `huile`, `jus`…) absent de l'autre libellé,
+     * afin d'éviter qu'une `"Soupe d'oignons maison"` ne satisfasse `"oignon"` ou que `"Tomates"`
+     * ne satisfasse `"coulis de tomates"`.
+     *
+     * @param cleanPantry Libellé nettoyé du garde-manger.
+     * @param cleanReq Libellé nettoyé requis par la recette.
+     * @return `true` si les types de préparations sont incompatibles.
+     */
+    private fun hasIncompatiblePreparedHead(cleanPantry: String, cleanReq: String): Boolean {
+        val pantryTokens = CanonicalIngredientResolver.normalize(cleanPantry).split(" ")
+        val reqTokens = CanonicalIngredientResolver.normalize(cleanReq).split(" ")
+        val pantryHead = pantryTokens[0]
+        if (pantryHead in CanonicalIngredientResolver.PREPARED_OR_DERIVED_HEAD_WORDS) {
+            val stem = CanonicalIngredientResolver.preparedHeadStem(pantryHead)
+            if (reqTokens.none { CanonicalIngredientResolver.preparedHeadStem(it) == stem }) {
+                return true
+            }
+        }
+        val reqHead = reqTokens[0]
+        if (reqHead in CanonicalIngredientResolver.PREPARED_OR_DERIVED_HEAD_WORDS) {
+            val stem = CanonicalIngredientResolver.preparedHeadStem(reqHead)
+            if (pantryTokens.none { CanonicalIngredientResolver.preparedHeadStem(it) == stem }) {
+                return true
+            }
+        }
+        return false
     }
 
     /**
@@ -192,10 +244,10 @@ public object MatchRecipeInventoryEngine {
                             if (pantryCanonical != null) {
                                 canonicalResolver.areEquivalent(rawPantry, req.ingredientName)
                             } else {
-                                cleanPantry.contains(cleanReq) || cleanReq.contains(cleanPantry)
+                                matchesNormalizedText(cleanPantry, cleanReq)
                             }
                         } else {
-                            cleanPantry.contains(cleanReq) || cleanReq.contains(cleanPantry)
+                            matchesNormalizedText(cleanPantry, cleanReq)
                         }
                     }
                 }

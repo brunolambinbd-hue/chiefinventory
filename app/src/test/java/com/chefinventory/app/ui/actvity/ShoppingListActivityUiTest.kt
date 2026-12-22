@@ -315,4 +315,63 @@ class ShoppingListActivityUiTest {
             controller.destroy()
         }
     }
+
+    /**
+     * Vérifie que cliquer sur un article recette lié (`linkedIngredientId != null`) ouvre directement
+     * sa fiche dans [EditIngredientActivity], et que cliquer sur la photo d'une fiche `ON_DEMAND`
+     * lance [FullScreenImageActivity] (tout en ignorant les URI vides/nulles).
+     */
+    @Test
+    fun testOpenLinkedRecipeIngredientAndPhoto_LaunchesExpectedActivities() {
+        val controller = Robolectric.buildActivity(ShoppingListActivity::class.java).create()
+        val activity = controller.get()
+        try {
+            // 1. Article recette lié -> ouvre directement EditIngredientActivity par linkedIngredientId
+            val linkedItem = com.chefinventory.app.model.RecipeShoppingItem(
+                id = 5L,
+                recipeId = 42L,
+                recipeTitle = "Lasagnes faciles",
+                ingredientName = "mozzarella",
+                quantity = 1.0,
+                unit = "boule",
+                linkedIngredientId = 301L
+            )
+            activity.openRecipeIngredientDetail(linkedItem)
+            val editIntent = org.robolectric.Shadows.shadowOf(activity).nextStartedActivity
+            assertWithMessage("Un article lié doit ouvrir directement EditIngredientActivity")
+                .that(editIntent?.component?.className)
+                .isEqualTo(EditIngredientActivity::class.java.name)
+            assertWithMessage("EXTRA_INGREDIENT_ID doit correspondre à linkedIngredientId")
+                .that(editIntent?.getLongExtra(EditIngredientActivity.EXTRA_INGREDIENT_ID, -1L))
+                .isEqualTo(301L)
+
+            // 2. Photo d'une fiche ON_DEMAND -> ouvre FullScreenImageActivity
+            val onDemandWithPhoto = com.chefinventory.app.model.Ingredient(
+                id = 301L,
+                name = "Mozzarella",
+                imageUri = "content://photos/mozza.jpg",
+                stockPolicy = com.chefinventory.app.model.StockPolicy.ON_DEMAND
+            )
+            activity.openIngredientPhoto(onDemandWithPhoto)
+            val photoIntent = org.robolectric.Shadows.shadowOf(activity).nextStartedActivity
+            assertWithMessage("Le clic sur la photo doit ouvrir FullScreenImageActivity")
+                .that(photoIntent?.component?.className)
+                .isEqualTo(FullScreenImageActivity::class.java.name)
+            assertWithMessage("EXTRA_IMAGE_URI doit être transmis")
+                .that(photoIntent?.getStringExtra(FullScreenImageActivity.EXTRA_IMAGE_URI))
+                .isEqualTo("content://photos/mozza.jpg")
+            assertWithMessage("EXTRA_TITLE doit correspondre au nom de l'ingrédient")
+                .that(photoIntent?.getStringExtra(FullScreenImageActivity.EXTRA_TITLE))
+                .isEqualTo("Mozzarella")
+
+            // 3. Sans photo (null ou vide) -> aucune activité lancée
+            activity.openIngredientPhoto(onDemandWithPhoto.copy(imageUri = null))
+            activity.openIngredientPhoto(onDemandWithPhoto.copy(imageUri = "   "))
+            assertWithMessage("Aucune activité ne doit être lancée si imageUri est vide ou null")
+                .that(org.robolectric.Shadows.shadowOf(activity).nextStartedActivity)
+                .isNull()
+        } finally {
+            controller.destroy()
+        }
+    }
 }

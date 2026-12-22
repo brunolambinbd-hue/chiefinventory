@@ -71,11 +71,11 @@ class EditRecipeActivityImagePersistenceTest {
             .get()
 
         val parsed = activity.parseIngredientsFromText(
-            text = "Une boule de  mozzarella\n\nUn oignon\nUne pincée de sel (suivant goût)",
+            text = "Une boule de  mozzarella\n\nUn oignon\nUne pincée de sel (suivant goût)\nDu sel, du poivre et un morceau de sucre",
             recipeId = 77L
         )
 
-        assertThat(parsed).hasSize(3)
+        assertThat(parsed).hasSize(6)
         assertThat(parsed[0].quantityRequired).isEqualTo(1.0)
         assertThat(parsed[0].unit).isEqualTo("boule")
         assertThat(parsed[0].ingredientName).isEqualTo("mozzarella")
@@ -90,5 +90,10 @@ class EditRecipeActivityImagePersistenceTest {
         assertThat(parsed[2].unit).isEqualTo("pincée")
         assertThat(parsed[2].ingredientName).isEqualTo("sel")
         assertThat(parsed[2].supplementalInfo).isEqualTo("suivant goût")
+
+        assertThat(parsed[3].ingredientName).isEqualTo("sel")
+        assertThat(parsed[4].ingredientName).isEqualTo("poivre")
+        assertThat(parsed[5].ingredientName).isEqualTo("morceau de sucre")
+        assertThat(parsed[5].quantityRequired).isEqualTo(1.0)
     }
 }

@@ -481,8 +481,8 @@ class EditRecipeActivity : AppCompatActivity() {
         val culinaryUnits = RecipeShoppingBeautifier.loadCulinaryUnits(this)
         return text.lines()
             .filter { it.isNotBlank() }
-            .map { line ->
-                RecipeShoppingBeautifier.parseToRecipeIngredient(line, recipeId, this, culinaryUnits)
+            .flatMap { line ->
+                RecipeShoppingBeautifier.parseToRecipeIngredients(line, recipeId, this, culinaryUnits)
             }
     }
 

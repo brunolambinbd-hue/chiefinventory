@@ -270,4 +270,74 @@ class CanonicalIngredientResolverTest {
         assertThat(resolver.resolve("lait bio demi ecreme artisanal")?.canonicalId).isEqualTo("en:semi-skimmed-milk")
         assertThat(resolver.resolve("produit bio inconnu")).isNull()
     }
+
+    /**
+     * Vérifie le repli orthographique sur lettres doublées (`"Mozarella"` ↔ `"mozzarella"`,
+     * `"canelle"` ↔ `"cannelle"`, `"courgete"` ↔ `"courgette"`, `"Mozarella bio"`, pluriel `"Mozarellas"`)
+     * sans créer de faux positif sur des mots distincts.
+     */
+    @Test
+    fun testFoldDoubleLettersFallback_MatchesCommonSpellingVariantsWithoutFalsePositives() {
+        val taxonomy = listOf(
+            OpenFoodFactsTaxonomy(cleanName = "mozzarella", canonicalId = "en:mozzarella"),
+            OpenFoodFactsTaxonomy(cleanName = "cannelle", canonicalId = "en:cinnamon"),
+            OpenFoodFactsTaxonomy(cleanName = "courgette", canonicalId = "en:courgette"),
+            OpenFoodFactsTaxonomy(cleanName = "brocoli", canonicalId = "en:broccoli")
+        )
+        val resolver = CanonicalIngredientResolver(taxonomy)
+
+        assertThat(CanonicalIngredientResolver.foldDoubleLetters("   ")).isEmpty()
+        assertThat(CanonicalIngredientResolver.foldDoubleLetters("Mozarella")).isEqualTo("mozarela")
+        assertThat(CanonicalIngredientResolver.foldDoubleLetters("mozzarella")).isEqualTo("mozarela")
+
+        // Correspondance directe, plurielle et avec mot de bruit ("bio")
+        assertThat(resolver.resolve("Mozarella")?.canonicalId).isEqualTo("en:mozzarella")
+        assertThat(resolver.resolve("Mozarellas")?.canonicalId).isEqualTo("en:mozzarella")
+        assertThat(resolver.resolve("Mozarella bio")?.canonicalId).isEqualTo("en:mozzarella")
+        assertThat(resolver.resolve("canelle")?.canonicalId).isEqualTo("en:cinnamon")
+        assertThat(resolver.resolve("courgete")?.canonicalId).isEqualTo("en:courgette")
+        assertThat(resolver.areEquivalent("Mozarella", "mozzarella")).isTrue()
+
+        // Pas de faux positif sur un mot inconnu (avec ou sans 's' terminal)
+        assertThat(resolver.resolve("inconnu")).isNull()
+        assertThat(resolver.resolve("inconnus")).isNull()
+        assertThat(resolver.areEquivalent("Mozarella", "courgette")).isFalse()
+    }
+
+    /**
+     * Vérifie qu'un plat préparé ou produit transformé (`"Soupe d'oignons maison"`, `"Confiture de fraises"`,
+     * `"Tarte aux pommes"`) ne se réduit jamais au taxon de son complément (`oignon`, `fraise`, `pomme`),
+     * tout en continuant à résoudre les produits dérivés légitimes ancrés en tête (`"Huile d'olive vierge extra"`).
+     */
+    @Test
+    fun testPreparedHeadAnchor_PreventsSoupJamOrPieFromResolvingToRawIngredientComplement() {
+        val taxonomy = listOf(
+            OpenFoodFactsTaxonomy(cleanName = "oignon", canonicalId = "en:onion"),
+            OpenFoodFactsTaxonomy(cleanName = "fraise", canonicalId = "en:strawberry"),
+            OpenFoodFactsTaxonomy(cleanName = "pomme", canonicalId = "en:apple"),
+            OpenFoodFactsTaxonomy(cleanName = "olive", canonicalId = "en:olive"),
+            OpenFoodFactsTaxonomy(cleanName = "huile d'olive", canonicalId = "en:olive-oil"),
+            OpenFoodFactsTaxonomy(cleanName = "courgette", canonicalId = "en:courgette")
+        )
+        val resolver = CanonicalIngredientResolver(taxonomy)
+
+        // Plats préparés / dérivés absents de la taxonomie -> ne doivent PAS retomber sur le complément brut
+        assertThat(resolver.resolve("Soupe d'oignons maison")).isNull()
+        assertThat(resolver.resolve("Confiture de fraises bio")).isNull()
+        assertThat(resolver.resolve("Tarte aux pommes maison")).isNull()
+        assertThat(resolver.areEquivalent("Soupe d'oignons maison", "oignon")).isFalse()
+
+        // Produit dérivé présent en taxonomie ancré en tête -> toujours résolu correctement
+        assertThat(resolver.resolve("Huile d'olive vierge extra")?.canonicalId).isEqualTo("en:olive-oil")
+        assertThat(resolver.areEquivalent("Huile d'olive vierge extra", "huile d'olive")).isTrue()
+        assertThat(resolver.areEquivalent("Huile d'olive vierge extra", "olives")).isFalse()
+
+        // Ingrédient brut préparé en morceaux (pas un mot-tête de plat préparé) -> toujours résolu
+        assertThat(resolver.resolve("Courgettes en dés")?.canonicalId).isEqualTo("en:courgette")
+
+        // Stemming des mots-têtes préparés (singulier / pluriel / mot court)
+        assertThat(CanonicalIngredientResolver.preparedHeadStem("soupes")).isEqualTo("soupe")
+        assertThat(CanonicalIngredientResolver.preparedHeadStem("gateaux")).isEqualTo("gateau")
+        assertThat(CanonicalIngredientResolver.preparedHeadStem("jus")).isEqualTo("jus")
+    }
 }

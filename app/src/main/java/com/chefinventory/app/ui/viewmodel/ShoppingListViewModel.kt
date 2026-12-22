@@ -19,6 +19,7 @@ import com.chefinventory.app.model.effectiveQuantity
 import com.chefinventory.app.ui.adapter.ShoppingListAdapter
 import com.chefinventory.app.utils.MatchRecipeInventoryEngine
 import com.chefinventory.app.utils.RecipeShoppingBeautifier
+import com.chefinventory.app.utils.RecipeShoppingPlanner
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -48,6 +49,11 @@ class ShoppingListViewModel(
     val recipeShoppingItems: LiveData<List<RecipeShoppingItem>> =
         recipeShoppingItemDao?.getAll() ?: MutableLiveData(emptyList())
 
+    private val allIngredientsSource: LiveData<List<Ingredient>>? = ingredientDao.getAll()
+
+    private val linkedIngredientsByIdState = MediatorLiveData<Map<Long, Ingredient>>()
+    val linkedIngredientsById: LiveData<Map<Long, Ingredient>> = linkedIngredientsByIdState
+
     private val hasAnyCheckedItemsState = MediatorLiveData<Boolean>()
     val hasAnyCheckedItems: LiveData<Boolean> = hasAnyCheckedItemsState
 
@@ -57,6 +63,15 @@ class ShoppingListViewModel(
             displayedIngredientsState.addSource(outOfStockSource) { recomputeDisplayedIngredients() }
         }
         displayedIngredientsState.addSource(checkedIngredientsState) { recomputeDisplayedIngredients() }
+
+        val ingredientsLive = allIngredientsSource
+        if (ingredientsLive != null) {
+            linkedIngredientsByIdState.addSource(ingredientsLive) { ingredients ->
+                linkedIngredientsByIdState.value = indexIngredientsById(ingredients)
+            }
+        } else {
+            linkedIngredientsByIdState.value = emptyMap()
+        }
 
         hasAnyCheckedItemsState.addSource(checkedEntriesState) { recomputeHasAnyCheckedItems() }
         hasAnyCheckedItemsState.addSource(recipeShoppingItems) { recomputeHasAnyCheckedItems() }
@@ -122,12 +137,35 @@ class ShoppingListViewModel(
             if (persisted.isEmpty()) {
                 return@launch
             }
+            val rawIngredients: List<Ingredient>? = try {
+                ingredientDao.getAllSync()
+            } catch (_: IllegalStateException) {
+                emptyList()
+            }
+            val allIngredients = if (rawIngredients != null) {
+                rawIngredients
+            } else {
+                emptyList()
+            }
             val units = RecipeShoppingBeautifier.loadCulinaryUnits(getApplication())
             val updated = mutableListOf<RecipeShoppingItem>()
             for (item in persisted) {
                 val cleaned = RecipeShoppingBeautifier.beautify(item, units)
-                if (cleaned != item) {
-                    updated.add(cleaned)
+                val linked = if (cleaned.linkedIngredientId == null && allIngredients.isNotEmpty()) {
+                    val matched = RecipeShoppingPlanner.findMatchingOnDemandIngredient(
+                        ingredientName = cleaned.ingredientName,
+                        pantryIngredients = allIngredients
+                    )
+                    if (matched != null) {
+                        cleaned.copy(linkedIngredientId = matched.id)
+                    } else {
+                        cleaned
+                    }
+                } else {
+                    cleaned
+                }
+                if (linked != item) {
+                    updated.add(linked)
                 }
             }
             if (updated.isNotEmpty()) {
@@ -276,6 +314,24 @@ class ShoppingListViewModel(
                     { it.id }
                 )
             )
+        }
+
+        /**
+         * Indexe une liste d'[Ingredient] par son identifiant unique afin d'enrichir en O(1)
+         * les articles de recettes liés à une fiche `ON_DEMAND`.
+         *
+         * @param ingredients Liste des ingrédients issus du garde-manger, ou `null`.
+         * @return Une map `id -> Ingredient`.
+         */
+        fun indexIngredientsById(ingredients: List<Ingredient>?): Map<Long, Ingredient> {
+            if (ingredients.isNullOrEmpty()) {
+                return emptyMap()
+            }
+            val map = LinkedHashMap<Long, Ingredient>(ingredients.size)
+            for (ingredient in ingredients) {
+                map[ingredient.id] = ingredient
+            }
+            return map
         }
 
         fun calculateBoughtQuantity(currentQty: Double?, packSize: Double, isBought: Boolean): Double {

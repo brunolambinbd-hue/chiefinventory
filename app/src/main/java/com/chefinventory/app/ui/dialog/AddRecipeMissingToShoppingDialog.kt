@@ -27,10 +27,26 @@ import kotlinx.coroutines.withContext
 object AddRecipeMissingToShoppingDialog {
 
     fun formatCandidateLabel(context: Context, candidate: MissingShoppingCandidate): String {
-        return if (candidate.alreadyInStockShoppingList) {
-            "${candidate.displayLabel} ${context.getString(R.string.dialog_add_missing_already_in_list_suffix)}"
+        val matched = candidate.matchedOnDemandIngredient
+        val rawHint = if (matched != null) {
+            matched.supplementalInfo
+        } else {
+            null
+        }
+        val trimmedHint = if (rawHint != null) {
+            rawHint.trim()
+        } else {
+            ""
+        }
+        val baseLabel = if (trimmedHint.isNotEmpty()) {
+            context.getString(R.string.dialog_add_missing_on_demand_hint_format, candidate.displayLabel, trimmedHint)
         } else {
             candidate.displayLabel
+        }
+        return if (candidate.alreadyInStockShoppingList) {
+            "$baseLabel ${context.getString(R.string.dialog_add_missing_already_in_list_suffix)}"
+        } else {
+            baseLabel
         }
     }
 
@@ -119,6 +135,14 @@ object AddRecipeMissingToShoppingDialog {
                 canonicalResolver = resolver
             )
 
+            val linkedIdsByKey = HashMap<String, Long>()
+            for (candidate in plan.candidates) {
+                val matched = candidate.matchedOnDemandIngredient
+                if (matched != null) {
+                    linkedIdsByKey[RecipeShoppingPlanner.normalizeKey(candidate.recipeIngredient.ingredientName)] = matched.id
+                }
+            }
+
             withContext(mainDispatcher) {
                 show(activity, plan) { selected ->
                     if (selected.isEmpty()) return@show
@@ -127,7 +151,8 @@ object AddRecipeMissingToShoppingDialog {
                         val toInsert = RecipeShoppingPlanner.buildItemsToInsert(
                             recipe = recipe,
                             selectedIngredients = selected,
-                            existingForRecipe = existing
+                            existingForRecipe = existing,
+                            linkedIngredientIdsByKey = linkedIdsByKey
                         )
                         if (toInsert.isNotEmpty()) {
                             db.recipeShoppingItemDao().insertAll(toInsert)
