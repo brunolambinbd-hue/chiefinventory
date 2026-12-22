@@ -5,7 +5,6 @@ import android.util.Log
 import com.chefinventory.app.data.AppDatabase
 import com.chefinventory.app.model.LocationType
 import com.chefinventory.app.model.Recipe
-import com.chefinventory.app.model.RecipeIngredient
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -146,7 +145,7 @@ object StarterRecipeSeedLoader {
     suspend fun importCountryPackToDatabase(context: Context, appDatabase: AppDatabase, assetPath: String): ImportSeedResult {
         val seedRecipes = loadSeedRecipesFromAssetFile(context, assetPath)
         if (seedRecipes.isEmpty()) return ImportSeedResult(0, 0)
-        return importSeedListToDatabase(seedRecipes, appDatabase)
+        return importSeedListToDatabase(seedRecipes, appDatabase, context)
     }
 
     /**
@@ -159,10 +158,15 @@ object StarterRecipeSeedLoader {
     suspend fun importSeedRecipesToDatabase(context: Context, appDatabase: AppDatabase): ImportSeedResult {
         val seedRecipes = loadSeedRecipesFromAssets(context)
         if (seedRecipes.isEmpty()) return ImportSeedResult(0, 0)
-        return importSeedListToDatabase(seedRecipes, appDatabase)
+        return importSeedListToDatabase(seedRecipes, appDatabase, context)
     }
 
-    suspend fun importSeedListToDatabase(seedRecipes: List<SeedRecipe>, appDatabase: AppDatabase): ImportSeedResult {
+    suspend fun importSeedListToDatabase(
+        seedRecipes: List<SeedRecipe>,
+        appDatabase: AppDatabase,
+        context: Context? = null
+    ): ImportSeedResult {
+        val culinaryUnits = RecipeShoppingBeautifier.loadCulinaryUnits(context)
         val recipeDao = appDatabase.recipeDao()
         val locationDao = appDatabase.locationDao()
 
@@ -228,14 +232,7 @@ object StarterRecipeSeedLoader {
                 // Si la recette existante n'avait pas d'ingrédients, injecter les ingrédients du seed
                 if (existing.ingredients.isEmpty() && seed.ingredients.isNotEmpty()) {
                     val recipeIngredients = seed.ingredients.map { raw ->
-                        val parsed = IngredientParser.parse(raw)
-                        RecipeIngredient(
-                            recipeId = existing.recipe.id,
-                            ingredientName = parsed.name,
-                            quantityRequired = parsed.quantity,
-                            unit = parsed.unit,
-                            supplementalInfo = parsed.supplementalInfo
-                        )
+                        RecipeShoppingBeautifier.parseToRecipeIngredient(raw, existing.recipe.id, context, culinaryUnits)
                     }
                     recipeDao.insertRecipeIngredients(recipeIngredients)
                 }
@@ -256,14 +253,7 @@ object StarterRecipeSeedLoader {
                 val recipeId = recipeDao.insertRecipe(recipe)
 
                 val recipeIngredients = seed.ingredients.map { raw ->
-                    val parsed = IngredientParser.parse(raw)
-                    RecipeIngredient(
-                        recipeId = recipeId,
-                        ingredientName = parsed.name,
-                        quantityRequired = parsed.quantity,
-                        unit = parsed.unit,
-                        supplementalInfo = parsed.supplementalInfo
-                    )
+                    RecipeShoppingBeautifier.parseToRecipeIngredient(raw, recipeId, context, culinaryUnits)
                 }
 
                 recipeDao.insertRecipeIngredients(recipeIngredients)

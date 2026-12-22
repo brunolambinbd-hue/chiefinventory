@@ -57,4 +57,38 @@ class EditRecipeActivityImagePersistenceTest {
 
         expectedFile.delete()
     }
+
+    /**
+     * Vérifie que [EditRecipeActivity.parseIngredientsFromText] délègue à
+     * [com.chefinventory.app.utils.RecipeShoppingBeautifier.parseToRecipeIngredient]
+     * et structure proprement `"Une boule de mozzarella"` et `"Un oignon"`.
+     */
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testParseIngredientsFromText_BeautifiesUnUneAndCulinaryUnits() {
+        val activity = org.robolectric.Robolectric.buildActivity(EditRecipeActivity::class.java)
+            .create()
+            .get()
+
+        val parsed = activity.parseIngredientsFromText(
+            text = "Une boule de  mozzarella\n\nUn oignon\nUne pincée de sel (suivant goût)",
+            recipeId = 77L
+        )
+
+        assertThat(parsed).hasSize(3)
+        assertThat(parsed[0].quantityRequired).isEqualTo(1.0)
+        assertThat(parsed[0].unit).isEqualTo("boule")
+        assertThat(parsed[0].ingredientName).isEqualTo("mozzarella")
+        assertThat(parsed[0].supplementalInfo).isNull()
+
+        assertThat(parsed[1].quantityRequired).isEqualTo(1.0)
+        assertThat(parsed[1].unit).isNull()
+        assertThat(parsed[1].ingredientName).isEqualTo("oignon")
+        assertThat(parsed[1].supplementalInfo).isNull()
+
+        assertThat(parsed[2].quantityRequired).isEqualTo(1.0)
+        assertThat(parsed[2].unit).isEqualTo("pincée")
+        assertThat(parsed[2].ingredientName).isEqualTo("sel")
+        assertThat(parsed[2].supplementalInfo).isEqualTo("suivant goût")
+    }
 }

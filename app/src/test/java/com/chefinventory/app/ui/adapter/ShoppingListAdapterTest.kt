@@ -381,4 +381,66 @@ class ShoppingListAdapterTest {
         assertThat(ShoppingListAdapter.formatQuantityWithUnit(context, null, null)).isEmpty()
         assertThat(ShoppingListAdapter.formatQuantityWithUnit(context, 0.0, "  ")).isEmpty()
     }
+
+    /**
+     * Vérifie que la quantité et le nom de l'ingrédient partagent la même couleur principale
+     * sur la ligne de la liste de courses (pas de quantité isolée en rouge).
+     */
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testQuantityAndItemName_ShareSamePrimaryTextColor() {
+        val adapter = ShoppingListAdapter { _, _ -> }
+        val beef = Ingredient(
+            id = 90L,
+            name = "Bœuf haché",
+            quantity = 0.0,
+            unit = "g",
+            minThreshold = 500.0,
+            packSize = 500.0
+        )
+        adapter.submitList(listOf(beef))
+
+        val vh = adapter.onCreateViewHolder(parentContainer, 0)
+        adapter.onBindViewHolder(vh, 0)
+
+        assertThat(vh.binding.tvQuantityToBuy.currentTextColor)
+            .isEqualTo(vh.binding.tvItemName.currentTextColor)
+        assertThat(vh.binding.tvItemName.isClickable).isFalse()
+    }
+
+    /**
+     * Vérifie que seul le clic sur `tvItemName` invoque `onIngredientClick` (sans cocher la case),
+     * tandis que le clic sur la carte continue de basculer `cbBought`.
+     */
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testItemNameClick_InvokesOnIngredientClickWithoutTogglingBought() {
+        var clickedIngredient: Ingredient? = null
+        var toggled = false
+        val adapter = ShoppingListAdapter(
+            onIngredientClick = { clickedIngredient = it },
+            onItemBoughtChanged = { _, _ -> toggled = true }
+        )
+        val milk = Ingredient(
+            id = 91L,
+            name = "Lait demi-écrémé",
+            quantity = 0.0,
+            unit = "L",
+            minThreshold = 6.0,
+            packSize = 6.0
+        )
+        adapter.submitList(listOf(milk))
+
+        val vh = adapter.onCreateViewHolder(parentContainer, 0)
+        adapter.onBindViewHolder(vh, 0)
+
+        assertThat(vh.binding.tvItemName.isClickable).isTrue()
+        assertThat(vh.binding.tvQuantityToBuy.isClickable).isFalse()
+
+        vh.binding.tvItemName.performClick()
+
+        assertThat(clickedIngredient).isEqualTo(milk)
+        assertThat(toggled).isFalse()
+        assertThat(vh.binding.cbBought.isChecked).isFalse()
+    }
 }

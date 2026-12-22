@@ -344,4 +344,44 @@ class StarterRecipeSeedLoaderTest {
         assertThat(resultFR.insertedCount + resultFR.updatedCount).isGreaterThan(0)
         assertThat(resultIT.insertedCount + resultIT.updatedCount).isGreaterThan(0)
     }
+
+    /**
+     * Vérifie que l'import du pack italien ("Lasagnes faciles") structure proprement
+     * `"Une boule de  mozzarella"`, `"Un oignon"` et `"Du sel, du poivre et un morceau de sucre"`
+     * sans laisser `"Une"`, `"Un"` ou `"Du"` dans `supplementalInfo`.
+     */
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testImportCountryPack_LasagnesFaciles_BeautifiesUnUneAndBouleInDatabase() = runTest {
+        val result = StarterRecipeSeedLoader.importCountryPackToDatabase(context, db, "seeds/recipes_seed_it.json")
+        assertThat(result.insertedCount).isGreaterThan(0)
+
+        val lasagnes = db.recipeDao().getAllRecipesWithIngredients()
+            .first { it.recipe.title == "Lasagnes faciles" }
+
+        val mozza = lasagnes.ingredients.first { it.ingredientName.equals("mozzarella", ignoreCase = true) }
+        assertThat(mozza.quantityRequired).isEqualTo(1.0)
+        assertThat(mozza.unit).isEqualTo("boule")
+        assertThat(mozza.supplementalInfo).isNull()
+
+        val onion = lasagnes.ingredients.first { it.ingredientName.equals("oignon", ignoreCase = true) }
+        assertThat(onion.quantityRequired).isEqualTo(1.0)
+        assertThat(onion.unit).isNull()
+        assertThat(onion.supplementalInfo).isNull()
+
+        val seasoning = lasagnes.ingredients.first { it.ingredientName.contains("poivre", ignoreCase = true) }
+        assertThat(seasoning.supplementalInfo).isNull()
+
+        val coulis = lasagnes.ingredients.first { it.ingredientName.equals("coulis de tomates", ignoreCase = true) }
+        assertThat(coulis.quantityRequired).isEqualTo(600.0)
+        assertThat(coulis.unit).isEqualTo("g")
+        assertThat(coulis.supplementalInfo).isEqualTo("Environ")
+
+        val plaques = lasagnes.ingredients.first {
+            it.ingredientName.equals("plaques de lasagnes sèches", ignoreCase = true)
+        }
+        assertThat(plaques.quantityRequired).isEqualTo(12.0)
+        assertThat(plaques.unit).isNull()
+        assertThat(plaques.supplementalInfo).isEqualTo("Environ")
+    }
 }

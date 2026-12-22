@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.chefinventory.app.R
 import com.chefinventory.app.model.RecipeShoppingItem
 import com.google.common.truth.Truth.assertThat
+import com.parabd.lib.traceability.CoveredRequirement
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -135,5 +136,108 @@ class RecipeShoppingItemAdapterTest {
         assertThat(vh.binding.tvQuantityToBuy.text.toString()).isEqualTo("1 boule")
         assertThat(vh.binding.tvItemName.text.toString()).isEqualTo("— mozzarella")
         assertThat(vh.binding.tvSupplementalInfo.visibility).isEqualTo(View.GONE)
+        assertThat(vh.binding.tvCategoryAndLocation.paintFlags and Paint.UNDERLINE_TEXT_FLAG).isEqualTo(0)
+        assertThat(vh.binding.tvCategoryAndLocation.isClickable).isFalse()
+    }
+
+    @Test
+    fun testRecipeSourceClick_InvokesOnRecipeClickWithoutTogglingBought() {
+        var clickedRecipe: RecipeShoppingItem? = null
+        var toggled = false
+        val adapter = RecipeShoppingItemAdapter(
+            onRecipeClick = { clickedRecipe = it },
+            onItemBoughtChanged = { _, _ -> toggled = true }
+        )
+        val item = RecipeShoppingItem(
+            id = 50L,
+            recipeId = 77L,
+            recipeTitle = "Lasagnes faciles",
+            ingredientName = "Ricotta",
+            quantity = 250.0,
+            unit = "g",
+            isBought = false
+        )
+        adapter.submitList(listOf(item))
+
+        val vh = adapter.onCreateViewHolder(parent, 0)
+        adapter.onBindViewHolder(vh, 0)
+
+        assertThat(vh.binding.tvCategoryAndLocation.isClickable).isTrue()
+        assertThat(vh.binding.tvCategoryAndLocation.paintFlags and Paint.UNDERLINE_TEXT_FLAG).isNotEqualTo(0)
+
+        vh.binding.tvCategoryAndLocation.performClick()
+
+        assertThat(clickedRecipe).isEqualTo(item)
+        assertThat(toggled).isFalse()
+        assertThat(vh.binding.cbBought.isChecked).isFalse()
+        assertThat(vh.binding.tvItemName.isClickable).isFalse()
+    }
+
+    @Test
+    fun testItemNameClick_InvokesOnIngredientClickWithBeautifiedItemWithoutTogglingBought() {
+        var clickedIngredient: RecipeShoppingItem? = null
+        var toggled = false
+        val adapter = RecipeShoppingItemAdapter(
+            onIngredientClick = { clickedIngredient = it },
+            onItemBoughtChanged = { _, _ -> toggled = true }
+        )
+        val legacyBeef = RecipeShoppingItem(
+            id = 51L,
+            recipeId = 77L,
+            recipeTitle = "Lasagnes faciles",
+            ingredientName = "g de bœuf haché",
+            quantity = 500.0,
+            unit = null,
+            isBought = false
+        )
+        adapter.submitList(listOf(legacyBeef))
+
+        val vh = adapter.onCreateViewHolder(parent, 0)
+        adapter.onBindViewHolder(vh, 0)
+
+        assertThat(vh.binding.tvQuantityToBuy.text.toString()).isEqualTo("500 g")
+        assertThat(vh.binding.tvItemName.text.toString()).isEqualTo("— bœuf haché")
+        assertThat(vh.binding.tvItemName.isClickable).isTrue()
+        assertThat(vh.binding.tvQuantityToBuy.isClickable).isFalse()
+
+        vh.binding.tvItemName.performClick()
+
+        assertThat(clickedIngredient?.ingredientName).isEqualTo("bœuf haché")
+        assertThat(clickedIngredient?.quantity).isEqualTo(500.0)
+        assertThat(clickedIngredient?.unit).isEqualTo("g")
+        assertThat(toggled).isFalse()
+        assertThat(vh.binding.cbBought.isChecked).isFalse()
+    }
+
+    /**
+     * Vérifie qu'un article legacy persisté avec préfixe d'approximation
+     * (`"Environ 600 g de coulis de tomates"`) est immédiatement réparé à l'affichage :
+     * quantité `600 g`, nom `— coulis de tomates`, et `supplementalInfo` visible avec `"Environ"`.
+     */
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testBind_LegacyApproximationPrefix_DisplaysQuantityUnitNameAndApproximationInSupplementalInfo() {
+        val adapter = RecipeShoppingItemAdapter(
+            onItemBoughtChanged = { _, _ -> }
+        )
+        val legacyCoulis = RecipeShoppingItem(
+            id = 52L,
+            recipeId = 77L,
+            recipeTitle = "Lasagnes faciles",
+            ingredientName = "Environ 600 g de coulis de tomates",
+            quantity = null,
+            unit = null,
+            supplementalInfo = null,
+            isBought = false
+        )
+        adapter.submitList(listOf(legacyCoulis))
+
+        val vh = adapter.onCreateViewHolder(parent, 0)
+        adapter.onBindViewHolder(vh, 0)
+
+        assertThat(vh.binding.tvQuantityToBuy.text.toString()).isEqualTo("600 g")
+        assertThat(vh.binding.tvItemName.text.toString()).isEqualTo("— coulis de tomates")
+        assertThat(vh.binding.tvSupplementalInfo.visibility).isEqualTo(View.VISIBLE)
+        assertThat(vh.binding.tvSupplementalInfo.text.toString()).isEqualTo("Environ")
     }
 }

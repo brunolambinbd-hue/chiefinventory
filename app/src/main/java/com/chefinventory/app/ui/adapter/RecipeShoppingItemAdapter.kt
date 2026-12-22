@@ -17,6 +17,8 @@ import com.chefinventory.app.utils.RecipeShoppingBeautifier
  * avec le même rendu « feuille papier » (coché/barré + carte estompée) que [ShoppingListAdapter].
  */
 class RecipeShoppingItemAdapter(
+    private val onRecipeClick: ((RecipeShoppingItem) -> Unit)? = null,
+    private val onIngredientClick: ((RecipeShoppingItem) -> Unit)? = null,
     private val onItemBoughtChanged: (RecipeShoppingItem, Boolean) -> Unit
 ) : ListAdapter<RecipeShoppingItem, RecipeShoppingItemAdapter.ViewHolder>(DiffCallback) {
 
@@ -62,6 +64,19 @@ class RecipeShoppingItemAdapter(
             R.string.shopping_recipe_source_format,
             item.recipeTitle
         )
+        if (onRecipeClick != null) {
+            binding.tvCategoryAndLocation.paintFlags =
+                binding.tvCategoryAndLocation.paintFlags or Paint.UNDERLINE_TEXT_FLAG
+            binding.tvCategoryAndLocation.isClickable = true
+            binding.tvCategoryAndLocation.setOnClickListener {
+                onRecipeClick.invoke(item)
+            }
+        } else {
+            binding.tvCategoryAndLocation.paintFlags =
+                binding.tvCategoryAndLocation.paintFlags and Paint.UNDERLINE_TEXT_FLAG.inv()
+            binding.tvCategoryAndLocation.setOnClickListener(null)
+            binding.tvCategoryAndLocation.isClickable = false
+        }
 
         binding.cbBought.setOnCheckedChangeListener(null)
         binding.cbBought.isChecked = item.isBought
@@ -83,6 +98,16 @@ class RecipeShoppingItemAdapter(
         }
         binding.cardShoppingItem.setOnClickListener {
             binding.cbBought.isChecked = !binding.cbBought.isChecked
+        }
+
+        if (onIngredientClick != null) {
+            binding.tvItemName.isClickable = true
+            binding.tvItemName.setOnClickListener {
+                onIngredientClick.invoke(item)
+            }
+        } else {
+            binding.tvItemName.setOnClickListener(null)
+            binding.tvItemName.isClickable = false
         }
     }
 

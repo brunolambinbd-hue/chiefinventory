@@ -252,4 +252,234 @@ class RecipeShoppingBeautifierTest {
         val fallbackUnits = RecipeShoppingBeautifier.loadCulinaryUnits(brokenContext)
         assertThat(fallbackUnits).isNotEmpty()
     }
+
+    /**
+     * Vérifie [RecipeShoppingBeautifier.parseToRecipeIngredient] de bout en bout sur les cas réels
+     * (`Un`/`Une`, nouvelles unités, parenthèses combinées, articles orphelins, locutions préservées).
+     */
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testParseToRecipeIngredient_EndToEndRealRecipeCases() {
+        val mozza = RecipeShoppingBeautifier.parseToRecipeIngredient("Une boule de  mozzarella", 10L, context)
+        assertThat(mozza).isEqualTo(
+            RecipeIngredient(recipeId = 10L, ingredientName = "mozzarella", quantityRequired = 1.0, unit = "boule", supplementalInfo = null)
+        )
+
+        val buffala = RecipeShoppingBeautifier.parseToRecipeIngredient("une boule de mozzarella di buffala,", 10L, context)
+        assertThat(buffala).isEqualTo(
+            RecipeIngredient(
+                recipeId = 10L,
+                ingredientName = "mozzarella di buffala",
+                quantityRequired = 1.0,
+                unit = "boule",
+                supplementalInfo = null
+            )
+        )
+
+        val onion = RecipeShoppingBeautifier.parseToRecipeIngredient("Un oignon", 10L, context)
+        assertThat(onion).isEqualTo(
+            RecipeIngredient(recipeId = 10L, ingredientName = "oignon", quantityRequired = 1.0, unit = null, supplementalInfo = null)
+        )
+
+        val eggplant = RecipeShoppingBeautifier.parseToRecipeIngredient("Une grosse aubergine (bio)", 10L, context)
+        assertThat(eggplant).isEqualTo(
+            RecipeIngredient(recipeId = 10L, ingredientName = "aubergine", quantityRequired = 1.0, unit = null, supplementalInfo = "grosse bio")
+        )
+
+        val pinchSalt = RecipeShoppingBeautifier.parseToRecipeIngredient("Une pincée de sel (suivant goût)", 10L, context)
+        assertThat(pinchSalt).isEqualTo(
+            RecipeIngredient(
+                recipeId = 10L,
+                ingredientName = "sel",
+                quantityRequired = 1.0,
+                unit = "pincée",
+                supplementalInfo = "suivant goût"
+            )
+        )
+
+        val flourSpoon = RecipeShoppingBeautifier.parseToRecipeIngredient("Une cuillère à soupe de farine.", 10L, context)
+        assertThat(flourSpoon).isEqualTo(
+            RecipeIngredient(
+                recipeId = 10L,
+                ingredientName = "farine",
+                quantityRequired = 1.0,
+                unit = "cuillère à soupe",
+                supplementalInfo = null
+            )
+        )
+
+        val butter = RecipeShoppingBeautifier.parseToRecipeIngredient("un peu de beurre", 10L, context)
+        assertThat(butter.quantityRequired).isNull()
+        assertThat(butter.ingredientName).isEqualTo("beurre")
+        assertThat(butter.supplementalInfo).isEqualTo("un peu de")
+
+        val olives = RecipeShoppingBeautifier.parseToRecipeIngredient("une poignée d'olives", 10L, context)
+        assertThat(olives).isEqualTo(
+            RecipeIngredient(recipeId = 10L, ingredientName = "olives", quantityRequired = 1.0, unit = "poignée", supplementalInfo = null)
+        )
+
+        val mozzaDeLa = RecipeShoppingBeautifier.parseToRecipeIngredient("de la mozzarella,", 10L, context)
+        assertThat(mozzaDeLa).isEqualTo(
+            RecipeIngredient(recipeId = 10L, ingredientName = "mozzarella", quantityRequired = null, unit = null, supplementalInfo = null)
+        )
+
+        val halfGlass = RecipeShoppingBeautifier.parseToRecipeIngredient("1/2 verre d'eau", 10L, context)
+        assertThat(halfGlass).isEqualTo(
+            RecipeIngredient(recipeId = 10L, ingredientName = "eau", quantityRequired = 0.5, unit = "verre", supplementalInfo = null)
+        )
+
+        val dill = RecipeShoppingBeautifier.parseToRecipeIngredient("quelques branches d'aneth", 10L, context)
+        assertThat(dill).isEqualTo(
+            RecipeIngredient(
+                recipeId = 10L,
+                ingredientName = "aneth",
+                quantityRequired = null,
+                unit = "branches",
+                supplementalInfo = "quelques"
+            )
+        )
+
+        val bouquetGarni = RecipeShoppingBeautifier.parseToRecipeIngredient("1 bouquet garni", 10L, context)
+        assertThat(bouquetGarni).isEqualTo(
+            RecipeIngredient(recipeId = 10L, ingredientName = "bouquet garni", quantityRequired = 1.0, unit = null, supplementalInfo = null)
+        )
+
+        // Parenthèse commençant par "un" sur un ingrédient déjà quantifié -> conservée intacte
+        val quantifiedParenthesis = RecipeShoppingBeautifier.parseToRecipeIngredient("100 g de farine (un tamis fin)", 10L, context)
+        assertThat(quantifiedParenthesis.quantityRequired).isEqualTo(100.0)
+        assertThat(quantifiedParenthesis.supplementalInfo).isEqualTo("un tamis fin")
+
+        // Appel avec paramètres par défaut (context = null)
+        val defaultCall = RecipeShoppingBeautifier.parseToRecipeIngredient("Un citron", 11L)
+        assertThat(defaultCall).isEqualTo(
+            RecipeIngredient(recipeId = 11L, ingredientName = "citron", quantityRequired = 1.0, unit = null, supplementalInfo = null)
+        )
+    }
+
+    /**
+     * Vérifie la réparation des lignes legacy `"500"` + `"g de bœuf haché"` / `"1"` + `"l de lait"`
+     * tout en bloquant l'extraction d'une unité à 1 lettre lorsqu'aucune quantité n'est présente.
+     */
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testBeautifyFields_ExtractsShortMetricUnitOnlyWhenQuantityIsPresent() {
+        val beef = RecipeShoppingBeautifier.beautifyFields("g de bœuf haché", 500.0, null, null)
+        assertThat(beef).isEqualTo(BeautifiedIngredientFields("bœuf haché", 500.0, "g", null))
+
+        val milk = RecipeShoppingBeautifier.beautifyFields("l de lait", 1.0, null, null)
+        assertThat(milk).isEqualTo(BeautifiedIngredientFields("lait", 1.0, "l", null))
+
+        val noQty = RecipeShoppingBeautifier.beautifyFields("g de bœuf haché", null, null, null)
+        assertThat(noQty).isEqualTo(BeautifiedIngredientFields("g de bœuf haché", null, null, null))
+    }
+
+    /**
+     * Vérifie le parsing et l'embellissement des préfixes d'approximation (`Environ`, `env.`, `±`, `~`, `à peu près`)
+     * en préservant la forme exacte issue de la recette dans `supplementalInfo`.
+     */
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testBeautify_LeadingApproximation_ExtractsQuantityUnitNameAndPreservesSourceWordInInfo() {
+        // 1. Cas réel "Lasagnes faciles" : "Environ 600 g de coulis de tomates"
+        val coulis = RecipeShoppingBeautifier.parseToRecipeIngredient(
+            "Environ 600 g de coulis de tomates",
+            42L,
+            context
+        )
+        assertThat(coulis).isEqualTo(
+            RecipeIngredient(
+                recipeId = 42L,
+                ingredientName = "coulis de tomates",
+                quantityRequired = 600.0,
+                unit = "g",
+                supplementalInfo = "Environ"
+            )
+        )
+
+        // 2. Cas réel "Lasagnes faciles" : "Environ 12 plaques de lasagnes sèches"
+        val lasagnes = RecipeShoppingBeautifier.parseToRecipeIngredient(
+            "Environ 12 plaques de lasagnes sèches",
+            42L,
+            context
+        )
+        assertThat(lasagnes).isEqualTo(
+            RecipeIngredient(
+                recipeId = 42L,
+                ingredientName = "plaques de lasagnes sèches",
+                quantityRequired = 12.0,
+                unit = null,
+                supplementalInfo = "Environ"
+            )
+        )
+
+        // 3. Variantes sans normalisation forcée (préserve "env.", "±", "~", "à peu près")
+        val milk = RecipeShoppingBeautifier.parseToRecipeIngredient("env. 250 ml de lait", 42L, context)
+        assertThat(milk).isEqualTo(
+            RecipeIngredient(recipeId = 42L, ingredientName = "lait", quantityRequired = 250.0, unit = "ml", supplementalInfo = "env.")
+        )
+
+        val sugar = RecipeShoppingBeautifier.parseToRecipeIngredient("± 200 g de sucre", 42L, context)
+        assertThat(sugar).isEqualTo(
+            RecipeIngredient(recipeId = 42L, ingredientName = "sucre", quantityRequired = 200.0, unit = "g", supplementalInfo = "±")
+        )
+
+        val broth = RecipeShoppingBeautifier.parseToRecipeIngredient("~ 1/2 l de bouillon", 42L, context)
+        assertThat(broth).isEqualTo(
+            RecipeIngredient(recipeId = 42L, ingredientName = "bouillon", quantityRequired = 0.5, unit = "l", supplementalInfo = "~")
+        )
+
+        // 4. Combinaison avec adjectif et parenthèses issues de la recette
+        val tomatoes = RecipeShoppingBeautifier.parseToRecipeIngredient(
+            "à peu près 3 grosses tomates (mûres)",
+            42L,
+            context
+        )
+        assertThat(tomatoes).isEqualTo(
+            RecipeIngredient(
+                recipeId = 42L,
+                ingredientName = "tomates",
+                quantityRequired = 3.0,
+                unit = null,
+                supplementalInfo = "à peu près grosses mûres"
+            )
+        )
+
+        // 5. Idempotence et déduplication si currentInfo ou parenthèse legacy vaut déjà "Environ"
+        val legacyWithDupInfo = RecipeShoppingBeautifier.beautifyFields(
+            name = "Environ 600 g de coulis de tomates",
+            quantity = null,
+            unit = null,
+            supplementalInfo = "environ"
+        )
+        assertThat(legacyWithDupInfo).isEqualTo(
+            BeautifiedIngredientFields("coulis de tomates", 600.0, "g", "Environ")
+        )
+        val legacyWithDupParenthesis = RecipeShoppingBeautifier.beautifyFields(
+            name = "Environ 600 g de coulis de tomates (environ)",
+            quantity = null,
+            unit = null,
+            supplementalInfo = null
+        )
+        assertThat(legacyWithDupParenthesis).isEqualTo(
+            BeautifiedIngredientFields("coulis de tomates", 600.0, "g", "Environ")
+        )
+        assertThat(
+            RecipeShoppingBeautifier.beautifyFields(
+                legacyWithDupInfo.ingredientName,
+                legacyWithDupInfo.quantity,
+                legacyWithDupInfo.unit,
+                legacyWithDupInfo.supplementalInfo
+            )
+        ).isEqualTo(legacyWithDupInfo)
+
+        // 6. Garde-fous : nombre sans nom ou quantité 0 -> non modifié
+        val noName = RecipeShoppingBeautifier.beautifyFields("Environ 600", null, null, null)
+        assertThat(noName).isEqualTo(BeautifiedIngredientFields("Environ 600", null, null, null))
+
+        val zeroQty = RecipeShoppingBeautifier.beautifyFields("Environ 0 g de sel", null, null, null)
+        assertThat(zeroQty).isEqualTo(BeautifiedIngredientFields("Environ 0 g de sel", null, null, null))
+
+        val zeroDenom = RecipeShoppingBeautifier.beautifyFields("Environ 1/0 verre d'eau", null, null, null)
+        assertThat(zeroDenom).isEqualTo(BeautifiedIngredientFields("Environ 1/0 verre d'eau", null, null, null))
+    }
 }

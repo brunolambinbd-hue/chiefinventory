@@ -114,12 +114,14 @@ class ShoppingListViewModelTest {
         viewModel.displayedIngredients.observeForever { observedLists.add(it) }
 
         // 1. Cocher Eau plate : stock passe de 2 L à 8 L (2 + 6), Room retire Eau plate de outOfStock
+        // Eau plate (coché/grisé) passe en bas de liste, après Farine (encore à acheter)
         viewModel.markItemBought(water, isBought = true).join()
         outOfStockLiveData.value = listOf(flour)
 
         val afterCheck = observedLists.last()
-        assertThat(afterCheck.map { it.id }).containsExactly(10L, 11L).inOrder()
-        assertThat(afterCheck.first().quantity).isEqualTo(8.0)
+        assertThat(afterCheck.map { it.id }).containsExactly(11L, 10L).inOrder()
+        val checkedWater = afterCheck.last()
+        assertThat(checkedWater.quantity).isEqualTo(8.0)
         val persistedEntry = sessionStore.loadCheckedEntries()[10L]
         assertThat(persistedEntry).isEqualTo(
             CheckedShoppingEntry(
@@ -131,11 +133,11 @@ class ShoppingListViewModelTest {
         )
 
         // Re-cocher le même item conserve son originalQuantity d'origine (2.0)
-        viewModel.markItemBought(afterCheck.first(), isBought = true).join()
+        viewModel.markItemBought(checkedWater, isBought = true).join()
         assertThat(sessionStore.loadCheckedEntries()[10L]?.originalQuantity).isEqualTo(2.0)
 
         // 2. Décocher Eau plate : le stock d'origine (2.0 L, et non 0.0 !) est restauré
-        viewModel.markItemBought(afterCheck.first(), isBought = false).join()
+        viewModel.markItemBought(checkedWater, isBought = false).join()
 
         val captor = argumentCaptor<Ingredient>()
         verify(mockIngrDao, times(3)).update(captor.capture())
@@ -197,18 +199,23 @@ class ShoppingListViewModelTest {
     }
 
     @Test
-    fun `mergeDisplayedIngredients deduplicates and sorts by category name and id`() {
+    fun `mergeDisplayedIngredients deduplicates and sorts unbought before bought then category name and id`() {
         val itemA = Ingredient(id = 2L, name = "Beurre", quantity = 0.0, category = null)
         val itemB = Ingredient(id = 1L, name = "Beurre", quantity = 0.0, category = null)
         val itemC = Ingredient(id = 3L, name = "Lait", quantity = 0.0, category = "Crèmerie")
         val itemCUpdated = itemC.copy(quantity = 6.0)
+        val itemDChecked = Ingredient(id = 4L, name = "Abricots", quantity = 0.0, category = "A-Fruits")
+        val itemEUnbought = Ingredient(id = 5L, name = "Yaourt", quantity = 0.0, category = "Z-Frais")
 
         val merged = ShoppingListViewModel.mergeDisplayedIngredients(
-            outOfStock = listOf(itemC, itemA, itemB),
-            checkedIngredients = mapOf(3L to itemCUpdated)
+            outOfStock = listOf(itemEUnbought, itemC, itemA, itemB),
+            checkedIngredients = mapOf(3L to itemCUpdated, 4L to itemDChecked)
         )
 
-        assertThat(merged).containsExactly(itemB, itemA, itemCUpdated).inOrder()
+        // Non cochés d'abord (triés par catégorie, nom, id), puis cochés/achetés en bas de liste
+        assertThat(merged).containsExactly(itemB, itemA, itemEUnbought, itemDChecked, itemCUpdated).inOrder()
+        assertThat(ShoppingListViewModel.isIngredientCheckedOrBought(itemCUpdated, emptySet())).isTrue()
+        assertThat(ShoppingListViewModel.isIngredientCheckedOrBought(itemA, emptySet())).isFalse()
     }
 
     @Test
@@ -304,8 +311,32 @@ class ShoppingListViewModelTest {
         viewModel.beautifyPersistedRecipeItems().join()
         verify(mockRecipeShoppingDao, times(1)).insertAll(any())
 
-        // 4. DAO null -> ne plante pas
+        // 4. Base déjà fermée (IllegalStateException) -> retour silencieux sans crash
+        whenever(mockRecipeShoppingDao.getAllSync()).thenThrow(IllegalStateException("db closed"))
+        viewModel.beautifyPersistedRecipeItems().join()
+        verify(mockRecipeShoppingDao, times(1)).insertAll(any())
+
+        // 5. DAO null -> ne plante pas
         val vmNoDao = ShoppingListViewModel(app, mockIngrDao, testDispatcher, sessionStore, null)
         vmNoDao.beautifyPersistedRecipeItems().join()
+    }
+
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testFindExistingIngredientIdByName_HandlesExactFuzzyMissingAndBlank() = runTest(testDispatcher) {
+        whenever(mockIngrDao.getOutOfStockIngredients()).thenReturn(MutableLiveData(emptyList()))
+        whenever(mockIngrDao.getAllSync()).thenReturn(
+            listOf(
+                Ingredient(id = 10L, name = "Lait demi-écrémé"),
+                Ingredient(id = 20L, name = "Poivre noir")
+            )
+        )
+
+        val viewModel = ShoppingListViewModel(app, mockIngrDao, testDispatcher, sessionStore, null)
+
+        assertThat(viewModel.findExistingIngredientIdByName("  lait demi-écrémé  ")).isEqualTo(10L)
+        assertThat(viewModel.findExistingIngredientIdByName("Poivre")).isEqualTo(20L)
+        assertThat(viewModel.findExistingIngredientIdByName("Mozzarella")).isNull()
+        assertThat(viewModel.findExistingIngredientIdByName("   ")).isNull()
     }
 }

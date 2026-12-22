@@ -121,6 +121,31 @@ object OcrRegexes {
         val VAGUE_QUANTITY: Regex = Regex("^(quelques|plusieurs|un peu de|une poignée de|des|du|de la|de l'|le|la|les|l['’]|un|une)\\s+", RegexOption.IGNORE_CASE)
 
         /**
+         * Détecte un article singulier initial (`un ` ou `une `) en début de ligne d'ingrédient.
+         */
+        val SINGULAR_ARTICLE_PREFIX: Regex = Regex("^(?:un|une)\\s+", RegexOption.IGNORE_CASE)
+
+        /**
+         * Identifie les locutions figées commençant par `un`/`une` qui ne représentent pas la quantité `1`
+         * (`un peu de`, `une poignée de`, `une dizaine de`, `un quart de`, `une demi-...`).
+         */
+        val PRESERVED_UN_PHRASE: Regex = Regex(
+            "^(?:un\\s+peu\\s+d[e'’]|une\\s+poign[ée]e\\s+d[e'’]|une\\s+dizaine\\s+d[e'’]|" +
+                "un\\s+quart\\s+d[e'’]|une\\s+demi[\\s-])",
+            RegexOption.IGNORE_CASE
+        )
+
+        /**
+         * Détecte un préfixe d'approximation en début de ligne d'ingrédient uniquement lorsqu'il est
+         * suivi d'une quantité numérique (`Environ 600 g`, `env. 250 ml`, `à peu près 2 œufs`, `~100 g`, `± 200 g`).
+         * Groupe 1 : le préfixe d'approximation tel qu'il figure dans la recette.
+         */
+        val APPROXIMATION_PREFIX: Regex = Regex(
+            "^(à\\s+peu\\s+près|a\\s+peu\\s+pres|environ|env\\.|env|[±~])(?:\\s+|(?<=[±~]))(?=\\d)",
+            RegexOption.IGNORE_CASE
+        )
+
+        /**
          * Capture les adjectifs de taille ou de forme en début de ligne d'ingrédient.
          *
          * Structure du motif :

@@ -9,8 +9,7 @@ import coil.load
 import com.chefinventory.app.ChefInventoryApplication
 import com.chefinventory.app.databinding.ActivityImportWebRecipeBinding
 import com.chefinventory.app.model.Recipe
-import com.chefinventory.app.model.RecipeIngredient
-import com.chefinventory.app.utils.IngredientParser
+import com.chefinventory.app.utils.RecipeShoppingBeautifier
 import com.chefinventory.app.utils.WebRecipeImporter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -131,14 +130,13 @@ class ImportWebRecipeActivity : AppCompatActivity() {
 
             val recipeId = app.recipeRepository.insertRecipe(recipe)
 
+            val culinaryUnits = RecipeShoppingBeautifier.loadCulinaryUnits(this@ImportWebRecipeActivity)
             val recipeIngredients = result.ingredients.map { rawIng ->
-                val parsed = IngredientParser.parse(rawIng)
-                RecipeIngredient(
+                RecipeShoppingBeautifier.parseToRecipeIngredient(
+                    rawLine = rawIng,
                     recipeId = recipeId,
-                    ingredientName = parsed.name,
-                    quantityRequired = parsed.quantity,
-                    unit = parsed.unit,
-                    supplementalInfo = parsed.supplementalInfo
+                    context = this@ImportWebRecipeActivity,
+                    culinaryUnits = culinaryUnits
                 )
             }
 

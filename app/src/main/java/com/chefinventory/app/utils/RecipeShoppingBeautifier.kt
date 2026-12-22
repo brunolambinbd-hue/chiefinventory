@@ -84,12 +84,6 @@ class RecipeShoppingBeautifier(
         private const val TRAILING_PUNCTUATION_CHARS = ",;."
 
         private val MULTI_WHITESPACE_REGEX = Regex("\\s+")
-        private val LEADING_UN_UNE_REGEX = Regex("^(?:un|une)\\s+", RegexOption.IGNORE_CASE)
-        private val PRESERVED_UN_PHRASE_REGEX = Regex(
-            "^(?:un\\s+peu\\s+d[e'’]|une\\s+poign[ée]e\\s+d[e'’]|une\\s+dizaine\\s+d[e'’]|" +
-                "un\\s+quart\\s+d[e'’]|une\\s+demi[\\s-])",
-            RegexOption.IGNORE_CASE
-        )
         private val LEADING_PREPOSITION_REGEX = Regex(
             "^(?:de\\s+la\\s+|de\\s+l['’]\\s*|du\\s+|des\\s+|de\\s+|d['’]\\s*)",
             RegexOption.IGNORE_CASE
@@ -150,7 +144,14 @@ class RecipeShoppingBeautifier(
             "th. exp.",
             "t.",
             "c.",
-            "c",
+            "c"
+        )
+
+        /**
+         * Unités métriques courtes (1 lettre) autorisées en extraction de préfixe uniquement
+         * lorsqu'une quantité numérique positive est déjà connue (ex. `500` + `"g de bœuf haché"`).
+         */
+        private val SHORT_METRIC_UNITS_REQUIRING_QUANTITY = setOf(
             "g.",
             "g",
             "l.",
@@ -262,6 +263,40 @@ class RecipeShoppingBeautifier(
         }
 
         /**
+         * Parse une ligne brute d'ingrédient de recette via [IngredientParser.parse] puis l'embellit
+         * immédiatement en [RecipeIngredient] avec chargement des unités culinaires depuis [context].
+         *
+         * @param rawLine Ligne brute d'ingrédient (ex. `"Une boule de  mozzarella"`).
+         * @param recipeId Identifiant de la recette parente.
+         * @param context Contexte Android optionnel pour résoudre `R.array.culinary_measurement_units`.
+         * @param culinaryUnits Liste d'unités culinaires autorisées (*Longest Match First*).
+         * @return Un [RecipeIngredient] normalisé prêt à être persisté.
+         */
+        @SatisfiesRequirement("4.5.1.2")
+        fun parseToRecipeIngredient(
+            rawLine: String,
+            recipeId: Long,
+            context: Context? = null,
+            culinaryUnits: List<String> = loadCulinaryUnits(context)
+        ): RecipeIngredient {
+            val parsed = IngredientParser.parse(rawLine, culinaryUnits)
+            val cleaned = beautifyFields(
+                name = parsed.name,
+                quantity = parsed.quantity,
+                unit = parsed.unit,
+                supplementalInfo = parsed.supplementalInfo,
+                culinaryUnits = culinaryUnits
+            )
+            return RecipeIngredient(
+                recipeId = recipeId,
+                ingredientName = cleaned.ingredientName,
+                quantityRequired = cleaned.quantity,
+                unit = cleaned.unit,
+                supplementalInfo = cleaned.supplementalInfo
+            )
+        }
+
+        /**
          * Applique les règles de nettoyage et de structuration sur les 4 champs d'un ingrédient.
          *
          * @param name Nom brut de l'ingrédient.
@@ -297,16 +332,24 @@ class RecipeShoppingBeautifier(
 
             // Règle 5 : Promotion d'un préfixe "un "/"une " resté dans le nom (hors locutions figées)
             if (cleanQty == null && cleanUnit == null && cleanName.isNotEmpty()) {
-                val namePromo = promoteLeadingSingularArticle(cleanName)
-                if (namePromo != null) {
-                    cleanQty = SINGULAR_UNIT_QUANTITY
-                    cleanName = namePromo
+                val approxParsed = extractLeadingApproximation(cleanName, cleanInfo, culinaryUnits)
+                if (approxParsed != null) {
+                    cleanName = approxParsed.ingredientName
+                    cleanQty = approxParsed.quantity
+                    cleanUnit = approxParsed.unit
+                    cleanInfo = approxParsed.supplementalInfo
+                } else {
+                    val namePromo = promoteLeadingSingularArticle(cleanName)
+                    if (namePromo != null) {
+                        cleanQty = SINGULAR_UNIT_QUANTITY
+                        cleanName = namePromo
+                    }
                 }
             }
 
-            // Règle 4 : Extraction d'une unité culinaire résiduelle en préfixe ("boule de mozzarella")
+            // Règle 4 : Extraction d'une unité culinaire résiduelle en préfixe ("boule de mozzarella", "g de bœuf haché")
             if (cleanUnit == null && cleanName.isNotEmpty() && culinaryUnits.isNotEmpty()) {
-                val extracted = extractLeadingUnitWithPreposition(cleanName, culinaryUnits)
+                val extracted = extractLeadingUnitWithPreposition(cleanName, culinaryUnits, cleanQty != null)
                 if (extracted != null) {
                     cleanUnit = extracted.first
                     cleanName = extracted.second
@@ -360,7 +403,7 @@ class RecipeShoppingBeautifier(
          */
         private fun resolveSupplementalInfo(info: String, currentQty: Double?): Pair<Double?, String?> {
             val lower = info.lowercase(Locale.ROOT)
-            if (PRESERVED_UN_PHRASE_REGEX.containsMatchIn(lower)) {
+            if (OcrRegexes.Ingredients.PRESERVED_UN_PHRASE.containsMatchIn(lower)) {
                 return currentQty to info
             }
             if (lower in SINGULAR_ARTICLES) {
@@ -376,7 +419,7 @@ class RecipeShoppingBeautifier(
             }
 
             val tokens = info.split(" ")
-            if (tokens.size == MIN_ADJECTIVE_ARTICLE_TOKENS) {
+            if (tokens.size >= MIN_ADJECTIVE_ARTICLE_TOKENS) {
                 val firstLower = tokens[0].lowercase(Locale.ROOT)
                 val secondLower = tokens[1].lowercase(Locale.ROOT)
                 if (firstLower in KNOWN_ADJECTIVES && secondLower in SINGULAR_ARTICLES) {
@@ -385,7 +428,11 @@ class RecipeShoppingBeautifier(
                     } else {
                         SINGULAR_UNIT_QUANTITY
                     }
-                    return promotedQty to tokens[0]
+                    val remaining = listOf(tokens[0]) + tokens.drop(MIN_ADJECTIVE_ARTICLE_TOKENS)
+                    return promotedQty to remaining.joinToString(" ")
+                }
+                if (currentQty == null && firstLower in SINGULAR_ARTICLES) {
+                    return SINGULAR_UNIT_QUANTITY to tokens.drop(1).joinToString(" ")
                 }
             }
             return currentQty to info
@@ -399,14 +446,75 @@ class RecipeShoppingBeautifier(
          * @return Le nom sans son préfixe `un`/`une` si applicable, sinon `null`.
          */
         private fun promoteLeadingSingularArticle(name: String): String? {
-            if (PRESERVED_UN_PHRASE_REGEX.containsMatchIn(name)) {
+            if (OcrRegexes.Ingredients.PRESERVED_UN_PHRASE.containsMatchIn(name)) {
                 return null
             }
-            val match = LEADING_UN_UNE_REGEX.find(name)
+            val match = OcrRegexes.Ingredients.SINGULAR_ARTICLE_PREFIX.find(name)
             if (match == null) {
                 return null
             }
             return name.substring(match.range.last + 1).trim()
+        }
+
+        /**
+         * Extrait un préfixe d'approximation devant une quantité numérique (ex. `"Environ 600 g de coulis de tomates"`),
+         * délègue l'extraction quantité/unité/nom à [IngredientParser.parse] et place le préfixe d'approximation
+         * tel qu'il apparaît dans la recette dans `supplementalInfo`.
+         *
+         * @param name Nom d'ingrédient nettoyé.
+         * @param currentInfo Information complémentaire existante ou `null`.
+         * @param culinaryUnits Unités culinaires autorisées (*Longest Match First*).
+         * @return Un [BeautifiedIngredientFields] si une quantité positive et un nom non vide sont extraits, sinon `null`.
+         */
+        private fun extractLeadingApproximation(
+            name: String,
+            currentInfo: String?,
+            culinaryUnits: List<String>
+        ): BeautifiedIngredientFields? {
+            val match = OcrRegexes.Ingredients.APPROXIMATION_PREFIX.find(name)
+            if (match == null) {
+                return null
+            }
+            val approxToken = match.groupValues[1].trim()
+            val remainder = name.substring(match.range.last + 1).trim()
+            val parsed = IngredientParser.parse(remainder, culinaryUnits)
+            val parsedQty = parsed.quantity
+            val parsedName = cleanNameText(parsed.name)
+            if (parsedQty == null || parsedQty <= 0.0 || parsedName.isEmpty()) {
+                return null
+            }
+            val parsedInfo = normalizeOptionalText(parsed.supplementalInfo)
+            val combinedInfo = mergeSupplementalParts(approxToken, parsedInfo, currentInfo)
+            return BeautifiedIngredientFields(
+                ingredientName = parsedName,
+                quantity = parsedQty,
+                unit = normalizeOptionalText(parsed.unit),
+                supplementalInfo = combinedInfo
+            )
+        }
+
+        /**
+         * Assemble le préfixe d'approximation issu de la recette avec d'éventuelles informations
+         * complémentaires déjà présentes (adjectif ou parenthèses), sans doublon.
+         *
+         * @param approxToken Préfixe d'approximation tel qu'issu de la recette (ex. `"Environ"`, `"env."`, `"±"`).
+         * @param parsedInfo Qualificatif extrait lors du re-parsing (ex. `"grosses"`), ou `null`.
+         * @param currentInfo Information complémentaire déjà présente (ex. parenthèses), ou `null`.
+         * @return La chaîne assemblée prête pour `supplementalInfo`.
+         */
+        private fun mergeSupplementalParts(
+            approxToken: String,
+            parsedInfo: String?,
+            currentInfo: String?
+        ): String {
+            val parts = mutableListOf(approxToken)
+            if (parsedInfo != null && !parsedInfo.equals(approxToken, ignoreCase = true)) {
+                parts.add(parsedInfo)
+            }
+            if (currentInfo != null && !currentInfo.equals(approxToken, ignoreCase = true)) {
+                parts.add(currentInfo)
+            }
+            return parts.joinToString(" ")
         }
 
         /**
@@ -420,13 +528,17 @@ class RecipeShoppingBeautifier(
          */
         private fun extractLeadingUnitWithPreposition(
             name: String,
-            culinaryUnits: List<String>
+            culinaryUnits: List<String>,
+            hasQuantity: Boolean
         ): Pair<String, String>? {
             val lowerName = name.lowercase(Locale.ROOT)
             for (rawUnit in culinaryUnits) {
                 val candidate = rawUnit.trim()
                 val lowerUnit = candidate.lowercase(Locale.ROOT)
                 if (lowerUnit.isEmpty() || lowerUnit in NON_EXTRACTABLE_PREFIX_UNITS) {
+                    continue
+                }
+                if (!hasQuantity && lowerUnit in SHORT_METRIC_UNITS_REQUIRING_QUANTITY) {
                     continue
                 }
                 if (!lowerName.startsWith(lowerUnit)) {

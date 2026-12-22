@@ -68,9 +68,10 @@ class RecipeShoppingItemDaoTest {
         assertThat(loaded).hasSize(2)
         assertThat(loaded.map { it.ingredientName }).containsExactly("Basilic", "Ricotta").inOrder()
 
-        // Mark Basilic as bought
+        // Mark Basilic as bought -> Ricotta (non acheté) passe avant Basilic (acheté/grisé)
         shoppingDao.updateBought(loaded.first().id, true)
         val afterBought = shoppingDao.getAllSync()
+        assertThat(afterBought.map { it.ingredientName }).containsExactly("Ricotta", "Basilic").inOrder()
         assertThat(afterBought.first { it.ingredientName == "Basilic" }.isBought).isTrue()
         assertThat(afterBought.first { it.ingredientName == "Ricotta" }.isBought).isFalse()
 

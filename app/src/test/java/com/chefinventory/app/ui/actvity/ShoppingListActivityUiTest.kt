@@ -112,4 +112,207 @@ class ShoppingListActivityUiTest {
             controller.destroy()
         }
     }
+
+    @Test
+    fun testOpenRecipeDetail_LaunchesEditRecipeActivityWithRecipeId() {
+        val controller = Robolectric.buildActivity(ShoppingListActivity::class.java)
+            .create()
+        val activity = controller.get()
+
+        try {
+            activity.openRecipeDetail(42L)
+            val startedIntent = org.robolectric.Shadows.shadowOf(activity).nextStartedActivity
+            assertWithMessage("Le clic sur une recette doit ouvrir EditRecipeActivity")
+                .that(startedIntent?.component?.className)
+                .isEqualTo(EditRecipeActivity::class.java.name)
+            assertWithMessage("L'identifiant de recette doit être transmis dans EXTRA_RECIPE_ID")
+                .that(startedIntent?.getLongExtra(EditRecipeActivity.EXTRA_RECIPE_ID, -1L))
+                .isEqualTo(42L)
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun testOpenIngredientDetailAndRecipeIngredientIntent_LaunchesEditIngredientActivity() {
+        val controller = Robolectric.buildActivity(ShoppingListActivity::class.java)
+            .create()
+        val activity = controller.get()
+
+        try {
+            // 1. Ingrédient du stock permanent -> ouvre directement par EXTRA_INGREDIENT_ID
+            activity.openIngredientDetail(15L)
+            val stockIntent = org.robolectric.Shadows.shadowOf(activity).nextStartedActivity
+            assertWithMessage("Le clic sur un ingrédient stock doit ouvrir EditIngredientActivity")
+                .that(stockIntent?.component?.className)
+                .isEqualTo(EditIngredientActivity::class.java.name)
+            assertWithMessage("EXTRA_INGREDIENT_ID doit être transmis")
+                .that(stockIntent?.getLongExtra(EditIngredientActivity.EXTRA_INGREDIENT_ID, -1L))
+                .isEqualTo(15L)
+
+            // 2. Ingrédient recette déjà présent en stock -> ouvre sa fiche existante
+            val recipeItem = com.chefinventory.app.model.RecipeShoppingItem(
+                id = 1L,
+                recipeId = 42L,
+                recipeTitle = "Lasagnes faciles",
+                ingredientName = "bœuf haché",
+                quantity = 500.0,
+                unit = "g"
+            )
+            val existingIntent = activity.buildRecipeIngredientIntent(recipeItem, existingIngredientId = 88L)
+            assertThatIntentTargetsEditIngredient(existingIntent)
+            assertWithMessage("Si existant, EXTRA_INGREDIENT_ID doit être défini")
+                .that(existingIntent.getLongExtra(EditIngredientActivity.EXTRA_INGREDIENT_ID, -1L))
+                .isEqualTo(88L)
+
+            // 3. Ingrédient recette absent du stock -> ouvre en création pré-remplie
+            val createIntent = activity.buildRecipeIngredientIntent(recipeItem, existingIngredientId = null)
+            assertThatIntentTargetsEditIngredient(createIntent)
+            assertWithMessage("EXTRA_NAME doit être pré-rempli")
+                .that(createIntent.getStringExtra(EditIngredientActivity.EXTRA_NAME))
+                .isEqualTo("bœuf haché")
+            assertWithMessage("EXTRA_QTY doit être pré-rempli")
+                .that(createIntent.getDoubleExtra(EditIngredientActivity.EXTRA_QTY, -1.0))
+                .isEqualTo(500.0)
+            assertWithMessage("EXTRA_UNIT doit être pré-rempli")
+                .that(createIntent.getStringExtra(EditIngredientActivity.EXTRA_UNIT))
+                .isEqualTo("g")
+
+            // 4. Ingrédient recette sans quantité ni unité
+            val minimalItem = recipeItem.copy(quantity = null, unit = "  ")
+            val minimalIntent = activity.buildRecipeIngredientIntent(minimalItem, existingIngredientId = null)
+            assertWithMessage("EXTRA_QTY ne doit pas être défini si quantité absente")
+                .that(minimalIntent.hasExtra(EditIngredientActivity.EXTRA_QTY))
+                .isFalse()
+            assertWithMessage("EXTRA_UNIT ne doit pas être défini si unité vide")
+                .that(minimalIntent.hasExtra(EditIngredientActivity.EXTRA_UNIT))
+                .isFalse()
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    private fun assertThatIntentTargetsEditIngredient(intent: android.content.Intent) {
+        assertWithMessage("L'Intent doit cibler EditIngredientActivity")
+            .that(intent.component?.className)
+            .isEqualTo(EditIngredientActivity::class.java.name)
+    }
+
+    /**
+     * Vérifie que la carte [R.layout.item_shopping_list] utilise des espacements compacts
+     * (padding vertical réduit, marges verticales réduites, vignette compacte) pour afficher
+     * davantage d'ingrédients sans scroller.
+     */
+    @Test
+    fun testShoppingItemCardLayout_UsesCompactVerticalSpacing() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.setTheme(R.style.Theme_ChefInventory)
+        val density = context.resources.displayMetrics.density
+        val parent = android.widget.FrameLayout(context)
+        val card = LayoutInflater.from(context).inflate(R.layout.item_shopping_list, parent, false)
+        val container = card.findViewById<android.view.View>(R.id.containerShoppingItem)
+        val photo = card.findViewById<android.view.View>(R.id.ivItemPhoto)
+        val cardLp = card.layoutParams as android.view.ViewGroup.MarginLayoutParams
+
+        assertWithMessage("Le padding vertical interne de la carte doit être compact (<= 6dp)")
+            .that(container.paddingTop / density)
+            .isAtMost(6f)
+        assertWithMessage("La marge verticale externe de la carte doit être compacte (<= 3dp)")
+            .that(cardLp.topMargin / density)
+            .isAtMost(3f)
+        assertWithMessage("La vignette photo doit être compacte (<= 40dp)")
+            .that(photo.layoutParams.height / density)
+            .isAtMost(40f)
+    }
+
+    /**
+     * Vérifie que les articles grisés/cochés (stock permanent et recettes) sont séparés et placés
+     * dans les sections basses du [androidx.recyclerview.widget.ConcatAdapter], après tous les
+     * articles encore à acheter.
+     */
+    @Test
+    fun testPartitionAndConcatAdapterOrder_MovesBoughtItemsToBottomOfList() {
+        val stockUnbought = com.chefinventory.app.model.Ingredient(
+            id = 1L,
+            name = "Lait",
+            quantity = 0.0,
+            minThreshold = 2.0
+        )
+        val stockChecked = com.chefinventory.app.model.Ingredient(
+            id = 2L,
+            name = "Beurre",
+            quantity = 0.0,
+            minThreshold = 1.0
+        )
+        val stockAlreadyRebought = com.chefinventory.app.model.Ingredient(
+            id = 3L,
+            name = "Eau",
+            quantity = 6.0,
+            minThreshold = 2.0
+        )
+        val (unboughtStock, boughtStock) = ShoppingListActivity.partitionStockItems(
+            items = listOf(stockChecked, stockUnbought, stockAlreadyRebought),
+            checkedIds = setOf(2L)
+        )
+        assertWithMessage("Seuls les ingrédients de stock non cochés restent en haut")
+            .that(unboughtStock)
+            .containsExactly(stockUnbought)
+            .inOrder()
+        assertWithMessage("Les ingrédients de stock cochés ou reconstitués descendent en bas")
+            .that(boughtStock)
+            .containsExactly(stockChecked, stockAlreadyRebought)
+            .inOrder()
+
+        val recipeUnbought = com.chefinventory.app.model.RecipeShoppingItem(
+            id = 10L,
+            recipeId = 42L,
+            recipeTitle = "Lasagnes faciles",
+            ingredientName = "coulis de tomates",
+            isBought = false
+        )
+        val recipeBought = com.chefinventory.app.model.RecipeShoppingItem(
+            id = 11L,
+            recipeId = 42L,
+            recipeTitle = "Lasagnes faciles",
+            ingredientName = "mozzarella",
+            isBought = true
+        )
+        val (unboughtRecipes, boughtRecipes) = ShoppingListActivity.partitionRecipeItems(
+            listOf(recipeBought, recipeUnbought)
+        )
+        assertWithMessage("Seuls les ingrédients de recette non cochés restent en haut")
+            .that(unboughtRecipes)
+            .containsExactly(recipeUnbought)
+            .inOrder()
+        assertWithMessage("Les ingrédients de recette cochés descendent en bas")
+            .that(boughtRecipes)
+            .containsExactly(recipeBought)
+            .inOrder()
+
+        // Vérifie la structure du ConcatAdapter de ShoppingListActivity :
+        // [0] unboughtStock, [1] unboughtRecipe, [2] boughtStock, [3] boughtRecipe
+        val controller = Robolectric.buildActivity(ShoppingListActivity::class.java).create()
+        val activity = controller.get()
+        try {
+            val rv = activity.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.rvShoppingList)
+            val concat = rv.adapter as androidx.recyclerview.widget.ConcatAdapter
+            assertWithMessage("Le ConcatAdapter doit regrouper 4 sections (à acheter stock/recettes puis grisés stock/recettes)")
+                .that(concat.adapters.size)
+                .isEqualTo(4)
+            assertWithMessage("Section 0 : stock à acheter")
+                .that(concat.adapters[0])
+                .isInstanceOf(com.chefinventory.app.ui.adapter.ShoppingListAdapter::class.java)
+            assertWithMessage("Section 1 : recettes à acheter")
+                .that(concat.adapters[1])
+                .isInstanceOf(com.chefinventory.app.ui.adapter.RecipeShoppingItemAdapter::class.java)
+            assertWithMessage("Section 2 : stock grisé/coché en bas")
+                .that(concat.adapters[2])
+                .isInstanceOf(com.chefinventory.app.ui.adapter.ShoppingListAdapter::class.java)
+            assertWithMessage("Section 3 : recettes grisées/cochées en bas")
+                .that(concat.adapters[3])
+                .isInstanceOf(com.chefinventory.app.ui.adapter.RecipeShoppingItemAdapter::class.java)
+        } finally {
+            controller.destroy()
+        }
+    }
 }

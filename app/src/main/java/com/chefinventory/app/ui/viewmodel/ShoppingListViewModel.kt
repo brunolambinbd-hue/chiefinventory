@@ -17,11 +17,13 @@ import com.chefinventory.app.model.effectiveMinThreshold
 import com.chefinventory.app.model.effectivePackSize
 import com.chefinventory.app.model.effectiveQuantity
 import com.chefinventory.app.ui.adapter.ShoppingListAdapter
+import com.chefinventory.app.utils.MatchRecipeInventoryEngine
 import com.chefinventory.app.utils.RecipeShoppingBeautifier
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.ceil
 
@@ -112,7 +114,11 @@ class ShoppingListViewModel(
             if (dao == null) {
                 return@launch
             }
-            val persisted = dao.getAllSync()
+            val persisted = try {
+                dao.getAllSync()
+            } catch (_: IllegalStateException) {
+                return@launch
+            }
             if (persisted.isEmpty()) {
                 return@launch
             }
@@ -128,6 +134,38 @@ class ShoppingListViewModel(
                 dao.insertAll(updated)
             }
         }
+
+    /**
+     * Recherche un ingrédient existant dans le garde-manger correspondant à [ingredientName]
+     * (correspondance exacte prioritaire, puis correspondance métier [MatchRecipeInventoryEngine]).
+     *
+     * @param ingredientName Nom de l'ingrédient recherché (ex. issu d'un [RecipeShoppingItem]).
+     * @return L'identifiant de l'[Ingredient] trouvé, ou `null` s'il n'existe pas encore en base.
+     */
+    suspend fun findExistingIngredientIdByName(ingredientName: String): Long? {
+        val cleanTarget = ingredientName.trim()
+        if (cleanTarget.isEmpty()) {
+            return null
+        }
+        return withContext(ioDispatcher) {
+            val allIngredients = ingredientDao.getAllSync()
+            val exactMatch = allIngredients.firstOrNull { it.name.trim().equals(cleanTarget, ignoreCase = true) }
+            if (exactMatch != null) {
+                return@withContext exactMatch.id
+            }
+            val fuzzyMatch = allIngredients.firstOrNull {
+                MatchRecipeInventoryEngine.matchesIngredientName(
+                    pantryName = it.name,
+                    recipeIngredientName = cleanTarget
+                )
+            }
+            if (fuzzyMatch != null) {
+                fuzzyMatch.id
+            } else {
+                null
+            }
+        }
+    }
 
     fun markItemBought(ingredient: Ingredient, isBought: Boolean): Job =
         viewModelScope.launch(ioDispatcher) {
@@ -204,6 +242,20 @@ class ShoppingListViewModel(
             return numPacks to qtyToBuy
         }
 
+        /**
+         * Indique si un ingrédient de réassort est actuellement coché/acheté (donc grisé en liste de courses).
+         *
+         * @param ingredient Ingrédient évalué.
+         * @param checkedIds Identifiants cochés dans la session de courses en cours.
+         * @return `true` si l'ingrédient est coché ou déjà reconstitué au-dessus de son seuil, `false` sinon.
+         */
+        fun isIngredientCheckedOrBought(ingredient: Ingredient, checkedIds: Set<Long>): Boolean {
+            if (ingredient.id in checkedIds) {
+                return true
+            }
+            return ShoppingListAdapter.isItemBought(ingredient.effectiveQuantity, ingredient.effectiveMinThreshold)
+        }
+
         fun mergeDisplayedIngredients(
             outOfStock: List<Ingredient>,
             checkedIngredients: Map<Long, Ingredient>
@@ -215,8 +267,10 @@ class ShoppingListViewModel(
             for ((id, item) in checkedIngredients) {
                 merged[id] = item
             }
+            val checkedIds = checkedIngredients.keys
             return merged.values.sortedWith(
                 compareBy<Ingredient>(
+                    { isIngredientCheckedOrBought(it, checkedIds) },
                     { it.category.orEmpty().lowercase(Locale.ROOT) },
                     { it.name.lowercase(Locale.ROOT) },
                     { it.id }

@@ -214,6 +214,67 @@ class OcrRegexesTest {
     }
 
     @Test
+    fun testIngredientsSingularArticleAndPreservedUnPhrase_MatchesExpectedPatterns() {
+        assertWithMessage("'Une boule de mozzarella' doit matcher SINGULAR_ARTICLE_PREFIX")
+            .that(OcrRegexes.Ingredients.SINGULAR_ARTICLE_PREFIX.containsMatchIn("Une boule de mozzarella"))
+            .isTrue()
+        assertWithMessage("'Un oignon' doit matcher SINGULAR_ARTICLE_PREFIX")
+            .that(OcrRegexes.Ingredients.SINGULAR_ARTICLE_PREFIX.containsMatchIn("Un oignon"))
+            .isTrue()
+        assertWithMessage("'2 tomates' ne doit pas matcher SINGULAR_ARTICLE_PREFIX")
+            .that(OcrRegexes.Ingredients.SINGULAR_ARTICLE_PREFIX.containsMatchIn("2 tomates"))
+            .isFalse()
+
+        assertWithMessage("'un peu de beurre' doit matcher PRESERVED_UN_PHRASE")
+            .that(OcrRegexes.Ingredients.PRESERVED_UN_PHRASE.containsMatchIn("un peu de beurre"))
+            .isTrue()
+        assertWithMessage("'une poignée de sel' doit matcher PRESERVED_UN_PHRASE")
+            .that(OcrRegexes.Ingredients.PRESERVED_UN_PHRASE.containsMatchIn("une poignée de sel"))
+            .isTrue()
+        assertWithMessage("'une dizaine d'asperges' doit matcher PRESERVED_UN_PHRASE")
+            .that(OcrRegexes.Ingredients.PRESERVED_UN_PHRASE.containsMatchIn("une dizaine d'asperges"))
+            .isTrue()
+        assertWithMessage("'Une boule de mozzarella' ne doit pas matcher PRESERVED_UN_PHRASE")
+            .that(OcrRegexes.Ingredients.PRESERVED_UN_PHRASE.containsMatchIn("Une boule de mozzarella"))
+            .isFalse()
+    }
+
+    @Test
+    fun testIngredientsApproximationPrefix_MatchesOnlyWhenFollowedByNumber() {
+        val mEnviron = OcrRegexes.Ingredients.APPROXIMATION_PREFIX.find("Environ 600 g de coulis de tomates")
+        assertWithMessage("'Environ 600 g...' doit matcher APPROXIMATION_PREFIX").that(mEnviron).isNotNull()
+        assertWithMessage("Le préfixe capturé doit préserver la forme source 'Environ'")
+            .that(mEnviron!!.groupValues[1])
+            .isEqualTo("Environ")
+
+        val mEnvDot = OcrRegexes.Ingredients.APPROXIMATION_PREFIX.find("env. 250 ml de lait")
+        assertWithMessage("'env. 250 ml...' doit matcher APPROXIMATION_PREFIX").that(mEnvDot).isNotNull()
+        assertWithMessage("Le préfixe capturé doit être 'env.'").that(mEnvDot!!.groupValues[1]).isEqualTo("env.")
+
+        val mApprox = OcrRegexes.Ingredients.APPROXIMATION_PREFIX.find("à peu près 2 œufs")
+        assertWithMessage("'à peu près 2 œufs' doit matcher APPROXIMATION_PREFIX").that(mApprox).isNotNull()
+        assertWithMessage("Le préfixe capturé doit être 'à peu près'").that(mApprox!!.groupValues[1]).isEqualTo("à peu près")
+
+        val mTilde = OcrRegexes.Ingredients.APPROXIMATION_PREFIX.find("~100 g de beurre")
+        assertWithMessage("'~100 g...' doit matcher APPROXIMATION_PREFIX").that(mTilde).isNotNull()
+        assertWithMessage("Le préfixe capturé doit être '~'").that(mTilde!!.groupValues[1]).isEqualTo("~")
+
+        val mPlusMinus = OcrRegexes.Ingredients.APPROXIMATION_PREFIX.find("± 200 g de sucre")
+        assertWithMessage("'± 200 g...' doit matcher APPROXIMATION_PREFIX").that(mPlusMinus).isNotNull()
+        assertWithMessage("Le préfixe capturé doit être '±'").that(mPlusMinus!!.groupValues[1]).isEqualTo("±")
+
+        assertWithMessage("'Environnement 2' ne doit pas matcher APPROXIMATION_PREFIX")
+            .that(OcrRegexes.Ingredients.APPROXIMATION_PREFIX.containsMatchIn("Environnement 2"))
+            .isFalse()
+        assertWithMessage("'environ beaucoup' sans chiffre ne doit pas matcher")
+            .that(OcrRegexes.Ingredients.APPROXIMATION_PREFIX.containsMatchIn("environ beaucoup"))
+            .isFalse()
+        assertWithMessage("'600 g de coulis' sans préfixe ne doit pas matcher")
+            .that(OcrRegexes.Ingredients.APPROXIMATION_PREFIX.containsMatchIn("600 g de coulis"))
+            .isFalse()
+    }
+
+    @Test
     fun `Ingredients PREPARATION_PREFIX should match prep prefixes like le jus de`() {
         val match = OcrRegexes.Ingredients.PREPARATION_PREFIX.find("le jus de 1/2 citron")
 

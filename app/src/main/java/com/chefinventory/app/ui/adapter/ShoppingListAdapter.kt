@@ -29,6 +29,7 @@ import com.chefinventory.app.utils.RecipeShoppingBeautifier
  */
 class ShoppingListAdapter(
     private val onPhotoClick: ((Ingredient) -> Unit)? = null,
+    private val onIngredientClick: ((Ingredient) -> Unit)? = null,
     private val onItemBoughtChanged: (Ingredient, Boolean) -> Unit
 ) : ListAdapter<Ingredient, ShoppingListAdapter.ViewHolder>(DiffCallback) {
 
@@ -124,6 +125,16 @@ class ShoppingListAdapter(
 
         binding.cardShoppingItem.setOnClickListener {
             binding.cbBought.isChecked = !binding.cbBought.isChecked
+        }
+
+        if (onIngredientClick != null) {
+            binding.tvItemName.isClickable = true
+            binding.tvItemName.setOnClickListener {
+                onIngredientClick.invoke(ingredient)
+            }
+        } else {
+            binding.tvItemName.setOnClickListener(null)
+            binding.tvItemName.isClickable = false
         }
 
         val photoUri = ingredient.imageUri?.takeIf { it.isNotBlank() }

@@ -30,12 +30,12 @@ import com.chefinventory.app.ui.viewmodel.ViewModelFactory
 import com.chefinventory.app.repository.OpenFoodFactsRepository
 import com.chefinventory.app.utils.BitmapUtils
 import com.chefinventory.app.utils.ImageCaptureUtil
-import com.chefinventory.app.utils.IngredientParser
 import com.chefinventory.app.utils.OcrIngredientSpannableFormatter
 import com.chefinventory.app.utils.OcrTextLine
 import com.chefinventory.app.utils.OcrVocabularyLoader
 import com.chefinventory.app.utils.RecipeOcrParser
 import com.chefinventory.app.utils.RecipeOcrParserLogger
+import com.chefinventory.app.utils.RecipeShoppingBeautifier
 import com.chefinventory.app.utils.TextRecognitionHelper
 import com.parabd.lib.traceability.utils.LogManager
 import kotlinx.coroutines.Dispatchers
@@ -477,18 +477,12 @@ class EditRecipeActivity : AppCompatActivity() {
         }
     }
 
-    private fun parseIngredientsFromText(text: String, recipeId: Long): List<RecipeIngredient> {
+    internal fun parseIngredientsFromText(text: String, recipeId: Long): List<RecipeIngredient> {
+        val culinaryUnits = RecipeShoppingBeautifier.loadCulinaryUnits(this)
         return text.lines()
             .filter { it.isNotBlank() }
             .map { line ->
-                val parsed = IngredientParser.parse(line)
-                RecipeIngredient(
-                    recipeId = recipeId,
-                    ingredientName = parsed.name,
-                    quantityRequired = parsed.quantity,
-                    unit = parsed.unit,
-                    supplementalInfo = parsed.supplementalInfo
-                )
+                RecipeShoppingBeautifier.parseToRecipeIngredient(line, recipeId, this, culinaryUnits)
             }
     }
 

@@ -9,10 +9,10 @@ import com.chefinventory.app.model.RecipeShoppingItem
 
 @Dao
 interface RecipeShoppingItemDao {
-    @Query("SELECT * FROM recipe_shopping_items ORDER BY recipeTitle, ingredientName, id")
+    @Query("SELECT * FROM recipe_shopping_items ORDER BY isBought ASC, recipeTitle, ingredientName, id")
     fun getAll(): LiveData<List<RecipeShoppingItem>>
 
-    @Query("SELECT * FROM recipe_shopping_items ORDER BY recipeTitle, ingredientName, id")
+    @Query("SELECT * FROM recipe_shopping_items ORDER BY isBought ASC, recipeTitle, ingredientName, id")
     suspend fun getAllSync(): List<RecipeShoppingItem>
 
     @Query("SELECT * FROM recipe_shopping_items WHERE recipeId = :recipeId ORDER BY ingredientName, id")
