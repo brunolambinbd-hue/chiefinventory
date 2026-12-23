@@ -32,15 +32,23 @@ class ViewModelFactory(
             modelClass.isAssignableFrom(IngredientViewModel::class.java) -> IngredientViewModel(ingredientRepository, locationRepository) as T
             modelClass.isAssignableFrom(EditIngredientViewModel::class.java) -> EditIngredientViewModel(application, ingredientRepository, locationRepository) as T
             modelClass.isAssignableFrom(MatchRecipeViewModel::class.java) -> {
-                val db = com.chefinventory.app.data.AppDatabase.getDatabase(application)
-                MatchRecipeViewModel(
-                    application = application,
-                    ioDispatcher = ioDispatcher,
-                    openFoodFactsDao = db.openFoodFactsDao(),
-                    ensureTaxonomySeeded = {
-                        com.chefinventory.app.data.OpenFoodFactsTaxonomyLoader.seedTaxonomyIfEmpty(application, db)
-                    }
-                ) as T
+                if (application is com.chefinventory.app.ChefInventoryApplication) {
+                    MatchRecipeViewModel(
+                        application = application,
+                        ioDispatcher = ioDispatcher,
+                        canonicalResolverProvider = { application.getOrLoadCanonicalResolver() }
+                    ) as T
+                } else {
+                    val db = com.chefinventory.app.data.AppDatabase.getDatabase(application)
+                    MatchRecipeViewModel(
+                        application = application,
+                        ioDispatcher = ioDispatcher,
+                        openFoodFactsDao = db.openFoodFactsDao(),
+                        ensureTaxonomySeeded = {
+                            com.chefinventory.app.data.OpenFoodFactsTaxonomyLoader.seedTaxonomyIfEmpty(application, db)
+                        }
+                    ) as T
+                }
             }
             modelClass.isAssignableFrom(SetupInventoryViewModel::class.java) -> SetupInventoryViewModel(application, ioDispatcher = ioDispatcher) as T
             modelClass.isAssignableFrom(ShoppingListViewModel::class.java) -> ShoppingListViewModel(application, ioDispatcher = ioDispatcher) as T

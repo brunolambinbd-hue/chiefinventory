@@ -4,6 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
     tools:context=".ui.actvity.RecipeListActivity">
 
     <androidx.appcompat.widget.Toolbar
@@ -21,7 +22,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_margin="16dp"
-        android:hint="Rechercher une recette..."
+        android:hint="@string/recipe_list_search_hint"
         app:endIconMode="clear_text"
         app:layout_constraintTop_toBottomOf="@id/toolbar"
         app:startIconDrawable="@android:drawable/ic_menu_search">
@@ -48,7 +49,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_margin="16dp"
-        android:contentDescription="Ajouter une recette"
+        android:contentDescription="@string/recipe_list_add_description"
         android:src="@android:drawable/ic_input_add"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />

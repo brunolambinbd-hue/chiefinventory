@@ -657,4 +657,35 @@ class OcrRegexesTest {
             .that(OcrRegexes.Metadata.SERVINGS.containsMatchIn("4 persil"))
             .isFalse()
     }
+
+    @Test
+    @CoveredRequirement("4.6.1.1")
+    fun testMatchingRegexes_PreCompiledDefaultsAndVocabularyReuse() {
+        val cleanedChars = "250g (bio) — œufs!".replace(OcrRegexes.Matching.NON_LETTER_OR_SPACE, " ")
+            .replace(OcrRegexes.Ingredients.MULTI_SPACES, " ")
+            .trim()
+        assertWithMessage("NON_LETTER_OR_SPACE doit conserver lettres accentuées et ligatures")
+            .that(cleanedChars)
+            .isEqualTo("g bio œufs")
+
+        assertWithMessage("buildUnitPrefixPattern(null) doit réutiliser la constante pré-compilée")
+            .that(OcrRegexes.Matching.buildUnitPrefixPattern(null))
+            .isSameInstanceAs(OcrRegexes.Matching.DEFAULT_UNIT_PREFIX_PATTERN)
+
+        assertWithMessage("buildUnitPrefixPattern(vocab vide) doit réutiliser la constante pré-compilée")
+            .that(OcrRegexes.Matching.buildUnitPrefixPattern(OcrVocabulary()))
+            .isSameInstanceAs(OcrRegexes.Matching.DEFAULT_UNIT_PREFIX_PATTERN)
+
+        val customVocab = OcrVocabulary(
+            culinaryMeasurementUnits = listOf("pincée", "soupe", "café", "noix", "   "),
+            ingredientConnectors = listOf("d’")
+        )
+        val customRegex = OcrRegexes.Matching.buildUnitPrefixPattern(customVocab)
+        assertWithMessage("Le motif personnalisé doit supprimer l'unité ajoutée 'pincée'")
+            .that("pincée de sel".replace(customRegex, " ").replace(OcrRegexes.Ingredients.MULTI_SPACES, " ").trim())
+            .isEqualTo("sel")
+        assertWithMessage("Les mots alimentaires (soupe, café, noix) ne doivent jamais être supprimés")
+            .that("soupe café noix".replace(customRegex, " ").replace(OcrRegexes.Ingredients.MULTI_SPACES, " ").trim())
+            .isEqualTo("soupe café noix")
+    }
 }

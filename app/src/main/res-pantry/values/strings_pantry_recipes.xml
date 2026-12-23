@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr" tools:ignore="MissingTranslation">
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
 
     <!-- SETUP INVENTORY / GARDE-MANGER -->
     <string name="setup_inventory_title_update">✏️ Mettre à jour mon Garde-Manger</string>
@@ -12,13 +12,22 @@
     <string name="pack_name_belgique">Cuisine Belge 🇧🇪</string>
     <string name="pack_name_italie">Cuisine Italienne 🇮🇹</string>
     <string name="pack_name_france">Cuisine Française 🇫🇷</string>
+    <string name="pack_belgique_title">🇧🇪 Gastronomie Belge</string>
+    <string name="pack_belgique_description">18 recettes de terroir : Chicons au gratin, Carbonnade flamande, Waterzooï, Gosettes, Tarte au riz…</string>
+    <string name="pack_belgique_button">IMPORTER LA CUISINE BELGE 🇧🇪</string>
+    <string name="pack_italie_title">🇮🇹 Gastronomie Italienne</string>
+    <string name="pack_italie_description">47 grands classiques : Osso bucco, Lasagnes, Cannelloni, Panna cotta, Spritz, Pizzas…</string>
+    <string name="pack_italie_button">IMPORTER LA CUISINE ITALIENNE 🇮🇹</string>
+    <string name="pack_france_title">🇫🇷 Gastronomie Française &amp; Régionale</string>
+    <string name="pack_france_description">282 recettes des terroirs : Provence, Alsace, Bretagne, Bourgogne, Normandie, Sud-Ouest…</string>
+    <string name="pack_france_button">IMPORTER LA CUISINE FRANÇAISE 🇫🇷</string>
     <string name="import_pack_toast_new">%1$d nouvelles recettes importées dans le Pack %2$s !</string>
     <string name="import_pack_toast_updated">Le Pack %1$s a été mis à jour avec succès (%2$d recettes enrichies) !</string>
     <string name="import_pack_toast_already_up_to_date">Le Pack %1$s est déjà 100%% à jour dans votre carnet !</string>
 
     <!-- RAPPORT D'AUDIT RECETTES -->
-    <string name="recipe_audit_clip_label">Rapport d\'Audit Recettes</string>
-    <string name="recipe_audit_toast_copied">Rapport d\'audit copié dans le presse-papier !</string>
+    <string name="recipe_audit_clip_label">Rapport d’Audit Recettes</string>
+    <string name="recipe_audit_toast_copied">Rapport d’audit copié dans le presse-papier !</string>
     <string name="recipe_audit_health_status">🟢 %1$d / %2$d recettes conformes et complètes (%3$d%%)</string>
     <string name="recipe_audit_no_missing_ingredients">• Aucune (100%% avec ingrédients)</string>
     <string name="recipe_audit_no_missing_instructions">• Aucune (100%% avec consignes)</string>
@@ -26,10 +35,21 @@
     <string name="recipe_audit_no_drinks">• Aucune</string>
 
     <!-- QUE CUISINER / MATCH GARDE-MANGER -->
-    <string name="cuisine_option_all">Toutes les cuisines</string>
-    <string name="cuisine_option_belge">Cuisine Belge 🇧🇪</string>
-    <string name="cuisine_option_francaise">Cuisine Française 🇫🇷</string>
-    <string name="cuisine_option_italienne">Cuisine Italienne 🇮🇹</string>
+    <string name="match_recipes_title">🍳 Que cuisiner (par mon Garde-Manger) ?</string>
+    <string name="match_recipes_search_hint">Filtrer par ingrédients ou recette (ex : chicons, jambon…)</string>
+    <string name="match_recipes_tab_all">TOUT</string>
+    <string name="match_recipes_tab_entrees">🥗 ENTRÉES</string>
+    <string name="match_recipes_tab_plats">🍲 PLATS</string>
+    <string name="match_recipes_tab_desserts">🍰 DESSERTS</string>
+    <string name="match_recipes_tab_boissons">🍹 BOISSONS</string>
+    <string name="match_recipes_tab_accompagnements">🍟 ACCOMPAGNEMENTS</string>
+    <string name="match_recipes_empty_state">Aucune recette ne correspond à vos filtres !</string>
+    <string name="match_recipes_loading">Analyse de votre garde-manger…</string>
     <string name="match_count_header_format">%1$d recettes trouvées (%2$d faisables à 100%%)</string>
+
+    <!-- TOUTES MES RECETTES -->
+    <string name="recipe_list_title_all">Toutes mes Recettes</string>
+    <string name="recipe_list_search_hint">Rechercher une recette…</string>
+    <string name="recipe_list_add_description">Ajouter une recette</string>
 
 </resources>

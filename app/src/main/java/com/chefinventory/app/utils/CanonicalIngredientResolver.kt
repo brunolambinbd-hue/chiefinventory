@@ -227,6 +227,71 @@ class CanonicalIngredientResolver(
     }
 
     /**
+     * Index pré-calculé en $O(P)$ des identifiants canoniques et ancêtres sûrs disponibles
+     * dans le garde-manger, permettant de tester en $O(1)$ si un ingrédient requis est satisfait.
+     *
+     * @property exactIds Identifiants canoniques directement présents en stock.
+     * @property ancestorIds Identifiants canoniques ancêtres sûrs dérivés du stock.
+     */
+    class PantryCanonicalIndex(
+        private val exactIds: Set<String>,
+        private val ancestorIds: Set<String>
+    ) {
+        /**
+         * Indique en $O(1)$ si au moins un article canonique du garde-manger satisfait [recipeMatch].
+         *
+         * @param recipeMatch Résolution canonique de l'ingrédient requis par la recette.
+         * @return `true` si une correspondance exacte ou un ancêtre sûr existe en stock.
+         */
+        fun satisfies(recipeMatch: CanonicalMatch): Boolean {
+            val targetId = recipeMatch.canonicalId
+            if (exactIds.contains(targetId)) {
+                return true
+            }
+            if (targetId in BROAD_NON_SUBSTITUTABLE_PARENTS) {
+                return false
+            }
+            return ancestorIds.contains(targetId)
+        }
+    }
+
+    /**
+     * Construit un [PantryCanonicalIndex] en $O(P)$ à partir des résolutions canoniques du garde-manger.
+     *
+     * @param pantryMatches Collection des [CanonicalMatch] des articles disponibles en stock.
+     * @return Index pré-calculé permettant des requêtes [PantryCanonicalIndex.satisfies] en $O(1)$.
+     */
+    fun buildPantryCanonicalIndex(pantryMatches: Collection<CanonicalMatch>): PantryCanonicalIndex {
+        val exactIds = HashSet<String>(pantryMatches.size * 2)
+        val ancestorIds = HashSet<String>()
+        for (match in pantryMatches) {
+            if (exactIds.add(match.canonicalId)) {
+                ancestorIds.addAll(collectAncestors(match.canonicalId))
+            }
+        }
+        return PantryCanonicalIndex(exactIds, ancestorIds)
+    }
+
+    /**
+     * Indique si un [CanonicalMatch] du garde-manger satisfait un [CanonicalMatch] de recette
+     * sans re-résoudre les chaînes brutes.
+     *
+     * @param pantryMatch Résolution canonique de l'article du garde-manger.
+     * @param recipeMatch Résolution canonique de l'ingrédient requis par la recette.
+     * @return `true` s'ils partagent le même identifiant canonique ou un ancêtre culinaire sûr.
+     */
+    fun areMatchesEquivalent(pantryMatch: CanonicalMatch, recipeMatch: CanonicalMatch): Boolean {
+        if (pantryMatch.canonicalId == recipeMatch.canonicalId) {
+            return true
+        }
+        val targetId = recipeMatch.canonicalId
+        if (targetId in BROAD_NON_SUBSTITUTABLE_PARENTS) {
+            return false
+        }
+        return collectAncestors(pantryMatch.canonicalId).contains(targetId)
+    }
+
+    /**
      * Indique si un ingrédient en stock ([pantryText]) satisfait un ingrédient requis par une recette
      * ([recipeText]) via leur identifiant canonique commun ou un héritage parent culinaire sûr
      * (ex. `en:semi-skimmed-milk` → `en:milk`).
@@ -234,17 +299,7 @@ class CanonicalIngredientResolver(
     fun areEquivalent(pantryText: String?, recipeText: String?): Boolean {
         val pantryMatch = resolve(pantryText) ?: return false
         val recipeMatch = resolve(recipeText) ?: return false
-
-        if (pantryMatch.canonicalId == recipeMatch.canonicalId) {
-            return true
-        }
-
-        val targetId = recipeMatch.canonicalId
-        if (targetId in BROAD_NON_SUBSTITUTABLE_PARENTS) {
-            return false
-        }
-
-        return collectAncestors(pantryMatch.canonicalId).contains(targetId)
+        return areMatchesEquivalent(pantryMatch, recipeMatch)
     }
 
     private fun findLongestNgramMatch(
@@ -300,6 +355,9 @@ class CanonicalIngredientResolver(
     companion object {
         private const val MAX_ANCESTOR_DEPTH = 2
         private val DOUBLE_LETTER_REGEX = Regex("([a-z])\\1+")
+        private val DIACRITICS_REGEX = Regex("\\p{M}")
+        private val NON_ALNUM_SPACE_REGEX = Regex("[^a-z0-9\\s]")
+        private val MULTI_SPACE_REGEX = Regex("\\s+")
 
         /**
          * Normalise un libellé : minuscules, ligatures, suppression des accents (`ñ → n`, `é → e`),
@@ -311,9 +369,9 @@ class CanonicalIngredientResolver(
                 .replace("æ", "ae")
             val nfd = Normalizer.normalize(lower, Normalizer.Form.NFD)
             return nfd
-                .replace(Regex("\\p{M}"), "")
-                .replace(Regex("[^a-z0-9\\s]"), " ")
-                .replace(Regex("\\s+"), " ")
+                .replace(DIACRITICS_REGEX, "")
+                .replace(NON_ALNUM_SPACE_REGEX, " ")
+                .replace(MULTI_SPACE_REGEX, " ")
                 .trim()
         }
 

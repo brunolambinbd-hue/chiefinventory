@@ -340,4 +340,34 @@ class CanonicalIngredientResolverTest {
         assertThat(CanonicalIngredientResolver.preparedHeadStem("gateaux")).isEqualTo("gateau")
         assertThat(CanonicalIngredientResolver.preparedHeadStem("jus")).isEqualTo("jus")
     }
+
+    /**
+     * Vérifie que [CanonicalIngredientResolver.buildPantryCanonicalIndex] offre exactement les mêmes
+     * décisions d'équivalence que [CanonicalIngredientResolver.areEquivalent] en O(1) :
+     * correspondance exacte, ancêtre sûr, rejet des parents trop génériques et absence.
+     */
+    @Test
+    fun testPantryCanonicalIndex_ExactAncestorBroadParentAndAbsent() {
+        val taxonomy = listOf(
+            OpenFoodFactsTaxonomy(cleanName = "lait", canonicalId = "en:milk", parentsStr = "en:dairy"),
+            OpenFoodFactsTaxonomy(cleanName = "lait demi-écrémé", canonicalId = "en:semi-skimmed-milk", parentsStr = "en:milk"),
+            OpenFoodFactsTaxonomy(cleanName = "produits laitiers", canonicalId = "en:dairy"),
+            OpenFoodFactsTaxonomy(cleanName = "beurre", canonicalId = "en:butter", parentsStr = "en:dairy")
+        )
+        val resolver = CanonicalIngredientResolver(taxonomy)
+        val semiSkimmed = resolver.resolve("lait demi-écrémé")!!
+        val milk = resolver.resolve("lait")!!
+        val dairy = resolver.resolve("produits laitiers")!!
+        val butter = resolver.resolve("beurre")!!
+
+        // Inclut volontairement un doublon pour tester le dédoublonnage dans exactIds
+        val index = resolver.buildPantryCanonicalIndex(listOf(semiSkimmed, semiSkimmed))
+
+        assertThat(index.satisfies(semiSkimmed)).isTrue()
+        assertThat(index.satisfies(milk)).isTrue()
+        assertThat(index.satisfies(dairy)).isFalse()
+        assertThat(index.satisfies(butter)).isFalse()
+        assertThat(resolver.areMatchesEquivalent(semiSkimmed, milk)).isTrue()
+        assertThat(resolver.areMatchesEquivalent(semiSkimmed, dairy)).isFalse()
+    }
 }

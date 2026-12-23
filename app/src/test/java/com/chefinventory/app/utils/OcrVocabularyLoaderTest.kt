@@ -444,11 +444,19 @@ class OcrVocabularyLoaderTest {
     @Test
     @CoveredRequirement("6.1.1.9")
     fun testLoadFromContext_ReturnsProjectVocabulary() {
+        OcrVocabularyLoader.clearCache()
         val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
-        val vocab = OcrVocabularyLoader.loadFromContext(context)
+        val vocab1 = OcrVocabularyLoader.loadFromContext(context)
+        val vocab2 = OcrVocabularyLoader.loadFromContext(context)
         assertWithMessage("loadFromContext doit retourner un vocabulaire non null")
-            .that(vocab)
+            .that(vocab1)
             .isNotNull()
+        assertWithMessage("loadFromContext doit réutiliser le vocabulaire en cache au second appel")
+            .that(vocab2)
+            .isSameInstanceAs(vocab1)
+        assertWithMessage("loadFromProjectResources doit aussi retourner le cache Android sans scanner le disque")
+            .that(OcrVocabularyLoader.loadFromProjectResources())
+            .isSameInstanceAs(vocab1)
     }
 
     @Test

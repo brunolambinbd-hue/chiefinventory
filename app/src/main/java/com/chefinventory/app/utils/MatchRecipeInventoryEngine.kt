@@ -32,28 +32,23 @@ public data class RecipeMatchResult(
 @Suppress("IfThenToElvis", "FoldInitializerAndIfNull", "kotlin:S6529", "RedundantVisibilityModifier")
 public object MatchRecipeInventoryEngine {
 
-    private val NON_UNIT_FOOD_WORDS = setOf("soupe", "café", "cafe", "noix")
-
+    /**
+     * Builds the unit/connector stripping pattern for ingredient name normalization,
+     * delegating to the centralized pre-compiled rules in [OcrRegexes.Matching].
+     *
+     * @param vocab Optional OCR vocabulary providing extra units and connectors.
+     * @return Compiled regex stripping units and connectors.
+     */
     internal fun buildUnitPrefixPattern(vocab: OcrVocabulary?): Regex {
-        val loadedUnits = if (vocab != null) vocab.culinaryMeasurementUnits else emptyList()
-        val loadedConnectors = if (vocab != null) vocab.ingredientConnectors else emptyList()
-
-        val extraWords = listOf(
-            "c. à soupe", "c. à café", "c à soupe", "c à café", "cuillère", "cuillere",
-            "g", "kg", "cl", "ml", "l", "sachet", "sachets", "pot", "pots", "bocal", "bocaux",
-            "boîte", "boite", "boîtes", "ravier", "raviers", "tranche", "tranches",
-            "paquet", "paquets", "flacon", "flacons", "botte", "bottes", "bouteille", "bouteilles",
-            "de", "du", "des", "d'", "au", "aux", "à", "a", "en", "pour"
-        )
-        val allWords = (loadedUnits + loadedConnectors + extraWords)
-            .distinct()
-            .filter { it.isNotBlank() && it.trim().lowercase() !in NON_UNIT_FOOD_WORDS }
-            .sortedByDescending { it.length }
-            .joinToString("|") { Regex.escape(it) }
-
-        return Regex("(?i)\\b($allWords)\\b")
+        return OcrRegexes.Matching.buildUnitPrefixPattern(vocab)
     }
 
+    /**
+     * Loads the OCR vocabulary safely, returning `null` if project resource files are unavailable.
+     *
+     * @param loader Loader lambda invoked to read the vocabulary.
+     * @return Loaded [OcrVocabulary] or `null` on failure.
+     */
     internal fun loadVocabSafely(loader: () -> OcrVocabulary = { OcrVocabularyLoader.loadFromProjectResources() }): OcrVocabulary? {
         return try {
             loader()
@@ -62,23 +57,45 @@ public object MatchRecipeInventoryEngine {
         }
     }
 
-    private val unitPrefixPattern: Regex
-        get() {
-            val vocab = loadVocabSafely()
-            return buildUnitPrefixPattern(vocab)
+    @Volatile
+    private var cachedVocabRef: OcrVocabulary? = null
+
+    @Volatile
+    private var cachedUnitPrefixPattern: Regex? = null
+
+    /**
+     * Returns the compiled unit-stripping regex for the active [OcrVocabulary],
+     * recompiling only when the cached vocabulary instance changes.
+     *
+     * @param vocab Optional vocabulary instance; defaults to [loadVocabSafely].
+     * @return Cached compiled [Regex] for unit and connector stripping.
+     */
+    internal fun resolveUnitPrefixPattern(vocab: OcrVocabulary? = loadVocabSafely()): Regex {
+        val existing = cachedUnitPrefixPattern
+        if (existing != null && cachedVocabRef === vocab) {
+            return existing
         }
+        val built = buildUnitPrefixPattern(vocab)
+        cachedVocabRef = vocab
+        cachedUnitPrefixPattern = built
+        return built
+    }
 
     /**
      * Cleans an ingredient name by purging measurement unit prefixes and non-alphabetic characters.
      *
      * @param text The raw ingredient name text.
+     * @param unitPattern Pre-resolved unit-stripping regex to apply.
      * @return The sanitized lowercase string for matching.
      */
-    private fun cleanNameForMatching(text: String): String {
+    private fun cleanNameForMatching(
+        text: String,
+        unitPattern: Regex = resolveUnitPrefixPattern()
+    ): String {
         return text.lowercase()
-            .replace(unitPrefixPattern, " ")
-            .replace(Regex("[^\\p{L}\\s]"), " ")
-            .replace(Regex("\\s+"), " ")
+            .replace(unitPattern, " ")
+            .replace(OcrRegexes.Matching.NON_LETTER_OR_SPACE, " ")
+            .replace(OcrRegexes.Ingredients.MULTI_SPACES, " ")
             .trim()
     }
 
@@ -115,21 +132,102 @@ public object MatchRecipeInventoryEngine {
         return " (${info.trim()})"
     }
 
+    /**
+     * Formats a missing recipe ingredient with its quantity, unit, name, and supplemental info.
+     *
+     * @param req Required recipe ingredient missing from pantry stock.
+     * @return Formatted human-readable ingredient label.
+     */
     internal fun formatMissingIngredient(req: RecipeIngredient): String {
         val formattedQty = formatQuantity(req.quantityRequired)
         val unitStr = formatUnit(req.unit)
         val infoStr = formatSupplementalInfo(req.supplementalInfo)
-        val fullFormatted = "$formattedQty $unitStr${req.ingredientName}$infoStr".replace(Regex("\\s+"), " ").trim()
+        val fullFormatted = "$formattedQty $unitStr${req.ingredientName}$infoStr"
+            .replace(OcrRegexes.Ingredients.MULTI_SPACES, " ")
+            .trim()
         return if (fullFormatted.isNotBlank()) fullFormatted else req.ingredientName
     }
 
+    /**
+     * Pre-computed text representation of an ingredient name avoiding repeated normalization,
+     * double-letter folding, and prepared-head tokenization inside matching loops.
+     *
+     * @property cleanName Sanitized lowercase ingredient name.
+     * @property foldedName Normalized name with consecutive duplicate letters folded.
+     * @property preparedHeadStem Stem of the leading prepared/derived food head word, or `null`.
+     * @property tokenStems Set of prepared-head stems across all tokens of [cleanName].
+     */
+    private class PreparedMatchText(
+        val cleanName: String,
+        val foldedName: String,
+        val preparedHeadStem: String?,
+        val tokenStems: Set<String>
+    )
+
+    /**
+     * Builds a [PreparedMatchText] once for a sanitized ingredient label.
+     *
+     * @param cleanName Already unit-stripped lowercase ingredient name.
+     * @return Pre-computed [PreparedMatchText] ready for fast comparisons.
+     */
+    private fun prepareMatchText(cleanName: String): PreparedMatchText {
+        val normalized = CanonicalIngredientResolver.normalize(cleanName)
+        val tokens = normalized.split(" ")
+        val headToken = tokens[0]
+        val headStem = if (headToken in CanonicalIngredientResolver.PREPARED_OR_DERIVED_HEAD_WORDS) {
+            CanonicalIngredientResolver.preparedHeadStem(headToken)
+        } else {
+            null
+        }
+        val stems = HashSet<String>(tokens.size * 2)
+        for (token in tokens) {
+            stems.add(CanonicalIngredientResolver.preparedHeadStem(token))
+        }
+        return PreparedMatchText(
+            cleanName = cleanName,
+            foldedName = CanonicalIngredientResolver.foldDoubleLetters(cleanName),
+            preparedHeadStem = headStem,
+            tokenStems = stems
+        )
+    }
+
+    /**
+     * Checks whether two pre-computed ingredient names match directly or after double-letter folding,
+     * while rejecting incompatible prepared/derived head words (e.g. `"Soupe d'oignons"` vs `"oignon"`).
+     *
+     * @param pantry Pre-computed pantry ingredient name.
+     * @param req Pre-computed required recipe ingredient name.
+     * @return `true` if the pantry item satisfies the recipe ingredient textually.
+     */
+    private fun matchesPreparedText(pantry: PreparedMatchText, req: PreparedMatchText): Boolean {
+        if (pantry.preparedHeadStem != null && pantry.preparedHeadStem !in req.tokenStems) {
+            return false
+        }
+        if (req.preparedHeadStem != null && req.preparedHeadStem !in pantry.tokenStems) {
+            return false
+        }
+        if (pantry.cleanName.contains(req.cleanName) || req.cleanName.contains(pantry.cleanName)) {
+            return true
+        }
+        return pantry.foldedName.contains(req.foldedName) || req.foldedName.contains(pantry.foldedName)
+    }
+
+    /**
+     * Evaluates whether a single pantry item name satisfies a required recipe ingredient name.
+     *
+     * @param pantryName Raw pantry item name.
+     * @param recipeIngredientName Raw required recipe ingredient name.
+     * @param canonicalResolver Optional offline Open Food Facts canonical resolver.
+     * @return `true` if the pantry item satisfies the required ingredient.
+     */
     internal fun matchesIngredientName(
         pantryName: String,
         recipeIngredientName: String,
         canonicalResolver: CanonicalIngredientResolver? = null
     ): Boolean {
-        val cleanReq = cleanNameForMatching(recipeIngredientName)
-        val cleanPantry = cleanNameForMatching(pantryName)
+        val unitPattern = resolveUnitPrefixPattern()
+        val cleanReq = cleanNameForMatching(recipeIngredientName, unitPattern)
+        val cleanPantry = cleanNameForMatching(pantryName, unitPattern)
         if (cleanReq.isBlank() || cleanPantry.isBlank()) {
             return false
         }
@@ -141,64 +239,16 @@ public object MatchRecipeInventoryEngine {
         if (canonicalResolver != null && reqCanonical != null) {
             val pantryCanonical = canonicalResolver.resolve(pantryName)
             if (pantryCanonical != null) {
-                return canonicalResolver.areEquivalent(pantryName, recipeIngredientName)
+                return canonicalResolver.areMatchesEquivalent(pantryCanonical, reqCanonical)
             }
         }
-        return matchesNormalizedText(cleanPantry, cleanReq)
-    }
-
-    /**
-     * Compare deux libellés déjà nettoyés par inclusion directe, avec repli orthographique
-     * sur lettres consécutives doublées (`"mozarella"` ↔ `"mozzarella"`, `"canelle"` ↔ `"cannelle"`).
-     *
-     * @param cleanPantry Nom nettoyé de l'ingrédient du garde-manger.
-     * @param cleanReq Nom nettoyé de l'ingrédient requis par la recette.
-     * @return `true` si l'un contient l'autre directement ou après réduction des lettres doublées.
-     */
-    private fun matchesNormalizedText(cleanPantry: String, cleanReq: String): Boolean {
-        if (hasIncompatiblePreparedHead(cleanPantry, cleanReq)) {
-            return false
-        }
-        if (cleanPantry.contains(cleanReq) || cleanReq.contains(cleanPantry)) {
-            return true
-        }
-        val foldedPantry = CanonicalIngredientResolver.foldDoubleLetters(cleanPantry)
-        val foldedReq = CanonicalIngredientResolver.foldDoubleLetters(cleanReq)
-        return foldedPantry.contains(foldedReq) || foldedReq.contains(foldedPantry)
-    }
-
-    /**
-     * Détecte si l'un des deux libellés commence par un mot-tête de plat préparé ou produit transformé
-     * (`soupe`, `confiture`, `tarte`, `sauce`, `coulis`, `huile`, `jus`…) absent de l'autre libellé,
-     * afin d'éviter qu'une `"Soupe d'oignons maison"` ne satisfasse `"oignon"` ou que `"Tomates"`
-     * ne satisfasse `"coulis de tomates"`.
-     *
-     * @param cleanPantry Libellé nettoyé du garde-manger.
-     * @param cleanReq Libellé nettoyé requis par la recette.
-     * @return `true` si les types de préparations sont incompatibles.
-     */
-    private fun hasIncompatiblePreparedHead(cleanPantry: String, cleanReq: String): Boolean {
-        val pantryTokens = CanonicalIngredientResolver.normalize(cleanPantry).split(" ")
-        val reqTokens = CanonicalIngredientResolver.normalize(cleanReq).split(" ")
-        val pantryHead = pantryTokens[0]
-        if (pantryHead in CanonicalIngredientResolver.PREPARED_OR_DERIVED_HEAD_WORDS) {
-            val stem = CanonicalIngredientResolver.preparedHeadStem(pantryHead)
-            if (reqTokens.none { CanonicalIngredientResolver.preparedHeadStem(it) == stem }) {
-                return true
-            }
-        }
-        val reqHead = reqTokens[0]
-        if (reqHead in CanonicalIngredientResolver.PREPARED_OR_DERIVED_HEAD_WORDS) {
-            val stem = CanonicalIngredientResolver.preparedHeadStem(reqHead)
-            if (pantryTokens.none { CanonicalIngredientResolver.preparedHeadStem(it) == stem }) {
-                return true
-            }
-        }
-        return false
+        return matchesPreparedText(prepareMatchText(cleanPantry), prepareMatchText(cleanReq))
     }
 
     /**
      * Evaluates the feasibility of each recipe by comparing required ingredients against pantry stock.
+     * Pre-indexes pantry items in O(P) and memoizes unique recipe ingredient names to keep
+     * evaluation fast across large recipe collections while preserving exact matching rules.
      *
      * @param recipes The list of candidate recipes.
      * @param recipeIngredientsMap Map associating recipe ID to required ingredients.
@@ -213,11 +263,40 @@ public object MatchRecipeInventoryEngine {
         pantryIngredients: List<Ingredient>,
         canonicalResolver: CanonicalIngredientResolver? = null
     ): List<RecipeMatchResult> {
-        val availablePantryEntries = pantryIngredients.mapNotNull {
-            val qty = it.quantity
+        val unitPattern = resolveUnitPrefixPattern()
+        val allPreparedPantry = ArrayList<PreparedMatchText>()
+        val nonCanonicalPantry = ArrayList<PreparedMatchText>()
+        val pantryCanonicalMatches = ArrayList<CanonicalMatch>()
+        var hasSeasoningInPantry = false
+
+        for (item in pantryIngredients) {
+            val qty = item.quantity
             val isPositive = if (qty != null) qty > 0.0 else false
-            if (isPositive) cleanNameForMatching(it.name) to it.name else null
+            if (!isPositive) {
+                continue
+            }
+            val cleanPantry = cleanNameForMatching(item.name, unitPattern)
+            if (cleanPantry.contains("sel") || cleanPantry.contains("poivre")) {
+                hasSeasoningInPantry = true
+            }
+            val preparedPantry = prepareMatchText(cleanPantry)
+            allPreparedPantry.add(preparedPantry)
+            if (canonicalResolver != null) {
+                val pantryCanonical = canonicalResolver.resolve(item.name)
+                if (pantryCanonical != null) {
+                    pantryCanonicalMatches.add(pantryCanonical)
+                } else {
+                    nonCanonicalPantry.add(preparedPantry)
+                }
+            }
         }
+
+        val canonicalIndex = if (canonicalResolver != null) {
+            canonicalResolver.buildPantryCanonicalIndex(pantryCanonicalMatches)
+        } else {
+            null
+        }
+        val presenceCache = HashMap<String, Boolean>()
 
         val results = recipes.map { recipe ->
             val reqListNull = recipeIngredientsMap[recipe.id]
@@ -227,29 +306,21 @@ public object MatchRecipeInventoryEngine {
             val missingStructured = mutableListOf<RecipeIngredient>()
 
             for (req in requiredList) {
-                val cleanReq = cleanNameForMatching(req.ingredientName)
-                val isSel = cleanReq.contains("sel")
-                val isPoivre = cleanReq.contains("poivre")
-                val isSeasoningReq = if (isSel) true else isPoivre
-                val reqCanonical = canonicalResolver?.resolve(req.ingredientName)
-
-                val isPresent = if (cleanReq.isBlank()) {
-                    false
+                val cachedPresence = presenceCache[req.ingredientName]
+                val isPresent = if (cachedPresence != null) {
+                    cachedPresence
                 } else {
-                    availablePantryEntries.any { (cleanPantry, rawPantry) ->
-                        if (isSeasoningReq && (cleanPantry.contains("sel") || cleanPantry.contains("poivre"))) {
-                            true
-                        } else if (canonicalResolver != null && reqCanonical != null) {
-                            val pantryCanonical = canonicalResolver.resolve(rawPantry)
-                            if (pantryCanonical != null) {
-                                canonicalResolver.areEquivalent(rawPantry, req.ingredientName)
-                            } else {
-                                matchesNormalizedText(cleanPantry, cleanReq)
-                            }
-                        } else {
-                            matchesNormalizedText(cleanPantry, cleanReq)
-                        }
-                    }
+                    val computed = evaluateSingleIngredientPresence(
+                        rawIngredientName = req.ingredientName,
+                        unitPattern = unitPattern,
+                        hasSeasoningInPantry = hasSeasoningInPantry,
+                        canonicalResolver = canonicalResolver,
+                        canonicalIndex = canonicalIndex,
+                        allPreparedPantry = allPreparedPantry,
+                        nonCanonicalPantry = nonCanonicalPantry
+                    )
+                    presenceCache[req.ingredientName] = computed
+                    computed
                 }
 
                 if (isPresent) {
@@ -274,5 +345,49 @@ public object MatchRecipeInventoryEngine {
         }
 
         return results.sortedByDescending { it.matchPercentage }
+    }
+
+    /**
+     * Evaluates whether a single required recipe ingredient name is satisfied by the pre-indexed pantry.
+     *
+     * @param rawIngredientName Raw ingredient name from the recipe.
+     * @param unitPattern Pre-resolved unit-stripping regex.
+     * @param hasSeasoningInPantry Whether salt or pepper is available in the pantry.
+     * @param canonicalResolver Optional canonical resolver.
+     * @param canonicalIndex Optional pre-built O(1) canonical pantry index.
+     * @param allPreparedPantry All available pantry items pre-processed for text fallback.
+     * @param nonCanonicalPantry Available pantry items without a canonical taxonomy match.
+     * @return `true` if the ingredient is considered available in stock.
+     */
+    private fun evaluateSingleIngredientPresence(
+        rawIngredientName: String,
+        unitPattern: Regex,
+        hasSeasoningInPantry: Boolean,
+        canonicalResolver: CanonicalIngredientResolver?,
+        canonicalIndex: CanonicalIngredientResolver.PantryCanonicalIndex?,
+        allPreparedPantry: List<PreparedMatchText>,
+        nonCanonicalPantry: List<PreparedMatchText>
+    ): Boolean {
+        val cleanReq = cleanNameForMatching(rawIngredientName, unitPattern)
+        if (cleanReq.isBlank()) {
+            return false
+        }
+        val isSeasoningReq = cleanReq.contains("sel") || cleanReq.contains("poivre")
+        if (isSeasoningReq && hasSeasoningInPantry) {
+            return true
+        }
+        val reqCanonical = if (canonicalResolver != null) canonicalResolver.resolve(rawIngredientName) else null
+        if (canonicalIndex != null && reqCanonical != null) {
+            if (canonicalIndex.satisfies(reqCanonical)) {
+                return true
+            }
+            if (nonCanonicalPantry.isEmpty()) {
+                return false
+            }
+            val preparedReq = prepareMatchText(cleanReq)
+            return nonCanonicalPantry.any { matchesPreparedText(it, preparedReq) }
+        }
+        val preparedReq = prepareMatchText(cleanReq)
+        return allPreparedPantry.any { matchesPreparedText(it, preparedReq) }
     }
 }

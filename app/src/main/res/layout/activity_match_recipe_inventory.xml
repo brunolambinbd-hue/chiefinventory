@@ -13,7 +13,7 @@
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         android:background="?attr/colorPrimary"
-        app:title="🍳 Que cuisiner (par mon Garde-Manger) ?"
+        app:title="@string/match_recipes_title"
         app:titleTextColor="?attr/colorOnPrimary" />
 
     <!-- FILTRE 0 : RECHERCHE TEXTUELLE PAR INGRÉDIENT OU NOM DE RECETTE -->
@@ -24,7 +24,7 @@
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="12dp"
         android:layout_marginTop="8dp"
-        android:hint="Filtrer par ingrédients (ex: chicons, jambon...)"
+        android:hint="@string/match_recipes_search_hint"
         app:startIconDrawable="@android:drawable/ic_menu_search"
         app:endIconMode="clear_text">
 
@@ -37,7 +37,7 @@
             android:textColor="?android:attr/textColorPrimary" />
     </com.google.android.material.textfield.TextInputLayout>
 
-    <!-- FILTRE 1 : TYPE DE PLAT (Tout / Entrée / Plat principal / Dessert) -->
+    <!-- FILTRE 1 : TYPE DE PLAT (Tout / Entrée / Plat principal / Dessert / Boisson / Accompagnement) -->
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/tabCourseFilter"
         android:layout_width="match_parent"
@@ -47,50 +47,33 @@
         <com.google.android.material.tabs.TabItem
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="TOUT" />
+            android:text="@string/match_recipes_tab_all" />
 
         <com.google.android.material.tabs.TabItem
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="🥗 ENTRÉES" />
+            android:text="@string/match_recipes_tab_entrees" />
 
         <com.google.android.material.tabs.TabItem
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="🍲 PLATS" />
+            android:text="@string/match_recipes_tab_plats" />
 
         <com.google.android.material.tabs.TabItem
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="🍰 DESSERTS" />
+            android:text="@string/match_recipes_tab_desserts" />
 
         <com.google.android.material.tabs.TabItem
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="🍹 BOISSONS" />
+            android:text="@string/match_recipes_tab_boissons" />
 
         <com.google.android.material.tabs.TabItem
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="🍟 ACCOMPAGNEMENTS" />
+            android:text="@string/match_recipes_tab_accompagnements" />
     </com.google.android.material.tabs.TabLayout>
-
-    <!-- FILTRE 2 : TYPE DE CUISINE -->
-    <com.google.android.material.textfield.TextInputLayout
-        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="12dp"
-        android:layout_marginVertical="6dp"
-        android:hint="Type de cuisine (ex: Belge, Française...)">
-
-        <AutoCompleteTextView
-            android:id="@+id/actvCuisineFilter"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:inputType="none"
-            android:text="Toutes les cuisines" />
-    </com.google.android.material.textfield.TextInputLayout>
 
     <!-- COMPTEUR DE RECETTES FILTRÉES -->
     <TextView
@@ -98,11 +81,38 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="16dp"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="8dp"
         android:textColor="?android:attr/textColorSecondary"
         android:textSize="14sp"
         android:textStyle="bold"
         tools:text="34 recettes trouvées (12 faisables à 100%)" />
+
+    <!-- INDICATEUR DE CHARGEMENT INITIAL -->
+    <LinearLayout
+        android:id="@+id/layoutMatchLoading"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="32dp"
+        android:visibility="gone"
+        tools:visibility="gone">
+
+        <ProgressBar
+            android:id="@+id/progressMatchLoading"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:indeterminate="true" />
+
+        <TextView
+            android:id="@+id/tvMatchLoading"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/match_recipes_loading"
+            android:textColor="?android:attr/textColorSecondary"
+            android:textSize="14sp" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/tvEmptyState"
@@ -110,7 +120,7 @@
         android:layout_height="match_parent"
         android:gravity="center"
         android:padding="32dp"
-        android:text="Aucune recette ne correspond à vos filtres !"
+        android:text="@string/match_recipes_empty_state"
         android:textSize="16sp"
         android:textStyle="bold"
         android:visibility="gone"

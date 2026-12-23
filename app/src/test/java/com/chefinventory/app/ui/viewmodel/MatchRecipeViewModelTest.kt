@@ -129,4 +129,77 @@ class MatchRecipeViewModelTest {
         assertThat(result.matchPercentage).isEqualTo(100.0)
         assertThat(seedCalls).isEqualTo(1)
     }
+
+    @Test
+    @CoveredRequirement("4.6.1.1")
+    fun testCalculateMatches_PreloadsAndroidVocabularyAndCachesUnitPattern() = runTest {
+        com.chefinventory.app.utils.OcrVocabularyLoader.clearCache()
+        whenever(mockRecipeDao.getAllRecipesWithIngredients()).thenReturn(emptyList())
+        whenever(mockIngrDao.getAllSync()).thenReturn(emptyList())
+
+        val viewModel = MatchRecipeViewModel(app, testDispatcher, mockRecipeDao, mockIngrDao)
+        viewModel.calculateMatches().join()
+
+        val loadedVocab = com.chefinventory.app.utils.OcrVocabularyLoader.loadFromContext(app)
+        val pattern1 = com.chefinventory.app.utils.MatchRecipeInventoryEngine.resolveUnitPrefixPattern(loadedVocab)
+        val pattern2 = com.chefinventory.app.utils.MatchRecipeInventoryEngine.resolveUnitPrefixPattern(loadedVocab)
+        assertThat(pattern2).isSameInstanceAs(pattern1)
+
+        val customVocab = com.chefinventory.app.utils.OcrVocabulary(
+            culinaryMeasurementUnits = listOf("louche")
+        )
+        val customPattern = com.chefinventory.app.utils.MatchRecipeInventoryEngine.resolveUnitPrefixPattern(customVocab)
+        assertThat(customPattern).isNotSameInstanceAs(pattern1)
+    }
+
+    /**
+     * Verifies that [MatchRecipeViewModel] delegates taxonomy resolution to [canonicalResolverProvider]
+     * when supplied (sharing the application-level cache across multiple ViewModel instances).
+     */
+    @Test
+    @CoveredRequirement("4.6.1.1")
+    fun testCalculateMatches_UsesSharedCanonicalResolverProviderAcrossViewModels() = runTest {
+        val sharedResolver = com.chefinventory.app.utils.CanonicalIngredientResolver(
+            listOf(
+                com.chefinventory.app.model.OpenFoodFactsTaxonomy(
+                    cleanName = "lasagnes",
+                    synonyms = "lasaña",
+                    canonicalId = "en:lasagne"
+                )
+            )
+        )
+        val recipe = Recipe(id = 3L, title = "Lasagnes")
+        val req = RecipeIngredient(id = 30L, recipeId = 3L, ingredientName = "lasagnes")
+        val pantry = Ingredient(id = 300L, name = "Lasaña", quantity = 1.0)
+        whenever(mockRecipeDao.getAllRecipesWithIngredients()).thenReturn(listOf(RecipeWithIngredients(recipe, listOf(req))))
+        whenever(mockIngrDao.getAllSync()).thenReturn(listOf(pantry))
+
+        var providerCalls = 0
+        val provider: suspend () -> com.chefinventory.app.utils.CanonicalIngredientResolver? = {
+            providerCalls++
+            sharedResolver
+        }
+
+        val vm1 = MatchRecipeViewModel(
+            application = app,
+            ioDispatcher = testDispatcher,
+            recipeDao = mockRecipeDao,
+            ingredientDao = mockIngrDao,
+            canonicalResolverProvider = provider
+        )
+        val vm2 = MatchRecipeViewModel(
+            application = app,
+            ioDispatcher = testDispatcher,
+            recipeDao = mockRecipeDao,
+            ingredientDao = mockIngrDao,
+            canonicalResolverProvider = provider
+        )
+
+        vm1.calculateMatches().join()
+        vm2.calculateMatches().join()
+
+        assertThat(providerCalls).isEqualTo(2)
+        assertThat(vm1.matchedRecipes.value?.firstOrNull()?.matchPercentage).isEqualTo(100.0)
+        assertThat(vm2.matchedRecipes.value?.firstOrNull()?.matchPercentage).isEqualTo(100.0)
+    }
 }

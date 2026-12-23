@@ -5,6 +5,11 @@ import android.view.ViewGroup
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.chefinventory.app.R
+import com.chefinventory.app.model.Recipe
+import com.chefinventory.app.utils.RecipeMatchResult
+import com.google.android.material.tabs.TabLayout
+import com.google.android.material.textfield.TextInputLayout
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Before
@@ -17,25 +22,34 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Tests unitaires TDD pour [MatchRecipeInventoryActivity] (« Que cuisiner ? ») :
- * conformité Edge-to-Edge (insets barres système haut/bas) et navigation retour.
+ * Unit tests for [MatchRecipeInventoryActivity]: Edge-to-Edge insets, toolbar navigation,
+ * externalized strings, absence of artificial cuisine dropdown, and recipe filtering logic.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class MatchRecipeInventoryActivityTest {
 
+    /**
+     * Disables asynchronous SQLite auto-loading before each UI test.
+     */
     @Before
     fun setUp() {
         MatchRecipeInventoryActivity.skipAutoLoadForTests = true
     }
 
+    /**
+     * Restores default auto-loading flag after each test.
+     */
     @After
     fun tearDown() {
         MatchRecipeInventoryActivity.skipAutoLoadForTests = false
     }
 
+    /**
+     * Verifies Edge-to-Edge insets, externalized UI strings, and that no cuisine filter dropdown exists.
+     */
     @Test
-    fun `la page Que cuisiner applique fitsSystemWindows et les insets des barres systeme haut et bas`() {
+    fun testActivityAppliesInsetsAndUsesSimplifiedExternalizedUi() {
         val controller = Robolectric.buildActivity(MatchRecipeInventoryActivity::class.java).create()
         try {
             val activity = controller.get()
@@ -51,13 +65,40 @@ class MatchRecipeInventoryActivityTest {
             assertThat(rootView.paddingTop).isEqualTo(96)
             assertThat(rootView.paddingBottom).isEqualTo(128)
             assertThat(activity.supportActionBar).isNotNull()
+
+            val searchLayout = activity.findViewById<TextInputLayout>(R.id.tilMatchSearch)
+            assertThat(searchLayout.hint.toString())
+                .isEqualTo(activity.getString(R.string.match_recipes_search_hint))
+
+            val tabLayout = activity.findViewById<TabLayout>(R.id.tabCourseFilter)
+            assertThat(tabLayout.tabCount).isEqualTo(6)
+            assertThat(tabLayout.getTabAt(0)?.text.toString())
+                .isEqualTo(activity.getString(R.string.match_recipes_tab_all))
+            assertThat(tabLayout.getTabAt(5)?.text.toString())
+                .isEqualTo(activity.getString(R.string.match_recipes_tab_accompagnements))
+
+            val cuisineId = activity.resources.getIdentifier(
+                "actvCuisineFilter",
+                "id",
+                activity.packageName
+            )
+            assertThat(cuisineId).isEqualTo(0)
+
+            val loadingView = activity.findViewById<android.view.View>(R.id.layoutMatchLoading)
+            val loadingText = activity.findViewById<android.widget.TextView>(R.id.tvMatchLoading)
+            assertThat(loadingView).isNotNull()
+            assertThat(loadingText.text.toString())
+                .isEqualTo(activity.getString(R.string.match_recipes_loading))
         } finally {
             controller.destroy()
         }
     }
 
+    /**
+     * Verifies that Up navigation finishes the activity while other menu items delegate.
+     */
     @Test
-    fun `la fleche retour ferme l activite et les autres items deleguent`() {
+    fun testHomeMenuItemFinishesActivityAndOtherItemsDelegate() {
         val controller = Robolectric.buildActivity(MatchRecipeInventoryActivity::class.java).create()
         try {
             val activity = controller.get()
@@ -74,5 +115,217 @@ class MatchRecipeInventoryActivityTest {
         } finally {
             controller.destroy()
         }
+    }
+
+    /**
+     * Verifies accent, ligature, case, and whitespace normalization in [MatchRecipeInventoryActivity.stripAccents].
+     */
+    @Test
+    fun testStripAccentsNormalizesAccentsAndLigatures() {
+        assertThat(MatchRecipeInventoryActivity.stripAccents("  Bœuf à l’Étuvée & Ægide  "))
+            .isEqualTo("boeuf a l’etuvee & aegide")
+    }
+
+    /**
+     * Verifies that [MatchRecipeInventoryActivity.filterMatches] includes pack and personal recipes equally
+     * and filters accurately by multi-token text search across title, instructions, source, and difficulty.
+     */
+    @Test
+    fun testFilterMatchesByTextAcrossAllRecipesIncludingPersonal() {
+        val personal = createMatch(
+            id = 1L,
+            title = "Gaufre maison",
+            instructions = null,
+            source = null,
+            difficulty = null,
+            category = "Dessert"
+        )
+        val french = createMatch(
+            id = 2L,
+            title = "Bœuf bourguignon",
+            instructions = "Mijoter avec des carottes et du vin rouge",
+            source = "Cuisine Française | https://example.org",
+            difficulty = "Moyen",
+            category = "Plat principal"
+        )
+        val belgian = createMatch(
+            id = 3L,
+            title = "Chicons au gratin",
+            instructions = "Enrouler de jambon",
+            source = "Cuisine Belge | https://example.org",
+            difficulty = "Facile",
+            category = "Plat principal"
+        )
+        val all = listOf(personal, french, belgian)
+
+        assertThat(
+            MatchRecipeInventoryActivity.filterMatches(
+                all,
+                "",
+                MatchRecipeInventoryActivity.COURSE_ALL,
+                emptyMap()
+            )
+        ).hasSize(3)
+
+        val byTitleAndInstruction = MatchRecipeInventoryActivity.filterMatches(
+            all,
+            "boeuf et carottes",
+            MatchRecipeInventoryActivity.COURSE_ALL,
+            emptyMap()
+        )
+        assertThat(byTitleAndInstruction.map { it.recipe.id }).containsExactly(2L)
+
+        val bySource = MatchRecipeInventoryActivity.filterMatches(
+            all,
+            "belge, jambon",
+            MatchRecipeInventoryActivity.COURSE_ALL,
+            emptyMap()
+        )
+        assertThat(bySource.map { it.recipe.id }).containsExactly(3L)
+
+        val byDifficulty = MatchRecipeInventoryActivity.filterMatches(
+            all,
+            "moyen",
+            MatchRecipeInventoryActivity.COURSE_ALL,
+            emptyMap()
+        )
+        assertThat(byDifficulty.map { it.recipe.id }).containsExactly(2L)
+
+        val noMatch = MatchRecipeInventoryActivity.filterMatches(
+            all,
+            "inexistant",
+            MatchRecipeInventoryActivity.COURSE_ALL,
+            emptyMap()
+        )
+        assertThat(noMatch).isEmpty()
+    }
+
+    /**
+     * Verifies course-type tab filtering and fallback resolution order (location -> category -> title -> default Plat).
+     */
+    @Test
+    fun testFilterMatchesByCourseTabsAndCategoryFallbackOrder() {
+        val entreeFromLocation = createMatch(
+            id = 1L,
+            title = "Velouté de potiron",
+            category = null,
+            locationId = 10L
+        )
+        val platDefaultFallback = createMatch(
+            id = 2L,
+            title = "Recette secrète",
+            category = null,
+            locationId = null
+        )
+        val dessertFromTitle = createMatch(
+            id = 3L,
+            title = "Gâteau aux pommes",
+            category = null,
+            locationId = 99L
+        )
+        val boissonFromCategory = createMatch(
+            id = 4L,
+            title = "Spritz",
+            category = "Boisson",
+            locationId = null
+        )
+        val accompagnementFromCategory = createMatch(
+            id = 5L,
+            title = "Purée de carottes",
+            category = "Accompagnement",
+            locationId = null
+        )
+        val all = listOf(
+            entreeFromLocation,
+            platDefaultFallback,
+            dessertFromTitle,
+            boissonFromCategory,
+            accompagnementFromCategory
+        )
+        val locations = mapOf(10L to "Entrée", 99L to "Inconnu")
+
+        assertThat(
+            MatchRecipeInventoryActivity.filterMatches(
+                all,
+                "",
+                MatchRecipeInventoryActivity.COURSE_ENTREE,
+                locations
+            ).map { it.recipe.id }
+        ).containsExactly(1L)
+
+        assertThat(
+            MatchRecipeInventoryActivity.filterMatches(
+                all,
+                "",
+                MatchRecipeInventoryActivity.COURSE_PLAT,
+                locations
+            ).map { it.recipe.id }
+        ).containsExactly(2L)
+
+        assertThat(
+            MatchRecipeInventoryActivity.filterMatches(
+                all,
+                "",
+                MatchRecipeInventoryActivity.COURSE_DESSERT,
+                locations
+            ).map { it.recipe.id }
+        ).containsExactly(3L)
+
+        assertThat(
+            MatchRecipeInventoryActivity.filterMatches(
+                all,
+                "",
+                MatchRecipeInventoryActivity.COURSE_BOISSON,
+                locations
+            ).map { it.recipe.id }
+        ).containsExactly(4L)
+
+        assertThat(
+            MatchRecipeInventoryActivity.filterMatches(
+                all,
+                "",
+                MatchRecipeInventoryActivity.COURSE_ACCOMPAGNEMENT,
+                locations
+            ).map { it.recipe.id }
+        ).containsExactly(5L)
+    }
+
+    /**
+     * Helper creating a minimal [RecipeMatchResult] for filtering unit tests.
+     *
+     * @param id Recipe identifier.
+     * @param title Recipe title.
+     * @param instructions Optional instructions text.
+     * @param source Optional source text.
+     * @param difficulty Optional difficulty label.
+     * @param category Optional raw category.
+     * @param locationId Optional recipe location identifier.
+     * @return Constructed [RecipeMatchResult].
+     */
+    private fun createMatch(
+        id: Long,
+        title: String,
+        instructions: String? = "Étapes",
+        source: String? = null,
+        difficulty: String? = null,
+        category: String? = "Plat principal",
+        locationId: Long? = null
+    ): RecipeMatchResult {
+        val recipe = Recipe(
+            id = id,
+            title = title,
+            instructions = instructions,
+            source = source,
+            difficulty = difficulty,
+            category = category,
+            locationId = locationId
+        )
+        return RecipeMatchResult(
+            recipe = recipe,
+            totalRequired = 1,
+            totalInStock = 1,
+            missingIngredients = emptyList(),
+            matchPercentage = 100.0
+        )
     }
 }

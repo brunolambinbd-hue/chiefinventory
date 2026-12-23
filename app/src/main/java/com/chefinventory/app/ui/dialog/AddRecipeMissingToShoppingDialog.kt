@@ -108,6 +108,14 @@ object AddRecipeMissingToShoppingDialog {
         seedTaxonomy = { db ->
             OpenFoodFactsTaxonomyLoader.seedTaxonomyIfEmpty(activity.applicationContext, db)
         },
+        canonicalResolverProvider = {
+            val app = activity.application
+            if (app is com.chefinventory.app.ChefInventoryApplication) {
+                app.getOrLoadCanonicalResolver()
+            } else {
+                null
+            }
+        },
         onAdded = onAdded
     )
 
@@ -118,15 +126,20 @@ object AddRecipeMissingToShoppingDialog {
         mainDispatcher: CoroutineDispatcher,
         databaseProvider: () -> AppDatabase,
         seedTaxonomy: suspend (AppDatabase) -> Unit,
+        canonicalResolverProvider: (suspend () -> CanonicalIngredientResolver?)? = null,
         onAdded: (Int) -> Unit = {}
     ): Job {
         return activity.lifecycleScope.launch(ioDispatcher) {
             val db = databaseProvider()
-            seedTaxonomy(db)
             val recipeIngredients = db.recipeDao().getIngredientsForRecipeSync(recipe.id)
             val pantryIngredients = db.ingredientDao().getAllSync()
-            val taxonomy = db.openFoodFactsDao().getAllTaxonomyItems()
-            val resolver = CanonicalIngredientResolver(taxonomy)
+            val resolver = if (canonicalResolverProvider != null) {
+                canonicalResolverProvider.invoke()
+            } else {
+                seedTaxonomy(db)
+                val taxonomy = db.openFoodFactsDao().getAllTaxonomyItems()
+                CanonicalIngredientResolver(taxonomy)
+            }
 
             val plan = RecipeShoppingPlanner.buildPlan(
                 recipe = recipe,

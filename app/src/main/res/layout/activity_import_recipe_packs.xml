@@ -41,17 +41,19 @@
                     android:padding="16dp">
 
                     <TextView
+                        android:id="@+id/tvPackBeTitle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="🇧🇪 Gastronomie Belge"
+                        android:text="@string/pack_belgique_title"
                         android:textSize="18sp"
                         android:textStyle="bold" />
 
                     <TextView
+                        android:id="@+id/tvPackBeDescription"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="18 recettes de terroir : Chicons au gratin, Carbonnade flamande, Waterzooï, Gosettes, Tarte au riz..."
+                        android:text="@string/pack_belgique_description"
                         android:textColor="?android:attr/textColorSecondary"
                         android:textSize="14sp" />
 
@@ -60,7 +62,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:text="IMPORTER LA CUISINE BELGE 🇧🇪" />
+                        android:text="@string/pack_belgique_button" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -79,17 +81,19 @@
                     android:padding="16dp">
 
                     <TextView
+                        android:id="@+id/tvPackItTitle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="🇮🇹 Gastronomie Italienne"
+                        android:text="@string/pack_italie_title"
                         android:textSize="18sp"
                         android:textStyle="bold" />
 
                     <TextView
+                        android:id="@+id/tvPackItDescription"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="47 grands classiques : Osso bucco, Lasagnes, Cannelloni, Panna cotta, Spritz, Pizzas..."
+                        android:text="@string/pack_italie_description"
                         android:textColor="?android:attr/textColorSecondary"
                         android:textSize="14sp" />
 
@@ -98,7 +102,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:text="IMPORTER LA CUISINE ITALIENNE 🇮🇹" />
+                        android:text="@string/pack_italie_button" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -117,17 +121,19 @@
                     android:padding="16dp">
 
                     <TextView
+                        android:id="@+id/tvPackFrTitle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="🇫🇷 Gastronomie Française &amp; Régionale"
+                        android:text="@string/pack_france_title"
                         android:textSize="18sp"
                         android:textStyle="bold" />
 
                     <TextView
+                        android:id="@+id/tvPackFrDescription"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="372 recettes des terroirs : Provence, Alsace, Bretagne, Bourgogne, Normandie, Sud-Ouest..."
+                        android:text="@string/pack_france_description"
                         android:textColor="?android:attr/textColorSecondary"
                         android:textSize="14sp" />
 
@@ -136,7 +142,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:text="IMPORTER LA CUISINE FRANÇAISE 🇫🇷" />
+                        android:text="@string/pack_france_button" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

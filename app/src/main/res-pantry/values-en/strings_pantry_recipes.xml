@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+
+    <!-- SETUP INVENTORY / PANTRY -->
+    <string name="setup_inventory_title_update">✏️ Update my Pantry</string>
+    <string name="setup_inventory_title_init">📦 Initialize my Pantry</string>
+    <string name="setup_inventory_btn_validate">Save My Pantry (%1$d selected)</string>
+    <string name="setup_inventory_toast_success">Pantry initialized successfully!</string>
+
+    <!-- IMPORT COUNTRY PACKS -->
+    <string name="import_packs_title">📥 Import a Country Pack</string>
+    <string name="pack_name_belgique">Belgian Cuisine 🇧🇪</string>
+    <string name="pack_name_italie">Italian Cuisine 🇮🇹</string>
+    <string name="pack_name_france">French Cuisine 🇫🇷</string>
+    <string name="pack_belgique_title">🇧🇪 Belgian Cuisine</string>
+    <string name="pack_belgique_description">18 regional classics: Braised endives, Flemish stew, Waterzooi, Apple turnovers, Rice tart…</string>
+    <string name="pack_belgique_button">IMPORT BELGIAN CUISINE 🇧🇪</string>
+    <string name="pack_italie_title">🇮🇹 Italian Cuisine</string>
+    <string name="pack_italie_description">47 classics: Osso buco, Lasagna, Cannelloni, Panna cotta, Spritz, Pizzas…</string>
+    <string name="pack_italie_button">IMPORT ITALIAN CUISINE 🇮🇹</string>
+    <string name="pack_france_title">🇫🇷 French &amp; Regional Cuisine</string>
+    <string name="pack_france_description">282 regional recipes: Provence, Alsace, Brittany, Burgundy, Normandy, South-West…</string>
+    <string name="pack_france_button">IMPORT FRENCH CUISINE 🇫🇷</string>
+    <string name="import_pack_toast_new">%1$d new recipes imported into the %2$s Pack!</string>
+    <string name="import_pack_toast_updated">The %1$s Pack was updated successfully (%2$d recipes enriched)!</string>
+    <string name="import_pack_toast_already_up_to_date">The %1$s Pack is already 100%% up to date in your recipe book!</string>
+
+    <!-- RECIPE AUDIT REPORT -->
+    <string name="recipe_audit_clip_label">Recipe Audit Report</string>
+    <string name="recipe_audit_toast_copied">Audit report copied to clipboard!</string>
+    <string name="recipe_audit_health_status">🟢 %1$d / %2$d compliant and complete recipes (%3$d%%)</string>
+    <string name="recipe_audit_no_missing_ingredients">• None (100%% with ingredients)</string>
+    <string name="recipe_audit_no_missing_instructions">• None (100%% with instructions)</string>
+    <string name="recipe_audit_no_missing_categories">• None (100%% categorized)</string>
+    <string name="recipe_audit_no_drinks">• None</string>
+
+    <!-- WHAT TO COOK / PANTRY MATCH -->
+    <string name="match_recipes_title">🍳 What to cook (from my Pantry)?</string>
+    <string name="match_recipes_search_hint">Filter by ingredients or recipe (e.g. endives, ham…)</string>
+    <string name="match_recipes_tab_all">ALL</string>
+    <string name="match_recipes_tab_entrees">🥗 STARTERS</string>
+    <string name="match_recipes_tab_plats">🍲 MAINS</string>
+    <string name="match_recipes_tab_desserts">🍰 DESSERTS</string>
+    <string name="match_recipes_tab_boissons">🍹 DRINKS</string>
+    <string name="match_recipes_tab_accompagnements">🍟 SIDES</string>
+    <string name="match_recipes_empty_state">No recipe matches your filters!</string>
+    <string name="match_recipes_loading">Analyzing your pantry…</string>
+    <string name="match_count_header_format">%1$d recipes found (%2$d 100%% ready)</string>
+
+    <!-- ALL MY RECIPES -->
+    <string name="recipe_list_title_all">All My Recipes</string>
+    <string name="recipe_list_search_hint">Search a recipe…</string>
+    <string name="recipe_list_add_description">Add a recipe</string>
+
+</resources>

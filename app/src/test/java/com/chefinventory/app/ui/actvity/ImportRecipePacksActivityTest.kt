@@ -2,10 +2,13 @@ package com.chefinventory.app.ui.actvity
 
 import android.view.MenuItem
 import android.view.ViewGroup
+import android.widget.Button
+import android.widget.TextView
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.chefinventory.app.R
+import com.chefinventory.app.utils.StarterRecipeSeedLoader
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,15 +19,18 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Tests unitaires TDD pour [ImportRecipePacksActivity] :
- * conformité Edge-to-Edge (insets barres système haut/bas), toolbar et navigation retour.
+ * Unit tests for [ImportRecipePacksActivity]: Edge-to-Edge insets, toolbar navigation,
+ * externalized strings, and consistency between displayed pack counts and actual seed assets.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class ImportRecipePacksActivityTest {
 
+    /**
+     * Verifies that the activity root applies fitsSystemWindows and system bar insets.
+     */
     @Test
-    fun `la page applique fitsSystemWindows et les insets des barres systeme haut et bas`() {
+    fun testActivityAppliesFitsSystemWindowsAndSystemBarInsets() {
         val controller = Robolectric.buildActivity(ImportRecipePacksActivity::class.java).create()
         try {
             val activity = controller.get()
@@ -46,8 +52,11 @@ class ImportRecipePacksActivityTest {
         }
     }
 
+    /**
+     * Verifies that Up navigation finishes the activity while other menu items delegate.
+     */
     @Test
-    fun `la fleche retour ferme l activite et les autres items deleguent`() {
+    fun testHomeMenuItemFinishesActivityAndOtherItemsDelegate() {
         val controller = Robolectric.buildActivity(ImportRecipePacksActivity::class.java).create()
         try {
             val activity = controller.get()
@@ -61,6 +70,56 @@ class ImportRecipePacksActivityTest {
             whenever(homeItem.itemId).thenReturn(android.R.id.home)
             assertThat(activity.onOptionsItemSelected(homeItem)).isTrue()
             assertThat(activity.isFinishing).isTrue()
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    /**
+     * Verifies that pack card descriptions use externalized strings whose recipe counts
+     * match the real asset files (BE = 18, IT = 47, FR = 282).
+     */
+    @Test
+    fun testPackDescriptionsMatchActualSeedRecipeCounts() {
+        val controller = Robolectric.buildActivity(ImportRecipePacksActivity::class.java).create()
+        try {
+            val activity = controller.get()
+
+            val beCount = StarterRecipeSeedLoader
+                .loadSeedRecipesFromAssetFile(activity, "seeds/recipes_seed_be.json")
+                .size
+            val itCount = StarterRecipeSeedLoader
+                .loadSeedRecipesFromAssetFile(activity, "seeds/recipes_seed_it.json")
+                .size
+            val frCount = StarterRecipeSeedLoader
+                .loadSeedRecipesFromAssetFile(activity, "seeds/recipes_seed_fr.json")
+                .size
+
+            assertThat(beCount).isEqualTo(18)
+            assertThat(itCount).isEqualTo(47)
+            assertThat(frCount).isEqualTo(282)
+
+            val tvPackBeDesc = activity.findViewById<TextView>(R.id.tvPackBeDescription)
+            val tvPackItDesc = activity.findViewById<TextView>(R.id.tvPackItDescription)
+            val tvPackFrDesc = activity.findViewById<TextView>(R.id.tvPackFrDescription)
+
+            assertThat(tvPackBeDesc.text.toString()).startsWith("$beCount ")
+            assertThat(tvPackItDesc.text.toString()).startsWith("$itCount ")
+            assertThat(tvPackFrDesc.text.toString()).startsWith("$frCount ")
+
+            assertThat(activity.findViewById<TextView>(R.id.tvPackBeTitle).text.toString())
+                .isEqualTo(activity.getString(R.string.pack_belgique_title))
+            assertThat(activity.findViewById<TextView>(R.id.tvPackItTitle).text.toString())
+                .isEqualTo(activity.getString(R.string.pack_italie_title))
+            assertThat(activity.findViewById<TextView>(R.id.tvPackFrTitle).text.toString())
+                .isEqualTo(activity.getString(R.string.pack_france_title))
+
+            assertThat(activity.findViewById<Button>(R.id.btnImportBe).text.toString())
+                .isEqualTo(activity.getString(R.string.pack_belgique_button))
+            assertThat(activity.findViewById<Button>(R.id.btnImportIt).text.toString())
+                .isEqualTo(activity.getString(R.string.pack_italie_button))
+            assertThat(activity.findViewById<Button>(R.id.btnImportFr).text.toString())
+                .isEqualTo(activity.getString(R.string.pack_france_button))
         } finally {
             controller.destroy()
         }

@@ -200,4 +200,86 @@ class MatchRecipeInventoryEngineRuleTest {
                 .isEqualTo(2)
         }
     }
+
+    /**
+     * Vérifie la parité stricte entre le moteur pré-indexé/mémoïsé [MatchRecipeInventoryEngine.evaluateRecipesFeasibility]
+     * et la comparaison unitaire [MatchRecipeInventoryEngine.matchesIngredientName], ainsi que la rapidité
+     * sur 347 recettes × 100 articles en stock.
+     */
+    @Test
+    @com.parabd.lib.traceability.CoveredRequirement("4.6.1.1")
+    fun testEvaluateRecipesFeasibility_LargeCatalogParityAndPerformance() {
+        val resolver = com.chefinventory.app.utils.CanonicalIngredientResolver(
+            listOf(
+                com.chefinventory.app.model.OpenFoodFactsTaxonomy(cleanName = "lait", canonicalId = "en:milk"),
+                com.chefinventory.app.model.OpenFoodFactsTaxonomy(
+                    cleanName = "lait entier",
+                    canonicalId = "en:whole-milk",
+                    parentsStr = "en:milk"
+                ),
+                com.chefinventory.app.model.OpenFoodFactsTaxonomy(cleanName = "beurre", canonicalId = "en:butter"),
+                com.chefinventory.app.model.OpenFoodFactsTaxonomy(cleanName = "oignon", canonicalId = "en:onion"),
+                com.chefinventory.app.model.OpenFoodFactsTaxonomy(cleanName = "farine", canonicalId = "en:flour"),
+                com.chefinventory.app.model.OpenFoodFactsTaxonomy(cleanName = "tomate", canonicalId = "en:tomato"),
+                com.chefinventory.app.model.OpenFoodFactsTaxonomy(cleanName = "mozzarella", canonicalId = "en:mozzarella")
+            )
+        )
+
+        val pantry = mutableListOf(
+            Ingredient(id = 1L, name = "Lait entier bio", quantity = 2.0),
+            Ingredient(id = 2L, name = "Beurre doux", quantity = 1.0),
+            Ingredient(id = 3L, name = "Mozarella", quantity = 1.0),
+            Ingredient(id = 4L, name = "Soupe d'oignons maison", quantity = 1.0),
+            Ingredient(id = 5L, name = "Sel fin", quantity = 1.0),
+            Ingredient(id = 6L, name = "Farine T55", quantity = 0.0)
+        )
+        for (i in 7..100) {
+            pantry.add(Ingredient(id = i.toLong(), name = "Produit garde-manger $i", quantity = 1.0))
+        }
+
+        val sampleIngredientNames = listOf(
+            "lait",
+            "beurre",
+            "mozzarella",
+            "oignon",
+            "sel",
+            "farine",
+            "coulis de tomates",
+            "Produit garde-manger 42",
+            "   ",
+            "ingrédient inexistant"
+        )
+        val recipes = (1..347).map { idx -> Recipe(id = idx.toLong(), title = "Recette $idx") }
+        val map = recipes.associate { recipe ->
+            recipe.id to sampleIngredientNames.mapIndexed { idx, name ->
+                RecipeIngredient(id = recipe.id * 100 + idx, recipeId = recipe.id, ingredientName = name)
+            }
+        }
+
+        val startMs = System.currentTimeMillis()
+        val matches = MatchRecipeInventoryEngine.evaluateRecipesFeasibility(
+            recipes = recipes,
+            recipeIngredientsMap = map,
+            pantryIngredients = pantry,
+            canonicalResolver = resolver
+        )
+        val elapsedMs = System.currentTimeMillis() - startMs
+
+        assertWithMessage("Toutes les 347 recettes doivent être évaluées").that(matches).hasSize(347)
+        assertWithMessage("L'évaluation de 347 recettes × 100 articles doit rester rapide (< 2000 ms, mesuré: ${elapsedMs}ms)")
+            .that(elapsedMs)
+            .isLessThan(2000L)
+
+        // Vérifie la parité stricte ingrédient par ingrédient avec matchesIngredientName
+        val availablePantry = pantry.filter { (it.quantity ?: 0.0) > 0.0 }
+        val expectedMissing = sampleIngredientNames.filter { reqName ->
+            availablePantry.none { p ->
+                MatchRecipeInventoryEngine.matchesIngredientName(p.name, reqName, resolver)
+            }
+        }
+        val firstMatch = matches.first()
+        assertWithMessage("Les ingrédients manquants doivent être strictement identiques à la comparaison unitaire")
+            .that(firstMatch.missingRecipeIngredients.map { it.ingredientName })
+            .containsExactlyElementsIn(expectedMissing)
+    }
 }

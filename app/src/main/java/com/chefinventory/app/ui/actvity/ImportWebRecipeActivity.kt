@@ -1,9 +1,14 @@
 package com.chefinventory.app.ui.actvity
 
+import android.content.res.Configuration
 import android.os.Bundle
+import android.view.MenuItem
 import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import coil.load
 import com.chefinventory.app.ChefInventoryApplication
@@ -20,10 +25,30 @@ class ImportWebRecipeActivity : AppCompatActivity() {
     private lateinit var binding: ActivityImportWebRecipeBinding
     private var lastResult: WebRecipeImporter.WebRecipeResult? = null
 
+    /**
+     * Initializes Edge-to-Edge insets, toolbar Up navigation, URL import controls, and share intent handling.
+     *
+     * @param savedInstanceState Previously saved instance state, if any.
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityImportWebRecipeBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        val isNightMode = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !isNightMode
+            isAppearanceLightNavigationBars = !isNightMode
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            insets
+        }
+
+        setSupportActionBar(binding.toolbar)
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
         binding.btnImportUrl.setOnClickListener {
             val url = binding.etRecipeUrl.text.toString().trim()
@@ -147,6 +172,20 @@ class ImportWebRecipeActivity : AppCompatActivity() {
                 finish()
             }
         }
+    }
+
+    /**
+     * Handles toolbar Up navigation.
+     *
+     * @param item Selected menu item.
+     * @return `true` if handled, otherwise delegates to superclass.
+     */
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == android.R.id.home) {
+            finish()
+            return true
+        }
+        return super.onOptionsItemSelected(item)
     }
 
     companion object {

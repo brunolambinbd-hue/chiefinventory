@@ -53,6 +53,10 @@ object OcrVocabularyLoader {
      * @return L'objet [OcrVocabulary] alimenté à partir des ressources XML Android `R.array` et `R.string`.
      */
     fun loadFromContext(context: android.content.Context): OcrVocabulary {
+        val cached = cachedDefaultVocabulary
+        if (cached != null && cached.titleKeywords.size > 20) {
+            return cached
+        }
         return try {
             val vocabFromRes = OcrVocabulary.fromResources(context.resources)
             if (vocabFromRes.titleKeywords.isNotEmpty()) {

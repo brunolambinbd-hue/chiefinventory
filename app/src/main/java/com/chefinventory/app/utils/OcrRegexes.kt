@@ -624,4 +624,63 @@ object OcrRegexes {
         }
         return Regex("(?i)$pattern")
     }
+
+    /**
+     * Motifs d'expressions régulières pré-compilées pour le matching Garde-manger ↔ Recettes.
+     */
+    object Matching {
+        /** Supprime tout caractère qui n'est ni une lettre Unicode ni un espace. */
+        val NON_LETTER_OR_SPACE: Regex = Regex("[^\\p{L}\\s]")
+
+        private val NON_UNIT_FOOD_WORDS: Set<String> = setOf("soupe", "café", "cafe", "noix")
+
+        private val DEFAULT_UNIT_PREFIX_WORDS: List<String> = listOf(
+            "c. à soupe", "c. à café", "c à soupe", "c à café", "cuillère", "cuillere",
+            "g", "kg", "cl", "ml", "l", "sachet", "sachets", "pot", "pots", "bocal", "bocaux",
+            "boîte", "boite", "boîtes", "ravier", "raviers", "tranche", "tranches",
+            "paquet", "paquets", "flacon", "flacons", "botte", "bottes", "bouteille", "bouteilles",
+            "de", "du", "des", "d'", "au", "aux", "à", "a", "en", "pour"
+        )
+
+        /**
+         * Motif pré-compilé par défaut supprimant les préfixes d'unités culinaires et connecteurs
+         * sans jamais supprimer les mots-têtes alimentaires (`soupe`, `café`, `noix`).
+         */
+        val DEFAULT_UNIT_PREFIX_PATTERN: Regex = compileUnitPrefixPattern(DEFAULT_UNIT_PREFIX_WORDS)
+
+        /**
+         * Retourne un motif pré-compilé de suppression des unités culinaires et connecteurs.
+         * Réutilise directement [DEFAULT_UNIT_PREFIX_PATTERN] lorsque [vocab] est absent ou vide.
+         *
+         * @param vocab Vocabulaire OCR optionnel contenant des unités et connecteurs additionnels.
+         * @return Expression régulière compilée prête à l'emploi.
+         */
+        fun buildUnitPrefixPattern(vocab: OcrVocabulary?): Regex {
+            if (vocab == null) {
+                return DEFAULT_UNIT_PREFIX_PATTERN
+            }
+            val loadedUnits = vocab.culinaryMeasurementUnits
+            val loadedConnectors = vocab.ingredientConnectors
+            if (loadedUnits.isEmpty() && loadedConnectors.isEmpty()) {
+                return DEFAULT_UNIT_PREFIX_PATTERN
+            }
+            return compileUnitPrefixPattern(loadedUnits + loadedConnectors + DEFAULT_UNIT_PREFIX_WORDS)
+        }
+
+        /**
+         * Compile une expression régulière insensible à la casse correspondant aux mots fournis,
+         * triés du plus long au plus court en excluant les entrées vides et les mots alimentaires.
+         *
+         * @param words Liste brute d'unités et connecteurs à inclure.
+         * @return L'expression régulière compilée.
+         */
+        private fun compileUnitPrefixPattern(words: List<String>): Regex {
+            val patternBody = words
+                .distinct()
+                .filter { it.isNotBlank() && it.trim().lowercase() !in NON_UNIT_FOOD_WORDS }
+                .sortedByDescending { it.length }
+                .joinToString("|") { Regex.escape(it) }
+            return Regex("(?i)\\b($patternBody)\\b")
+        }
+    }
 }
