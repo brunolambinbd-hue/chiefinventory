@@ -88,6 +88,10 @@ class RecipeShoppingItemAdapterTest {
         assertThat(toggledItem).isEqualTo(withQty)
         assertThat(toggledState).isTrue()
 
+        vh0.binding.cardShoppingItem.performClick()
+        assertThat(toggledItem).isEqualTo(withQty)
+        assertThat(toggledState).isFalse()
+
         val vh1 = adapter.onCreateViewHolder(parent, 0)
         adapter.onBindViewHolder(vh1, 1)
         assertThat(vh1.binding.tvQuantityToBuy.text.toString()).isEqualTo("2")

@@ -9,6 +9,16 @@ import com.chefinventory.app.repo.RecipeRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 
+/**
+ * Fabrique centrale de [ViewModelProvider.Factory] instanciant l'ensemble des ViewModels de l'application
+ * avec leurs dépôts Room, le dispatcher I/O et les fournisseurs de cache partagés.
+ *
+ * @property application Instance [Application] hôte.
+ * @property locationRepository Dépôt Room des emplacements.
+ * @property ingredientRepository Dépôt Room des ingrédients.
+ * @property recipeRepository Dépôt Room optionnel des recettes (requis pour les ViewModels Recettes).
+ * @property ioDispatcher Dispatcher coroutine utilisé pour les traitements I/O asynchrones.
+ */
 class ViewModelFactory(
     private val application: Application,
     private val locationRepository: LocationRepository,
@@ -17,6 +27,13 @@ class ViewModelFactory(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ViewModelProvider.Factory {
 
+    /**
+     * Instancie le [ViewModel] correspondant à [modelClass] en injectant ses dépendances requises.
+     *
+     * @param modelClass Classe Java du ViewModel demandé.
+     * @return Instance nouvellement créée du ViewModel demandé.
+     * @throws IllegalArgumentException Si un dépôt requis est absent ou si [modelClass] n'est pas reconnu.
+     */
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         return when {

@@ -76,4 +76,30 @@ class ShoppingSessionStoreTest {
         store.clearAll()
         assertThat(store.loadCheckedEntries()).isEmpty()
     }
+
+    /**
+     * Vérifie que [ShoppingSessionStore.loadCheckedEntries] retourne une map vide lorsque la valeur
+     * stockée est blanche (`"   "`), et traite l'absence complète du champ `originalQty` dans un JSON
+     * existant comme `originalQuantity = null`.
+     */
+    @Test
+    fun testLoadCheckedEntries_HandlesBlankRawValueAndMissingOriginalQtyField() {
+        val prefs = context.getSharedPreferences(ShoppingSessionStore.DEFAULT_PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(ShoppingSessionStore.KEY_ENTRIES, "   ").commit()
+        assertThat(store.loadCheckedEntries()).isEmpty()
+
+        val jsonWithoutOriginalQty = """[{"id":30,"boughtQty":4.0,"boughtPacks":2}]"""
+        prefs.edit().putString(ShoppingSessionStore.KEY_ENTRIES, jsonWithoutOriginalQty).commit()
+
+        val loaded = store.loadCheckedEntries()
+        assertThat(loaded).containsExactly(
+            30L,
+            CheckedShoppingEntry(
+                ingredientId = 30L,
+                originalQuantity = null,
+                boughtQuantityToDisplay = 4.0,
+                boughtNumPacksToDisplay = 2
+            )
+        )
+    }
 }

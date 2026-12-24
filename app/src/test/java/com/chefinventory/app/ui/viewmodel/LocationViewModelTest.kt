@@ -143,4 +143,21 @@ class LocationViewModelTest {
         assertThat(counts[3L]).isEqualTo(5)  // 1 direct + 3 (Tiroir 1) + 1 (Tiroir 2)
         assertThat(counts[4L]).isEqualTo(0)  // Vide
     }
+
+    /**
+     * Vérifie que [LocationViewModel.computeRecursiveItemCounts] stoppe la récursion sans boucle
+     * infinie lorsqu'une hiérarchie d'emplacements contient un cycle (`A -> B -> A`).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testComputeRecursiveItemCounts_HandlesCyclicHierarchyWithoutInfiniteRecursion() {
+        val locations = listOf(
+            Location(id = 1L, name = "Zone A", parentId = 2L, type = LocationType.INGREDIENT),
+            Location(id = 2L, name = "Zone B", parentId = 1L, type = LocationType.INGREDIENT)
+        )
+        val counts = LocationViewModel.computeRecursiveItemCounts(locations, listOf(1L, 2L))
+
+        assertThat(counts[1L]).isEqualTo(2)
+        assertThat(counts[2L]).isEqualTo(1)
+    }
 }

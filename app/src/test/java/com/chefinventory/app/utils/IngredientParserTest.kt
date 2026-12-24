@@ -987,4 +987,147 @@ class IngredientParserTest {
         val clean3 = IngredientParser.sanitizeIngredientName("farine .")
         assertThat(clean3).isEqualTo("farine")
     }
+
+    /**
+     * Verifies that compound liquid/syrup ingredients such as `"sirop de fraise : 2,5 cl"`,
+     * `"sirops de fraise"`, `"sirop de grenadine : 2,5 cl"`, and `"huile de tournesol"` produce
+     * a single unified span even when plural taxonomy synonyms (`"sirops"`, `"huiles"`) or longer
+     * complement words (`"fraise"`, `"grenadine"`, `"tournesol"`) are present in `offTaxonomyList`.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_SiropDeFraiseAndCompoundLiquidsReturnSingleSpan() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val offTaxonomy = listOf(
+            "sirops", "sirop", "fraise", "grenadine",
+            "huiles", "huile", "tournesol", "tomate", "carotte"
+        )
+
+        val lineFraise = "sirop de fraise : 2,5 cl"
+        val spansFraise = IngredientParser.findCoreIngredientSpans(lineFraise, vocab, offTaxonomy)
+        assertThat(spansFraise.map { lineFraise.substring(it.first, it.last) }).containsExactly("sirop de fraise")
+
+        val lineSiropsPlural = "sirops de fraise : 2,5 cl"
+        val spansPlural = IngredientParser.findCoreIngredientSpans(lineSiropsPlural, vocab, offTaxonomy)
+        assertThat(spansPlural.map { lineSiropsPlural.substring(it.first, it.last) }).containsExactly("sirops de fraise")
+
+        val lineGrenadine = "sirop de grenadine : 2,5 cl"
+        val spansGrenadine = IngredientParser.findCoreIngredientSpans(lineGrenadine, vocab, offTaxonomy)
+        assertThat(spansGrenadine.map { lineGrenadine.substring(it.first, it.last) }).containsExactly("sirop de grenadine")
+
+        val lineHuile = "2 c. à soupe d'huile de tournesol"
+        val spansHuile = IngredientParser.findCoreIngredientSpans(lineHuile, vocab, offTaxonomy)
+        assertThat(spansHuile.map { lineHuile.substring(it.first, it.last) }).containsExactly("huile de tournesol")
+
+        val lineMulti = "Tomate et carotte"
+        val spansMulti = IngredientParser.findCoreIngredientSpans(lineMulti, vocab, offTaxonomy)
+        assertThat(spansMulti.map { lineMulti.substring(it.first, it.last) }).containsExactly("Tomate", "carotte")
+    }
+
+    /**
+     * Verifies Option 1 general complement extension: flavors absent from the OFF taxonomy
+     * (`"sirop de grenadine"`, `"sirop d’orgeat"`, `"huile d'amande"`) are extended as a single span,
+     * while non-food context words (`"huile de cuisson"`) and preparation modifiers (`"sirop de frais"`)
+     * are not absorbed.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_UnknownFlavorComplementsExtendedWhileNonFoodContextBlocked() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        // Intentionally omit "grenadine", "orgeat", "amande" from offTaxonomy
+        val offTaxonomy = listOf("sirops", "sirop", "huiles", "huile")
+
+        val lineGrenadine = "sirop de grenadine : 2,5 cl"
+        val spansGrenadine = IngredientParser.findCoreIngredientSpans(lineGrenadine, vocab, offTaxonomy)
+        assertThat(spansGrenadine.map { lineGrenadine.substring(it.first, it.last) })
+            .containsExactly("sirop de grenadine")
+
+        val lineOrgeat = "4 cuillers à café de sirop d’orgeat"
+        val spansOrgeat = IngredientParser.findCoreIngredientSpans(lineOrgeat, vocab, offTaxonomy)
+        assertThat(spansOrgeat.map { lineOrgeat.substring(it.first, it.last) })
+            .containsExactly("sirop d’orgeat")
+
+        val lineAmande = "2 c. à soupe d'huile d'amande"
+        val spansAmande = IngredientParser.findCoreIngredientSpans(lineAmande, vocab, offTaxonomy)
+        assertThat(spansAmande.map { lineAmande.substring(it.first, it.last) })
+            .containsExactly("huile d'amande")
+
+        val lineCuisson = "huile de cuisson"
+        val spansCuisson = IngredientParser.findCoreIngredientSpans(lineCuisson, vocab, offTaxonomy)
+        assertThat(spansCuisson.map { lineCuisson.substring(it.first, it.last) })
+            .containsExactly("huile")
+
+        val lineModifier = "sirop de frais"
+        val spansModifier = IngredientParser.findCoreIngredientSpans(lineModifier, vocab, offTaxonomy)
+        assertThat(spansModifier.map { lineModifier.substring(it.first, it.last) })
+            .containsExactly("sirop")
+    }
+
+    /**
+     * Verifies that `"500 g sucre"` resolves exclusively to `"sucre"` (never `"500"` even when `"e500"`
+     * is present in OFF taxonomy and `"sucré"` is in modifiers), that `"crème"` is not shadowed by `"crémé"`,
+     * and that pure numeric quantities (`500`, `250`) are never highlighted as ingredients.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_SucreAndCremeRecognizedAndNumbersNeverMatchedAsIngredients() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val offTaxonomy = listOf("sucre", "crème", "e500", "e250", "yaourt")
+
+        val lineSucre = "500 g sucre"
+        val spansSucre = IngredientParser.findCoreIngredientSpans(lineSucre, vocab, offTaxonomy)
+        assertThat(spansSucre.map { lineSucre.substring(it.first, it.last) })
+            .containsExactly("sucre")
+
+        val lineYaourtSucre = "200 g de yaourt sucré"
+        val spansYaourt = IngredientParser.findCoreIngredientSpans(lineYaourtSucre, vocab, offTaxonomy)
+        assertThat(spansYaourt.map { lineYaourtSucre.substring(it.first, it.last) })
+            .containsExactly("yaourt")
+
+        val lineCreme = "250 ml de crème fraîche"
+        val spansCreme = IngredientParser.findCoreIngredientSpans(lineCreme, vocab, offTaxonomy)
+        assertThat(spansCreme.map { lineCreme.substring(it.first, it.last) })
+            .containsExactly("crème")
+
+        val lineUnknownWithNumber = "500 g ingrédientinconnu"
+        val spansUnknown = IngredientParser.findCoreIngredientSpans(lineUnknownWithNumber, vocab, offTaxonomy)
+        assertThat(spansUnknown.map { lineUnknownWithNumber.substring(it.first, it.last) })
+            .containsExactly("ingrédientinconnu")
+
+        val linePureNumber = "500 g 250"
+        val spansPureNumber = IngredientParser.findCoreIngredientSpans(linePureNumber, vocab, offTaxonomy)
+        assertThat(spansPureNumber).isEmpty()
+    }
+
+    /**
+     * Verifies that compound powdered ingredients absent from Open Food Facts taxonomy
+     * (such as `"sucre en poudre"`, `"cacao en poudre"`, `"amandes en poudre"`, `"gingembre en poudre"`)
+     * are recognized as a single ingredient span rather than falling back to `"poudre"` or `"sucre"` alone.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_SucreEnPoudreAndPowderedIngredientsRecognizedAsSingleSpan() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val offTaxonomy = listOf("sucre", "cacao", "poudre de cacao", "amande en poudre")
+
+        val lineSucrePoudre = "10 cuillères à soupe sucre en poudre"
+        val spansSucrePoudre = IngredientParser.findCoreIngredientSpans(lineSucrePoudre, vocab, offTaxonomy)
+        assertThat(spansSucrePoudre.map { lineSucrePoudre.substring(it.first, it.last) })
+            .containsExactly("sucre en poudre")
+
+        val lineCacaoPoudre = "2 cuillerées de cacao en poudre"
+        val spansCacaoPoudre = IngredientParser.findCoreIngredientSpans(lineCacaoPoudre, vocab, offTaxonomy)
+        assertThat(spansCacaoPoudre.map { lineCacaoPoudre.substring(it.first, it.last) })
+            .containsExactly("cacao en poudre")
+
+        val lineAmandesPoudre = "150 g d'amandes en poudre"
+        val spansAmandesPoudre = IngredientParser.findCoreIngredientSpans(lineAmandesPoudre, vocab, offTaxonomy)
+        assertThat(spansAmandesPoudre.map { lineAmandesPoudre.substring(it.first, it.last) })
+            .containsExactly("amandes en poudre")
+
+        val lineGingembrePoudre = "4 g de gingembre en poudre"
+        val spansGingembrePoudre = IngredientParser.findCoreIngredientSpans(lineGingembrePoudre, vocab, offTaxonomy)
+        assertThat(spansGingembrePoudre.map { lineGingembrePoudre.substring(it.first, it.last) })
+            .containsExactly("gingembre en poudre")
+    }
 }

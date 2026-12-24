@@ -27,9 +27,12 @@ class StockPolicyTest {
     @Test
     fun `isValid should validate known StockPolicy values only`() {
         assertThat(StockPolicy.isValid("PERMANENT")).isTrue()
+        assertThat(StockPolicy.isValid("  permanent  ")).isTrue()
         assertThat(StockPolicy.isValid("on_demand")).isTrue()
         assertThat(StockPolicy.isValid("GARDEN")).isTrue()
         assertThat(StockPolicy.isValid("UNKNOWN")).isFalse()
+        assertThat(StockPolicy.isValid("")).isFalse()
+        assertThat(StockPolicy.isValid("   ")).isFalse()
         assertThat(StockPolicy.isValid(null)).isFalse()
     }
 }

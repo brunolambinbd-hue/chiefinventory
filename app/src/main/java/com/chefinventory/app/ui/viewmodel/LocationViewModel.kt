@@ -18,41 +18,55 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
- * ViewModel for the location management screen.
- * Supports filtering by [LocationType] to distinguish between Ingredient and Recipe locations.
+ * ViewModel de l'écran de gestion des emplacements hiérarchiques ([Location]).
+ * Permet de filtrer par [LocationType] (ingrédients ou recettes), de manipuler l'arborescence
+ * et de calculer les compteurs récursifs d'articles par emplacement.
+ *
+ * @property repository Dépôt Room des emplacements.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LocationViewModel(private val repository: LocationRepository) : ViewModel() {
 
     private val _currentType = MutableStateFlow(LocationType.INGREDIENT)
+
+    /** Flux d'état exposant le [LocationType] actuellement sélectionné. */
     val currentType: MutableStateFlow<LocationType> = _currentType
 
-    /** A LiveData list of locations filtered by the current type. */
+    /** Liste LiveData des emplacements filtrés par le type courant [currentType]. */
     val allLocations: LiveData<List<Location>> = _currentType.flatMapLatest { type ->
         repository.getAllByType(type).asFlow()
     }.asLiveData()
 
     private val _expandedStates = MutableLiveData<Set<Long>>(emptySet())
 
-    /** 
-     * The complete hierarchical list of locations. 
-     */
+    /** Liste hiérarchique aplatie de tous les emplacements enrichis de leur profondeur. */
     val displayLocations: LiveData<List<DisplayLocation>> = allLocations.asFlow().map { buildDisplayList(it) }.asLiveData()
 
-    /** 
-     * Visible locations now simply returns all display locations.
-     */
+    /** Emplacements visibles exposés à l'adaptateur (alias de [displayLocations]). */
     val visibleLocations: LiveData<List<DisplayLocation>> = displayLocations
 
+    /**
+     * Modifie le [LocationType] actif afin de basculer entre emplacements d'ingrédients et catégories de recettes.
+     *
+     * @param type Nouveau type d'emplacement à afficher.
+     */
     fun setLocationType(type: LocationType) {
         _currentType.value = type
     }
 
+    /**
+     * Bascule l'état d'expansion de l'emplacement identifié par [locationId].
+     *
+     * @param locationId Identifiant de l'emplacement à déplier ou replier.
+     */
     fun toggleExpansion(locationId: Long) {
         val currentExpanded = _expandedStates.value
         _expandedStates.value = toggleLocationExpandedState(currentExpanded, locationId)
     }
 
+    /**
+     * Déplie tous les emplacements parents présents dans [displayLocations].
+     */
     fun expandAll() {
         val all = displayLocations.value
         if (all != null) {
@@ -60,23 +74,56 @@ class LocationViewModel(private val repository: LocationRepository) : ViewModel(
         }
     }
 
+    /**
+     * Crée un nouvel emplacement du type actif [currentType] sous [parentId].
+     *
+     * @param name Nom du nouvel emplacement.
+     * @param parentId Identifiant de l'emplacement parent, ou `null` pour un emplacement racine.
+     * @return Le [Job] de la coroutine d'insertion.
+     */
     fun insert(name: String, parentId: Long?): Job = viewModelScope.launch {
         repository.insert(Location(name = name, parentId = parentId, type = _currentType.value))
     }
 
+    /**
+     * Met à jour un emplacement existant en base de données.
+     *
+     * @param location Emplacement modifié à persister.
+     * @return Le [Job] de la coroutine de mise à jour.
+     */
     fun update(location: Location): Job = viewModelScope.launch {
         repository.update(location)
     }
 
+    /**
+     * Supprime [location] de la base de données.
+     *
+     * @param location Emplacement à supprimer.
+     * @return Le [Job] de la coroutine de suppression.
+     */
     fun delete(location: Location): Job = viewModelScope.launch {
         repository.delete(location)
     }
 
+    /**
+     * Déplace l'emplacement [locationId] sous un nouveau parent [newParentId].
+     *
+     * @param locationId Identifiant de l'emplacement à déplacer.
+     * @param newParentId Nouvel identifiant parent, ou `null` pour le placer à la racine.
+     * @return Le [Job] de la coroutine de mise à jour.
+     */
     fun updateLocationParent(locationId: Long, newParentId: Long?): Job = viewModelScope.launch {
         repository.updateLocationParent(locationId, newParentId)
     }
 
     companion object {
+        /**
+         * Retourne un nouvel ensemble d'identifiants dépliés après bascule de [locationId].
+         *
+         * @param currentExpanded Ensemble actuel des identifiants dépliés, ou `null`.
+         * @param locationId Identifiant à ajouter ou retirer.
+         * @return Nouvel ensemble immuable après bascule.
+         */
         fun toggleLocationExpandedState(currentExpanded: Set<Long>?, locationId: Long): Set<Long> {
             val set = if (currentExpanded != null) {
                 currentExpanded
@@ -91,12 +138,25 @@ class LocationViewModel(private val repository: LocationRepository) : ViewModel(
             }
         }
 
+        /**
+         * Extrait l'ensemble des identifiants parents non nuls référencés par [displayLocations].
+         *
+         * @param displayLocations Liste hiérarchique d'emplacements affichés.
+         * @return Ensemble des identifiants d'emplacements ayant au moins un enfant.
+         */
         fun extractParentIds(displayLocations: List<DisplayLocation>): Set<Long> {
             return displayLocations.mapNotNull { displayLocation ->
                 displayLocation.location.parentId
             }.toSet()
         }
 
+        /**
+         * Construit la liste aplatie ordonnée par parcours en profondeur (tri alphabétique par niveau)
+         * à partir de la liste brute [locations].
+         *
+         * @param locations Liste non ordonnée des emplacements Room.
+         * @return Liste ordonnée de [DisplayLocation] avec leur profondeur hiérarchique.
+         */
         fun buildDisplayList(locations: List<Location>): List<DisplayLocation> {
             val displayList = mutableListOf<DisplayLocation>()
             val locationsByParent = locations.groupBy { it.parentId }
@@ -118,6 +178,10 @@ class LocationViewModel(private val repository: LocationRepository) : ViewModel(
         /**
          * Calcule pour chaque emplacement le nombre total d'ingrédients qu'il contient,
          * en incluant récursivement tous ses sous-emplacements (ex. `Surgélateur` = somme de tous ses tiroirs).
+         *
+         * @param locations Liste des emplacements formant la hiérarchie.
+         * @param ingredientLocationIds Identifiants d'emplacement de chaque ingrédient en base (nullables).
+         * @return Map associant chaque identifiant d'emplacement au total récursif d'ingrédients.
          */
         fun computeRecursiveItemCounts(
             locations: List<Location>,

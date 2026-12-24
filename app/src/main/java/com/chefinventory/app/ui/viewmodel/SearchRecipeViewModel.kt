@@ -12,7 +12,10 @@ import com.chefinventory.app.repo.RecipeRepository
 import kotlinx.coroutines.launch
 
 /**
- * ViewModel for searching recipes based on available ingredients.
+ * ViewModel permettant de rechercher des recettes à partir d'un ensemble d'ingrédients sélectionnés.
+ *
+ * @property recipeRepository Dépôt Room des recettes.
+ * @property ingredientRepository Dépôt Room des ingrédients du garde-manger.
  */
 @Suppress("FoldInitializerAndIfNull", "kotlin:S6529")
 class SearchRecipeViewModel(
@@ -20,22 +23,26 @@ class SearchRecipeViewModel(
     private val ingredientRepository: IngredientRepository
 ) : ViewModel() {
 
-    // Results initialized as an empty list
     private val _searchResults = MutableLiveData<List<Pair<Recipe, Int>>>(emptyList())
+
+    /** Liste des recettes correspondantes associées à leur nombre d'ingrédients en commun. */
     val searchResults: LiveData<List<Pair<Recipe, Int>>> = _searchResults
 
-    // List of ingredients selected by the user
     private val _selectedIngredients = MutableLiveData<MutableSet<String>>(mutableSetOf())
+
+    /** Ensemble des noms d'ingrédients actuellement sélectionnés par l'utilisateur. */
     val selectedIngredients: LiveData<MutableSet<String>> = _selectedIngredients
 
-    // All recipes with their ingredients
+    /** Flux LiveData de l'ensemble des recettes accompagnées de leurs ingrédients. */
     val recipesWithIngredients: LiveData<List<RecipeWithIngredients>> = recipeRepository.getAllRecipesWithIngredientsLiveData()
 
-    // All available ingredients in the database
+    /** Flux LiveData de tous les ingrédients disponibles dans le garde-manger. */
     val allIngredients: LiveData<List<Ingredient>> = ingredientRepository.getAll()
 
     /**
-     * Toggles an ingredient in the selection.
+     * Ajoute ou retire [name] de la sélection d'ingrédients puis relance la recherche.
+     *
+     * @param name Nom de l'ingrédient à basculer dans la sélection.
      */
     fun toggleIngredient(name: String) {
         val current = toggleIngredientSet(_selectedIngredients.value, name)
@@ -44,7 +51,7 @@ class SearchRecipeViewModel(
     }
 
     /**
-     * Clears all selected ingredients.
+     * Réinitialise la sélection d'ingrédients et vide les résultats de recherche.
      */
     fun clearSelection() {
         _selectedIngredients.value = mutableSetOf()
@@ -52,7 +59,7 @@ class SearchRecipeViewModel(
     }
 
     /**
-     * Executes the search based on selected ingredients.
+     * Exécute la recherche de recettes correspondant aux ingrédients actuellement sélectionnés.
      */
     @androidx.annotation.VisibleForTesting
     internal fun performSearch() {
@@ -75,6 +82,13 @@ class SearchRecipeViewModel(
     }
 
     companion object {
+        /**
+         * Bascule la présence de [name] dans [currentSet] (crée un nouvel ensemble si [currentSet] est nul).
+         *
+         * @param currentSet Ensemble courant d'ingrédients sélectionnés, ou `null`.
+         * @param name Nom de l'ingrédient à ajouter ou retirer.
+         * @return L'ensemble mis à jour après bascule.
+         */
         fun toggleIngredientSet(currentSet: MutableSet<String>?, name: String): MutableSet<String> {
             val set = if (currentSet != null) {
                 currentSet

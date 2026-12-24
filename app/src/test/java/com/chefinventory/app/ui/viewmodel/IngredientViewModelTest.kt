@@ -91,4 +91,22 @@ class IngredientViewModelTest {
         viewModel.adjustQuantity(emptyItem, -1).join()
         verify(mockIngrRepo, never()).update(emptyItem)
     }
+
+    /**
+     * Vérifie que [IngredientViewModel.adjustQuantity] gère `quantity == null` et `unit == null`
+     * en initialisant la quantité à `0.0` lors d'un décrément (au lieu d'ignorer la mise à jour).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testAdjustQuantity_NullQuantityAndNullUnit_PersistsZeroOnDecrement() = runTest {
+        whenever(mockIngrRepo.getAll()).thenReturn(MutableLiveData(emptyList()))
+        val viewModel = IngredientViewModel(mockIngrRepo, mockLocRepo)
+
+        val uninitialized = Ingredient(id = 4L, name = "Sel", quantity = null, unit = null)
+        viewModel.adjustQuantity(uninitialized, -1).join()
+
+        val captor = argumentCaptor<Ingredient>()
+        verify(mockIngrRepo).update(captor.capture())
+        assertThat(captor.lastValue.quantity).isEqualTo(0.0)
+    }
 }

@@ -112,7 +112,7 @@ class OpenFoodFactsRepository(
      */
     suspend fun getAllCleanNames(): List<String> {
         val cached = cachedCleanNames
-        if (!cached.isNullOrEmpty()) {
+        if (cached != null) {
             return cached
         }
         val namesFromDao = try {
@@ -134,13 +134,7 @@ class OpenFoodFactsRepository(
             if (name.isNotEmpty()) {
                 allNames.add(name)
             }
-            val syns = item.synonyms
-            if (!syns.isNullOrBlank()) {
-                val parsedSyns = syns.split(",")
-                    .map { it.trim() }
-                    .filter { syn -> syn.isNotEmpty() && !syn.contains(":") }
-                allNames.addAll(parsedSyns)
-            }
+            allNames.addAll(parseSynonyms(item.synonyms))
         }
         val resultList = allNames
             .filter { name -> name.length >= 3 }
@@ -152,17 +146,61 @@ class OpenFoodFactsRepository(
         return resultList
     }
 
+    /**
+     * Parses a comma-separated synonyms string into clean entries, discarding blank tokens
+     * and language-prefixed tags containing `":"`.
+     *
+     * @param syns Raw comma-separated synonyms string from the taxonomy table, or `null`.
+     * @return List of sanitized synonym labels.
+     */
+    internal fun parseSynonyms(syns: String?): List<String> {
+        if (syns == null) {
+            return emptyList()
+        }
+        val trimmed = syns.trim()
+        if (trimmed.isEmpty()) {
+            return emptyList()
+        }
+        return trimmed.split(",")
+            .map { it.trim() }
+            .filter { syn -> syn.isNotEmpty() && !syn.contains(":") }
+    }
+
+    /**
+     * Trims a nullable search/category parameter and converts blank values to `null`.
+     *
+     * @param raw Raw nullable input string.
+     * @return Trimmed non-empty string, or `null` if [raw] is `null` or blank.
+     */
+    private fun normalizeNullableParam(raw: String?): String? {
+        if (raw == null) {
+            return null
+        }
+        val trimmed = raw.trim()
+        return if (trimmed.isEmpty()) null else trimmed
+    }
+
+    /**
+     * Wraps a non-empty search term in SQL `LIKE` wildcards (`%term%`) unless it already
+     * starts or ends with `%`.
+     *
+     * @param cleanQuery Trimmed non-blank query term.
+     * @return SQL `LIKE` pattern string.
+     */
+    private fun formatSqlLikeQuery(cleanQuery: String): String {
+        return if (cleanQuery.endsWith("%") || cleanQuery.startsWith("%")) {
+            cleanQuery
+        } else {
+            "%$cleanQuery%"
+        }
+    }
+
     suspend fun searchTaxonomy(query: String): List<OpenFoodFactsTaxonomy> {
         val cleanQuery = query.trim()
         if (cleanQuery.isBlank()) {
             return emptyList()
         }
-        val formattedQuery = if (cleanQuery.endsWith("%") || cleanQuery.startsWith("%")) {
-            cleanQuery
-        } else {
-            "%$cleanQuery%"
-        }
-        return openFoodFactsDao.searchTaxonomy(formattedQuery)
+        return openFoodFactsDao.searchTaxonomy(formatSqlLikeQuery(cleanQuery))
     }
 
     /**
@@ -211,12 +249,7 @@ class OpenFoodFactsRepository(
         }
         val safeLimit = maxOf(1, limit)
         val safeOffset = maxOf(0, offset)
-        val formattedQuery = if (cleanQuery.endsWith("%") || cleanQuery.startsWith("%")) {
-            cleanQuery
-        } else {
-            "%$cleanQuery%"
-        }
-        return openFoodFactsDao.searchTaxonomyPaged(formattedQuery, safeLimit, safeOffset)
+        return openFoodFactsDao.searchTaxonomyPaged(formatSqlLikeQuery(cleanQuery), safeLimit, safeOffset)
     }
 
     /**
@@ -228,14 +261,8 @@ class OpenFoodFactsRepository(
         limit: Int = 200,
         offset: Int = 0
     ): List<OpenFoodFactsTaxonomy> {
-        val cleanQuery = query?.trim()?.ifBlank { null }
-        val formattedQuery = if (cleanQuery == null) {
-            null
-        } else if (cleanQuery.endsWith("%") || cleanQuery.startsWith("%")) {
-            cleanQuery
-        } else {
-            "%$cleanQuery%"
-        }
+        val cleanQuery = normalizeNullableParam(query)
+        val formattedQuery = if (cleanQuery != null) formatSqlLikeQuery(cleanQuery) else null
 
         val safeLimit = maxOf(1, limit)
         val safeOffset = maxOf(0, offset)
@@ -261,8 +288,8 @@ class OpenFoodFactsRepository(
         limit: Int = 200,
         offset: Int = 0
     ): List<OpenFoodFactsTaxonomy> {
-        val cleanCat = category?.trim()?.ifBlank { null }
-        val cleanQuery = query?.trim()?.ifBlank { null }
+        val cleanCat = normalizeNullableParam(category)
+        val cleanQuery = normalizeNullableParam(query)
 
         val formattedCat = if (cleanCat != null) "%$cleanCat%" else null
         val formattedCatNoAccent = if (cleanCat != null) {
@@ -274,13 +301,7 @@ class OpenFoodFactsRepository(
             null
         }
 
-        val formattedQuery = if (cleanQuery == null) {
-            null
-        } else if (cleanQuery.endsWith("%") || cleanQuery.startsWith("%")) {
-            cleanQuery
-        } else {
-            "%$cleanQuery%"
-        }
+        val formattedQuery = if (cleanQuery != null) formatSqlLikeQuery(cleanQuery) else null
 
         val safeLimit = maxOf(1, limit)
         val safeOffset = maxOf(0, offset)

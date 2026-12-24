@@ -24,7 +24,10 @@ object StockPolicy {
      * Indique si [policy] correspond à l'une des valeurs reconnues de [StockPolicy].
      */
     fun isValid(policy: String?): Boolean {
-        val clean = policy?.trim()?.uppercase() ?: return false
+        if (policy == null) {
+            return false
+        }
+        val clean = policy.trim().uppercase()
         return clean == PERMANENT || clean == ON_DEMAND || clean == GARDEN
     }
 }

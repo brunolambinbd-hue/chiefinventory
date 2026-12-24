@@ -202,4 +202,60 @@ class MatchRecipeViewModelTest {
         assertThat(vm1.matchedRecipes.value?.firstOrNull()?.matchPercentage).isEqualTo(100.0)
         assertThat(vm2.matchedRecipes.value?.firstOrNull()?.matchPercentage).isEqualTo(100.0)
     }
+
+    /**
+     * Vérifie le cache local `cachedResolver` lors d'un second appel à `calculateMatches()`,
+     * le repli gracieux vers `null` quand `openFoodFactsDao.getAllTaxonomyItems()` lève une exception
+     * (avec `ensureTaxonomySeeded == null`), ainsi que le constructeur utilisant le `ioDispatcher` par défaut.
+     */
+    @Test
+    @CoveredRequirement("4.6.1.1")
+    fun testCalculateMatches_ReusesLocalCachedResolverHandlesDaoFailureAndDefaultIoDispatcher() = runTest {
+        whenever(mockRecipeDao.getAllRecipesWithIngredients()).thenReturn(emptyList())
+        whenever(mockIngrDao.getAllSync()).thenReturn(emptyList())
+
+        // 1. Cache local réutilisé sur un 2e appel sans canonicalResolverProvider (lignes 83-84)
+        val mockOffDaoSuccess = mock<com.chefinventory.app.dao.OpenFoodFactsDao>()
+        whenever(mockOffDaoSuccess.getAllTaxonomyItems()).thenReturn(
+            listOf(
+                com.chefinventory.app.model.OpenFoodFactsTaxonomy(
+                    cleanName = "tomate",
+                    canonicalId = "en:tomato"
+                )
+            )
+        )
+        var seedCount = 0
+        val cachedVm = MatchRecipeViewModel(
+            application = app,
+            ioDispatcher = testDispatcher,
+            recipeDao = mockRecipeDao,
+            ingredientDao = mockIngrDao,
+            openFoodFactsDao = mockOffDaoSuccess,
+            ensureTaxonomySeeded = { seedCount++ }
+        )
+        cachedVm.calculateMatches().join()
+        cachedVm.calculateMatches().join()
+        assertThat(seedCount).isEqualTo(1)
+
+        // 2. Échec DAO + ensureTaxonomySeeded == null -> catch + taxonomies.isEmpty() -> null (lignes 88, 90-94)
+        val mockOffDaoFailure = mock<com.chefinventory.app.dao.OpenFoodFactsDao>()
+        whenever(mockOffDaoFailure.getAllTaxonomyItems()).thenThrow(IllegalStateException("Taxonomy load failed"))
+        val failingVm = MatchRecipeViewModel(
+            application = app,
+            ioDispatcher = testDispatcher,
+            recipeDao = mockRecipeDao,
+            ingredientDao = mockIngrDao,
+            openFoodFactsDao = mockOffDaoFailure
+        )
+        failingVm.calculateMatches().join()
+        assertThat(failingVm.matchedRecipes.value).isEmpty()
+
+        // 3. Constructeur avec ioDispatcher par défaut (ligne 34)
+        val defaultDispatcherVm = MatchRecipeViewModel(
+            application = app,
+            recipeDao = mockRecipeDao,
+            ingredientDao = mockIngrDao
+        )
+        assertThat(defaultDispatcherVm.matchedRecipes.value).isNull()
+    }
 }

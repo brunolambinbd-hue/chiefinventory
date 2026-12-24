@@ -361,4 +361,161 @@ class DefaultDatabaseBackupManagerTest {
         }
         return dbFile.readBytes().also { dbFile.delete() }
     }
+
+    /**
+     * Vérifie le `walCheckpointer` par défaut, la branche `dbFile == null` dans `backupDatabase`,
+     * le cas d'un `applicationContext` générique dans `restoreDatabase`, le rejet d'un fichier
+     * tronqué (< 16 octets) et le rejet d'un échec de `SQLiteDatabase.openDatabase`.
+     */
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testBackupAndRestore_DefaultWalCheckpointerNullDbPathGenericAppContextShortHeaderAndOpenFailure() = runBlocking {
+        val mockContentResolver = mock<ContentResolver>()
+        val mockUri = mock<Uri>()
+        val spyContext = spy(context)
+        whenever(spyContext.contentResolver).thenReturn(mockContentResolver)
+
+        // 1. Backup avec walCheckpointer par défaut (ligne 29)
+        val dbFile = File(tempDir, "default_wal_backup.db")
+        dbFile.writeText("backup_payload")
+        doReturn(dbFile).whenever(spyContext).getDatabasePath(any())
+        val out = ByteArrayOutputStream()
+        whenever(mockContentResolver.openOutputStream(mockUri)).thenReturn(out)
+
+        val defaultManager = DefaultDatabaseBackupManager(spyContext)
+        defaultManager.backupDatabase(mockUri)
+        assertThat(out.toString(Charsets.UTF_8)).isEqualTo("backup_payload")
+
+        // 2. Backup avec dbFile == null (branche null de la ligne 47)
+        doReturn(null).whenever(spyContext).getDatabasePath(any())
+        try {
+            defaultManager.backupDatabase(mockUri)
+            assertWithMessage("Exception attendue quand dbFile == null").fail()
+        } catch (e: Exception) {
+            assertThat(e.message).contains(context.getString(R.string.error_db_file_not_found))
+        }
+
+        // 3. Restore avec applicationContext non-ChefInventoryApplication (ligne 100)
+        val validBytes = createValidChefInventorySqliteBytes()
+        doReturn(dbFile).whenever(spyContext).getDatabasePath(any())
+        doReturn(mock<Context>()).whenever(spyContext).applicationContext
+        whenever(mockContentResolver.openInputStream(mockUri)).thenReturn(ByteArrayInputStream(validBytes))
+        DefaultDatabaseBackupManager(spyContext, databaseCloser = {}).restoreDatabase(mockUri)
+        assertThat(dbFile.readBytes()).isEqualTo(validBytes)
+
+        // 4. Restore avec fichier trop court (< 16 octets -> readCount != 16)
+        whenever(mockContentResolver.openInputStream(mockUri)).thenReturn(ByteArrayInputStream("short".toByteArray()))
+        try {
+            DefaultDatabaseBackupManager(spyContext, databaseCloser = {}).restoreDatabase(mockUri)
+            assertWithMessage("Un fichier tronqué doit être refusé").fail()
+        } catch (e: Exception) {
+            assertThat(e.message).contains(context.getString(R.string.restore_invalid_backup_file))
+        }
+
+        // 5. Restore lorsque SQLiteDatabase.openDatabase lève une exception (lignes 135-136)
+        val managerWithFailingOpener = DefaultDatabaseBackupManager(
+            context = spyContext,
+            databaseCloser = {},
+            walCheckpointer = {},
+            sqliteOpener = { throw android.database.sqlite.SQLiteException("Cannot open") }
+        )
+        whenever(mockContentResolver.openInputStream(mockUri)).thenReturn(ByteArrayInputStream(validBytes))
+        try {
+            managerWithFailingOpener.restoreDatabase(mockUri)
+            assertWithMessage("Un échec d'ouverture SQLite doit être refusé").fail()
+        } catch (e: Exception) {
+            assertThat(e.message).contains(context.getString(R.string.restore_invalid_backup_file))
+        }
+    }
+
+    /**
+     * Vérifie les branches d'erreur I/O dans `copyStream` et `readMagicHeader` ainsi que les branches
+     * limites de `validateOpenedDatabase` (curseur `quick_check` vide, `quick_check` != `"ok"`,
+     * exception curseur `quick_check`, nom de table nul et exception curseur `sqlite_master`).
+     */
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testStreamHelpersAndValidateOpenedDatabase_CoverErrorAndNullBranches() {
+        // 1. copyStream avec InputStream qui échoue en lecture -> ferme les 2 flux via .use
+        val failingInput = object : java.io.InputStream() {
+            override fun read(): Int = throw java.io.IOException("read error")
+        }
+        val trackedOutput = ByteArrayOutputStream()
+        var copyCaught: Throwable? = null
+        try {
+            DefaultDatabaseBackupManager.copyStream(failingInput, trackedOutput)
+        } catch (e: java.io.IOException) {
+            copyCaught = e
+        }
+        assertThat(copyCaught).isInstanceOf(java.io.IOException::class.java)
+
+        // 2. readMagicHeader avec InputStream qui échoue -> ferme le flux via .use
+        var headerCaught: Throwable? = null
+        try {
+            DefaultDatabaseBackupManager.readMagicHeader(failingInput)
+        } catch (e: java.io.IOException) {
+            headerCaught = e
+        }
+        assertThat(headerCaught).isInstanceOf(java.io.IOException::class.java)
+
+        val manager = DefaultDatabaseBackupManager(context)
+
+        // 3. quick_check avec curseur vide (moveToFirst() == false)
+        val dbEmptyQuickCheck = mock<android.database.sqlite.SQLiteDatabase>()
+        val emptyCursor = mock<android.database.Cursor>()
+        whenever(emptyCursor.moveToFirst()).thenReturn(false)
+        whenever(dbEmptyQuickCheck.rawQuery("PRAGMA quick_check", null)).thenReturn(emptyCursor)
+        try {
+            manager.validateOpenedDatabase(dbEmptyQuickCheck)
+            assertWithMessage("quick_check vide doit échouer").fail()
+        } catch (e: Exception) {
+            assertThat(e.message).contains(context.getString(R.string.restore_invalid_backup_file))
+        }
+
+        // 4. quick_check retournant un statut non-"ok"
+        val dbCorruptQuickCheck = mock<android.database.sqlite.SQLiteDatabase>()
+        val corruptCursor = mock<android.database.Cursor>()
+        whenever(corruptCursor.moveToFirst()).thenReturn(true)
+        whenever(corruptCursor.getString(0)).thenReturn("page 2 is never used")
+        whenever(dbCorruptQuickCheck.rawQuery("PRAGMA quick_check", null)).thenReturn(corruptCursor)
+        try {
+            manager.validateOpenedDatabase(dbCorruptQuickCheck)
+            assertWithMessage("quick_check non-ok doit échouer").fail()
+        } catch (e: Exception) {
+            assertThat(e.message).contains(context.getString(R.string.restore_invalid_backup_file))
+        }
+
+        // 5. quick_check lançant une exception dans cursor.moveToFirst() (couvre .use catch)
+        val dbThrowingQuickCheck = mock<android.database.sqlite.SQLiteDatabase>()
+        val throwingQuickCursor = mock<android.database.Cursor>()
+        whenever(throwingQuickCursor.moveToFirst()).thenThrow(IllegalStateException("cursor boom"))
+        whenever(dbThrowingQuickCheck.rawQuery("PRAGMA quick_check", null)).thenReturn(throwingQuickCursor)
+        try {
+            manager.validateOpenedDatabase(dbThrowingQuickCheck)
+            assertWithMessage("quick_check en exception doit échouer").fail()
+        } catch (e: Exception) {
+            assertThat(e.message).contains(context.getString(R.string.restore_invalid_backup_file))
+        }
+
+        // 6. sqlite_master contenant un nom de table nul puis lançant une exception dans moveToNext()
+        val dbTables = mock<android.database.sqlite.SQLiteDatabase>()
+        val okCursor = mock<android.database.Cursor>()
+        whenever(okCursor.moveToFirst()).thenReturn(true)
+        whenever(okCursor.getString(0)).thenReturn("ok")
+        whenever(dbTables.rawQuery("PRAGMA quick_check", null)).thenReturn(okCursor)
+
+        val tablesCursor = mock<android.database.Cursor>()
+        whenever(tablesCursor.moveToNext()).thenReturn(true).thenThrow(IllegalStateException("tables boom"))
+        whenever(tablesCursor.getString(0)).thenReturn(null)
+        whenever(dbTables.rawQuery("SELECT name FROM sqlite_master WHERE type='table'", null))
+            .thenReturn(tablesCursor)
+
+        var tablesCaught: Throwable? = null
+        try {
+            manager.validateOpenedDatabase(dbTables)
+        } catch (e: IllegalStateException) {
+            tablesCaught = e
+        }
+        assertThat(tablesCaught).isInstanceOf(IllegalStateException::class.java)
+    }
 }

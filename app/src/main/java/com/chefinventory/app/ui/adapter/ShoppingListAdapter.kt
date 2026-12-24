@@ -21,11 +21,17 @@ import com.chefinventory.app.ui.viewmodel.ShoppingListViewModel
 import com.chefinventory.app.utils.RecipeShoppingBeautifier
 
 /**
- * Adaptateur de la liste de réassort et de courses.
+ * Adaptateur de la liste de réassort et de courses pour les ingrédients du garde-manger ([Ingredient]).
  *
- * @see REQ-4.5.1.1 Formule de calcul de réassort (TargetThreshold - CurrentStock).
- * @see REQ-4.5.1.2 Format d'affichage papier caddie ultra-lisible ("6 L — Lait demi-écrémé").
- * @see REQ-4.5.1.3 Auto-réassort du garde-manger lors de la mise en caddie.
+ * Responsabilités :
+ * - Calculer et afficher la quantité et le nombre de packs à acheter (`REQ-4.5.1.1`).
+ * - Présenter une ligne compacte et lisible (`"6 L — Lait demi-écrémé"`, `REQ-4.5.1.2`) avec badge Bio,
+ *   informations complémentaires, catégorie, miniature photo et lien cliquable sur le nom de l'ingrédient.
+ * - Gérer l'état coché/barré en session d'achat et l'auto-réassort lors de la mise en caddie (`REQ-4.5.1.3`).
+ *
+ * @property onPhotoClick Callback optionnel invoqué lors du clic sur la miniature photo de l'article.
+ * @property onIngredientClick Callback optionnel invoqué lors du clic sur le nom de l'ingrédient.
+ * @property onItemBoughtChanged Callback invoqué lorsque la case d'achat d'un article est cochée ou décochée.
  */
 class ShoppingListAdapter(
     private val onPhotoClick: ((Ingredient) -> Unit)? = null,
@@ -35,6 +41,12 @@ class ShoppingListAdapter(
 
     private var checkedEntries: Map<Long, CheckedShoppingEntry> = emptyMap()
 
+    /**
+     * Met à jour les entrées cochées durant la session de courses courante et ne rafraîchit que
+     * les lignes dont l'état visuel (coché/quantité figée) a changé.
+     *
+     * @param entries Map associant chaque identifiant d'ingrédient à son [CheckedShoppingEntry] de session.
+     */
     fun setCheckedEntries(entries: Map<Long, CheckedShoppingEntry>) {
         val previous = checkedEntries
         checkedEntries = entries
@@ -45,13 +57,32 @@ class ShoppingListAdapter(
         }
     }
 
+    /**
+     * ViewHolder portant le binding d'une carte d'article de la liste de courses.
+     *
+     * @property binding Binding de la vue `item_shopping_list.xml`.
+     */
     class ViewHolder(val binding: ItemShoppingListBinding) : RecyclerView.ViewHolder(binding.root)
 
+    /**
+     * Gonfle le layout `item_shopping_list.xml` et instancie son [ViewHolder].
+     *
+     * @param parent Conteneur parent du RecyclerView.
+     * @param viewType Type de vue (unique dans cet adaptateur).
+     * @return Le [ViewHolder] prêt à être lié.
+     */
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val binding = ItemShoppingListBinding.inflate(LayoutInflater.from(parent.context), parent, false)
         return ViewHolder(binding)
     }
 
+    /**
+     * Lie un [Ingredient] à sa carte de liste de courses : quantités/packs à acheter, badge Bio,
+     * informations complémentaires, catégorie, style barré/grisé si acheté, photo et interactions.
+     *
+     * @param holder ViewHolder cible à remplir.
+     * @param position Position de l'ingrédient dans la liste courante.
+     */
     @Suppress("SetTextI18n")
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val ingredient = getItem(position)
@@ -87,7 +118,12 @@ class ShoppingListAdapter(
             binding.tvOrganicBadge.visibility = View.GONE
         }
 
-        val supplemental = ingredient.supplementalInfo?.trim()?.takeIf { it.isNotEmpty() }
+        val rawSupplemental = ingredient.supplementalInfo
+        val supplemental = if (rawSupplemental != null) {
+            rawSupplemental.trim().ifEmpty { null }
+        } else {
+            null
+        }
         if (supplemental != null) {
             binding.tvSupplementalInfo.text = supplemental
             binding.tvSupplementalInfo.visibility = View.VISIBLE
@@ -137,7 +173,12 @@ class ShoppingListAdapter(
             binding.tvItemName.isClickable = false
         }
 
-        val photoUri = ingredient.imageUri?.takeIf { it.isNotBlank() }
+        val rawPhotoUri = ingredient.imageUri
+        val photoUri = if (!rawPhotoUri.isNullOrBlank()) {
+            rawPhotoUri
+        } else {
+            null
+        }
         if (photoUri != null) {
             binding.ivItemPhoto.visibility = View.VISIBLE
             binding.ivItemPhoto.load(photoUri)
@@ -151,24 +192,43 @@ class ShoppingListAdapter(
         }
     }
 
+    /**
+     * Comparateur DiffUtil identifiant les ingrédients par leur identifiant unique Room
+     * et comparant l'intégralité de leurs propriétés.
+     */
     object DiffCallback : DiffUtil.ItemCallback<Ingredient>() {
         override fun areItemsTheSame(oldItem: Ingredient, newItem: Ingredient): Boolean = oldItem.id == newItem.id
         override fun areContentsTheSame(oldItem: Ingredient, newItem: Ingredient): Boolean = oldItem == newItem
     }
 
     companion object {
-        const val ACTIVE_CARD_ALPHA = 1.0f
-        const val BOUGHT_CARD_ALPHA = 0.55f
+        /** Opacité appliquée à une carte d'article encore à acheter. */
+        const val ACTIVE_CARD_ALPHA: Float = 1.0f
+
+        /** Opacité réduite appliquée à une carte d'article déjà coché/acheté. */
+        const val BOUGHT_CARD_ALPHA: Float = 0.55f
 
         /**
          * Détermine si l'article est considéré comme déjà acheté/reconstitué :
          * strictement au-dessus du seuil d'alerte (évite qu'un article en Stock Faible avec `qty > 0`
          * mais `qty <= minThreshold` n'arrive déjà coché et barré dans la liste de courses).
+         *
+         * @param currentQty Quantité actuellement en stock.
+         * @param targetThreshold Seuil minimal d'alerte configuré pour l'article.
+         * @return `true` si le stock courant dépasse strictement le seuil cible (borné à `>= 0.0`).
          */
         fun isItemBought(currentQty: Double, targetThreshold: Double): Boolean {
             return currentQty > targetThreshold.coerceAtLeast(0.0)
         }
 
+        /**
+         * Calcule le manque net à combler pour atteindre le seuil cible de réassort.
+         * Retourne `1.0` par défaut lorsque le stock courant est déjà supérieur ou égal au seuil.
+         *
+         * @param currentQty Quantité actuellement en stock.
+         * @param targetThreshold Seuil minimal d'alerte cible.
+         * @return Quantité nette manquante (`> 0.0`).
+         */
         fun calculateNetMissing(currentQty: Double, targetThreshold: Double): Double {
             return if (targetThreshold > currentQty) {
                 targetThreshold - currentQty
@@ -177,6 +237,14 @@ class ShoppingListAdapter(
             }
         }
 
+        /**
+         * Formate le suffixe descriptif du conditionnement en packs (ex. `" (2 packs de 6)"`),
+         * ou retourne une chaîne vide lorsque l'article s'achète à l'unité (`packSize <= 1.0`).
+         *
+         * @param packSize Taille unitaire d'un pack d'achat.
+         * @param numPacks Nombre de packs à acheter.
+         * @return Le suffixe formaté précédé d'un espace, ou `""` si aucun pack n'est applicable.
+         */
         fun formatPackInfo(packSize: Double, numPacks: Int): String {
             if (packSize <= 1.0) {
                 return ""

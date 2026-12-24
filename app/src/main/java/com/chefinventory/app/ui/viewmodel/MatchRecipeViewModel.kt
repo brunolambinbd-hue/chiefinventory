@@ -40,6 +40,8 @@ class MatchRecipeViewModel(
 ) : AndroidViewModel(application) {
 
     private val _matchedRecipes = MutableLiveData<List<RecipeMatchResult>>()
+
+    /** Liste ordonnée des recettes évaluées par faisabilité par rapport au garde-manger. */
     val matchedRecipes: LiveData<List<RecipeMatchResult>> = _matchedRecipes
 
     @Volatile

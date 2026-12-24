@@ -343,4 +343,73 @@ class SetupInventoryViewModelTest {
 
         verify(mockIngrDao, org.mockito.kotlin.never()).insert(any())
     }
+
+    /**
+     * Vérifie les branches restantes de [SetupInventoryViewModel.importExternalXml] et
+     * [SetupInventoryViewModel.saveSelectedIngredients] :
+     * - item `PERMANENT` (`requiresRestock == true` : seuil et pack conservés) ;
+     * - emplacements `RECIPE`, emplacements `INGREDIENT` non correspondants et repli `locationId = null` ;
+     * - `IOException` pendant la lecture du flux (couvre `.use` + `catch` avec message et message nul).
+     */
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testImportExternalXmlAndSave_PermanentUnmatchedLocationsAndStreamExceptions() = runTest(testDispatcher) {
+        val locations = listOf(
+            Location(id = 1L, name = "Recettes d'été", parentId = null, type = LocationType.RECIPE),
+            Location(id = 2L, name = "Placard", parentId = null, type = LocationType.INGREDIENT)
+        )
+        whenever(mockLocDao.getAllSync()).thenReturn(locations)
+        whenever(mockIngrDao.getAllSync()).thenReturn(emptyList())
+
+        val viewModel = SetupInventoryViewModel(app, mockIngrDao, mockLocDao, testDispatcher)
+
+        // 1. Import XML contenant un item PERMANENT dont l'emplacement cible ("Frigo") est absent
+        val permanentXml = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <resources>
+                <string-array name="catalog_cremerie">
+                    <item>Lait entier|6|L|Crémerie|PERMANENT|2|6</item>
+                </string-array>
+            </resources>
+        """.trimIndent()
+        viewModel.importExternalXml(permanentXml.byteInputStream(Charsets.UTF_8)).join()
+
+        val captor = org.mockito.kotlin.argumentCaptor<Ingredient>()
+        verify(mockIngrDao, org.mockito.kotlin.times(1)).insert(captor.capture())
+        val inserted = captor.firstValue
+        assertThat(inserted.name).isEqualTo("Lait entier")
+        assertThat(inserted.stockPolicy).isEqualTo(StockPolicy.PERMANENT)
+        assertThat(inserted.minThreshold).isEqualTo(2.0)
+        assertThat(inserted.packSize).isEqualTo(6.0)
+        assertThat(inserted.locationId).isNull()
+
+        // 2. saveSelectedIngredients avec un emplacement INGREDIENT existant ne correspondant pas à "Frigo" (ligne 167)
+        val unmatchedEntry = SelectedCatalogEntry(
+            item = StandardCatalogItem(
+                name = "Yaourt",
+                defaultQuantity = 4.0,
+                defaultUnit = "pots",
+                category = "Crémerie",
+                defaultLocationName = "Frigo"
+            ),
+            isSelected = true,
+            currentQuantity = 4.0
+        )
+        viewModel.saveSelectedIngredients(listOf(unmatchedEntry))?.join()
+
+        // 3. Exception I/O avec message explicite lors de la lecture du flux -> .use + catch (lignes 88, 134-136)
+        val failingStreamWithMessage = object : java.io.InputStream() {
+            override fun read(): Int = throw java.io.IOException("Flux illisible")
+        }
+        viewModel.importExternalXml(failingStreamWithMessage).join()
+        assertThat(viewModel.xmlImportResult.value?.errorMessage).isEqualTo("Flux illisible")
+
+        // 4. Exception I/O avec message nul -> message de repli par défaut (ligne 136)
+        val failingStreamNullMessage = object : java.io.InputStream() {
+            override fun read(): Int = throw java.io.IOException(null as String?)
+        }
+        viewModel.importExternalXml(failingStreamNullMessage).join()
+        assertThat(viewModel.xmlImportResult.value?.errorMessage)
+            .isEqualTo("Erreur lors de la lecture du fichier XML.")
+    }
 }

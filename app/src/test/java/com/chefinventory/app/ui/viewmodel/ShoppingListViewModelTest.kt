@@ -421,4 +421,49 @@ class ShoppingListViewModelTest {
         verify(mockRecipeShoppingDao, times(1)).insertAll(captor.capture())
         assertThat(captor.firstValue).containsExactly(unlinkedMatched.copy(linkedIngredientId = 301L))
     }
+
+    /**
+     * Vérifie les branches limites de [ShoppingListViewModel] :
+     * - `outOfStockIngredients.value == null` et `recipeShoppingItems.value == null` lors du recalcul ;
+     * - `hasAnyCheckedItems == true` uniquement grâce à un article recette coché (`hasCheckedStock == false`) ;
+     * - exception [IllegalStateException] dans `ingredientDao.getAllSync()` durant `beautifyPersistedRecipeItems()`.
+     */
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testUninitializedLiveDataRecipeOnlyCheckedAndBeautifyIngredientDaoClosed() = runTest(testDispatcher) {
+        val uninitializedOutOfStock = MutableLiveData<List<Ingredient>>()
+        val uninitializedRecipeItems = MutableLiveData<List<com.chefinventory.app.model.RecipeShoppingItem>>()
+        val mockRecipeShoppingDao = mock<com.chefinventory.app.dao.RecipeShoppingItemDao>()
+        whenever(mockIngrDao.getOutOfStockIngredients()).thenReturn(uninitializedOutOfStock)
+        whenever(mockIngrDao.getAll()).thenReturn(MutableLiveData(emptyList()))
+        whenever(mockRecipeShoppingDao.getAll()).thenReturn(uninitializedRecipeItems)
+
+        val viewModel = ShoppingListViewModel(app, mockIngrDao, testDispatcher, sessionStore, mockRecipeShoppingDao)
+        viewModel.displayedIngredients.observeForever {}
+        viewModel.hasAnyCheckedItems.observeForever {}
+
+        // 1. Déclenchement avec outOfStockIngredients.value == null et recipeShoppingItems.value == null
+        viewModel.clearCheckedItems().join()
+        assertThat(viewModel.displayedIngredients.value).isEmpty()
+        assertThat(viewModel.hasAnyCheckedItems.value).isFalse()
+
+        // 2. Aucun article stock coché, mais un article recette acheté -> hasAnyCheckedItems = true
+        val boughtRecipeItem = com.chefinventory.app.model.RecipeShoppingItem(
+            id = 77L,
+            recipeId = 10L,
+            recipeTitle = "Lasagnes faciles",
+            ingredientName = "g de bœuf haché",
+            quantity = 500.0,
+            unit = null,
+            isBought = true
+        )
+        uninitializedRecipeItems.value = listOf(boughtRecipeItem)
+        assertThat(viewModel.hasAnyCheckedItems.value).isTrue()
+
+        // 3. ingredientDao.getAllSync() lève IllegalStateException dans beautifyPersistedRecipeItems()
+        whenever(mockRecipeShoppingDao.getAllSync()).thenReturn(listOf(boughtRecipeItem))
+        whenever(mockIngrDao.getAllSync()).thenThrow(IllegalStateException("Database closed"))
+        viewModel.beautifyPersistedRecipeItems().join()
+        verify(mockRecipeShoppingDao, times(1)).insertAll(any())
+    }
 }

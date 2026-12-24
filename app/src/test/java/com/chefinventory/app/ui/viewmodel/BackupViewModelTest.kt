@@ -18,6 +18,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.ArgumentMatchers.anyInt
+import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
@@ -187,6 +188,75 @@ class BackupViewModelTest {
         jBackup.join()
         assertThat(viewModel.errorMessage.value).contains("test_congelateur.xml")
         assertThat(viewModel.errorMessage.value).contains("Disk full")
+    }
+
+    /**
+     * Vérifie toutes les branches de [BackupViewModel.resolveDisplayFileName] : résolution via
+     * `OpenableColumns.DISPLAY_NAME`, curseur vide/nul/colonne absente/valeur nulle ou blanche,
+     * exception durant la lecture du curseur et repli sur `lastPathSegment` (valide, blanc ou nul).
+     */
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testResolveDisplayFileName_CoversCursorSuccessEdgeCasesExceptionAndLastPathSegment() {
+        val mockContext = mock<android.content.Context>()
+        val mockResolver = mock<android.content.ContentResolver>()
+        val uri = mock<Uri>()
+        whenever(uri.lastPathSegment).thenReturn("primary:Download/fallback.db")
+
+        // 1. contentResolver == null + lastPathSegment == null -> null
+        val nullSegmentUri = mock<Uri>()
+        whenever(nullSegmentUri.lastPathSegment).thenReturn(null)
+        whenever(mockContext.contentResolver).thenReturn(null)
+        assertThat(BackupViewModel.resolveDisplayFileName(mockContext, nullSegmentUri)).isNull()
+
+        // 2. contentResolver != null mais query retourne null + lastPathSegment blanc -> null
+        val blankSegmentUri = mock<Uri>()
+        whenever(blankSegmentUri.lastPathSegment).thenReturn("primary:Download/   ")
+        whenever(mockContext.contentResolver).thenReturn(mockResolver)
+        whenever(mockResolver.query(any(), any(), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(null)
+        assertThat(BackupViewModel.resolveDisplayFileName(mockContext, blankSegmentUri)).isNull()
+
+        // 3. Curseur avec DISPLAY_NAME valide -> retourne le nom nettoyé
+        val validCursor = mock<android.database.Cursor>()
+        whenever(validCursor.moveToFirst()).thenReturn(true)
+        whenever(validCursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)).thenReturn(0)
+        whenever(validCursor.getString(0)).thenReturn("  chef_backup.db  ")
+        whenever(mockResolver.query(any(), any(), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(validCursor)
+        assertThat(BackupViewModel.resolveDisplayFileName(mockContext, uri)).isEqualTo("chef_backup.db")
+
+        // 4. Curseur vide (moveToFirst == false) -> repli sur lastPathSegment
+        val emptyCursor = mock<android.database.Cursor>()
+        whenever(emptyCursor.moveToFirst()).thenReturn(false)
+        whenever(mockResolver.query(any(), any(), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(emptyCursor)
+        assertThat(BackupViewModel.resolveDisplayFileName(mockContext, uri)).isEqualTo("fallback.db")
+
+        // 5. Colonne DISPLAY_NAME absente (idx == -1) -> repli sur lastPathSegment
+        val missingColCursor = mock<android.database.Cursor>()
+        whenever(missingColCursor.moveToFirst()).thenReturn(true)
+        whenever(missingColCursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)).thenReturn(-1)
+        whenever(mockResolver.query(any(), any(), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(missingColCursor)
+        assertThat(BackupViewModel.resolveDisplayFileName(mockContext, uri)).isEqualTo("fallback.db")
+
+        // 6. DISPLAY_NAME nul puis blanc -> repli sur lastPathSegment
+        val nullNameCursor = mock<android.database.Cursor>()
+        whenever(nullNameCursor.moveToFirst()).thenReturn(true)
+        whenever(nullNameCursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)).thenReturn(0)
+        whenever(nullNameCursor.getString(0)).thenReturn(null)
+        whenever(mockResolver.query(any(), any(), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(nullNameCursor)
+        assertThat(BackupViewModel.resolveDisplayFileName(mockContext, uri)).isEqualTo("fallback.db")
+
+        val blankNameCursor = mock<android.database.Cursor>()
+        whenever(blankNameCursor.moveToFirst()).thenReturn(true)
+        whenever(blankNameCursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)).thenReturn(0)
+        whenever(blankNameCursor.getString(0)).thenReturn("   ")
+        whenever(mockResolver.query(any(), any(), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(blankNameCursor)
+        assertThat(BackupViewModel.resolveDisplayFileName(mockContext, uri)).isEqualTo("fallback.db")
+
+        // 7. Exception dans cursor.moveToFirst() -> .use ferme le curseur, catch attrape, repli sur lastPathSegment
+        val throwingCursor = mock<android.database.Cursor>()
+        whenever(throwingCursor.moveToFirst()).thenThrow(SecurityException("Denied"))
+        whenever(mockResolver.query(any(), any(), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(throwingCursor)
+        assertThat(BackupViewModel.resolveDisplayFileName(mockContext, uri)).isEqualTo("fallback.db")
     }
 
     private fun mockUri(): Uri {

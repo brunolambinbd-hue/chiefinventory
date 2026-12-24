@@ -28,6 +28,18 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.ceil
 
+/**
+ * ViewModel de la page « Liste de courses & Réassort » orchestrant :
+ * - les ingrédients en rupture ou stock faible du garde-manger et leur session d'achat persistée ;
+ * - les ingrédients manquants issus des recettes planifiées (`recipe_shopping_items`) ;
+ * - la liaison live avec les fiches `ON_DEMAND` et le tri automatique des articles cochés en bas de liste.
+ *
+ * @param application Instance [Application] hôte.
+ * @property ingredientDao DAO Room des ingrédients du garde-manger.
+ * @property ioDispatcher Dispatcher coroutine utilisé pour les opérations Room et SharedPreferences.
+ * @property sessionStore Stockage local léger des articles de réassort cochés en session.
+ * @property recipeShoppingItemDao DAO Room optionnel des articles de courses issus de recettes.
+ */
 class ShoppingListViewModel(
     application: Application,
     private val ingredientDao: IngredientDao = AppDatabase.getDatabase(application).ingredientDao(),
@@ -36,25 +48,44 @@ class ShoppingListViewModel(
     private val recipeShoppingItemDao: RecipeShoppingItemDao? = AppDatabase.getDatabase(application).recipeShoppingItemDao()
 ) : AndroidViewModel(application) {
 
+    /** Ingrédients permanents actuellement en rupture ou sous leur seuil minimal d'alerte. */
     val outOfStockIngredients: LiveData<List<Ingredient>> = ingredientDao.getOutOfStockIngredients()
 
+    @Volatile
+    private var currentCheckedEntries: Map<Long, CheckedShoppingEntry> = emptyMap()
+
+    @Volatile
+    private var currentCheckedIngredients: Map<Long, Ingredient> = emptyMap()
+
     private val checkedEntriesState = MutableLiveData<Map<Long, CheckedShoppingEntry>>(emptyMap())
+
+    /** Map réactive des entrées cochées durant la session de courses courante (clé = `ingredient.id`). */
     val checkedEntries: LiveData<Map<Long, CheckedShoppingEntry>> = checkedEntriesState
 
     private val checkedIngredientsState = MutableLiveData<Map<Long, Ingredient>>(emptyMap())
 
     private val displayedIngredientsState = MediatorLiveData<List<Ingredient>>()
+
+    /** Liste fusionnée et triée des articles de réassort affichés (à acheter en haut, grisés en bas). */
     val displayedIngredients: LiveData<List<Ingredient>> = displayedIngredientsState
 
-    val recipeShoppingItems: LiveData<List<RecipeShoppingItem>> =
-        recipeShoppingItemDao?.getAll() ?: MutableLiveData(emptyList())
+    /** Articles manquants issus des recettes planifiées (triés avec les articles cochés en bas). */
+    val recipeShoppingItems: LiveData<List<RecipeShoppingItem>> = if (recipeShoppingItemDao != null) {
+        recipeShoppingItemDao.getAll()
+    } else {
+        MutableLiveData(emptyList())
+    }
 
     private val allIngredientsSource: LiveData<List<Ingredient>>? = ingredientDao.getAll()
 
     private val linkedIngredientsByIdState = MediatorLiveData<Map<Long, Ingredient>>()
+
+    /** Index en direct `id -> Ingredient` permettant d'enrichir les articles recettes liés à une fiche `ON_DEMAND`. */
     val linkedIngredientsById: LiveData<Map<Long, Ingredient>> = linkedIngredientsByIdState
 
     private val hasAnyCheckedItemsState = MediatorLiveData<Boolean>()
+
+    /** Indique si au moins un article (stock ou recette) est actuellement coché/grisé dans la liste. */
     val hasAnyCheckedItems: LiveData<Boolean> = hasAnyCheckedItemsState
 
     init {
@@ -77,14 +108,19 @@ class ShoppingListViewModel(
         hasAnyCheckedItemsState.addSource(recipeShoppingItems) { recomputeHasAnyCheckedItems() }
     }
 
+    /**
+     * Recalcule [displayedIngredients] en fusionnant les ruptures courantes et les articles cochés en session.
+     */
     private fun recomputeDisplayedIngredients() {
         val outOfStock = outOfStockIngredients.value.orEmpty()
-        val checked = checkedIngredientsState.value.orEmpty()
-        displayedIngredientsState.value = mergeDisplayedIngredients(outOfStock, checked)
+        displayedIngredientsState.value = mergeDisplayedIngredients(outOfStock, currentCheckedIngredients)
     }
 
+    /**
+     * Recalcule [hasAnyCheckedItems] à partir des articles cochés du stock et des recettes.
+     */
     private fun recomputeHasAnyCheckedItems() {
-        val hasCheckedStock = !checkedEntriesState.value.isNullOrEmpty()
+        val hasCheckedStock = currentCheckedEntries.isNotEmpty()
         val hasCheckedRecipe = recipeShoppingItems.value.orEmpty().any { it.isBought }
         hasAnyCheckedItemsState.value = hasCheckedStock || hasCheckedRecipe
     }
@@ -92,11 +128,15 @@ class ShoppingListViewModel(
     /**
      * Recharge les articles barrés persistés lors de la session de courses en cours.
      * Purge automatiquement les entrées correspondant à des ingrédients supprimés depuis.
+     *
+     * @return Le [Job] de la coroutine de rechargement.
      */
     fun refreshPersistedCheckedItems(): Job =
         viewModelScope.launch(ioDispatcher) {
             val persisted = sessionStore.loadCheckedEntries()
             if (persisted.isEmpty()) {
+                currentCheckedEntries = emptyMap()
+                currentCheckedIngredients = emptyMap()
                 checkedEntriesState.postValue(emptyMap())
                 checkedIngredientsState.postValue(emptyMap())
                 return@launch
@@ -113,6 +153,8 @@ class ShoppingListViewModel(
                     sessionStore.removeEntry(id)
                 }
             }
+            currentCheckedEntries = validEntries
+            currentCheckedIngredients = loadedIngredients
             checkedEntriesState.postValue(validEntries)
             checkedIngredientsState.postValue(loadedIngredients)
         }
@@ -205,10 +247,18 @@ class ShoppingListViewModel(
         }
     }
 
+    /**
+     * Marque un ingrédient de réassort comme acheté (`isBought = true`, incrémente le stock et fige l'entrée
+     * en session) ou annule l'achat (`isBought = false`, restaure la quantité d'origine).
+     *
+     * @param ingredient L'ingrédient du garde-manger concerné.
+     * @param isBought Nouvel état coché (`true` = acheté, `false` = remis à acheter).
+     * @return Le [Job] de la coroutine de mise à jour.
+     */
     fun markItemBought(ingredient: Ingredient, isBought: Boolean): Job =
         viewModelScope.launch(ioDispatcher) {
-            val currentEntries = checkedEntriesState.value.orEmpty().toMutableMap()
-            val currentCheckedIngredients = checkedIngredientsState.value.orEmpty().toMutableMap()
+            val currentEntries = currentCheckedEntries.toMutableMap()
+            val currentChecked = currentCheckedIngredients.toMutableMap()
 
             if (isBought) {
                 val (numPacks, qtyToBuy) = calculateShoppingPurchase(ingredient)
@@ -231,13 +281,15 @@ class ShoppingListViewModel(
                 ingredientDao.update(updatedIngredient)
 
                 currentEntries[ingredient.id] = entry
-                currentCheckedIngredients[ingredient.id] = updatedIngredient
+                currentChecked[ingredient.id] = updatedIngredient
+                currentCheckedEntries = currentEntries
+                currentCheckedIngredients = currentChecked
                 checkedEntriesState.postValue(currentEntries)
-                checkedIngredientsState.postValue(currentCheckedIngredients)
+                checkedIngredientsState.postValue(currentChecked)
             } else {
                 val existingEntry = currentEntries.remove(ingredient.id)
                     ?: sessionStore.loadCheckedEntries()[ingredient.id]
-                currentCheckedIngredients.remove(ingredient.id)
+                currentChecked.remove(ingredient.id)
                 sessionStore.removeEntry(ingredient.id)
 
                 val restoredQty = if (existingEntry != null) {
@@ -247,11 +299,20 @@ class ShoppingListViewModel(
                 }
                 ingredientDao.update(ingredient.copy(quantity = restoredQty))
 
+                currentCheckedEntries = currentEntries
+                currentCheckedIngredients = currentChecked
                 checkedEntriesState.postValue(currentEntries)
-                checkedIngredientsState.postValue(currentCheckedIngredients)
+                checkedIngredientsState.postValue(currentChecked)
             }
         }
 
+    /**
+     * Met à jour l'état acheté (`isBought`) d'un article de courses issu d'une recette.
+     *
+     * @param item L'article [RecipeShoppingItem] à mettre à jour.
+     * @param isBought Nouvel état acheté (`true` = coché/grisé, `false` = à acheter).
+     * @return Le [Job] de la coroutine de mise à jour Room.
+     */
     fun markRecipeItemBought(item: RecipeShoppingItem, isBought: Boolean): Job =
         viewModelScope.launch(ioDispatcher) {
             recipeShoppingItemDao?.updateBought(item.id, isBought)
@@ -259,9 +320,13 @@ class ShoppingListViewModel(
 
     /**
      * Efface tous les articles barrés de la feuille de courses en cours (stock + recettes).
+     *
+     * @return Le [Job] de la coroutine supprimant les articles de recettes cochés en base.
      */
     fun clearCheckedItems(): Job {
         sessionStore.clearAll()
+        currentCheckedEntries = emptyMap()
+        currentCheckedIngredients = emptyMap()
         checkedEntriesState.value = emptyMap()
         checkedIngredientsState.value = emptyMap()
         return viewModelScope.launch(ioDispatcher) {
@@ -270,6 +335,13 @@ class ShoppingListViewModel(
     }
 
     companion object {
+        /**
+         * Calcule le couple `(nombreDePacks, quantiteTotaleAAcheter)` nécessaire pour ramener
+         * [ingredient] au-dessus de son seuil d'alerte minimal.
+         *
+         * @param ingredient L'ingrédient du garde-manger à réapprovisionner.
+         * @return Paire `(numPacks, qtyToBuy)` prête pour l'affichage et le réassort.
+         */
         fun calculateShoppingPurchase(ingredient: Ingredient): Pair<Int, Double> {
             val currentQty = ingredient.effectiveQuantity
             val targetThreshold = ingredient.effectiveMinThreshold
@@ -294,6 +366,14 @@ class ShoppingListViewModel(
             return ShoppingListAdapter.isItemBought(ingredient.effectiveQuantity, ingredient.effectiveMinThreshold)
         }
 
+        /**
+         * Fusionne la liste des ruptures courantes [outOfStock] et des ingrédients cochés [checkedIngredients]
+         * sans doublon, en plaçant les articles à acheter en tête et les articles cochés en bas de liste.
+         *
+         * @param outOfStock Liste courante des ingrédients en rupture ou stock faible.
+         * @param checkedIngredients Map des ingrédients cochés durant la session d'achat.
+         * @return Liste fusionnée et triée prête pour l'affichage.
+         */
         fun mergeDisplayedIngredients(
             outOfStock: List<Ingredient>,
             checkedIngredients: Map<Long, Ingredient>
@@ -334,6 +414,14 @@ class ShoppingListViewModel(
             return map
         }
 
+        /**
+         * Calcule la quantité résultante en stock après bascule d'achat selon la taille de pack [packSize].
+         *
+         * @param currentQty Quantité courante en stock, ou `null` (traitée comme `0.0`).
+         * @param packSize Taille unitaire d'un pack d'achat (`<= 0.0` ramené à `1.0`).
+         * @param isBought `true` pour ajouter un pack au stock courant, `false` pour remettre à `0.0`.
+         * @return La nouvelle quantité calculée.
+         */
         fun calculateBoughtQuantity(currentQty: Double?, packSize: Double, isBought: Boolean): Double {
             val pack = if (packSize > 0.0) {
                 packSize

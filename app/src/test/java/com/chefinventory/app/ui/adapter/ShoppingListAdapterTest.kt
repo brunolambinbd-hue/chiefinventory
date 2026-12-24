@@ -443,4 +443,50 @@ class ShoppingListAdapterTest {
         assertThat(toggled).isFalse()
         assertThat(vh.binding.cbBought.isChecked).isFalse()
     }
+
+    /**
+     * Vérifie les branches limites sur `supplementalInfo` blanc, `imageUri` blanc et clic sur la photo
+     * lorsqu'aucun callback `onPhotoClick` n'est fourni (`onPhotoClick == null`).
+     */
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testBlankSupplementalBlankImageUriAndNullPhotoClickCallback() {
+        val adapter = ShoppingListAdapter(
+            onPhotoClick = null,
+            onItemBoughtChanged = { _, _ -> }
+        )
+        val blankExtras = Ingredient(
+            id = 92L,
+            name = "Farine",
+            quantity = 0.0,
+            unit = "kg",
+            minThreshold = 1.0,
+            packSize = 1.0,
+            supplementalInfo = "   ",
+            imageUri = "   "
+        )
+        val withPhotoNoCallback = Ingredient(
+            id = 93L,
+            name = "Huile d'olive",
+            quantity = 0.0,
+            unit = "L",
+            minThreshold = 1.0,
+            packSize = 1.0,
+            supplementalInfo = "  Puget  ",
+            imageUri = "file:///olive_oil.jpg"
+        )
+        adapter.submitList(listOf(blankExtras, withPhotoNoCallback))
+
+        val vhBlank = adapter.onCreateViewHolder(parentContainer, 0)
+        adapter.onBindViewHolder(vhBlank, 0)
+        assertThat(vhBlank.binding.tvSupplementalInfo.visibility).isEqualTo(android.view.View.GONE)
+        assertThat(vhBlank.binding.ivItemPhoto.visibility).isEqualTo(android.view.View.GONE)
+
+        val vhPhoto = adapter.onCreateViewHolder(parentContainer, 0)
+        adapter.onBindViewHolder(vhPhoto, 1)
+        assertThat(vhPhoto.binding.tvSupplementalInfo.visibility).isEqualTo(android.view.View.VISIBLE)
+        assertThat(vhPhoto.binding.tvSupplementalInfo.text.toString()).isEqualTo("Puget")
+        assertThat(vhPhoto.binding.ivItemPhoto.visibility).isEqualTo(android.view.View.VISIBLE)
+        vhPhoto.binding.ivItemPhoto.performClick()
+    }
 }

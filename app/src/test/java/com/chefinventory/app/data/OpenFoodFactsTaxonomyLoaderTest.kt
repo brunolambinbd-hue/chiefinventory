@@ -278,4 +278,32 @@ class OpenFoodFactsTaxonomyLoaderTest {
 
         database.close()
     }
+
+    /**
+     * Vérifie que [OpenFoodFactsTaxonomyLoader.seedTaxonomyIfEmpty] ferme proprement le flux
+     * et retourne `0` lorsqu'une [IOException] survient pendant la lecture du flux JSON (`.use`).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testSeedTaxonomyIfEmpty_InputStreamReadException_CatchesException() = runBlocking {
+        val mockContext = mock<Context>()
+        val mockAssets = mock<AssetManager>()
+        whenever(mockContext.assets).thenReturn(mockAssets)
+
+        val failingReadInputStream = object : java.io.InputStream() {
+            override fun read(): Int {
+                throw IOException("Read failed")
+            }
+        }
+        whenever(mockAssets.open("off_french_taxonomy.json")).thenReturn(failingReadInputStream)
+
+        val mockDb = mock<AppDatabase>()
+        val mockDao = mock<OpenFoodFactsDao>()
+        whenever(mockDb.openFoodFactsDao()).thenReturn(mockDao)
+        whenever(mockDao.getTaxonomyCount()).thenReturn(0)
+        whenever(mockDao.getSynonymsCount()).thenReturn(0)
+
+        val result = OpenFoodFactsTaxonomyLoader.seedTaxonomyIfEmpty(mockContext, mockDb)
+        assertThat(result).isEqualTo(0)
+    }
 }

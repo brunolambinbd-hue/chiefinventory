@@ -67,12 +67,32 @@ class OpenFoodFactsCatalogViewModelTest {
             assertThat(viewModel.taxonomyList.value).isEqualTo(taxonomyList)
             assertThat(viewModel.isLoading.value).isFalse()
 
-            // Call loadInitialData with mock context -> covers context != null branch safely
+            // Call loadInitialData with mock context -> covers catch branch when getDatabase/seeding fails
+            com.chefinventory.app.data.AppDatabase.closeInstance()
             val mockContext = mock<android.content.Context>()
             whenever(mockContext.applicationContext).thenReturn(mockContext)
-            viewModel.loadInitialData(mockContext)
-            testDispatcher.scheduler.advanceUntilIdle()
+            val failedJob = viewModel.loadInitialData(mockContext)
+            while (failedJob.isActive) {
+                testDispatcher.scheduler.advanceUntilIdle()
+                Thread.sleep(10)
+            }
             assertThat(viewModel.isLoading.value).isFalse()
+
+            // Call loadInitialData with real Robolectric context -> covers successful seeding path (lines 44-46)
+            com.chefinventory.app.data.AppDatabase.closeInstance()
+            val realContext = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+            try {
+                val seedJob = viewModel.loadInitialData(realContext)
+                while (seedJob.isActive) {
+                    testDispatcher.scheduler.advanceUntilIdle()
+                    Thread.sleep(10)
+                }
+                testDispatcher.scheduler.advanceUntilIdle()
+                assertThat(viewModel.isLoading.value).isFalse()
+                assertThat(viewModel.taxonomyList.value).isEqualTo(taxonomyList)
+            } finally {
+                com.chefinventory.app.data.AppDatabase.closeInstance()
+            }
         }
 
         runBlockingTest {
@@ -236,6 +256,16 @@ class OpenFoodFactsCatalogViewModelTest {
             testDispatcher.scheduler.advanceUntilIdle()
 
             assertThat(viewModel.importStatus.value).contains("200 g de farine")
+        }
+
+        // 4b. Import with empty cleanName and blank category ("   ")
+        runBlockingTest {
+            val taxonomyEmpty = OpenFoodFactsTaxonomy(cleanName = "", category = "   ")
+            val viewModel = OpenFoodFactsCatalogViewModel(mockOffRepository, mockIngredientRepository)
+            viewModel.importToPantry(taxonomyEmpty)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(viewModel.importStatus.value).isNotNull()
         }
 
         // 5. Exception during import

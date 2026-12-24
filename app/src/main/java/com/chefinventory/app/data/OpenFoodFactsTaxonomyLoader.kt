@@ -115,7 +115,7 @@ object OpenFoodFactsTaxonomyLoader {
 
         return try {
             val items = context.assets.open(ASSET_FILE_NAME).use { inputStream ->
-                val jsonString = inputStream.bufferedReader().readText()
+                val jsonString = inputStream.readBytes().toString(Charsets.UTF_8)
                 parseTaxonomyJson(jsonString)
             }
             if (items.isNotEmpty()) {

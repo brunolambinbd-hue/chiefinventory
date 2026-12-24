@@ -11,6 +11,8 @@ import kotlinx.coroutines.delay
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.InputStream
+import java.io.OutputStream
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -23,25 +25,88 @@ import kotlin.time.Duration.Companion.milliseconds
  * - Réinitialisation des références de dépôts après restauration.
  */
 @Suppress("FoldInitializerAndIfNull", "kotlin:S6529")
-class DefaultDatabaseBackupManager(
+class DefaultDatabaseBackupManager internal constructor(
     private val context: Context,
-    private val databaseCloser: () -> Unit = { AppDatabase.closeInstance() },
-    private val walCheckpointer: () -> Unit = { AppDatabase.checkpointWal() }
+    private val databaseCloser: () -> Unit,
+    private val walCheckpointer: () -> Unit,
+    private val sqliteOpener: (File) -> SQLiteDatabase
 ) : DatabaseBackupManager {
+
+    /**
+     * Crée un gestionnaire de sauvegarde/restauration utilisant Room [AppDatabase] et SQLite natif.
+     *
+     * @param context Contexte Android permettant d'accéder au chemin BDD et au [android.content.ContentResolver].
+     * @param databaseCloser Action fermant l'instance Room avant remplacement du fichier `.db`.
+     * @param walCheckpointer Action forçant le flush WAL avant la lecture de la base pour sauvegarde.
+     */
+    constructor(
+        context: Context,
+        databaseCloser: () -> Unit = { AppDatabase.closeInstance() },
+        walCheckpointer: () -> Unit = { AppDatabase.checkpointWal() }
+    ) : this(
+        context = context,
+        databaseCloser = databaseCloser,
+        walCheckpointer = walCheckpointer,
+        sqliteOpener = { file ->
+            SQLiteDatabase.openDatabase(
+                file.path,
+                null,
+                SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS
+            )
+        }
+    )
 
     companion object {
         private const val TAG = "DefaultBackupManager"
         private val SQLITE_MAGIC_HEADER: ByteArray = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
         private val REQUIRED_CHEF_INVENTORY_TABLES: Set<String> = setOf("locations", "ingredients", "recipes")
 
+        /**
+         * Supprime [file] s'il existe et indique si le fichier est bien absent après l'opération.
+         *
+         * @param file Fichier cible à supprimer.
+         * @return `true` si le fichier n'existait pas ou a été supprimé avec succès, `false` sinon.
+         */
         private fun deleteFileSafely(file: File): Boolean {
             if (file.exists()) {
                 return file.delete()
             }
             return true
         }
+
+        /**
+         * Copie intégralement [input] vers [output] en garantissant la fermeture des deux flux.
+         *
+         * @param input Flux source à lire et fermer.
+         * @param output Flux destination à écrire et fermer.
+         * @return Le nombre total d'octets copiés.
+         */
+        internal fun copyStream(input: InputStream, output: OutputStream): Long {
+            return input.use { src ->
+                output.use { dst ->
+                    src.copyTo(dst)
+                }
+            }
+        }
+
+        /**
+         * Lit l'en-tête magique SQLite de 16 octets depuis [input] et ferme le flux.
+         *
+         * @param input Flux d'entrée du fichier candidat.
+         * @return Paire `(nombreOctetsLus, tamponEntete)`.
+         */
+        internal fun readMagicHeader(input: InputStream): Pair<Int, ByteArray> {
+            val header = ByteArray(SQLITE_MAGIC_HEADER.size)
+            val readCount = input.use { it.read(header) }
+            return readCount to header
+        }
     }
 
+    /**
+     * Sauvegarde la base SQLite active vers [destinationUri] après vidage du journal WAL.
+     *
+     * @param destinationUri URI SAF de destination choisi par l'utilisateur.
+     */
     override suspend fun backupDatabase(destinationUri: Uri) {
         val dbFile = context.getDatabasePath(AppDatabase.DATABASE_NAME)
         if (dbFile == null || !dbFile.exists()) {
@@ -54,13 +119,14 @@ class DefaultDatabaseBackupManager(
         val outputStream = context.contentResolver.openOutputStream(destinationUri)
             ?: throw LogManager.uException(TAG, context.getString(R.string.error_output_stream_unavailable))
 
-        outputStream.use { outStream ->
-            FileInputStream(dbFile).use { inputStream ->
-                inputStream.copyTo(outStream)
-            }
-        }
+        copyStream(FileInputStream(dbFile), outputStream)
     }
 
+    /**
+     * Restaure une sauvegarde SQLite depuis [sourceUri] après validation complète en zone de staging.
+     *
+     * @param sourceUri URI SAF du fichier de sauvegarde sélectionné par l'utilisateur.
+     */
     override suspend fun restoreDatabase(sourceUri: Uri) {
         val dbFileRaw = context.getDatabasePath(AppDatabase.DATABASE_NAME)
             ?: throw LogManager.uException(TAG, context.getString(R.string.error_db_path_unavailable))
@@ -80,11 +146,7 @@ class DefaultDatabaseBackupManager(
             val inputStream = context.contentResolver.openInputStream(sourceUri)
                 ?: throw LogManager.uException(TAG, context.getString(R.string.restore_null_input_stream))
 
-            val bytesCopied = inputStream.use { input ->
-                FileOutputStream(tempRestoreFile).use { output ->
-                    input.copyTo(output)
-                }
-            }
+            val bytesCopied = copyStream(inputStream, FileOutputStream(tempRestoreFile))
             if (bytesCopied <= 0L) {
                 throw LogManager.uException(TAG, context.getString(R.string.restore_empty_backup_file))
             }
@@ -97,7 +159,10 @@ class DefaultDatabaseBackupManager(
             val shmFile = File(dbPath, "$dbName-shm")
 
             databaseCloser()
-            (context.applicationContext as? ChefInventoryApplication)?.resetRepositories()
+            val appContext = context.applicationContext
+            if (appContext is ChefInventoryApplication) {
+                appContext.resetRepositories()
+            }
             delay(500.milliseconds)
 
             val delDb = deleteFileSafely(dbFile)
@@ -109,66 +174,76 @@ class DefaultDatabaseBackupManager(
             }
 
             // 3. Installer le fichier validé à la place de la base
-            FileInputStream(tempRestoreFile).use { input ->
-                FileOutputStream(dbFile).use { output ->
-                    input.copyTo(output)
-                }
-            }
+            copyStream(FileInputStream(tempRestoreFile), FileOutputStream(dbFile))
         } finally {
             deleteFileSafely(tempRestoreFile)
         }
     }
 
+    /**
+     * Vérifie l'en-tête magique SQLite de [file], ouvre la base en lecture seule puis délègue
+     * la validation d'intégrité, de schéma et de version à [validateOpenedDatabase].
+     *
+     * @param file Fichier temporaire de sauvegarde à valider.
+     */
     private fun validateBackupFile(file: File) {
-        val header = ByteArray(SQLITE_MAGIC_HEADER.size)
-        val readCount = FileInputStream(file).use { it.read(header) }
+        val (readCount, header) = readMagicHeader(FileInputStream(file))
         if (readCount != SQLITE_MAGIC_HEADER.size || !header.contentEquals(SQLITE_MAGIC_HEADER)) {
             throw LogManager.uException(TAG, context.getString(R.string.restore_invalid_backup_file))
         }
 
         val sqliteDb = try {
-            SQLiteDatabase.openDatabase(
-                file.path,
-                null,
-                SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS
-            )
+            sqliteOpener(file)
         } catch (_: Exception) {
             throw LogManager.uException(TAG, context.getString(R.string.restore_invalid_backup_file))
         }
 
         sqliteDb.use { db ->
-            val quickCheckOk = try {
-                db.rawQuery("PRAGMA quick_check", null).use { cursor ->
-                    cursor.moveToFirst() && cursor.getString(0).equals("ok", ignoreCase = true)
-                }
-            } catch (_: Exception) {
-                false
-            }
-            if (!quickCheckOk) {
-                throw LogManager.uException(TAG, context.getString(R.string.restore_invalid_backup_file))
-            }
+            validateOpenedDatabase(db)
+        }
+    }
 
-            val existingTables = mutableSetOf<String>()
-            db.rawQuery("SELECT name FROM sqlite_master WHERE type='table'", null).use { cursor ->
-                while (cursor.moveToNext()) {
-                    cursor.getString(0)?.lowercase()?.let { existingTables.add(it) }
+    /**
+     * Valide une instance [SQLiteDatabase] déjà ouverte : `PRAGMA quick_check`, présence des tables
+     * obligatoires ChefInventory (`locations`, `ingredients`, `recipes`) et compatibilité de version.
+     *
+     * @param db Base SQLite ouverte en lecture seule.
+     */
+    internal fun validateOpenedDatabase(db: SQLiteDatabase) {
+        val quickCheckOk = try {
+            db.rawQuery("PRAGMA quick_check", null).use { cursor ->
+                cursor.moveToFirst() && cursor.getString(0).equals("ok", ignoreCase = true)
+            }
+        } catch (_: Exception) {
+            false
+        }
+        if (!quickCheckOk) {
+            throw LogManager.uException(TAG, context.getString(R.string.restore_invalid_backup_file))
+        }
+
+        val existingTables = mutableSetOf<String>()
+        db.rawQuery("SELECT name FROM sqlite_master WHERE type='table'", null).use { cursor ->
+            while (cursor.moveToNext()) {
+                val tableName = cursor.getString(0)
+                if (tableName != null) {
+                    existingTables.add(tableName.lowercase())
                 }
             }
-            if (!existingTables.containsAll(REQUIRED_CHEF_INVENTORY_TABLES)) {
-                throw LogManager.uException(TAG, context.getString(R.string.restore_invalid_backup_file))
-            }
+        }
+        if (!existingTables.containsAll(REQUIRED_CHEF_INVENTORY_TABLES)) {
+            throw LogManager.uException(TAG, context.getString(R.string.restore_invalid_backup_file))
+        }
 
-            val backupVersion = db.version
-            if (backupVersion > AppDatabase.DATABASE_VERSION) {
-                throw LogManager.uException(
-                    TAG,
-                    context.getString(
-                        R.string.restore_invalid_backup_version,
-                        backupVersion,
-                        AppDatabase.DATABASE_VERSION
-                    )
+        val backupVersion = db.version
+        if (backupVersion > AppDatabase.DATABASE_VERSION) {
+            throw LogManager.uException(
+                TAG,
+                context.getString(
+                    R.string.restore_invalid_backup_version,
+                    backupVersion,
+                    AppDatabase.DATABASE_VERSION
                 )
-            }
+            )
         }
     }
 }

@@ -118,4 +118,47 @@ class ViewModelFactoryTest {
             factory.create(UnknownTestViewModel::class.java)
         }
     }
+
+    /**
+     * Vérifie l'exécution effective des deux branches de création de [MatchRecipeViewModel] :
+     * - avec [com.chefinventory.app.ChefInventoryApplication] (invoque le lambda `canonicalResolverProvider`) ;
+     * - avec une instance générique [Application] (branche `else` + exécution du lambda `ensureTaxonomySeeded`).
+     */
+    @Test
+    @CoveredRequirement("4.6.1.1")
+    fun testViewModelFactory_MatchRecipeViewModel_ExecutesBothApplicationBranches() = kotlinx.coroutines.runBlocking {
+        try {
+            com.chefinventory.app.data.AppDatabase.closeInstance()
+
+            // 1. Branche ChefInventoryApplication -> exécute canonicalResolverProvider (ligne 39)
+            val chefFactory = ViewModelFactory(
+                application = app,
+                locationRepository = mockLocRepo,
+                ingredientRepository = mockIngrRepo,
+                recipeRepository = mockRecipeRepo,
+                ioDispatcher = kotlinx.coroutines.Dispatchers.IO
+            )
+            val chefMatchVm = chefFactory.create(MatchRecipeViewModel::class.java)
+            chefMatchVm.calculateMatches().join()
+
+            // 2. Branche Application générique -> exécute les lignes 42-49 y compris ensureTaxonomySeeded
+            val plainApp = mock<Application>()
+            org.mockito.kotlin.whenever(plainApp.applicationContext).thenReturn(app)
+            org.mockito.kotlin.whenever(plainApp.assets).thenReturn(app.assets)
+            org.mockito.kotlin.whenever(plainApp.resources).thenReturn(app.resources)
+            org.mockito.kotlin.whenever(plainApp.packageName).thenReturn(app.packageName)
+
+            val plainFactory = ViewModelFactory(
+                application = plainApp,
+                locationRepository = mockLocRepo,
+                ingredientRepository = mockIngrRepo,
+                recipeRepository = mockRecipeRepo,
+                ioDispatcher = kotlinx.coroutines.Dispatchers.IO
+            )
+            val plainMatchVm = plainFactory.create(MatchRecipeViewModel::class.java)
+            plainMatchVm.calculateMatches().join()
+        } finally {
+            com.chefinventory.app.data.AppDatabase.closeInstance()
+        }
+    }
 }

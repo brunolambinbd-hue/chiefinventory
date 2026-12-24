@@ -3,9 +3,9 @@ package com.chefinventory.app.utils
 /**
  * Assistant de l'Étape 2.7 : Trieur spatial BoundingBox de la Colonne 1 (Ingrédients).
  *
- * Responsabilités :
- * - Effectuer le tri spatial BoundingBox Y/X sur les lignes de la Colonne 1 selon le seuil dynamique (left < splitX).
- * - Préserver l'ordre initial et ré-ordonner géométriquement les autres colonnes (Instructions, Vin, left >= splitX).
+ * Responsabilités
+ * Effectuer le tri spatial BoundingBox Y/X sur les lignes de la Colonne 1 selon le seuil dynamique (left < splitX).
+ * Préserver l'ordre initial et réordonner géométriquement les autres colonnes (Instructions, Vin, left >= splitX).
  */
 object Ocr2DSpatialColumnSorter {
 
@@ -15,7 +15,7 @@ object Ocr2DSpatialColumnSorter {
      *
      * @param cleanedLines La liste des lignes de texte nettoyées issues de [Ocr2Cleaner].
      * @param lines2D La liste des lignes 2D scannées avec leurs coordonnées BoundingBox.
-     * @return La nouvelle liste de lignes de texte avec la Colonne 1 ré-ordonnée géométriquement.
+     * @return La nouvelle liste de lignes de texte avec la Colonne une ré-ordonnée géométriquement.
      */
     fun sortColumn1Spatially(
         cleanedLines: List<String>,

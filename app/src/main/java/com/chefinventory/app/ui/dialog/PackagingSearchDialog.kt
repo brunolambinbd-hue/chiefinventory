@@ -27,6 +27,15 @@ import kotlinx.coroutines.withContext
  */
 object PackagingSearchDialog {
 
+    /**
+     * Affiche la boîte de dialogue de recherche visuelle de packagings Open Food Facts.
+     *
+     * @param activity Activité hôte fournissant le contexte, le thème et le `lifecycleScope`.
+     * @param offRepository Dépôt Open Food Facts utilisé pour exécuter la recherche produit/marque.
+     * @param initialQuery Nom de produit pré-rempli dans le champ de recherche.
+     * @param initialBrand Marque pré-remplie (optionnelle, vide par défaut).
+     * @param onProductSelected Callback invoqué lorsque l'utilisateur sélectionne un packaging candidat.
+     */
     fun show(
         activity: AppCompatActivity,
         offRepository: OpenFoodFactsRepository,
@@ -36,10 +45,10 @@ object PackagingSearchDialog {
     ) {
         val binding = DialogPackagingSearchBinding.inflate(LayoutInflater.from(activity))
         var activeSearchJob: Job? = null
-        var dialogRef: AlertDialog? = null
+        lateinit var dialog: AlertDialog
 
         val adapter = PackagingCandidateAdapter { chosenProduct ->
-            dialogRef?.dismiss()
+            dialog.dismiss()
             onProductSelected(chosenProduct)
         }
 
@@ -119,7 +128,7 @@ object PackagingSearchDialog {
         binding.etPackagingQuery.setOnEditorActionListener(searchActionListener)
         binding.etPackagingBrand.setOnEditorActionListener(searchActionListener)
 
-        val dialog = AlertDialog.Builder(activity)
+        dialog = AlertDialog.Builder(activity)
             .setTitle(R.string.packaging_search_dialog_title)
             .setView(binding.root)
             .setNegativeButton(android.R.string.cancel, null)
@@ -128,7 +137,6 @@ object PackagingSearchDialog {
         dialog.setOnDismissListener {
             activeSearchJob?.cancel()
         }
-        dialogRef = dialog
         dialog.show()
 
         if (initialQuery.isNotBlank() || initialBrand.isNotBlank()) {

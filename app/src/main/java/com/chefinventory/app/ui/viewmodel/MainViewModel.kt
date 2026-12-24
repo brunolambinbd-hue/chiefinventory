@@ -13,7 +13,13 @@ import com.chefinventory.app.repo.LocationRepository
 import com.chefinventory.app.repo.RecipeRepository
 
 /**
- * ViewModel for the main dashboard (Stock, Ingredients, Pantry, Locations, Recipes, Shopping List).
+ * ViewModel du tableau de bord principal agrégeant les flux LiveData du garde-manger,
+ * de la liste de courses (stock + recettes), des emplacements et des recettes.
+ *
+ * @property ingredientRepository Dépôt fournissant les ingrédients du garde-manger et les ruptures.
+ * @property recipeRepository Dépôt optionnel fournissant les recettes enregistrées.
+ * @property locationRepository Dépôt optionnel fournissant les emplacements de stockage.
+ * @property recipeShoppingItemDao DAO optionnel exposant les articles de courses issus des recettes.
  */
 class MainViewModel(
     private val ingredientRepository: IngredientRepository,
@@ -22,19 +28,19 @@ class MainViewModel(
     private val recipeShoppingItemDao: RecipeShoppingItemDao? = null
 ) : ViewModel() {
 
-    /** Ingredient stats */
+    /** Liste complète des ingrédients du garde-manger (statistiques et indicateurs de stock). */
     val allIngredients: LiveData<List<Ingredient>> = ingredientRepository.getAll()
 
-    /** Shopping list / out of stock ingredients */
+    /** Ingrédients en rupture ou sous le seuil d'alerte à réapprovisionner. */
     val outOfStockIngredients: LiveData<List<Ingredient>> = ingredientRepository.getOutOfStockIngredients()
 
-    /** Shopping list items added from planned recipes */
+    /** Articles de la liste de courses ajoutés depuis les recettes planifiées. */
     val recipeShoppingItems: LiveData<List<RecipeShoppingItem>>? = recipeShoppingItemDao?.getAll()
 
-    /** Ingredient storage locations & drawers */
+    /** Emplacements et tiroirs de stockage de type ingrédient. */
     val ingredientLocations: LiveData<List<Location>>? =
         locationRepository?.getAllByType(LocationType.INGREDIENT)
 
-    /** Recipe stats */
+    /** Liste complète des recettes enregistrées (compteur du tableau de bord). */
     val allRecipes: LiveData<List<Recipe>>? = recipeRepository?.allRecipes
 }

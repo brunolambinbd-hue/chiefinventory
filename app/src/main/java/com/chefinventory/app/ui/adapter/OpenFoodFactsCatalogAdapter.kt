@@ -37,7 +37,7 @@ class OpenFoodFactsCatalogAdapter(
         val formattedName = if (item.cleanName.isBlank()) {
             ""
         } else if (item.cleanName[0].isLowerCase()) {
-            item.cleanName.replaceFirstChar { it.titlecase() }
+            item.cleanName[0].titlecase() + item.cleanName.substring(1)
         } else {
             item.cleanName
         }

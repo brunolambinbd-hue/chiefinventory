@@ -101,4 +101,81 @@ class PackagingCandidateAdapterTest {
         assertThat(enContext.getString(R.string.packaging_search_relaxed_notice, "lasagne")).contains("lasagne")
         assertThat(enContext.getString(R.string.packaging_search_rate_limited)).contains("Open Food Facts")
     }
+
+    /**
+     * Vérifie les cas limites d'affichage dans `onBindViewHolder` : repli sur le code-barres
+     * lorsque `prefill` est nul, masquage des détails/code-barres vides et réinitialisation de l'image
+     * lorsqu'aucune URL exploitable n'est disponible.
+     */
+    @Test
+    fun testOnBindViewHolder_FallbackBarcodeEmptyDetailsBlankBarcodeAndMissingPhoto() {
+        val adapter = PackagingCandidateAdapter {}
+
+        val minimalProduct = OpenFoodFactsProduct(
+            barcode = "3017620422003",
+            productName = null,
+            brand = " ,  ",
+            quantityStr = null,
+            imageUrl = "   ",
+            isOrganic = false
+        )
+        val blankBarcodeProduct = OpenFoodFactsProduct(
+            barcode = "   ",
+            productName = "Tomates pelées",
+            brand = ", mutti",
+            quantityStr = "   ",
+            imageUrl = null,
+            isOrganic = false
+        )
+
+        adapter.submitList(listOf(minimalProduct, blankBarcodeProduct))
+
+        val vhMinimal = adapter.onCreateViewHolder(parent, 0)
+        adapter.onBindViewHolder(vhMinimal, 0)
+        assertThat(vhMinimal.binding.tvCandidateName.text.toString()).isEqualTo("3017620422003")
+        assertThat(vhMinimal.binding.tvCandidateDetails.visibility).isEqualTo(android.view.View.GONE)
+        assertThat(vhMinimal.binding.tvCandidateBarcode.visibility).isEqualTo(android.view.View.VISIBLE)
+        assertThat(vhMinimal.binding.tvCandidateBarcode.text.toString()).isEqualTo("3017620422003")
+        assertThat(vhMinimal.binding.ivCandidatePhoto.drawable).isNull()
+
+        val vhBlankBarcode = adapter.onCreateViewHolder(parent, 0)
+        adapter.onBindViewHolder(vhBlankBarcode, 1)
+        assertThat(vhBlankBarcode.binding.tvCandidateName.text.toString()).isEqualTo("Tomates pelées")
+        assertThat(vhBlankBarcode.binding.tvCandidateDetails.visibility).isEqualTo(android.view.View.VISIBLE)
+        assertThat(vhBlankBarcode.binding.tvCandidateDetails.text.toString()).isEqualTo("Mutti")
+        assertThat(vhBlankBarcode.binding.tvCandidateBarcode.visibility).isEqualTo(android.view.View.GONE)
+        assertThat(vhBlankBarcode.binding.ivCandidatePhoto.drawable).isNull()
+    }
+
+    /**
+     * Vérifie toutes les branches des helpers de formatage (`formatDisplayBrand`,
+     * `formatDisplayQuantity`, `normalizeImageUrl`) et du [PackagingCandidateAdapter.DiffCallback].
+     */
+    @Test
+    fun testFormattingHelpersAndDiffCallback_CoverAllBranches() {
+        assertThat(PackagingCandidateAdapter.formatDisplayBrand(null)).isNull()
+        assertThat(PackagingCandidateAdapter.formatDisplayBrand(" ,  ")).isNull()
+        assertThat(PackagingCandidateAdapter.formatDisplayBrand(", barilla ")).isEqualTo("Barilla")
+        assertThat(PackagingCandidateAdapter.formatDisplayBrand("De Cecco, Italie")).isEqualTo("De Cecco")
+
+        assertThat(PackagingCandidateAdapter.formatDisplayQuantity(null)).isNull()
+        assertThat(PackagingCandidateAdapter.formatDisplayQuantity("   ")).isNull()
+        assertThat(PackagingCandidateAdapter.formatDisplayQuantity("500 g ℮")).isEqualTo("500 g")
+        assertThat(PackagingCandidateAdapter.formatDisplayQuantity("1 L")).isEqualTo("1 L")
+
+        assertThat(PackagingCandidateAdapter.normalizeImageUrl(null)).isNull()
+        assertThat(PackagingCandidateAdapter.normalizeImageUrl("   ")).isNull()
+        assertThat(PackagingCandidateAdapter.normalizeImageUrl("  https://img/a.jpg  "))
+            .isEqualTo("https://img/a.jpg")
+
+        val itemA1 = OpenFoodFactsProduct(barcode = "111", productName = "Pâtes")
+        val itemA2Same = OpenFoodFactsProduct(barcode = "111", productName = "Pâtes")
+        val itemA3Edited = OpenFoodFactsProduct(barcode = "111", productName = "Pâtes Bio")
+        val itemB = OpenFoodFactsProduct(barcode = "222", productName = "Riz")
+
+        assertThat(PackagingCandidateAdapter.DiffCallback.areItemsTheSame(itemA1, itemA3Edited)).isTrue()
+        assertThat(PackagingCandidateAdapter.DiffCallback.areItemsTheSame(itemA1, itemB)).isFalse()
+        assertThat(PackagingCandidateAdapter.DiffCallback.areContentsTheSame(itemA1, itemA2Same)).isTrue()
+        assertThat(PackagingCandidateAdapter.DiffCallback.areContentsTheSame(itemA1, itemA3Edited)).isFalse()
+    }
 }

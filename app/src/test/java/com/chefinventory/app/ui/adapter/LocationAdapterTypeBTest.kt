@@ -109,4 +109,25 @@ class LocationAdapterTypeBTest {
         assertThat(holder.binding.locationItemCount.visibility).isEqualTo(android.view.View.VISIBLE)
         assertThat(holder.binding.locationItemCount.text.toString()).isEqualTo("(7)")
     }
+
+    /**
+     * Vérifie que [LocationAdapter.setItemCounts] fonctionne également lorsque la liste est vide
+     * (`itemCount == 0`, branche `notifyDataSetChanged`) puis applique bien les compteurs dès qu'un
+     * élément est soumis.
+     */
+    @Test
+    fun testSetItemCounts_WhenAdapterIsEmpty_CallsNotifyDataSetChangedAndRetainsCounts() {
+        val adapter = LocationAdapter(onToggleExpand = {}, onEdit = {}, onItemCountClick = {})
+        assertThat(adapter.itemCount).isEqualTo(0)
+
+        adapter.setItemCounts(mapOf(42L to 5))
+
+        val loc = Location(id = 42L, name = "Cave", parentId = null, type = LocationType.INGREDIENT)
+        adapter.submitList(listOf(DisplayLocation(location = loc, depth = 0)))
+
+        val holder = adapter.onCreateViewHolder(parentContainer, 0)
+        adapter.onBindViewHolder(holder, 0)
+        assertThat(holder.binding.locationItemCount.visibility).isEqualTo(android.view.View.VISIBLE)
+        assertThat(holder.binding.locationItemCount.text.toString()).isEqualTo("(5)")
+    }
 }

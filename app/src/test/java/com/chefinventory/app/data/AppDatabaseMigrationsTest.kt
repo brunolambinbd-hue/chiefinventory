@@ -253,4 +253,51 @@ class AppDatabaseMigrationsTest {
             .that(lastMigration.endVersion)
             .isEqualTo(AppDatabase.DATABASE_VERSION)
     }
+
+    /**
+     * Vérifie que [AppDatabase.checkpointWal] gère sans erreur une instance nulle, une instance
+     * non encore ouverte, une base SQLite ouverte, et ferme bien le curseur même si `moveToFirst()` échoue.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testCheckpointWal_HandlesNullClosedOpenAndFailingCursor() {
+        try {
+            // 1. INSTANCE == null -> retour immédiat sans erreur
+            AppDatabase.closeInstance()
+            AppDatabase.checkpointWal()
+
+            // 2. INSTANCE != null mais base non encore ouverte (ouverture lazy Room) -> retour immédiat
+            val db = AppDatabase.getDatabase(context)
+            assertThat(db.isOpen).isFalse()
+            AppDatabase.checkpointWal()
+
+            // 3. Base ouverte -> exécute PRAGMA wal_checkpoint(TRUNCATE)
+            val writableDb = db.openHelper.writableDatabase
+            assertThat(writableDb.isOpen).isTrue()
+            assertThat(db.isOpen).isTrue()
+            AppDatabase.checkpointWal()
+        } finally {
+            AppDatabase.closeInstance()
+        }
+
+        // 4. Exception pendant cursor.moveToFirst() -> .use ferme bien le curseur et propage l'erreur
+        val mockDb = org.mockito.kotlin.mock<AppDatabase>()
+        val mockOpenHelper = org.mockito.kotlin.mock<SupportSQLiteOpenHelper>()
+        val mockSqliteDb = org.mockito.kotlin.mock<androidx.sqlite.db.SupportSQLiteDatabase>()
+        val mockCursor = org.mockito.kotlin.mock<android.database.Cursor>()
+        org.mockito.kotlin.whenever(mockDb.isOpen).thenReturn(true)
+        org.mockito.kotlin.whenever(mockDb.openHelper).thenReturn(mockOpenHelper)
+        org.mockito.kotlin.whenever(mockOpenHelper.writableDatabase).thenReturn(mockSqliteDb)
+        org.mockito.kotlin.whenever(mockSqliteDb.query("PRAGMA wal_checkpoint(TRUNCATE)")).thenReturn(mockCursor)
+        org.mockito.kotlin.whenever(mockCursor.moveToFirst()).thenThrow(IllegalStateException("Cursor failure"))
+
+        var caught: Throwable? = null
+        try {
+            AppDatabase.checkpointWal(mockDb)
+        } catch (e: IllegalStateException) {
+            caught = e
+        }
+        assertThat(caught).isInstanceOf(IllegalStateException::class.java)
+        org.mockito.kotlin.verify(mockCursor).close()
+    }
 }

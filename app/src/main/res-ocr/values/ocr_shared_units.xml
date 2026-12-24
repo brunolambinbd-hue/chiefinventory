@@ -15,23 +15,71 @@
       ⚠️ NE JAMAIS PLACER "c." OU "c" AVANT "c. à soupe" OU "c. à café" SOUS PEINE DE CORROMPRE LE PARSER OCR !
     -->
     <string-array name="culinary_measurement_units">
+        <item>cuillerées à dessert</item>
+        <item>cuillerée à dessert</item>
+        <item>cuillerées à soupe</item>
+        <item>cuillerées a soupe</item>
+        <item>cuillerée à soupe</item>
+        <item>cuillerée a soupe</item>
+        <item>cuillerees a soupe</item>
+        <item>cuilleree a soupe</item>
+        <item>cuillerées à café</item>
+        <item>cuillerées a café</item>
+        <item>cuillerée à café</item>
+        <item>cuillerée a café</item>
+        <item>cuillerees a cafe</item>
+        <item>cuilleree a cafe</item>
+        <item>cuillerées à thé</item>
+        <item>cuillerée à thé</item>
         <item>cuillères à dessert</item>
         <item>cuillère à dessert</item>
         <item>cuillères à soupe</item>
+        <item>cuillères a soupe</item>
+        <item>cuillère-à-soupe</item>
         <item>cuillères à café</item>
+        <item>cuillères a café</item>
+        <item>cuillère-à-café</item>
         <item>cuillère à soupe</item>
+        <item>cuillère a soupe</item>
         <item>cuillere a soupe</item>
         <item>cuillère à café</item>
+        <item>cuillère a café</item>
         <item>cuillere a cafe</item>
+        <item>cuillères à thé</item>
+        <item>cuillère à thé</item>
+        <item>cuillers à dessert</item>
+        <item>cuiller à dessert</item>
+        <item>cuillers à soupe</item>
+        <item>cuillers a soupe</item>
+        <item>cuiller à soupe</item>
+        <item>cuiller a soupe</item>
+        <item>cuillers à café</item>
+        <item>cuillers a café</item>
+        <item>cuiller à café</item>
+        <item>cuiller a café</item>
+        <item>cuillers à thé</item>
+        <item>cuiller à thé</item>
+        <item>tasses à café</item>
+        <item>tasse à café</item>
+        <item>tasses à thé</item>
+        <item>tasse à thé</item>
         <item>c. à dessert</item>
         <item>température</item>
         <item>thermostat</item>
         <item>c. à soupe</item>
         <item>c. à café</item>
+        <item>cuillerées</item>
+        <item>cuillerees</item>
+        <item>cuillerée</item>
+        <item>cuilleree</item>
         <item>cuillères</item>
         <item>cuilleres</item>
         <item>cuillère</item>
         <item>cuillere</item>
+        <item>cuillers</item>
+        <item>cuiller</item>
+        <item>tasses</item>
+        <item>tasse</item>
         <item>poignées</item>
         <item>poignée</item>
         <item>branches</item>

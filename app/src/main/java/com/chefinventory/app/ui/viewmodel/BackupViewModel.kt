@@ -16,7 +16,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * ViewModel gérant la sauvegarde et la restauration de la base de données.
+ * ViewModel gérant la sauvegarde et la restauration de la base de données SQLite via SAF.
+ *
+ * @param application Instance [Application] hôte.
+ * @property backupManager Gestionnaire d'E/S réalisant les sauvegardes et restaurations validées.
+ * @property ioDispatcher Dispatcher coroutine utilisé pour les opérations disque.
  */
 @Suppress("FoldInitializerAndIfNull", "kotlin:S6529")
 class BackupViewModel(
@@ -26,18 +30,34 @@ class BackupViewModel(
 ) : AndroidViewModel(application) {
 
     private val _operationStatus = MutableLiveData<String>()
+
+    /** Message textuel de statut affiché à l'utilisateur après chaque opération de sauvegarde/restauration. */
     val operationStatus: LiveData<String> = _operationStatus
 
     private val _errorMessage = MutableLiveData<String?>(null)
+
+    /** Message d'erreur détaillé en cas d'échec d'une opération, ou `null` après succès/acquittement. */
     val errorMessage: LiveData<String?> = _errorMessage
 
     private val _restoreCompleted = MutableLiveData<Boolean>(false)
+
+    /** Passe à `true` lorsqu'une restauration complète s'est terminée avec succès. */
     val restoreCompleted: LiveData<Boolean> = _restoreCompleted
 
+    /**
+     * Efface le dernier message d'erreur [errorMessage] après son affichage dans l'UI.
+     */
     fun clearErrorMessage() {
         _errorMessage.value = null
     }
 
+    /**
+     * Exécute la sauvegarde de la base de données vers [destinationUri] sur [ioDispatcher]
+     * et met à jour [operationStatus] et [errorMessage].
+     *
+     * @param destinationUri URI SAF du fichier de destination sélectionné.
+     * @return Le [Job] de la coroutine de sauvegarde.
+     */
     fun backupDatabase(destinationUri: Uri): Job = viewModelScope.launch(ioDispatcher) {
         val context = getApplication<Application>()
         try {
@@ -61,6 +81,13 @@ class BackupViewModel(
         }
     }
 
+    /**
+     * Exécute la restauration de la base de données depuis [sourceUri] sur [ioDispatcher]
+     * et met à jour [operationStatus], [errorMessage] et [restoreCompleted].
+     *
+     * @param sourceUri URI SAF du fichier de sauvegarde à restaurer.
+     * @return Le [Job] de la coroutine de restauration.
+     */
     fun restoreDatabase(sourceUri: Uri): Job = viewModelScope.launch(ioDispatcher) {
         val context = getApplication<Application>()
         try {
@@ -91,32 +118,56 @@ class BackupViewModel(
         /**
          * Extrait le nom lisible du fichier associé à un [Uri] (via `OpenableColumns.DISPLAY_NAME`,
          * puis en repli via `lastPathSegment`).
+         *
+         * @param context Contexte Android donnant accès au [android.content.ContentResolver].
+         * @param uri URI SAF du fichier sélectionné.
+         * @return Le nom de fichier lisible et non vide, ou `null` si indisponible.
          */
         fun resolveDisplayFileName(context: android.content.Context, uri: Uri): String? {
             try {
-                context.contentResolver?.query(
-                    uri,
-                    arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
-                    null,
-                    null,
+                val resolver = context.contentResolver
+                val cursor = if (resolver != null) {
+                    resolver.query(
+                        uri,
+                        arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                        null,
+                        null,
+                        null
+                    )
+                } else {
                     null
-                )?.use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-                        if (idx >= 0) {
-                            val name = cursor.getString(idx)?.trim()
-                            if (!name.isNullOrEmpty()) return name
+                }
+                if (cursor != null) {
+                    cursor.use { c ->
+                        if (c.moveToFirst()) {
+                            val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                            if (idx >= 0) {
+                                val rawName = c.getString(idx)
+                                if (rawName != null) {
+                                    val trimmed = rawName.trim()
+                                    if (trimmed.isNotEmpty()) {
+                                        return trimmed
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             } catch (_: Exception) {
                 // Repli sur lastPathSegment ci-dessous
             }
-            return uri.lastPathSegment
-                ?.substringAfterLast('/')
-                ?.substringAfterLast(':')
-                ?.trim()
-                ?.takeIf { it.isNotEmpty() }
+            val segment = uri.lastPathSegment
+            if (segment == null) {
+                return null
+            }
+            val candidate = segment
+                .substringAfterLast('/')
+                .substringAfterLast(':')
+                .trim()
+            if (candidate.isEmpty()) {
+                return null
+            }
+            return candidate
         }
     }
 }

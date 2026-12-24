@@ -90,4 +90,59 @@ class OcrCafeUnitNoLinkTest {
             .that(clickedWordsCoffee.last())
             .isEqualTo("café")
     }
+
+    /**
+     * Vérifie que `"1 cuillerée à café de cannelle en poudre"` et `"1 cuiller à café de cannelle en poudre"`
+     * ne créent aucun lien cliquable sur `"café"` (même lorsque `"cafés"` figure dans la taxonomie OFF)
+     * et pointent uniquement vers `"cannelle en poudre"`.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFormatIngredientHyperlinks_CuillereeAndCuillerACafe_NeverLinkCafeEvenWithPluralSynonym() {
+        val offTaxonomy = listOf("café", "cafés", "cannelle", "cannelle en poudre")
+
+        val lineCuilleree = "1 cuillerée à café de cannelle en poudre"
+        val clickedCuilleree = mutableListOf<String>()
+        val spannableCuilleree = OcrIngredientSpannableFormatter.formatIngredientHyperlinks(
+            context = context,
+            fullText = lineCuilleree,
+            vocabulary = vocabulary,
+            offTaxonomyList = offTaxonomy,
+            onIngredientClick = { clickedCuilleree.add(it) }
+        )
+        val spansCuilleree = spannableCuilleree.getSpans(
+            0,
+            spannableCuilleree.length,
+            android.text.style.ClickableSpan::class.java
+        )
+        assertWithMessage("Un seul lien cliquable attendu sur '$lineCuilleree' (0 lien sur 'café')")
+            .that(spansCuilleree.size)
+            .isEqualTo(1)
+        spansCuilleree[0].onClick(android.view.View(context))
+        assertWithMessage("Le lien cliquable doit être 'cannelle en poudre'")
+            .that(clickedCuilleree.last())
+            .isEqualTo("cannelle en poudre")
+
+        val lineCuiller = "1 cuiller à café de cannelle en poudre"
+        val clickedCuiller = mutableListOf<String>()
+        val spannableCuiller = OcrIngredientSpannableFormatter.formatIngredientHyperlinks(
+            context = context,
+            fullText = lineCuiller,
+            vocabulary = vocabulary,
+            offTaxonomyList = offTaxonomy,
+            onIngredientClick = { clickedCuiller.add(it) }
+        )
+        val spansCuiller = spannableCuiller.getSpans(
+            0,
+            spannableCuiller.length,
+            android.text.style.ClickableSpan::class.java
+        )
+        assertWithMessage("Un seul lien cliquable attendu sur '$lineCuiller' (0 lien sur 'café')")
+            .that(spansCuiller.size)
+            .isEqualTo(1)
+        spansCuiller[0].onClick(android.view.View(context))
+        assertWithMessage("Le lien cliquable doit être 'cannelle en poudre'")
+            .that(clickedCuiller.last())
+            .isEqualTo("cannelle en poudre")
+    }
 }

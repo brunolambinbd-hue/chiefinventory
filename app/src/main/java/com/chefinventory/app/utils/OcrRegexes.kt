@@ -186,8 +186,8 @@ object OcrRegexes {
          */
         val DE_PREFIX: Regex = Regex("^(?:de\\s+|d['’]\\s*)", RegexOption.IGNORE_CASE)
 
-        /** Extrait le complément d'un liquide de base avec préposition de liaison obligatoire (ex: "de vin", "d'olive"). */
-        val COMPOUND_LIQUID_CONNECTOR: Regex = Regex("(?i)^\\s+(?:de|du|d'|des)\\s+([\\p{L}]+)")
+        /** Extrait le complément d'un liquide de base avec préposition de liaison obligatoire (ex: "de vin", "d'olive", "d’orgeat"). */
+        val COMPOUND_LIQUID_CONNECTOR: Regex = Regex("(?i)^\\s+(?:(?:de|du|des)\\s+|d['’]\\s*)([\\p{L}]+)")
 
         /** Extrait le complément d'appellation d'un vin ou alcool avec préposition optionnelle (ex: "de Bordeaux", "Bordeaux"). */
         val WINE_APPELLATION_CONNECTOR: Regex = Regex("(?i)^\\s+(?:de|du|d'|des)?\\s+([\\p{L}\\-\\s]+)")
@@ -641,7 +641,12 @@ object OcrRegexes {
         private val NON_UNIT_FOOD_WORDS: Set<String> = setOf("soupe", "café", "cafe", "noix")
 
         private val DEFAULT_UNIT_PREFIX_WORDS: List<String> = listOf(
-            "c. à soupe", "c. à café", "c à soupe", "c à café", "cuillère", "cuillere",
+            "cuillerées à soupe", "cuillerée à soupe", "cuillerées à café", "cuillerée à café",
+            "cuillères à soupe", "cuillère à soupe", "cuillères à café", "cuillère à café",
+            "cuillers à soupe", "cuiller à soupe", "cuillers à café", "cuiller à café",
+            "tasses à café", "tasse à café", "tasses", "tasse",
+            "c. à soupe", "c. à café", "c à soupe", "c à café",
+            "cuillerées", "cuillerée", "cuillères", "cuillère", "cuillere", "cuillers", "cuiller",
             "g", "kg", "cl", "ml", "l", "sachet", "sachets", "pot", "pots", "bocal", "bocaux",
             "boîte", "boite", "boîtes", "ravier", "raviers", "tranche", "tranches",
             "paquet", "paquets", "flacon", "flacons", "botte", "bottes", "bouteille", "bouteilles",

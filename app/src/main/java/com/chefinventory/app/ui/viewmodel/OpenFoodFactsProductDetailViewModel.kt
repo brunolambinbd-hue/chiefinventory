@@ -12,7 +12,11 @@ import com.chefinventory.app.repository.OpenFoodFactsRepository
 import kotlinx.coroutines.launch
 
 /**
- * ViewModel pour l'écran de visualisation et d'édition détaillée des fiches produits Open Food Facts (Niveau 2).
+ * ViewModel pour l'écran de visualisation détaillée d'une fiche produit ou taxonomie Open Food Facts (Niveau 2)
+ * et son importation directe dans le garde-manger.
+ *
+ * @property offRepository Dépôt Open Food Facts pour rechercher un produit EAN ou une entrée de taxonomie.
+ * @property ingredientRepository Dépôt optionnel des ingrédients pour persister un import dans le garde-manger.
  */
 class OpenFoodFactsProductDetailViewModel(
     private val offRepository: OpenFoodFactsRepository,
@@ -20,17 +24,35 @@ class OpenFoodFactsProductDetailViewModel(
 ) : ViewModel() {
 
     private val _product = MutableLiveData<OpenFoodFactsProduct?>()
+
+    /** Produit Open Food Facts trouvé par code-barres, ou `null` si une fiche taxonomie est affichée. */
     val product: LiveData<OpenFoodFactsProduct?> = _product
 
     private val _taxonomy = MutableLiveData<OpenFoodFactsTaxonomy?>()
+
+    /** Entrée de taxonomie Open Food Facts chargée en détail, ou `null`. */
     val taxonomy: LiveData<OpenFoodFactsTaxonomy?> = _taxonomy
 
     private val _isLoading = MutableLiveData<Boolean>()
+
+    /** Indique si la recherche détaillée du produit/taxonomie est en cours. */
     val isLoading: LiveData<Boolean> = _isLoading
 
     private val _importStatus = MutableLiveData<String?>()
+
+    /** Message de statut (succès ou erreur) suite à l'importation dans le garde-manger. */
     val importStatus: LiveData<String?> = _importStatus
 
+    /**
+     * Charge la fiche détaillée par ordre de priorité : code-barres EAN, identifiant de taxonomie,
+     * nom exact en taxonomie, recherche floue, puis fiche de repli construite depuis [cleanName].
+     *
+     * @param barcode Code-barres EAN optionnel.
+     * @param cleanName Nom d'aliment optionnel pour la recherche en taxonomie.
+     * @param taxonomyId Identifiant Room de la taxonomie (`0L` si non fourni).
+     * @param category Catégorie de repli utilisée si aucune entrée existante n'est trouvée.
+     * @return Le [kotlinx.coroutines.Job] de la coroutine de chargement.
+     */
     fun loadProduct(barcode: String?, cleanName: String?, taxonomyId: Long = 0L, category: String? = null) = viewModelScope.launch {
         _isLoading.value = true
         try {
@@ -74,6 +96,12 @@ class OpenFoodFactsProductDetailViewModel(
         }
     }
 
+    /**
+     * Importe la fiche produit ou taxonomie actuellement affichée dans le garde-manger.
+     *
+     * @param defaultLocationId Identifiant d'emplacement cible par défaut (`2L` par défaut).
+     * @return Le [kotlinx.coroutines.Job] de la coroutine d'importation.
+     */
     fun importToPantry(defaultLocationId: Long = 2L) = viewModelScope.launch {
         if (ingredientRepository == null) return@launch
         val currentProd = _product.value
@@ -104,6 +132,9 @@ class OpenFoodFactsProductDetailViewModel(
         }
     }
 
+    /**
+     * Efface le dernier message de statut d'importation [importStatus].
+     */
     fun clearImportStatus() {
         _importStatus.value = null
     }

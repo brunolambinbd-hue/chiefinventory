@@ -169,4 +169,26 @@ class MatchRecipeAdapterTest {
         adapter.onBindViewHolder(vhEmpty, 2)
         assertThat(vhEmpty.binding.btnAddMissingToShopping.visibility).isEqualTo(View.GONE)
     }
+
+    /**
+     * Vérifie que le clic sur le bouton « Ajouter aux courses » ne lève aucune exception
+     * lorsque le callback optionnel `onAddMissingClicked` est nul.
+     */
+    @Test
+    fun testAddMissingButtonClick_WithNullCallback_DoesNotThrow() {
+        val adapter = MatchRecipeAdapter(onRecipeClicked = {})
+        val partial = RecipeMatchResult(
+            recipe = Recipe(id = 4L, title = "Risotto"),
+            totalRequired = 3,
+            totalInStock = 1,
+            missingIngredients = listOf("Parmesan", "Bouillon"),
+            matchPercentage = 33.3
+        )
+        adapter.submitList(listOf(partial))
+
+        val vh = adapter.onCreateViewHolder(parentContainer, 0)
+        adapter.onBindViewHolder(vh, 0)
+        assertThat(vh.binding.btnAddMissingToShopping.visibility).isEqualTo(View.VISIBLE)
+        vh.binding.btnAddMissingToShopping.performClick()
+    }
 }

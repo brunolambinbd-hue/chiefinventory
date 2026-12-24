@@ -195,26 +195,26 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATION_36_37 = object : Migration(36, 37) {
+        private val MIGRATION_36_37 = object : Migration(36, 37) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE openfoodfacts_taxonomy ADD COLUMN categoryCode INTEGER NOT NULL DEFAULT 10")
             }
         }
 
-        val MIGRATION_37_38 = object : Migration(37, 38) {
+        private val MIGRATION_37_38 = object : Migration(37, 38) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE recipes ADD COLUMN nutriScore TEXT")
             }
         }
 
-        val MIGRATION_38_39 = object : Migration(38, 39) {
+        private val MIGRATION_38_39 = object : Migration(38, 39) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE ingredients ADD COLUMN isOrganic INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE openfoodfacts_products ADD COLUMN isOrganic INTEGER NOT NULL DEFAULT 0")
             }
         }
 
-        val MIGRATION_39_40 = object : Migration(39, 40) {
+        private val MIGRATION_39_40 = object : Migration(39, 40) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE openfoodfacts_taxonomy ADD COLUMN canonicalId TEXT")
                 db.execSQL("ALTER TABLE openfoodfacts_taxonomy ADD COLUMN multilingualNames TEXT")
@@ -337,9 +337,19 @@ abstract class AppDatabase : RoomDatabase() {
          * garantissant que toutes les écritures récentes sont bien incluses dans le fichier copié.
          */
         fun checkpointWal() {
-            val db = INSTANCE ?: return
-            if (!db.isOpen) return
-            db.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { cursor ->
+            checkpointWal(INSTANCE)
+        }
+
+        /**
+         * Exécute `PRAGMA wal_checkpoint(TRUNCATE)` sur [database] si l'instance est non nulle et ouverte.
+         *
+         * @param database Instance [AppDatabase] cible, ou `null` si la base n'est pas initialisée.
+         */
+        internal fun checkpointWal(database: AppDatabase?) {
+            if (database == null || !database.isOpen) {
+                return
+            }
+            database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { cursor ->
                 cursor.moveToFirst()
             }
         }

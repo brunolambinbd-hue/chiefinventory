@@ -527,6 +527,16 @@ class OcrRegexesTest {
             .that(matchLiquid!!.groupValues[1])
             .isEqualTo("vin")
 
+        val matchApostropheStraight = OcrRegexes.Ingredients.COMPOUND_LIQUID_CONNECTOR.find(" d'olive")
+        assertWithMessage("COMPOUND_LIQUID_CONNECTOR doit capturer 'olive' après d' sans espace")
+            .that(matchApostropheStraight?.groupValues?.get(1))
+            .isEqualTo("olive")
+
+        val matchApostropheTypo = OcrRegexes.Ingredients.COMPOUND_LIQUID_CONNECTOR.find(" d’orgeat")
+        assertWithMessage("COMPOUND_LIQUID_CONNECTOR doit capturer 'orgeat' après d’ typographique")
+            .that(matchApostropheTypo?.groupValues?.get(1))
+            .isEqualTo("orgeat")
+
         // 2. WINE_APPELLATION_CONNECTOR
         val matchWineWithDe = OcrRegexes.Ingredients.WINE_APPELLATION_CONNECTOR.find(" de Bordeaux")
         assertWithMessage("WINE_APPELLATION_CONNECTOR doit capturer l'appellation avec 'de'")

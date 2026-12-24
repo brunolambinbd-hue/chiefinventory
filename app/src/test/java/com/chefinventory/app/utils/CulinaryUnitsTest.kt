@@ -222,4 +222,58 @@ class CulinaryUnitsTest {
             "1 kg de moules de Zélande"
         )
     }
+
+    /**
+     * Vérifie le parsing des variantes de cuillerées, cuillers, cuillères à thé et tasses à café
+     * ainsi que l'ordre Longest Match First dans `culinary_measurement_units`.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testParseSpoonAndCupVariants_CuillereeCuillerTheTasse() {
+        val units = vocabulary.culinaryMeasurementUnits
+
+        val parsedCuillereeCafe = IngredientParser.parse("1 cuillerée à café de cannelle en poudre", units)
+        assertThat(parsedCuillereeCafe.quantity).isEqualTo(1.0)
+        assertThat(parsedCuillereeCafe.unit).isEqualTo("cuillerée à café")
+        assertThat(parsedCuillereeCafe.name).isEqualTo("cannelle en poudre")
+
+        val parsedCuillereesSoupe = IngredientParser.parse("2 cuillerées à soupe de sucre", units)
+        assertThat(parsedCuillereesSoupe.quantity).isEqualTo(2.0)
+        assertThat(parsedCuillereesSoupe.unit).isEqualTo("cuillerées à soupe")
+        assertThat(parsedCuillereesSoupe.name).isEqualTo("sucre")
+
+        val parsedCuillerCafe = IngredientParser.parse("1 cuiller à café de cannelle en poudre", units)
+        assertThat(parsedCuillerCafe.quantity).isEqualTo(1.0)
+        assertThat(parsedCuillerCafe.unit).isEqualTo("cuiller à café")
+        assertThat(parsedCuillerCafe.name).isEqualTo("cannelle en poudre")
+
+        val parsedCuillersCafe = IngredientParser.parse("6 cuillers à café de ciboulette ciselée", units)
+        assertThat(parsedCuillersCafe.quantity).isEqualTo(6.0)
+        assertThat(parsedCuillersCafe.unit).isEqualTo("cuillers à café")
+        assertThat(parsedCuillersCafe.name).isEqualTo("ciboulette ciselée")
+
+        val parsedCuilleresThe = IngredientParser.parse("2 cuillères à thé de fécule de maïs", units)
+        assertThat(parsedCuilleresThe.quantity).isEqualTo(2.0)
+        assertThat(parsedCuilleresThe.unit).isEqualTo("cuillères à thé")
+        assertThat(parsedCuilleresThe.name).isEqualTo("fécule de maïs")
+
+        val parsedTasseCafe = IngredientParser.parse("1/2 tasse à café de jus de citron vert", units)
+        assertThat(parsedTasseCafe.quantity).isEqualTo(0.5)
+        assertThat(parsedTasseCafe.unit).isEqualTo("tasse à café")
+        assertThat(parsedTasseCafe.name).isEqualTo("jus de citron vert")
+
+        val orderingPairs = listOf(
+            "cuillerées à café" to "cuillerée",
+            "cuillerée à café" to "cuillerée",
+            "cuillers à café" to "cuiller",
+            "cuiller à café" to "cuiller",
+            "tasses à café" to "tasse",
+            "tasse à café" to "tasse"
+        )
+        for ((longer, shorter) in orderingPairs) {
+            assertWithMessage("'$longer' doit précéder '$shorter' (Longest Match First)")
+                .that(units.indexOf(longer))
+                .isLessThan(units.indexOf(shorter))
+        }
+    }
 }

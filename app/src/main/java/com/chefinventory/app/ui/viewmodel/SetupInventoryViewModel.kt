@@ -23,6 +23,10 @@ import java.io.InputStream
 
 /**
  * Résultat d'un import ciblé de fichier XML externe par segment.
+ *
+ * @property addedCount Nombre d'ingrédients nouvellement ajoutés en base.
+ * @property skippedCount Nombre d'ingrédients ignorés car déjà présents en base.
+ * @property errorMessage Message d'erreur diagnostique en cas d'échec, ou `null` en cas de succès.
  */
 data class XmlImportResult(
     val addedCount: Int = 0,
@@ -30,6 +34,14 @@ data class XmlImportResult(
     val errorMessage: String? = null
 )
 
+/**
+ * ViewModel de l'assistant d'initialisation du garde-manger et d'import XML additif par segment.
+ *
+ * @param application Instance [Application] hôte.
+ * @property ingredientDao DAO Room des ingrédients.
+ * @property locationDao DAO Room des emplacements de stockage.
+ * @property ioDispatcher Dispatcher coroutine utilisé pour les lectures/écritures Room et XML.
+ */
 class SetupInventoryViewModel(
     application: Application,
     private val ingredientDao: IngredientDao = AppDatabase.getDatabase(application).ingredientDao(),
@@ -38,18 +50,34 @@ class SetupInventoryViewModel(
 ) : AndroidViewModel(application) {
 
     private val _catalogEntries = MutableLiveData<List<SelectedCatalogEntry>>()
+
+    /** Liste des entrées du catalogue standard pré-cochées et valorisées selon le stock existant. */
     val catalogEntries: LiveData<List<SelectedCatalogEntry>> = _catalogEntries
 
     private val _saveStatus = MutableLiveData<Boolean>()
+
+    /** Passe à `true` lorsque l'enregistrement groupé des ingrédients sélectionnés est terminé. */
     val saveStatus: LiveData<Boolean> = _saveStatus
 
     private val _xmlImportResult = MutableLiveData<XmlImportResult?>()
+
+    /** Résultat du dernier import XML externe, ou `null` après acquittement. */
     val xmlImportResult: LiveData<XmlImportResult?> = _xmlImportResult
 
+    /**
+     * Efface le dernier résultat d'import XML [xmlImportResult].
+     */
     fun clearXmlImportResult() {
         _xmlImportResult.value = null
     }
 
+    /**
+     * Charge le catalogue standard depuis [res] et le réconcilie avec les ingrédients déjà présents en base.
+     *
+     * @param res Ressources Android contenant les tableaux XML du catalogue standard.
+     * @param forceSelectAll Force le mode configuration initiale même si la base n'est pas vide.
+     * @return Le [Job] de la coroutine de chargement.
+     */
     fun loadCatalog(res: Resources, forceSelectAll: Boolean = false): Job =
         viewModelScope.launch(ioDispatcher) {
             val items = StandardCatalogLoader.loadFromResources(res)
@@ -82,6 +110,9 @@ class SetupInventoryViewModel(
      * Importe un fichier XML externe (ex. `congelateur.xml`, `cave.xml`) en mode strictement additif :
      * - les ingrédients déjà présents en base (même nom, insensible à la casse) sont ignorés sans écrasement ;
      * - les autres segments déjà en base ne sont jamais touchés.
+     *
+     * @param inputStream Flux d'entrée du fichier XML à analyser et importer.
+     * @return Le [Job] de la coroutine d'importation.
      */
     fun importExternalXml(inputStream: InputStream): Job = viewModelScope.launch(ioDispatcher) {
         try {
@@ -138,6 +169,12 @@ class SetupInventoryViewModel(
         }
     }
 
+    /**
+     * Garantit l'existence des 4 emplacements de stockage par défaut (`Frigo`, `Placard`, `Surgélateur`, `Cave`)
+     * lorsque la table `locations` est encore vide.
+     *
+     * @return Liste à jour de tous les emplacements enregistrés.
+     */
     private suspend fun ensureDefaultLocations(): List<Location> {
         var locations = locationDao.getAllSync()
         if (locations.isEmpty()) {
@@ -150,6 +187,13 @@ class SetupInventoryViewModel(
         return locations
     }
 
+    /**
+     * Enregistre ou met à jour en base les [catalogEntries] sélectionnées, déduplique les doublons
+     * éventuels par nom et notifie [saveStatus].
+     *
+     * @param catalogEntries Liste des entrées de catalogue configurées par l'utilisateur.
+     * @return Le [Job] de la coroutine de sauvegarde, ou `null` si [catalogEntries] est vide.
+     */
     fun saveSelectedIngredients(catalogEntries: List<SelectedCatalogEntry>): Job? {
         if (catalogEntries.isEmpty()) {
             return null
@@ -225,6 +269,15 @@ class SetupInventoryViewModel(
     }
 
     companion object {
+        /**
+         * Détermine si une entrée de catalogue doit être pré-sélectionnée à l'ouverture de l'assistant.
+         *
+         * @param isFreshSetup `true` lors d'une première initialisation (ou sélection forcée).
+         * @param stockPolicy Politique de stock de l'item (`PERMANENT`, `GARDEN`, `ON_DEMAND`).
+         * @param hasMatch `true` si un ingrédient homologue existe déjà en base.
+         * @param matchQuantity Quantité courante en stock de l'ingrédient existant, ou `null`.
+         * @return `true` si l'entrée doit apparaître cochée.
+         */
         fun determineEntrySelection(
             isFreshSetup: Boolean,
             stockPolicy: String,
@@ -239,6 +292,14 @@ class SetupInventoryViewModel(
             }
         }
 
+        /**
+         * Détermine la quantité affichée dans l'assistant : quantité en stock existante si strictement positive,
+         * sinon quantité par défaut du catalogue.
+         *
+         * @param matchQuantity Quantité actuelle en base, ou `null`.
+         * @param defaultQuantity Quantité par défaut proposée par le catalogue.
+         * @return La quantité à afficher pour l'entrée.
+         */
         fun determineEntryQuantity(matchQuantity: Double?, defaultQuantity: Double): Double {
             if (matchQuantity != null && matchQuantity > 0.0) {
                 return matchQuantity
@@ -247,6 +308,13 @@ class SetupInventoryViewModel(
             }
         }
 
+        /**
+         * Calcule la quantité finale à persister en base selon l'état de sélection de l'entrée.
+         *
+         * @param isSelected `true` si l'utilisateur a coché l'entrée.
+         * @param currentQuantity Quantité saisie dans l'assistant.
+         * @return [currentQuantity] si sélectionnée et strictement positive, sinon `0.0`.
+         */
         fun calculateTargetQuantity(isSelected: Boolean, currentQuantity: Double): Double {
             if (isSelected && currentQuantity > 0.0) {
                 return currentQuantity

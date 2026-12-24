@@ -545,4 +545,66 @@ class OpenFoodFactsRepositoryTest {
                 .isEqualTo(OpenFoodFactsApiClient.PackagingSearchResult.RateLimited)
         }
     }
+
+    /**
+     * Verifies [OpenFoodFactsRepository.parseSynonyms] handles `null`, blank strings, empty tokens,
+     * language-prefixed tags containing `":"`, and valid synonyms.
+     */
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testParseSynonyms_HandlesNullBlankEmptyEntriesAndPrefixedTags() {
+        val mockDao = mock<OpenFoodFactsDao>()
+        val repo = OpenFoodFactsRepository(mockDao)
+
+        assertThat(repo.parseSynonyms(null)).isEmpty()
+        assertThat(repo.parseSynonyms("   ")).isEmpty()
+        assertThat(repo.parseSynonyms(" , en:tomato , tomate , , fr:pomme , pomme ")).containsExactly("tomate", "pomme")
+    }
+
+    /**
+     * Verifies that leading `%`, trailing `%`, plain queries, and blank inputs are formatted
+     * accurately across [OpenFoodFactsRepository.searchTaxonomyPaged],
+     * [OpenFoodFactsRepository.getTaxonomyByCodePaged], and
+     * [OpenFoodFactsRepository.getFilteredTaxonomyPaged].
+     */
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testTaxonomySearchMethods_PreserveLeadingAndTrailingWildcards() {
+        runBlocking {
+            val mockDao = mock<OpenFoodFactsDao>()
+            whenever(mockDao.searchTaxonomyPaged("%tomate", 50, 0)).thenReturn(emptyList())
+            whenever(mockDao.searchTaxonomyPaged("tomate%", 50, 0)).thenReturn(emptyList())
+            whenever(mockDao.searchTaxonomyPaged("%tomate%", 50, 0)).thenReturn(emptyList())
+            whenever(mockDao.getTaxonomyByCodePaged(1, "%tomate", 200, 0)).thenReturn(emptyList())
+            whenever(mockDao.getTaxonomyByCodePaged(1, "tomate%", 200, 0)).thenReturn(emptyList())
+            whenever(mockDao.getTaxonomyByCodePaged(1, null, 200, 0)).thenReturn(emptyList())
+            whenever(mockDao.getFilteredTaxonomyPaged("%Légumes%", "%L_gumes%", "%tomate", 200, 0)).thenReturn(emptyList())
+            whenever(mockDao.getFilteredTaxonomyPaged(null, null, "tomate%", 200, 0)).thenReturn(emptyList())
+            whenever(mockDao.getFilteredTaxonomyPaged(null, null, null, 200, 0)).thenReturn(emptyList())
+
+            val repo = OpenFoodFactsRepository(mockDao)
+
+            repo.searchTaxonomyPaged("%tomate")
+            repo.searchTaxonomyPaged("tomate%")
+            repo.searchTaxonomyPaged("tomate")
+
+            repo.getTaxonomyByCodePaged(1, "%tomate")
+            repo.getTaxonomyByCodePaged(1, "tomate%")
+            repo.getTaxonomyByCodePaged(1, "   ")
+
+            repo.getFilteredTaxonomyPaged("Légumes", "%tomate")
+            repo.getFilteredTaxonomyPaged("   ", "tomate%")
+            repo.getFilteredTaxonomyPaged(null, "   ")
+
+            verify(mockDao).searchTaxonomyPaged("%tomate", 50, 0)
+            verify(mockDao).searchTaxonomyPaged("tomate%", 50, 0)
+            verify(mockDao).searchTaxonomyPaged("%tomate%", 50, 0)
+            verify(mockDao).getTaxonomyByCodePaged(1, "%tomate", 200, 0)
+            verify(mockDao).getTaxonomyByCodePaged(1, "tomate%", 200, 0)
+            verify(mockDao).getTaxonomyByCodePaged(1, null, 200, 0)
+            verify(mockDao).getFilteredTaxonomyPaged("%Légumes%", "%L_gumes%", "%tomate", 200, 0)
+            verify(mockDao).getFilteredTaxonomyPaged(null, null, "tomate%", 200, 0)
+            verify(mockDao).getFilteredTaxonomyPaged(null, null, null, 200, 0)
+        }
+    }
 }
