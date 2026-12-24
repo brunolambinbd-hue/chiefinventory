@@ -387,8 +387,9 @@
     <string name="match_details_missing_format">🔴 To buy: %1$s</string>
 
     <!-- RecipeAdapter -->
-    <string name="recipe_info_format">Prep: %1$d min | Cook: %2$d min%3$s</string>
-    <string name="recipe_kcal_format"> | %1$d kcal</string>
+    <string name="recipe_prep_time_format">Prep: %1$d min</string>
+    <string name="recipe_cook_time_format">Cook: %1$d min</string>
+    <string name="recipe_kcal_format">%1$d kcal</string>
     <string name="recipe_category_nutrition_format">%1$s | %2$s</string>
 
     <!-- StandardCatalogAdapter -->
@@ -508,7 +509,7 @@
     <string name="shopping_clear_checked">Clear checked</string>
     <string name="shopping_recipe_source_format">📖 Recipe: %1$s</string>
     <string name="btn_add_missing_to_shopping">🛒 Add missing to shopping list</string>
-    <string name="btn_match_add_missing">🛒 Add to shopping</string>
+    <string name="btn_match_add_missing">🛒 +</string>
     <string name="dialog_add_missing_title">Prepare: %1$s</string>
     <string name="dialog_add_missing_summary">%1$d in stock • %2$d missing</string>
     <string name="dialog_add_missing_already_in_list_suffix">(already on shopping list)</string>

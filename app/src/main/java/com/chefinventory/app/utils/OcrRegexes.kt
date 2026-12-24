@@ -480,6 +480,12 @@ object OcrRegexes {
         /** Détecte et décape les en-têtes Nutri-Score pour l'isolation des pavés multi-lettres. */
         val NUTRI_SCORE_HEADER_STRIP: Regex = Regex("(?i)\\bnutri[-_\\s]*sc[o0]re\\b|\\bscore\\b|\\bnutri\\b")
 
+        /** Supprime tout caractère qui n'est pas une lettre de grade Nutri-Score (A à E). */
+        val NUTRI_SCORE_NON_GRADE_CHARS: Regex = Regex("[^a-eA-E]")
+
+        /** Remplace toute séquence de caractères hors `[a-z0-9]` (espaces, apostrophes, ponctuation, `_`) par un unique `_`. */
+        val FILENAME_SLUG_SEPARATOR: Regex = Regex("[^a-z0-9]+")
+
         /** Valide qu'une chaîne est constituée uniquement de lettres de grade Nutri-Score (A à E) et de séparateurs. */
         val NUTRI_SCORE_GRADE_LETTERS_ONLY: Regex = Regex("(?i)^[a-e\\s,.\\-*•:_]+$")
 

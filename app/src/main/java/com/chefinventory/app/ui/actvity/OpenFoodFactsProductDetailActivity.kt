@@ -1,9 +1,13 @@
 package com.chefinventory.app.ui.actvity
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import coil.load
 import com.chefinventory.app.data.AppDatabase
@@ -18,35 +22,58 @@ import com.chefinventory.app.ui.viewmodel.OpenFoodFactsProductDetailViewModel
 class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
 
     companion object {
-        const val EXTRA_BARCODE = "EXTRA_BARCODE"
-        const val EXTRA_TAXONOMY_ID = "EXTRA_TAXONOMY_ID"
-        const val EXTRA_CLEAN_NAME = "EXTRA_CLEAN_NAME"
-        const val EXTRA_CATEGORY = "EXTRA_CATEGORY"
+        /** Allows layout/inset Robolectric UI tests to skip asynchronous SQLite disk loading. */
+        @Volatile
+        internal var skipAutoLoadForTests: Boolean = false
+
+        const val EXTRA_BARCODE: String = "EXTRA_BARCODE"
+        const val EXTRA_TAXONOMY_ID: String = "EXTRA_TAXONOMY_ID"
+        const val EXTRA_CLEAN_NAME: String = "EXTRA_CLEAN_NAME"
+        const val EXTRA_CATEGORY: String = "EXTRA_CATEGORY"
     }
 
     private lateinit var binding: ActivityOpenFoodFactsProductDetailBinding
     private lateinit var viewModel: OpenFoodFactsProductDetailViewModel
 
+    /**
+     * Initializes Edge-to-Edge insets, toolbar, listeners, and product/taxonomy loading.
+     *
+     * @param savedInstanceState Previously saved instance state, if any.
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityOpenFoodFactsProductDetailBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        val database = AppDatabase.getDatabase(this)
-        val offRepository = OpenFoodFactsRepository(database.openFoodFactsDao())
-        val ingredientRepository = IngredientRepository(database.ingredientDao())
-        viewModel = OpenFoodFactsProductDetailViewModel(offRepository, ingredientRepository)
+        val isNightMode = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !isNightMode
+            isAppearanceLightNavigationBars = !isNightMode
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            insets
+        }
 
         setupToolbar()
-        setupListeners()
-        observeViewModel()
+        if (!skipAutoLoadForTests) {
+            val database = AppDatabase.getDatabase(this)
+            val offRepository = OpenFoodFactsRepository(database.openFoodFactsDao())
+            val ingredientRepository = IngredientRepository(database.ingredientDao())
+            viewModel = OpenFoodFactsProductDetailViewModel(offRepository, ingredientRepository)
 
-        val barcode = intent.getStringExtra(EXTRA_BARCODE)
-        val taxonomyId = intent.getLongExtra(EXTRA_TAXONOMY_ID, 0L)
-        val cleanName = intent.getStringExtra(EXTRA_CLEAN_NAME)
-        val category = intent.getStringExtra(EXTRA_CATEGORY)
+            setupListeners()
+            observeViewModel()
 
-        viewModel.loadProduct(barcode, cleanName, taxonomyId, category)
+            val barcode = intent.getStringExtra(EXTRA_BARCODE)
+            val taxonomyId = intent.getLongExtra(EXTRA_TAXONOMY_ID, 0L)
+            val cleanName = intent.getStringExtra(EXTRA_CLEAN_NAME)
+            val category = intent.getStringExtra(EXTRA_CATEGORY)
+
+            viewModel.loadProduct(barcode, cleanName, taxonomyId, category)
+        }
     }
 
     private fun setupToolbar() {

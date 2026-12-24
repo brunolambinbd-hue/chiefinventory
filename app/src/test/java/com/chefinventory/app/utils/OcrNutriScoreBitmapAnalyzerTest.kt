@@ -185,4 +185,76 @@ class OcrNutriScoreBitmapAnalyzerTest {
             .that(evaluatedGrade)
             .isEqualTo("C")
     }
+
+    /**
+     * Verifies single-letter Nutri-Score extraction after stripping headers and non-grade characters
+     * without requiring a bitmap.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testAnalyzeNutriScoreFromBitmap_SingleLetterAfterHeaderStrip() {
+        assertWithMessage("Un texte OCR 'NUTRI-SCORE : b !' doit retourner 'B' directement sans Bitmap")
+            .that(OcrNutriScoreBitmapAnalyzer.analyzeNutriScoreFromBitmap(null, null, "NUTRI-SCORE : b !"))
+            .isEqualTo("B")
+
+        assertWithMessage("Un texte OCR 'Score d (123)' doit retourner 'D' directement sans Bitmap")
+            .that(OcrNutriScoreBitmapAnalyzer.analyzeNutriScoreFromBitmap(null, null, "Score d (123)"))
+            .isEqualTo("D")
+
+        assertWithMessage("Un texte multi-lettres sans Bitmap doit retourner null")
+            .that(OcrNutriScoreBitmapAnalyzer.analyzeNutriScoreFromBitmap(null, null, "NUTRI-SCORE ABCDE"))
+            .isNull()
+    }
+
+    /**
+     * Verifies [OcrNutriScoreBitmapAnalyzer.saveNutriScoreCropForRecipe] filename slug normalization
+     * (accents, straight/typographic apostrophes, punctuation, double underscores) and invalid input handling.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testSaveNutriScoreCropForRecipe_GeneratesNormalizedSlugAndHandlesInvalidInputs() {
+        val tempDir = java.nio.file.Files.createTempDirectory("nutriscore_slug_test").toFile()
+        try {
+            val bitmap = Bitmap.createBitmap(40, 20, Bitmap.Config.ARGB_8888)
+            val bounds = Rect(0, 0, 40, 20)
+
+            val saved1 = OcrNutriScoreBitmapAnalyzer.saveNutriScoreCropForRecipe(
+                bitmap = bitmap,
+                bounds = bounds,
+                recipeTitle = "Tarte à l’oignon & crème fraîche !",
+                outputDir = tempDir
+            )
+            assertWithMessage("La sauvegarde PNG avec apostrophe typographique doit réussir").that(saved1).isTrue()
+            val expectedFile1 = java.io.File(tempDir, "nutriscore_tarte_a_l_oignon_creme_fraiche.png")
+            assertWithMessage("Le slug doit normaliser accents, apostrophe typographique et ponctuation")
+                .that(expectedFile1.exists())
+                .isTrue()
+
+            val saved2 = OcrNutriScoreBitmapAnalyzer.saveNutriScoreCropForRecipe(
+                bitmap = bitmap,
+                bounds = bounds,
+                recipeTitle = "  Bûchettes d'été__bio -- 2026! ",
+                outputDir = tempDir
+            )
+            assertWithMessage("La sauvegarde PNG avec apostrophe droite et doubles underscores doit réussir")
+                .that(saved2)
+                .isTrue()
+            val expectedFile2 = java.io.File(tempDir, "nutriscore_buchettes_d_ete_bio_2026.png")
+            assertWithMessage("Le slug doit effondrer les séparateurs et supprimer les underscores de bord")
+                .that(expectedFile2.exists())
+                .isTrue()
+
+            assertWithMessage("Bitmap null doit retourner false")
+                .that(OcrNutriScoreBitmapAnalyzer.saveNutriScoreCropForRecipe(null, bounds, "Recette", tempDir))
+                .isFalse()
+            assertWithMessage("Bounds null doit retourner false")
+                .that(OcrNutriScoreBitmapAnalyzer.saveNutriScoreCropForRecipe(bitmap, null, "Recette", tempDir))
+                .isFalse()
+            assertWithMessage("Zone rognée trop petite (< 5px) doit retourner false")
+                .that(OcrNutriScoreBitmapAnalyzer.saveNutriScoreCropForRecipe(bitmap, Rect(0, 0, 3, 3), "Petite", tempDir))
+                .isFalse()
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
 }

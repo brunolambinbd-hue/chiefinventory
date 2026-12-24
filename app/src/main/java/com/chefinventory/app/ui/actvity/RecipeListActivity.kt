@@ -135,9 +135,8 @@ class RecipeListActivity : AppCompatActivity() {
         @Volatile
         internal var skipAutoLoadForTests: Boolean = false
 
-        const val EXTRA_RECIPE_ID = "recipe_id"
         // Constantes conservées pour la compatibilité avec le reste du projet
-        const val EXTRA_CATEGORY_ID = "category_id"
-        const val EXTRA_CATEGORY_NAME = "category_name"
+        const val EXTRA_CATEGORY_ID: String = "category_id"
+        const val EXTRA_CATEGORY_NAME: String = "category_name"
     }
 }

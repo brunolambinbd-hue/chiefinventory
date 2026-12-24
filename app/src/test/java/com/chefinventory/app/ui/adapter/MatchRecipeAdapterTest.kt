@@ -157,6 +157,11 @@ class MatchRecipeAdapterTest {
         val vhPartial = adapter.onCreateViewHolder(parentContainer, 0)
         adapter.onBindViewHolder(vhPartial, 1)
         assertThat(vhPartial.binding.btnAddMissingToShopping.visibility).isEqualTo(View.VISIBLE)
+        assertThat(vhPartial.binding.btnAddMissingToShopping.text.toString()).isEqualTo("🛒 +")
+        assertThat(vhPartial.binding.btnAddMissingToShopping.contentDescription.toString()).isNotEmpty()
+        assertThat(vhPartial.binding.layoutRecipeHeader.indexOfChild(vhPartial.binding.tvRecipeTitle)).isEqualTo(0)
+        assertThat(vhPartial.binding.layoutRecipeHeader.indexOfChild(vhPartial.binding.btnAddMissingToShopping)).isEqualTo(1)
+        assertThat(vhPartial.binding.layoutRecipeHeader.indexOfChild(vhPartial.binding.tvMatchPercentage)).isEqualTo(2)
         vhPartial.binding.btnAddMissingToShopping.performClick()
         assertThat(addedMissingResult).isEqualTo(partial)
 

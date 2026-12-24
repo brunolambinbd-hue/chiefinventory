@@ -688,4 +688,31 @@ class OcrRegexesTest {
             .that("soupe café noix".replace(customRegex, " ").replace(OcrRegexes.Ingredients.MULTI_SPACES, " ").trim())
             .isEqualTo("soupe café noix")
     }
+
+    /**
+     * Verifies pre-compiled Nutri-Score non-grade stripping and filename slug normalization regexes.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testMetadataRegexes_NutriScoreNonGradeCharsAndFilenameSlug() {
+        val strippedGrade = " : b ! (123) xyz "
+            .replace(OcrRegexes.Metadata.NUTRI_SCORE_NON_GRADE_CHARS, "")
+            .uppercase()
+        assertWithMessage("NUTRI_SCORE_NON_GRADE_CHARS doit ne conserver que les lettres de grade A à E")
+            .that(strippedGrade)
+            .isEqualTo("B")
+
+        val multiGrade = "A - B / C • D : E 99"
+            .replace(OcrRegexes.Metadata.NUTRI_SCORE_NON_GRADE_CHARS, "")
+        assertWithMessage("NUTRI_SCORE_NON_GRADE_CHARS doit conserver toutes les lettres A à E")
+            .that(multiGrade)
+            .isEqualTo("ABCDE")
+
+        val slug = "tarte a l'oignon & l’echalote__bio!!"
+            .replace(OcrRegexes.Metadata.FILENAME_SLUG_SEPARATOR, "_")
+            .trim('_')
+        assertWithMessage("FILENAME_SLUG_SEPARATOR doit produire un slug propre en une seule passe")
+            .that(slug)
+            .isEqualTo("tarte_a_l_oignon_l_echalote_bio")
+    }
 }

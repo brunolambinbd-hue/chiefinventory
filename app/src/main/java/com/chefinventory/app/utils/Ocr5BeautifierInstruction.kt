@@ -21,13 +21,16 @@ object Ocr5BeautifierInstruction {
     private const val TRAILING_COMMA = ","
 
     /**
-     * Effectue la beautification et le recollage sémantique final des consignes d'instructions.
+     * Performs final beautification and semantic merging of recipe instruction lines.
      *
-     * @param instructions La liste des instructions de la recette.
-     * @param stepActionKeywords Liste des verbes d'action culinaires (`step_keywords.xml`).
-     * @param hangingConnectors Liste des prépositions et connecteurs suspendus (`hanging_connectors.xml`).
-     * @param culinaryUnits Liste des unités de mesure culinaires (`culinary_units.xml`).
-     * @return La liste nettoyée des consignes d'instructions.
+     * @param instructions Raw instruction lines extracted from the recipe.
+     * @param stepActionKeywords Culinary action verbs (`step_keywords.xml`).
+     * @param hangingConnectors Prepositions and hanging connectors (`hanging_connectors.xml`).
+     * @param culinaryUnits Culinary measurement units (`culinary_units.xml`).
+     * @param spellingRepairs OCR spelling repair rules applied during line sanitization.
+     * @param offTaxonomyList Offline Open Food Facts ingredient names used for French elision repair.
+     * @param detectedWineList Wine recommendation lines used to filter wine text leaking into instructions.
+     * @return Cleaned, merged, and punctuated list of instruction sentences.
      */
     fun beautifyInstructions(
         instructions: List<String>,
@@ -42,13 +45,16 @@ object Ocr5BeautifierInstruction {
         if (baseInstructions.isEmpty()) return emptyList()
 
         val vocab = OcrVocabularyLoader.loadFromProjectResources()
-        val activeUnits = (if (culinaryUnits.isNotEmpty()) culinaryUnits else vocab.culinaryMeasurementUnits)
+        val activeUnits = culinaryUnits.ifEmpty { vocab.culinaryMeasurementUnits }
             .map { it.lowercase().trim() }
             .distinct()
 
         val prefixPattern = OcrRegexes.getInstructionPrefixPattern(stepActionKeywords)
 
-        val standaloneTrashWords = (vocab.standaloneArticles + vocab.hangingConnectors).map { it.lowercase().trim() }.toSet()
+        val activeHangingConnectors = hangingConnectors.ifEmpty { vocab.hangingConnectors }
+        val standaloneTrashWords = (vocab.standaloneArticles + activeHangingConnectors)
+            .map { it.lowercase().trim() }
+            .toSet()
         val headerTrashWords = vocab.ocr1ProtectedInstructionsHeaders.map { it.lowercase().trim() }.toSet()
 
         val prefixPatterns = listOf(
@@ -96,6 +102,7 @@ object Ocr5BeautifierInstruction {
         }
 
         // 2. Fusion des phrases se terminant par une conjonction (" et.", " ou.", ",.") ou une unité isolée
+        val sentenceConjunctions = vocab.ocrSentenceConjunctions.map { it.trim().lowercase() }
         val mergedInstructions = mutableListOf<String>()
         var i = 0
         while (i < cleanedLines.size) {
@@ -106,7 +113,6 @@ object Ocr5BeautifierInstruction {
                 val currentClean = current.trim()
                 val currentLower = currentClean.lowercase()
 
-                val sentenceConjunctions = OcrVocabularyLoader.loadFromProjectResources().ocrSentenceConjunctions.map { it.trim().lowercase() }
                 val currentCleanNoDot = currentClean.removeSuffix(".").removeSuffix(",")
                 val matchesConj = sentenceConjunctions.any { conj -> currentCleanNoDot.endsWith(" $conj") }
 
@@ -114,7 +120,7 @@ object Ocr5BeautifierInstruction {
                 val matchesTrash = standaloneTrashWords.any { word -> currentLowerNoDot.endsWith(" $word") }
 
                 val endsWithComma = currentClean.endsWith(TRAILING_COMMA_DOT) || currentClean.endsWith(TRAILING_COMMA)
-                val endsWithConjunction = if (matchesConj) true else if (endsWithComma) true else matchesTrash
+                val endsWithConjunction = matchesConj || endsWithComma || matchesTrash
 
                 val endsWithUnit = activeUnits.any { unit ->
                     val cleanUnit = unit.removeSuffix(".")
@@ -196,6 +202,14 @@ object Ocr5BeautifierInstruction {
         return mergedInstructions
     }
 
+    /**
+     * Checks whether a normalized dictionary ingredient matches a candidate noun token
+     * as an exact match, word-bounded suffix, or word-bounded prefix.
+     *
+     * @param cleanIngr Accent-stripped lowercase ingredient name from the dictionary.
+     * @param cleanPotential Accent-stripped lowercase candidate noun after stripping a leading `"l"`.
+     * @return `true` if [cleanPotential] matches [cleanIngr] at word boundaries.
+     */
     internal fun isNounMatch(cleanIngr: String, cleanPotential: String): Boolean {
         val isExact = cleanIngr == cleanPotential
         val isSuffix = cleanIngr.endsWith(" $cleanPotential")
@@ -204,8 +218,14 @@ object Ocr5BeautifierInstruction {
     }
 
     /**
-     * Passe 1 (Élision) : Rétablit les apostrophes d'élision françaises oubliées par le scanner de l'appareil photo (ex: "lorange" -> "l'orange", "loignon" -> "l'oignon").
-     * Vérifie de manière déterministe que le mot sans le 'l' initial correspond à un nom d'ingrédient connu.
+     * Restores missing French elision apostrophes dropped by OCR
+     * (e.g., `"lorange"` -> `"l'orange"`, `"loignon"` -> `"l'oignon"`) whenever the stripped
+     * noun matches a known ingredient in the vocabulary or Open Food Facts taxonomy.
+     *
+     * @param line Instruction line to repair.
+     * @param vocabulary Optional OCR vocabulary; falls back to [OcrVocabularyLoader.loadFromProjectResources].
+     * @param offTaxonomyList Additional Open Food Facts ingredient names to include in the dictionary.
+     * @return Repaired instruction line with restored French elisions.
      */
     fun fixFrenchInstructionElisions(
         line: String,
@@ -241,7 +261,12 @@ object Ocr5BeautifierInstruction {
     }
 
     /**
-     * Purge les césures et tirets parasites impossibles en fin de mot (ex: "blanche-" -> "blanche").
+     * Removes impossible trailing OCR hyphens (e.g., `"blanche-"` -> `"blanche"`) while preserving
+     * valid hyphenated prefixes, imperative verb clitics, and known compound words.
+     *
+     * @param text Instruction sentence to clean.
+     * @param vocab OCR vocabulary supplying valid prefixes, clitics, action verbs, and compound words.
+     * @return Cleaned sentence with stray trailing hyphens removed.
      */
     internal fun cleanImpossibleHyphens(text: String, vocab: OcrVocabulary): String {
         if (!text.contains('-')) return text

@@ -3,11 +3,12 @@ package com.chefinventory.app.utils
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
+import androidx.core.graphics.get
 import com.parabd.lib.traceability.utils.LogManager
 
 /**
  * Assistant de vision par ordinateur dédié à l'analyse de sous-image Bitmap et de détection par delta
- * de taille et de contraste du Nutri-Score réel (A, B, C, D, E) sur un pavé multi-lettres (ex: "ACD", "ABCDE").
+ * de taille et de contraste du Nutri-Score réel (A, B, C, D, E) sur un pavé multi-lettres (ex : "ACD", "ABCDE").
  */
 object OcrNutriScoreBitmapAnalyzer {
 
@@ -16,12 +17,16 @@ object OcrNutriScoreBitmapAnalyzer {
      *
      * @param bitmap L'image Bitmap source complète scannée.
      * @param bounds Les coordonnées BoundingBox 2D du pavé de Nutri-Score.
-     * @param rawOcrText Le texte brut scanné par ML Kit (ex: "ACD", "ABCDE", "B").
+     * @param rawOcrText Le texte brut scanné par ML Kit (ex : "ACD", "ABCDE", "B").
      * @return La lettre de grade Nutri-Score retenue ("A", "B", "C", "D", "E"), ou null si indéterminable.
      */
     fun analyzeNutriScoreFromBitmap(bitmap: Bitmap?, bounds: Rect?, rawOcrText: String): String? {
-        val textWithoutHeader = rawOcrText.replace(Regex("(?i)\\bnutri[-_\\s]*sc[o0]re\\b|\\bscore\\b|\\bnutri\\b"), "").trim()
-        val cleanText = textWithoutHeader.replace(Regex("[^a-eA-E]"), "").uppercase()
+        val textWithoutHeader = rawOcrText
+            .replace(OcrRegexes.Metadata.NUTRI_SCORE_HEADER_STRIP, "")
+            .trim()
+        val cleanText = textWithoutHeader
+            .replace(OcrRegexes.Metadata.NUTRI_SCORE_NON_GRADE_CHARS, "")
+            .uppercase()
 
         if (cleanText.length == 1) {
             return cleanText
@@ -52,7 +57,7 @@ object OcrNutriScoreBitmapAnalyzer {
 
         for (y in 0 until cropHeight) {
             for (x in 0 until cropWidth) {
-                val pixel = croppedBitmap.getPixel(x, y)
+                val pixel = croppedBitmap[x, y]
                 Color.colorToHSV(pixel, hsv)
                 val colorGrade = getGradeFromHue(hsv[0], hsv[1], hsv[2])
 
@@ -113,6 +118,7 @@ object OcrNutriScoreBitmapAnalyzer {
      * @param outputFile Le fichier de destination PNG.
      * @return `true` si la sauvegarde PNG a réussi, `false` sinon.
      */
+    @Suppress("RedundantIf")
     fun saveNutriScoreCropToFile(bitmap: Bitmap?, bounds: Rect?, outputFile: java.io.File): Boolean {
         if (bitmap == null || bounds == null) return false
         val cropLeft = bounds.left.coerceIn(0, bitmap.width - 1)
@@ -149,7 +155,9 @@ object OcrNutriScoreBitmapAnalyzer {
      */
     fun saveNutriScoreCropForRecipe(bitmap: Bitmap?, bounds: Rect?, recipeTitle: String, outputDir: java.io.File): Boolean {
         val normalizedTitle = OcrLevenshteinUtils.stripAccents(recipeTitle).lowercase()
-        val cleanSlug = normalizedTitle.replace("'", "_").replace("’", "_").replace(Regex("[^a-z0-9_]"), "_").replace(Regex("_+"), "_").trim('_')
+        val cleanSlug = normalizedTitle
+            .replace(OcrRegexes.Metadata.FILENAME_SLUG_SEPARATOR, "_")
+            .trim('_')
         val fileName = "nutriscore_${cleanSlug}.png"
         val outputFile = java.io.File(outputDir, fileName)
         return saveNutriScoreCropToFile(bitmap, bounds, outputFile)

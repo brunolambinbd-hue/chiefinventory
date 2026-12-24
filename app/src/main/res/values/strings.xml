@@ -352,8 +352,9 @@
     <string name="match_details_missing_format">🔴 À racheter : %1$s</string>
 
     <!-- RecipeAdapter -->
-    <string name="recipe_info_format">Prép: %1$d min | Cuisson: %2$d min%3$s</string>
-    <string name="recipe_kcal_format"> | %1$d kcal</string>
+    <string name="recipe_prep_time_format">Prép : %1$d min</string>
+    <string name="recipe_cook_time_format">Cuisson : %1$d min</string>
+    <string name="recipe_kcal_format">%1$d kcal</string>
     <string name="recipe_category_nutrition_format">%1$s | %2$s</string>
 
     <!-- StandardCatalogAdapter -->
@@ -526,7 +527,7 @@
     <string name="shopping_clear_checked">Effacer les barrés</string>
     <string name="shopping_recipe_source_format">📖 Recette : %1$s</string>
     <string name="btn_add_missing_to_shopping">🛒 Ajouter les manquants aux courses</string>
-    <string name="btn_match_add_missing">🛒 Ajouter aux courses</string>
+    <string name="btn_match_add_missing">🛒 +</string>
     <string name="dialog_add_missing_title">Préparer : %1$s</string>
     <string name="dialog_add_missing_summary">%1$d déjà en stock • %2$d manquant(s)</string>
     <string name="dialog_add_missing_already_in_list_suffix">(déjà sur la liste de courses)</string>

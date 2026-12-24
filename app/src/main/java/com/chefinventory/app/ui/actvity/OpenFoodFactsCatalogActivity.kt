@@ -1,6 +1,7 @@
 package com.chefinventory.app.ui.actvity
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity
@@ -8,6 +9,9 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.chefinventory.app.R
@@ -23,30 +27,58 @@ import com.chefinventory.app.ui.viewmodel.OpenFoodFactsCatalogViewModel
  */
 class OpenFoodFactsCatalogActivity : AppCompatActivity() {
 
+    companion object {
+        /** Allows layout/inset Robolectric UI tests to skip asynchronous SQLite disk loading. */
+        @Volatile
+        internal var skipAutoLoadForTests: Boolean = false
+    }
+
     private lateinit var binding: ActivityOpenFoodFactsCatalogBinding
     private lateinit var viewModel: OpenFoodFactsCatalogViewModel
     private lateinit var adapter: OpenFoodFactsCatalogAdapter
     private var selectedLetterTextView: TextView? = null
 
+    /**
+     * Initializes Edge-to-Edge insets, toolbar, search, category chips, alphabet sidebar, and catalog loading.
+     *
+     * @param savedInstanceState Previously saved instance state, if any.
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityOpenFoodFactsCatalogBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        val database = AppDatabase.getDatabase(this)
-        val offRepository = OpenFoodFactsRepository(database.openFoodFactsDao())
-        val ingredientRepository = IngredientRepository(database.ingredientDao())
-        viewModel = OpenFoodFactsCatalogViewModel(offRepository, ingredientRepository)
+        val isNightMode = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !isNightMode
+            isAppearanceLightNavigationBars = !isNightMode
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            insets
+        }
 
         setupToolbar()
         setupRecyclerView()
-        setupCategoryChips()
         setupAlphabetSidebar()
-        setupSearchView()
-        observeViewModel()
-        viewModel.loadInitialData(this)
+        if (!skipAutoLoadForTests) {
+            val database = AppDatabase.getDatabase(this)
+            val offRepository = OpenFoodFactsRepository(database.openFoodFactsDao())
+            val ingredientRepository = IngredientRepository(database.ingredientDao())
+            viewModel = OpenFoodFactsCatalogViewModel(offRepository, ingredientRepository)
+
+            setupCategoryChips()
+            setupSearchView()
+            observeViewModel()
+            viewModel.loadInitialData(this)
+        }
     }
 
+    /**
+     * Configures the toolbar as the support action bar and wires its Up navigation click listener.
+     */
     private fun setupToolbar() {
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
@@ -55,6 +87,9 @@ class OpenFoodFactsCatalogActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Configures the catalog RecyclerView with item detail navigation and quick import-to-pantry action.
+     */
     private fun setupRecyclerView() {
         adapter = OpenFoodFactsCatalogAdapter(
             onItemClick = { taxonomyItem ->
@@ -73,6 +108,9 @@ class OpenFoodFactsCatalogActivity : AppCompatActivity() {
         binding.recyclerViewCatalog.adapter = adapter
     }
 
+    /**
+     * Wires each EcoBalyse category chip to filter the catalog by its corresponding category code.
+     */
     private fun setupCategoryChips() {
         val chipMap = mapOf(
             binding.chipCatAll to 0,
@@ -95,6 +133,9 @@ class OpenFoodFactsCatalogActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Populates the A-Z (plus "★" all-items) vertical index sidebar and highlights the active letter.
+     */
     private fun setupAlphabetSidebar() {
         binding.layoutAlphabetSidebar.removeAllViews()
 
@@ -126,6 +167,9 @@ class OpenFoodFactsCatalogActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Connects the search view query listener to trigger live catalog searches in the ViewModel.
+     */
     private fun setupSearchView() {
         binding.searchView.setOnQueryTextListener(object : androidx.appcompat.widget.SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String?): Boolean {
@@ -140,6 +184,9 @@ class OpenFoodFactsCatalogActivity : AppCompatActivity() {
         })
     }
 
+    /**
+     * Observes catalog entries, loading state, and pantry import status messages from the ViewModel.
+     */
     private fun observeViewModel() {
         viewModel.taxonomyList.observe(this) { list ->
             adapter.submitList(list)
@@ -150,14 +197,19 @@ class OpenFoodFactsCatalogActivity : AppCompatActivity() {
         }
 
         viewModel.importStatus.observe(this) { status ->
-            if (!status.isNull_Or_Blank()) {
+            if (!status.isNullOrBlankStatus()) {
                 Toast.makeText(this, status, Toast.LENGTH_SHORT).show()
                 viewModel.clearImportStatus()
             }
         }
     }
 
-    private fun String?.isNull_Or_Blank(): Boolean {
+    /**
+     * Checks whether this nullable string is `null`, blank, or the literal `"null"` token.
+     *
+     * @return `true` if the string has no meaningful content.
+     */
+    private fun String?.isNullOrBlankStatus(): Boolean {
         return this == null || this.trim().isEmpty() || this == "null"
     }
 }

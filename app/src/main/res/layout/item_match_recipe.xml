@@ -4,18 +4,20 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginHorizontal="8dp"
-    android:layout_marginVertical="6dp"
-    app:cardCornerRadius="12dp"
-    app:cardElevation="3dp">
+    android:layout_marginHorizontal="4dp"
+    android:layout_marginVertical="3dp"
+    app:cardCornerRadius="10dp"
+    app:cardElevation="2dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="8dp">
 
         <LinearLayout
+            android:id="@+id/layoutRecipeHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
@@ -26,19 +28,41 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:textSize="18sp"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:textSize="16sp"
                 android:textStyle="bold"
                 tools:text="Tarte aux chicons et au jambon" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnAddMissingToShopping"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_marginEnd="6dp"
+                android:contentDescription="@string/btn_add_missing_to_shopping"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:minHeight="32dp"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="0dp"
+                android:text="@string/btn_match_add_missing"
+                android:textAllCaps="false"
+                android:textSize="12sp"
+                android:visibility="gone"
+                tools:visibility="visible" />
 
             <TextView
                 android:id="@+id/tvMatchPercentage"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@android:color/holo_green_light"
-                android:paddingHorizontal="10dp"
-                android:paddingVertical="4dp"
+                android:paddingHorizontal="6dp"
+                android:paddingVertical="2dp"
                 android:textColor="@android:color/white"
-                android:textSize="14sp"
+                android:textSize="12sp"
                 android:textStyle="bold"
                 tools:text="100% Stock" />
         </LinearLayout>
@@ -47,33 +71,20 @@
             android:id="@+id/tvStockDetails"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="3dp"
             android:textColor="?android:attr/textColorSecondary"
-            android:textSize="14sp"
+            android:textSize="13sp"
             tools:text="🟢 7/7 ingrédients en stock" />
 
         <TextView
             android:id="@+id/tvMissingDetails"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="2dp"
             android:textColor="?attr/colorError"
-            android:textSize="13sp"
+            android:textSize="12sp"
             android:visibility="gone"
             tools:text="🔴 Ingrédients à racheter : Jambon de Parme"
-            tools:visibility="visible" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnAddMissingToShopping"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:minHeight="40dp"
-            android:text="@string/btn_match_add_missing"
-            android:textAllCaps="false"
-            android:textSize="13sp"
-            android:visibility="gone"
             tools:visibility="visible" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

@@ -5,10 +5,10 @@ import com.parabd.lib.traceability.utils.LogManager
 /**
  * Aiguilleur intelligent de l'Étape 3 du pipeline OCR :
  * Évalue la structure de la fiche de recette et oriente les lignes nettoyées vers l'un des 4 Lecteurs de Recettes :
- * 1. [Ocr3CategorizerOneColumnIngredientFirst] (Type 1 : 1 colonne, ingrédients d'abord)
- * 2. [Ocr3CategorizerTwoColumnsIngredientFirst] (Type 2 : 2 colonnes d'ingrédients, positionnement 2D BoundingBox)
- * 3. [Ocr3CategorizerOneColumnOnlyInstructions] (Type 3 : 1 colonne, instructions seules)
- * 4. [Ocr3CategorizerOneColumnInstructionFirst] (Type 4 : 1 colonne, instructions en premier)
+ * 1. [Ocr3CategorizerOneColumnIngredientFirst] (Type 1 : une colonne, ingrédients d'abord)
+ * 2. [Ocr3CategorizerTwoColumnsIngredientFirst] (Type 2 : deux colonnes d'ingrédients, positionnement 2D BoundingBox)
+ * 3. [Ocr3CategorizerOneColumnOnlyInstructions] (Type 3 : une colonne, instructions seules)
+ * 4. [Ocr3CategorizerOneColumnInstructionFirst] (Type 4 : une colonne, instructions en premier)
  */
 object Ocr3CategorizerRouter {
 
@@ -18,16 +18,16 @@ object Ocr3CategorizerRouter {
      * Énumération représentative des 4 Lecteurs de Recettes supportés par le pipeline OCR Étape 3.
      */
     enum class ReaderType {
-        /** Lecteur 1 : Recette en 1 colonne avec Ingrédients en premier. */
+        /** Lecteur 1 : Recette en une colonne avec Ingrédients en premier. */
         ONE_COLUMN_INGREDIENT_FIRST,
 
-        /** Lecteur 2 : Recette avec 2 colonnes d'Ingrédients en premier (Positionnement 2D BoundingBox). */
+        /** Lecteur 2 : Recette avec deux colonnes d'Ingrédients en premier (Positionnement 2D BoundingBox). */
         TWO_COLUMNS_INGREDIENT_FIRST,
 
-        /** Lecteur 3 : Recette en 1 colonne avec Instructions seules (Ingrédients implicites extraits). */
+        /** Lecteur 3 : Recette en une colonne avec Instructions seules (Ingrédients implicites extraits). */
         ONE_COLUMN_ONLY_INSTRUCTIONS,
 
-        /** Lecteur 4 : Recette en 1 colonne avec Instructions en premier (Ingrédients tout en bas). */
+        /** Lecteur 4 : Recette en une colonne avec Instructions en premier (Ingrédients tout en bas). */
         ONE_COLUMN_INSTRUCTION_FIRST
     }
 
@@ -74,7 +74,7 @@ object Ocr3CategorizerRouter {
     }
 
     /**
-     * Évalue de manière isolée et découpée le type de lecteur de recette parmi les 4 lecteurs disponibles.
+     * Évalue de manière isolée et découpée le type de lecteur de recette parmi les quatre lecteurs disponibles.
      *
      * @param linesWithoutTitle La liste des lignes nettoyées sans le titre.
      * @param lines2D La liste des lignes 2D scannées avec coordonnées BoundingBox.
@@ -104,7 +104,7 @@ object Ocr3CategorizerRouter {
         )
 
         val splitX = calculateDynamicSplitX(lines2DWithoutTitleRaw)
-        val col1Lines2D = lines2DWithoutTitleRaw.filter { it.left < splitX && it.left > 0 }
+        val col1Lines2D = lines2DWithoutTitleRaw.filter { it.left in 1..<splitX }
         val col2Lines2D = lines2DWithoutTitleRaw.filter { it.left >= splitX }
 
         val (col1HasIngredients, col1HasStrongIngredients) = evaluateColumnIngredientSignal(col1Lines2D, vocabulary)
@@ -153,7 +153,7 @@ object Ocr3CategorizerRouter {
      */
     fun calculateDynamicSplitX(lines2D: List<OcrTextLine>): Int {
         if (lines2D.isEmpty()) return 450
-        val minLeft = lines2D.fold(Int.MAX_VALUE) { min, line -> if (line.left > 0 && line.left < min) line.left else min }
+        val minLeft = lines2D.fold(Int.MAX_VALUE) { min, line -> if (line.left in 1..<min) line.left else min }
         val maxRight = lines2D.maxOfOrNull { it.right } ?: 1000
         val activeWidth = maxRight - minLeft
         if (activeWidth <= 0) return 450
@@ -223,8 +223,8 @@ object Ocr3CategorizerRouter {
 
     /**
      * Aligne les lignes 2D [lines2D] sur [linesWithoutTitle] en 2 passes 1-à-1 (correspondances exactes d'abord,
-     * puis correspondances partielles sur les cibles restantes) afin qu'une ligne de titre retirée (ex: `"FONDUE"`)
-     * ne puisse jamais ré-utiliser et dupliquer une ligne déjà appariée (ex: `"FONDUE EE *"`).
+     * puis correspondances partielles sur les cibles restantes) afin qu'une ligne de titre retirée (ex : `"FONDUE"`)
+     * ne puisse jamais réutiliser et dupliquer une ligne déjà appariée (ex : `"FONDUE EE *"`).
      */
     internal fun align2DLinesWithCleanedLines(
         lines2D: List<OcrTextLine>,
@@ -279,22 +279,19 @@ object Ocr3CategorizerRouter {
     }
 
     /**
-     * Détermine atomiquement si une ligne [cleanText] est un candidat titre exclu des [linesWithoutTitle].
+     * Determines atomically whether a normalized line [cleanText] is a title candidate excluded from [linesWithoutTitle].
+     *
+     * @param cleanText Normalized lowercase text line to test.
+     * @param linesWithoutTitle Cleaned recipe lines excluding the title.
+     * @return `true` if [cleanText] is non-blank and does not match or overlap any line in [linesWithoutTitle].
      */
     internal fun isTitleCandidateLine(
         cleanText: String,
         linesWithoutTitle: List<String>
     ): Boolean {
-        if (cleanText.isBlank()) return false
-        return linesWithoutTitle.none { target ->
+        return cleanText.isNotBlank() && linesWithoutTitle.none { target ->
             val targetLower = target.trim().lowercase()
-            if (cleanText == targetLower) {
-                true
-            } else if (targetLower.contains(cleanText)) {
-                true
-            } else {
-                cleanText.contains(targetLower)
-            }
+            targetLower.contains(cleanText) || cleanText.contains(targetLower)
         }
     }
 }
