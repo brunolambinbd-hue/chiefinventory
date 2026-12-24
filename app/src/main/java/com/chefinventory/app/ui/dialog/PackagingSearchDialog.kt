@@ -45,7 +45,12 @@ object PackagingSearchDialog {
     ) {
         val binding = DialogPackagingSearchBinding.inflate(LayoutInflater.from(activity))
         var activeSearchJob: Job? = null
-        lateinit var dialog: AlertDialog
+
+        val dialog = AlertDialog.Builder(activity)
+            .setTitle(R.string.packaging_search_dialog_title)
+            .setView(binding.root)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
 
         val adapter = PackagingCandidateAdapter { chosenProduct ->
             dialog.dismiss()
@@ -108,8 +113,8 @@ object PackagingSearchDialog {
 
         fun triggerCurrentSearch() {
             runSearch(
-                rawProduct = binding.etPackagingQuery.text?.toString().orEmpty(),
-                rawBrand = binding.etPackagingBrand.text?.toString().orEmpty()
+                rawProduct = binding.etPackagingQuery.text.toString(),
+                rawBrand = binding.etPackagingBrand.text.toString()
             )
         }
 
@@ -127,12 +132,6 @@ object PackagingSearchDialog {
         }
         binding.etPackagingQuery.setOnEditorActionListener(searchActionListener)
         binding.etPackagingBrand.setOnEditorActionListener(searchActionListener)
-
-        dialog = AlertDialog.Builder(activity)
-            .setTitle(R.string.packaging_search_dialog_title)
-            .setView(binding.root)
-            .setNegativeButton(android.R.string.cancel, null)
-            .create()
 
         dialog.setOnDismissListener {
             activeSearchJob?.cancel()

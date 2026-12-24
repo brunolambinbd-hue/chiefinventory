@@ -293,4 +293,84 @@ class AddRecipeMissingToShoppingDialogTest {
             controller.destroy()
         }
     }
+
+    /**
+     * Vérifie la surcharge publique [AddRecipeMissingToShoppingDialog.launchForRecipe]
+     * (avec `ChefInventoryApplication` puis `Application` générique), ainsi que la branche
+     * `selected.isEmpty()` lorsqu'aucun ingrédient n'est sélectionné lors de la confirmation.
+     */
+    @Test
+    fun testLaunchForRecipe_PublicOverloadAndEmptySelectionBranch() {
+        val controller = Robolectric.buildActivity(MatchRecipeInventoryActivity::class.java).setup()
+        val activity: AppCompatActivity = controller.get()
+        try {
+            // 1. Branche selected.isEmpty() garantie via un ingrédient déjà en rupture dans le stock (preselected = false)
+            val savedForEmptySelection = runBlocking {
+                db.ingredientDao().insert(
+                    Ingredient(name = "Farine", quantity = 0.0, minThreshold = 1.0, stockPolicy = StockPolicy.PERMANENT)
+                )
+                val recipeId = db.recipeDao().insertRecipe(Recipe(title = "Crêpes simples"))
+                db.recipeDao().insertRecipeIngredients(
+                    listOf(RecipeIngredient(recipeId = recipeId, ingredientName = "Farine", quantityRequired = 250.0, unit = "g"))
+                )
+                db.recipeDao().getRecipeById(recipeId)!!
+            }
+
+            runBlocking {
+                AddRecipeMissingToShoppingDialog.launchForRecipe(
+                    activity = activity,
+                    recipe = savedForEmptySelection,
+                    ioDispatcher = testDispatcher,
+                    mainDispatcher = testDispatcher,
+                    databaseProvider = { db },
+                    seedTaxonomy = {}
+                ).join()
+            }
+            val emptySelDialog = ShadowAlertDialog.getLatestDialog() as AlertDialog
+            emptySelDialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertThat(runBlocking { db.recipeShoppingItemDao().getByRecipeId(savedForEmptySelection.id) }).isEmpty()
+
+            // 2. Surcharge publique avec la vraie ChefInventoryApplication (Dispatchers.IO / Dispatchers.Main)
+            AppDatabase.closeInstance()
+            val realDb = AppDatabase.getDatabase(activity.applicationContext)
+            val realRecipe = runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+                val rId = realDb.recipeDao().insertRecipe(Recipe(title = "Omelette"))
+                realDb.recipeDao().insertRecipeIngredients(
+                    listOf(RecipeIngredient(recipeId = rId, ingredientName = "Œufs", quantityRequired = 3.0))
+                )
+                realDb.recipeDao().getRecipeById(rId)!!
+            }
+
+            val publicJob = AddRecipeMissingToShoppingDialog.launchForRecipe(activity, realRecipe)
+            val deadline = System.currentTimeMillis() + 5000L
+            while (publicJob.isActive && System.currentTimeMillis() < deadline) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                Thread.sleep(10)
+            }
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+            val publicDialog = ShadowAlertDialog.getLatestDialog() as AlertDialog
+            assertThat(publicDialog.isShowing).isTrue()
+            publicDialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+            Thread.sleep(150)
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+            // 3. Surcharge publique avec une Application générique (couvre branche else -> null)
+            val spyActivity = org.mockito.kotlin.spy(activity)
+            org.mockito.Mockito.doReturn(org.mockito.kotlin.mock<android.app.Application>())
+                .`when`(spyActivity).application
+            val genericJob = AddRecipeMissingToShoppingDialog.launchForRecipe(spyActivity, realRecipe)
+            val deadline2 = System.currentTimeMillis() + 5000L
+            while (genericJob.isActive && System.currentTimeMillis() < deadline2) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                Thread.sleep(10)
+            }
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            (ShadowAlertDialog.getLatestDialog() as? AlertDialog)?.dismiss()
+        } finally {
+            AppDatabase.closeInstance()
+            controller.destroy()
+        }
+    }
 }

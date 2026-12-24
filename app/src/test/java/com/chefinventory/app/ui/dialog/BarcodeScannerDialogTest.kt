@@ -265,4 +265,142 @@ class BarcodeScannerDialogTest {
         BarcodeScannerDialog.launchCameraScanner(mockContext, scope, isEntryMode = true)
         testDispatcher.scheduler.advanceUntilIdle()
     }
+
+    /**
+     * Vérifie l'ensemble des boutons interactifs de [BarcodeScannerDialog.show] :
+     * modes Entrée/Sortie (avec `toastShower == null` pour couvrir `Toast.makeText`),
+     * saisie manuelle vide puis renseignée, et lancement caméra.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testShowDialog_AllButtonsAndManualBarcodeBranches() {
+        val controller = org.robolectric.Robolectric.buildActivity(androidx.fragment.app.FragmentActivity::class.java).setup()
+        val activity = controller.get()
+        activity.setTheme(R.style.Theme_ChefInventory)
+
+        var cameraLaunched = false
+        var launchedEntryMode: Boolean? = null
+        BarcodeScannerDialog.toastShower = null
+        BarcodeScannerDialog.cameraScannerLauncher = { _, _, isEntry ->
+            cameraLaunched = true
+            launchedEntryMode = isEntry
+        }
+        BarcodeScannerDialog.databaseProvider = { mockDatabase }
+        BarcodeScannerDialog.repositoryProvider = { mockOffRepo }
+        BarcodeScannerDialog.activityLauncher = { _, _ -> }
+
+        val scope = kotlinx.coroutines.CoroutineScope(testDispatcher)
+
+        try {
+            // 1. Modes Entrée / Sortie + recherche manuelle vide puis renseignée
+            val dialog1 = BarcodeScannerDialog.show(activity, scope)
+            val btnEntry = dialog1.findViewById<android.view.View>(R.id.btn_mode_pantry_entry)!!
+            val btnExit = dialog1.findViewById<android.view.View>(R.id.btn_mode_pantry_exit)!!
+            val etBarcode = dialog1.findViewById<android.widget.EditText>(R.id.et_manual_barcode)!!
+            val btnSearch = dialog1.findViewById<android.view.View>(R.id.btn_search_barcode)!!
+
+            btnEntry.performClick()
+            btnExit.performClick()
+
+            // Saisie vide -> reste ouvert et affiche le toast
+            etBarcode.setText("   ")
+            btnSearch.performClick()
+            assertThat(dialog1.isShowing).isTrue()
+
+            // Saisie valide -> ferme et lance processBarcodeScan
+            etBarcode.setText("3017620422003")
+            btnSearch.performClick()
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertThat(dialog1.isShowing).isFalse()
+
+            // 2. Bouton Démarrer la caméra -> ferme et appelle launchCameraScanner
+            val dialog2 = BarcodeScannerDialog.show(activity, scope)
+            dialog2.findViewById<android.view.View>(R.id.btn_mode_pantry_exit)!!.performClick()
+            dialog2.findViewById<android.view.View>(R.id.btn_start_camera)!!.performClick()
+            assertThat(dialog2.isShowing).isFalse()
+            assertThat(cameraLaunched).isTrue()
+            assertThat(launchedEntryMode).isFalse()
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    /**
+     * Vérifie les branches limites de [BarcodeScannerDialog.launchCameraScanner] :
+     * `scannerClientProvider == null`, `barcode.rawValue == null`, et messages d'exception nuls
+     * dans `onFailure` ainsi que dans `catch (e: Throwable)`.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testLaunchCameraScanner_NullProviderNullRawValueAndNullExceptionMessages() {
+        val scope = kotlinx.coroutines.CoroutineScope(testDispatcher)
+        BarcodeScannerDialog.cameraScannerLauncher = null
+
+        // 1. scannerClientProvider == null -> passe par GmsBarcodeScanning.getClient (attrapé si indisponible en Robolectric)
+        BarcodeScannerDialog.scannerClientProvider = null
+        val appContext = ApplicationProvider.getApplicationContext<Context>()
+        BarcodeScannerDialog.launchCameraScanner(appContext, scope, isEntryMode = true)
+
+        // 2. barcode.rawValue == null + onFailure avec exception sans message (e.message == null)
+        val mockGmsScanner = mock<com.google.mlkit.vision.codescanner.GmsBarcodeScanner>()
+        @Suppress("UNCHECKED_CAST")
+        val mockTask = mock<com.google.android.gms.tasks.Task<com.google.mlkit.vision.barcode.common.Barcode>>()
+        whenever(mockGmsScanner.startScan()).thenReturn(mockTask)
+        whenever(mockTask.addOnSuccessListener(any())).thenAnswer { inv ->
+            val listener = inv.getArgument<com.google.android.gms.tasks.OnSuccessListener<com.google.mlkit.vision.barcode.common.Barcode>>(0)
+            val mockBarcode = mock<com.google.mlkit.vision.barcode.common.Barcode>()
+            whenever(mockBarcode.rawValue).thenReturn(null)
+            listener.onSuccess(mockBarcode)
+            mockTask
+        }
+        whenever(mockTask.addOnFailureListener(any())).thenAnswer { inv ->
+            val listener = inv.getArgument<com.google.android.gms.tasks.OnFailureListener>(0)
+            listener.onFailure(RuntimeException(null as String?))
+            mockTask
+        }
+        BarcodeScannerDialog.scannerClientProvider = { _, _ -> mockGmsScanner }
+        BarcodeScannerDialog.launchCameraScanner(mockContext, scope, isEntryMode = true)
+
+        // 3. startScan() lance une exception sans message (e.message == null dans catch Throwable)
+        whenever(mockGmsScanner.startScan()).thenThrow(RuntimeException(null as String?))
+        BarcodeScannerDialog.launchCameraScanner(mockContext, scope, isEntryMode = false)
+    }
+
+    /**
+     * Vérifie les fournisseurs par défaut de [BarcodeScannerDialog.processBarcodeScan] :
+     * `customDatabase == null` avec `databaseProvider` puis `AppDatabase.getDatabase`,
+     * et `activityLauncher == null` invoquant directement `context.startActivity` en mode Entrée et Sortie.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testProcessBarcodeScan_DefaultDatabaseProviderAndNullActivityLauncher() = runBlocking {
+        val scope = kotlinx.coroutines.CoroutineScope(testDispatcher)
+        whenever(mockIngredientDao.getAllSync()).thenReturn(emptyList())
+
+        // 1. customDatabase == null + databaseProvider != null + activityLauncher == null (Entrée & Sortie)
+        BarcodeScannerDialog.databaseProvider = { mockDatabase }
+        BarcodeScannerDialog.repositoryProvider = { mockOffRepo }
+        BarcodeScannerDialog.activityLauncher = null
+
+        BarcodeScannerDialog.processBarcodeScan(mockContext, scope, "3017620422003", isEntryMode = true)
+        BarcodeScannerDialog.processBarcodeScan(mockContext, scope, "9999999999999", isEntryMode = false)
+        testDispatcher.scheduler.advanceUntilIdle()
+        org.mockito.kotlin.verify(mockContext, org.mockito.kotlin.times(2)).startActivity(any())
+
+        // 2. customDatabase == null + databaseProvider == null -> AppDatabase.getDatabase(realContext)
+        val realContext = ApplicationProvider.getApplicationContext<Context>()
+        val ioScope = kotlinx.coroutines.CoroutineScope(Dispatchers.IO)
+        try {
+            AppDatabase.closeInstance()
+            BarcodeScannerDialog.databaseProvider = null
+            BarcodeScannerDialog.repositoryProvider = { mockOffRepo }
+            BarcodeScannerDialog.activityLauncher = { _, _ -> }
+
+            BarcodeScannerDialog.processBarcodeScan(realContext, ioScope, "3017620422003", isEntryMode = true)
+            BarcodeScannerDialog.processBarcodeScan(realContext, ioScope, "9999999999999", isEntryMode = false)
+            Thread.sleep(200)
+        } finally {
+            AppDatabase.closeInstance()
+        }
+    }
 }

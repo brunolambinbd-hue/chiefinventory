@@ -124,8 +124,18 @@ object BarcodeScannerDialog {
         customDatabase: AppDatabase? = null
     ) {
         coroutineScope.launch {
-            val database = customDatabase ?: databaseProvider?.invoke(context) ?: AppDatabase.getDatabase(context)
-            val offRepo = repositoryProvider?.invoke(database) ?: OpenFoodFactsRepository(database.openFoodFactsDao())
+            val dbProvider = databaseProvider
+            val database = when {
+                customDatabase != null -> customDatabase
+                dbProvider != null -> dbProvider(context)
+                else -> AppDatabase.getDatabase(context)
+            }
+            val repoProvider = repositoryProvider
+            val offRepo = if (repoProvider != null) {
+                repoProvider(database)
+            } else {
+                OpenFoodFactsRepository(database.openFoodFactsDao())
+            }
 
             if (isEntryMode) {
                 // MODE ENTRÉE (COURSES & RANGEMENT) -> Recherche OFF et ouverture fiche produit

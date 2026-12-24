@@ -538,4 +538,408 @@ class OpenFoodFactsApiClientTest {
             try { thread.join(1000) } catch (_: Exception) {}
         }
     }
+
+    /**
+     * Vérifie la construction d'URL [OpenFoodFactsApiClient.defaultSearchUrl], [OpenFoodFactsApiClient.buildSearchLangs],
+     * la résolution dynamique anglaise dans [OpenFoodFactsApiClient.resolveCountryTag] ainsi que
+     * toutes les branches de [OpenFoodFactsApiClient.detectOrganic] et [OpenFoodFactsApiClient.isOrganicTag].
+     */
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testDefaultSearchUrlBuildLangsResolveCountryTagAndOrganicDetectionBranches() {
+        // 1. defaultSearchUrl & searchUrlProvider (lignes 44-50 et 104)
+        OpenFoodFactsApiClient.resetSearchUrlProvider()
+        val urlViaProvider = OpenFoodFactsApiClient.searchUrlProvider("  lasagnes bio  ", 12)
+        val urlClampedLow = OpenFoodFactsApiClient.defaultSearchUrl("tomate", 0)
+        val urlClampedHigh = OpenFoodFactsApiClient.defaultSearchUrl("tomate", 99)
+
+        assertThat(urlViaProvider).startsWith("https://search.openfoodfacts.org/search?q=lasagnes+bio")
+        assertThat(urlViaProvider).contains("&langs=")
+        assertThat(urlViaProvider).contains("&page_size=12&fields=")
+        assertThat(urlClampedLow).contains("&page_size=1&fields=")
+        assertThat(urlClampedHigh).contains("&page_size=24&fields=")
+
+        // 2. buildSearchLangs (ligne 60)
+        assertThat(OpenFoodFactsApiClient.buildSearchLangs(null)).startsWith("fr,")
+        assertThat(OpenFoodFactsApiClient.buildSearchLangs("   ")).startsWith("fr,")
+        assertThat(OpenFoodFactsApiClient.buildSearchLangs("fra")).startsWith("fr,")
+        assertThat(OpenFoodFactsApiClient.buildSearchLangs("  NL  ")).startsWith("nl,fr,")
+        assertThat(OpenFoodFactsApiClient.buildSearchLangs("pl")).startsWith("pl,fr,nl,en,de,es,it")
+
+        // 3. resolveCountryTag : invalides, overrides et résolution anglaise Locale.ENGLISH (lignes 72-84)
+        assertThat(OpenFoodFactsApiClient.resolveCountryTag(null)).isNull()
+        assertThat(OpenFoodFactsApiClient.resolveCountryTag("B")).isNull()
+        assertThat(OpenFoodFactsApiClient.resolveCountryTag("1A")).isNull()
+        assertThat(OpenFoodFactsApiClient.resolveCountryTag("A[")).isNull()
+        assertThat(OpenFoodFactsApiClient.resolveCountryTag("BE")).isEqualTo("en:belgium")
+        assertThat(OpenFoodFactsApiClient.resolveCountryTag("JP")).isEqualTo("en:japan")
+        assertThat(OpenFoodFactsApiClient.resolveCountryTag("ZA")).isEqualTo("en:south-africa")
+        assertThat(OpenFoodFactsApiClient.resolveCountryTag("XX")).isNull()
+
+        // 4. detectOrganic : tableau JSON sans label bio + chaque branche texte rawLabels (lignes 184-191)
+        assertThat(OpenFoodFactsApiClient.detectOrganic(org.json.JSONObject("""{"labels":["en:vegan"]}"""))).isFalse()
+        assertThat(OpenFoodFactsApiClient.detectOrganic(org.json.JSONObject("""{"labels":"Agriculture Biologique"}"""))).isTrue()
+        assertThat(OpenFoodFactsApiClient.detectOrganic(org.json.JSONObject("""{"labels":"Certified EU-Organic"}"""))).isTrue()
+        assertThat(OpenFoodFactsApiClient.detectOrganic(org.json.JSONObject("""{"labels":"Certifié BE-BIO-01"}"""))).isTrue()
+        assertThat(OpenFoodFactsApiClient.detectOrganic(org.json.JSONObject("""{"labels":"Sans gluten"}"""))).isFalse()
+
+        // 5. isOrganicTag : toutes les branches true et false (lignes 196-201)
+        assertThat(OpenFoodFactsApiClient.isOrganicTag("en:organic")).isTrue()
+        assertThat(OpenFoodFactsApiClient.isOrganicTag("en:eu-organic")).isTrue()
+        assertThat(OpenFoodFactsApiClient.isOrganicTag("fr:bio")).isTrue()
+        assertThat(OpenFoodFactsApiClient.isOrganicTag("fr:ab-agriculture-biologique")).isTrue()
+        assertThat(OpenFoodFactsApiClient.isOrganicTag("de:organic-quality")).isTrue()
+        assertThat(OpenFoodFactsApiClient.isOrganicTag("be:be-bio-01")).isTrue()
+        assertThat(OpenFoodFactsApiClient.isOrganicTag("fr:certifie-biologique")).isTrue()
+        assertThat(OpenFoodFactsApiClient.isOrganicTag("en:vegan")).isFalse()
+    }
+
+    /**
+     * Teste unitairement [OpenFoodFactsApiClient.defaultBaseUrl], [OpenFoodFactsApiClient.extractBrands],
+     * [OpenFoodFactsApiClient.buildOpenFoodFactsBarcodePath] et [OpenFoodFactsApiClient.extractSearchImageUrl].
+     */
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testInternalHelpers_DefaultBaseUrlExtractBrandsBarcodePathAndExtractSearchImageUrl() {
+        // 1. defaultBaseUrl
+        assertThat(OpenFoodFactsApiClient.defaultBaseUrl("3017620422003"))
+            .isEqualTo("https://world.openfoodfacts.org/api/v2/product/3017620422003.json")
+
+        // 2. extractBrands (tableau avec préfixes langue, tableau vide/blanc, chaîne texte, absent)
+        assertThat(
+            OpenFoodFactsApiClient.extractBrands(
+                org.json.JSONObject("""{"brands":["fr:Barilla","  ","en: ","De Cecco"]}""")
+            )
+        ).isEqualTo("Barilla, De Cecco")
+        assertThat(
+            OpenFoodFactsApiClient.extractBrands(org.json.JSONObject("""{"brands":[" ","fr:"]}"""))
+        ).isNull()
+        assertThat(
+            OpenFoodFactsApiClient.extractBrands(org.json.JSONObject("""{"brands":"  Mutti  "}"""))
+        ).isEqualTo("Mutti")
+        assertThat(
+            OpenFoodFactsApiClient.extractBrands(org.json.JSONObject("""{"brands":"   "}"""))
+        ).isNull()
+        assertThat(OpenFoodFactsApiClient.extractBrands(org.json.JSONObject("{}"))).isNull()
+
+        // 3. buildOpenFoodFactsBarcodePath (blanc, non numérique, <= 8 chiffres, 9..12 chiffres, EAN-13)
+        assertThat(OpenFoodFactsApiClient.buildOpenFoodFactsBarcodePath("   ")).isNull()
+        assertThat(OpenFoodFactsApiClient.buildOpenFoodFactsBarcodePath("1234A")).isNull()
+        assertThat(OpenFoodFactsApiClient.buildOpenFoodFactsBarcodePath("  5410  ")).isEqualTo("5410")
+        assertThat(OpenFoodFactsApiClient.buildOpenFoodFactsBarcodePath("12345678")).isEqualTo("12345678")
+        assertThat(OpenFoodFactsApiClient.buildOpenFoodFactsBarcodePath("123456789")).isEqualTo("000/012/345/6789")
+        assertThat(OpenFoodFactsApiClient.buildOpenFoodFactsBarcodePath("8015602000466")).isEqualTo("801/560/200/0466")
+
+        // 4. extractSearchImageUrl : champs directs (priorité front > url > small)
+        assertThat(
+            OpenFoodFactsApiClient.extractSearchImageUrl(
+                "8015602000466",
+                org.json.JSONObject("""{"image_front_url":"https://img/front.jpg","image_url":"https://img/main.jpg"}""")
+            )
+        ).isEqualTo("https://img/front.jpg")
+        assertThat(
+            OpenFoodFactsApiClient.extractSearchImageUrl(
+                "8015602000466",
+                org.json.JSONObject("""{"image_front_url":" ","image_url":"https://img/main.jpg"}""")
+            )
+        ).isEqualTo("https://img/main.jpg")
+        assertThat(
+            OpenFoodFactsApiClient.extractSearchImageUrl(
+                "8015602000466",
+                org.json.JSONObject("""{"image_front_small_url":"https://img/small.jpg"}""")
+            )
+        ).isEqualTo("https://img/small.jpg")
+
+        // 5. extractSearchImageUrl : reconstruction via images.selected.front (fr, en, autre langue, cas invalides)
+        val frontFr = org.json.JSONObject("""{"images":{"selected":{"front":{"fr":{"rev":4},"en":{"rev":2}}}}}""")
+        assertThat(OpenFoodFactsApiClient.extractSearchImageUrl("8015602000466", frontFr))
+            .isEqualTo("https://images.openfoodfacts.org/images/products/801/560/200/0466/front_fr.4.400.jpg")
+
+        val frontEn = org.json.JSONObject("""{"images":{"selected":{"front":{"en":{"rev":2},"it":{"rev":5}}}}}""")
+        assertThat(OpenFoodFactsApiClient.extractSearchImageUrl("12345678", frontEn))
+            .isEqualTo("https://images.openfoodfacts.org/images/products/12345678/front_en.2.400.jpg")
+
+        val frontIt = org.json.JSONObject("""{"images":{"selected":{"front":{"it":{"rev":7}}}}}""")
+        assertThat(OpenFoodFactsApiClient.extractSearchImageUrl("8015602000466", frontIt))
+            .isEqualTo("https://images.openfoodfacts.org/images/products/801/560/200/0466/front_it.7.400.jpg")
+
+        assertThat(OpenFoodFactsApiClient.extractSearchImageUrl("8015602000466", org.json.JSONObject("{}"))).isNull()
+        assertThat(OpenFoodFactsApiClient.extractSearchImageUrl("8015602000466", org.json.JSONObject("""{"images":{}}"""))).isNull()
+        assertThat(OpenFoodFactsApiClient.extractSearchImageUrl("8015602000466", org.json.JSONObject("""{"images":{"selected":{}}}"""))).isNull()
+        assertThat(OpenFoodFactsApiClient.extractSearchImageUrl("8015602000466", org.json.JSONObject("""{"images":{"selected":{"front":{}}}}"""))).isNull()
+        assertThat(OpenFoodFactsApiClient.extractSearchImageUrl("8015602000466", org.json.JSONObject("""{"images":{"selected":{"front":{"fr":{"rev":0}}}}}"""))).isNull()
+        assertThat(OpenFoodFactsApiClient.extractSearchImageUrl("8015602000466", org.json.JSONObject("""{"images":{"selected":{"front":{"fr":"not_obj"}}}}"""))).isNull()
+        assertThat(OpenFoodFactsApiClient.extractSearchImageUrl("invalid_code", frontFr)).isNull()
+    }
+
+    /**
+     * Teste unitairement [OpenFoodFactsApiClient.executeSearchQuery] sur tous les codes HTTP
+     * (`200`, `429`, `503`, `500`) et sur une exception réseau / URL malformée.
+     */
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testExecuteSearchQuery_HandlesHttp200_429_503_500AndExceptions() {
+        val serverSocket = ServerSocket(0, 10, InetAddress.getByName("127.0.0.1"))
+        val port = serverSocket.localPort
+
+        val thread = Thread {
+            try {
+                while (!serverSocket.isClosed) {
+                    val socket = try { serverSocket.accept() } catch (_: Exception) { break }
+                    val requestLine = socket.getInputStream().bufferedReader().readLine() ?: ""
+                    val resp = when {
+                        requestLine.contains("mode=200") -> {
+                            val body = """{"hits":[{"code":"5400112233445","product_name_fr":"Pâtes bio","brands":["fr:Bio"],"image_front_url":"https://img/pates.jpg"}]}"""
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.toByteArray().size}\r\nConnection: close\r\n\r\n$body"
+                        }
+                        requestLine.contains("mode=429") ->
+                            "HTTP/1.1 429 Too Many Requests\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        requestLine.contains("mode=503") ->
+                            "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        else ->
+                            "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                    }
+                    socket.getOutputStream().write(resp.toByteArray())
+                    socket.getOutputStream().flush()
+                    socket.close()
+                }
+            } catch (_: Exception) {}
+        }
+        thread.start()
+
+        try {
+            OpenFoodFactsApiClient.searchUrlProvider = { q, _ -> "http://127.0.0.1:$port/search?mode=$q" }
+
+            val okRes = OpenFoodFactsApiClient.executeSearchQuery("200", 10, 1500)
+            assertThat(okRes).isInstanceOf(OpenFoodFactsApiClient.PackagingSearchResult.Success::class.java)
+            assertThat((okRes as OpenFoodFactsApiClient.PackagingSearchResult.Success).products).hasSize(1)
+
+            assertThat(OpenFoodFactsApiClient.executeSearchQuery("429", 10, 1500))
+                .isEqualTo(OpenFoodFactsApiClient.PackagingSearchResult.RateLimited)
+            assertThat(OpenFoodFactsApiClient.executeSearchQuery("503", 10, 1500))
+                .isEqualTo(OpenFoodFactsApiClient.PackagingSearchResult.RateLimited)
+            assertThat(OpenFoodFactsApiClient.executeSearchQuery("500", 10, 1500))
+                .isEqualTo(OpenFoodFactsApiClient.PackagingSearchResult.NetworkError)
+
+            // Exception avant ouverture de connexion (urlConnection == null dans finally)
+            OpenFoodFactsApiClient.searchUrlProvider = { _, _ -> "not-a-valid-url" }
+            assertThat(OpenFoodFactsApiClient.executeSearchQuery("bad", 10, 1500))
+                .isEqualTo(OpenFoodFactsApiClient.PackagingSearchResult.NetworkError)
+        } finally {
+            OpenFoodFactsApiClient.resetSearchUrlProvider()
+            try { serverSocket.close() } catch (_: Exception) {}
+            try { thread.join(1000) } catch (_: Exception) {}
+        }
+    }
+
+    /**
+     * Couvre toutes les branches de [OpenFoodFactsApiClient.parseSearchResultsJson]
+     * et [OpenFoodFactsApiClient.buildRelaxedQueries] :
+     * tableau `products` v2, éléments non-objets, codes vides/doublons, marque seule, champs optionnels,
+     * stopwords seuls, apostrophes, doublons de candidats et requêtes vides.
+     */
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testParseSearchResultsJsonAndBuildRelaxedQueries_AllEdgeBranches() {
+        // 1. parseSearchResultsJson : JSON vide / sans hits ni products / invalide
+        assertThat(OpenFoodFactsApiClient.parseSearchResultsJson("   ")).isEmpty()
+        assertThat(OpenFoodFactsApiClient.parseSearchResultsJson("{}")).isEmpty()
+        assertThat(OpenFoodFactsApiClient.parseSearchResultsJson("not-json")).isEmpty()
+
+        // 2. parseSearchResultsJson via API v2 "products" avec tous les cas de filtrage et champs
+        val v2Json = """
+            {
+              "products": [
+                "not_an_object",
+                {"code": "   ", "product_name": "Sans code", "image_url": "https://img/1.jpg"},
+                {"code": "111", "product_name": "Sans photo"},
+                {"code": "222", "image_url": "https://img/2.jpg"},
+                {
+                  "code": "333",
+                  "product_name_fr": "",
+                  "product_name": "Pasta Integrale",
+                  "brands": "Barilla",
+                  "quantity": "500 g",
+                  "nutriscore_grade": "a",
+                  "image_url": "https://img/3.jpg",
+                  "ingredients_text_fr": "Semoule de blé complet"
+                },
+                {
+                  "code": "333",
+                  "product_name": "Doublon ignoré",
+                  "image_url": "https://img/dup.jpg"
+                },
+                {
+                  "code": "444",
+                  "brands": "Mutti",
+                  "image_url": "https://img/4.jpg",
+                  "ingredients_text_fr": "   ",
+                  "ingredients_text": "Tomatoes 99%"
+                }
+              ]
+            }
+        """.trimIndent()
+        val parsed = OpenFoodFactsApiClient.parseSearchResultsJson(v2Json)
+        assertThat(parsed).hasSize(2)
+        assertThat(parsed[0].barcode).isEqualTo("333")
+        assertThat(parsed[0].productName).isEqualTo("Pasta Integrale")
+        assertThat(parsed[0].quantityStr).isEqualTo("500 g")
+        assertThat(parsed[0].nutriScore).isEqualTo("A")
+        assertThat(parsed[0].ingredientsText).isEqualTo("Semoule de blé complet")
+        assertThat(parsed[1].barcode).isEqualTo("444")
+        assertThat(parsed[1].productName).isNull()
+        assertThat(parsed[1].brand).isEqualTo("Mutti")
+        assertThat(parsed[1].ingredientsText).isEqualTo("Tomatoes 99%")
+
+        // 3. buildRelaxedQueries : stopwords seuls, apostrophes, marque seule, vide, doublons & >= 3 mots
+        assertThat(OpenFoodFactsApiClient.buildRelaxedQueries("   ", "   ")).isEmpty()
+        assertThat(OpenFoodFactsApiClient.buildRelaxedQueries("de la boîte", "")).isEmpty()
+        assertThat(OpenFoodFactsApiClient.buildRelaxedQueries("   ", "Mutti")).isEmpty()
+        assertThat(OpenFoodFactsApiClient.buildRelaxedQueries("'lasagnes'", "Bio"))
+            .containsExactly("lasagnes Bio", "lasagnes", "Bio").inOrder()
+        assertThat(OpenFoodFactsApiClient.buildRelaxedQueries("tomates bio bio"))
+            .containsExactly("tomates bio", "bio bio").inOrder()
+        assertThat(OpenFoodFactsApiClient.buildRelaxedQueries("lasagnes bio"))
+            .isEmpty()
+        assertThat(OpenFoodFactsApiClient.buildRelaxedQueries("lasagnes bio", "lasagnes bio"))
+            .containsExactly("lasagnes bio")
+    }
+
+    /**
+     * Couvre toutes les branches restantes de [OpenFoodFactsApiClient.searchProductsWithBrand]
+     * et [OpenFoodFactsApiClient.searchProductsByName] : requêtes vides, erreurs locales/globales,
+     * seuil local suffisant, repli local quand global échoue, troncature à `pageSize`,
+     * `RateLimited` en fallback et épuisement complet des candidats.
+     */
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testSearchProductsWithBrandAndByName_AllBranches() {
+        val serverSocket = ServerSocket(0, 10, InetAddress.getByName("127.0.0.1"))
+        val port = serverSocket.localPort
+
+        val thread = Thread {
+            try {
+                while (!serverSocket.isClosed) {
+                    val socket = try { serverSocket.accept() } catch (_: Exception) { break }
+                    val requestLine = socket.getInputStream().bufferedReader().readLine() ?: ""
+                    val encodedQuery = requestLine.substringAfter("q=", "").substringBefore(" ")
+                    val decoded = java.net.URLDecoder.decode(encodedQuery, "UTF-8")
+
+                    val resp = when {
+                        decoded.contains("local_rate") && decoded.contains("countries:") ->
+                            "HTTP/1.1 429 Too Many Requests\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        decoded.contains("local_enough") && decoded.contains("countries:") -> {
+                            val body = """{"hits":[
+                                {"code":"101","product_name":"P1","image_url":"https://img/1.jpg"},
+                                {"code":"102","product_name":"P2","image_url":"https://img/2.jpg"}
+                            ]}"""
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.toByteArray().size}\r\nConnection: close\r\n\r\n$body"
+                        }
+                        decoded.contains("global_fails_with_local") && decoded.contains("countries:") -> {
+                            val body = """{"hits":[{"code":"201","product_name":"LocalOne","image_url":"https://img/1.jpg"}]}"""
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.toByteArray().size}\r\nConnection: close\r\n\r\n$body"
+                        }
+                        decoded.contains("global_fails_with_local") ->
+                            "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        decoded.contains("global_fails_no_local") && decoded.contains("countries:") -> {
+                            val body = """{"hits":[]}"""
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.toByteArray().size}\r\nConnection: close\r\n\r\n$body"
+                        }
+                        decoded.contains("global_fails_no_local") ->
+                            "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        decoded.contains("merge_cap") && decoded.contains("countries:") -> {
+                            val body = """{"hits":[{"code":"301","product_name":"L1","image_url":"https://img/1.jpg"}]}"""
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.toByteArray().size}\r\nConnection: close\r\n\r\n$body"
+                        }
+                        decoded.contains("merge_cap") -> {
+                            val body = """{"hits":[
+                                {"code":"302","product_name":"G1","image_url":"https://img/2.jpg"},
+                                {"code":"303","product_name":"G2","image_url":"https://img/3.jpg"}
+                            ]}"""
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.toByteArray().size}\r\nConnection: close\r\n\r\n$body"
+                        }
+                        decoded == "fallback_rate" ->
+                            "HTTP/1.1 429 Too Many Requests\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        decoded.contains("primary_error") ->
+                            "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        decoded.contains("primary_hit") -> {
+                            val body = """{"hits":[{"code":"401","product_name":"Direct","image_url":"https://img/1.jpg"}]}"""
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.toByteArray().size}\r\nConnection: close\r\n\r\n$body"
+                        }
+                        else -> {
+                            val body = """{"hits":[]}"""
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.toByteArray().size}\r\nConnection: close\r\n\r\n$body"
+                        }
+                    }
+                    socket.getOutputStream().write(resp.toByteArray())
+                    socket.getOutputStream().flush()
+                    socket.close()
+                }
+            } catch (_: Exception) {}
+        }
+        thread.start()
+
+        try {
+            OpenFoodFactsApiClient.searchUrlProvider = { q, _ ->
+                "http://127.0.0.1:$port/search?q=${java.net.URLEncoder.encode(q, "UTF-8")}"
+            }
+
+            // 1. Requêtes vides -> Success(emptyList()) immédiat
+            val emptyBrand = OpenFoodFactsApiClient.searchProductsWithBrand("  ", "  ", countryCode = "")
+            assertThat((emptyBrand as OpenFoodFactsApiClient.PackagingSearchResult.Success).products).isEmpty()
+            val emptyName = OpenFoodFactsApiClient.searchProductsByName("   ", countryCode = "BE")
+            assertThat((emptyName as OpenFoodFactsApiClient.PackagingSearchResult.Success).products).isEmpty()
+
+            // 2. searchProductsByName : erreur locale (RateLimited)
+            assertThat(OpenFoodFactsApiClient.searchProductsByName("local_rate", pageSize = 4, timeoutMs = 1500, countryCode = "BE"))
+                .isEqualTo(OpenFoodFactsApiClient.PackagingSearchResult.RateLimited)
+
+            // 3. searchProductsByName : seuil local atteint (2 >= min(2, 6)) -> pas d'appel global
+            val localEnough = OpenFoodFactsApiClient.searchProductsByName("local_enough", pageSize = 2, timeoutMs = 1500, countryCode = "BE")
+            assertThat((localEnough as OpenFoodFactsApiClient.PackagingSearchResult.Success).products).hasSize(2)
+
+            // 4. searchProductsByName : global échoue mais local non vide -> retourne local
+            val localFallback = OpenFoodFactsApiClient.searchProductsByName("global_fails_with_local", pageSize = 4, timeoutMs = 1500, countryCode = "BE")
+            assertThat((localFallback as OpenFoodFactsApiClient.PackagingSearchResult.Success).products.map { it.barcode })
+                .containsExactly("201")
+
+            // 5. searchProductsByName : global échoue et local vide -> retourne NetworkError
+            assertThat(OpenFoodFactsApiClient.searchProductsByName("global_fails_no_local", pageSize = 4, timeoutMs = 1500, countryCode = "BE"))
+                .isEqualTo(OpenFoodFactsApiClient.PackagingSearchResult.NetworkError)
+
+            // 6. searchProductsByName : fusion local + global coupée à pageSize (break ligne 521)
+            val mergeCap = OpenFoodFactsApiClient.searchProductsByName("merge_cap", pageSize = 2, timeoutMs = 1500, countryCode = "BE")
+            assertThat((mergeCap as OpenFoodFactsApiClient.PackagingSearchResult.Success).products.map { it.barcode })
+                .containsExactly("301", "302").inOrder()
+
+            // 7. searchProductsWithBrand : succès direct, erreur primaire, RateLimited sur fallback, épuisement total
+            val directHit = OpenFoodFactsApiClient.searchProductsWithBrand("primary_hit", timeoutMs = 1500, countryCode = "")
+            assertThat((directHit as OpenFoodFactsApiClient.PackagingSearchResult.Success).products).hasSize(1)
+            assertThat(directHit.relaxedQuery).isNull()
+
+            assertThat(OpenFoodFactsApiClient.searchProductsWithBrand("primary_error", timeoutMs = 1500, countryCode = ""))
+                .isEqualTo(OpenFoodFactsApiClient.PackagingSearchResult.NetworkError)
+
+            assertThat(
+                OpenFoodFactsApiClient.searchProductsWithBrand(
+                    productQuery = "boîte de fallback_rate",
+                    brandQuery = "Marque",
+                    timeoutMs = 1500,
+                    countryCode = ""
+                )
+            ).isEqualTo(OpenFoodFactsApiClient.PackagingSearchResult.RateLimited)
+
+            val allEmpty = OpenFoodFactsApiClient.searchProductsWithBrand(
+                productQuery = "boîte de rien",
+                brandQuery = "Inconnue",
+                timeoutMs = 1500,
+                countryCode = ""
+            )
+            assertThat((allEmpty as OpenFoodFactsApiClient.PackagingSearchResult.Success).products).isEmpty()
+        } finally {
+            OpenFoodFactsApiClient.resetSearchUrlProvider()
+            try { serverSocket.close() } catch (_: Exception) {}
+            try { thread.join(1000) } catch (_: Exception) {}
+        }
+    }
 }

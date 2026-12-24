@@ -33,14 +33,33 @@ object OpenFoodFactsApiClient {
         data object NetworkError : PackagingSearchResult()
     }
 
-    private fun defaultBaseUrl(barcode: String): String = "https://world.openfoodfacts.org/api/v2/product/$barcode.json"
+    /**
+     * Construit l'URL REST v2 par défaut permettant de récupérer un produit par son code-barres.
+     *
+     * @param barcode Code-barres EAN/UPC nettoyé.
+     * @return L'URL JSON Open Food Facts v2 correspondante.
+     */
+    internal fun defaultBaseUrl(barcode: String): String = "https://world.openfoodfacts.org/api/v2/product/$barcode.json"
     internal var baseUrlProvider: (String) -> String = ::defaultBaseUrl
 
     fun resetBaseUrlProvider() {
         baseUrlProvider = ::defaultBaseUrl
     }
 
-    private fun defaultSearchUrl(query: String, pageSize: Int): String {
+    private val NON_ALNUM_SLUG_REGEX: Regex = Regex("[^a-z0-9]+")
+    private val ORGANIC_CODE_REGEX: Regex = Regex("""\b[a-z]{2}-bio-\d+\b""")
+    private val BRAND_LANG_PREFIX_REGEX: Regex = Regex("^[a-z]{2}:")
+    private val WHITESPACE_REGEX: Regex = Regex("\\s+")
+    private val TOKEN_SPLIT_REGEX: Regex = Regex("[\\s']+")
+
+    /**
+     * Construit l'URL Search-a-licious par défaut pour rechercher des produits Open Food Facts.
+     *
+     * @param query Requête de recherche brute (nettoyée et encodée en UTF-8).
+     * @param pageSize Nombre maximal de résultats souhaité (borné entre `1` et `24`).
+     * @return L'URL complète prête pour l'appel HTTP.
+     */
+    internal fun defaultSearchUrl(query: String, pageSize: Int): String {
         val encoded = URLEncoder.encode(query.trim(), "UTF-8")
         val safePageSize = pageSize.coerceIn(1, 24)
         val langs = buildSearchLangs(Locale.getDefault().language)
@@ -55,9 +74,17 @@ object OpenFoodFactsApiClient {
      * Construit le paramètre `langs` multi-langues pour Search-a-licious en plaçant la langue de l'appareil
      * en tête, suivi des langues européennes courantes sur Open Food Facts (indispensable en Belgique FR/NL/DE
      * et pour les produits importés IT/ES/EN dont la fiche n'a pas de `product_name_fr`).
+     *
+     * @param preferredLanguage Code langue ISO-639-1 à 2 lettres (ex. `"fr"`, `"nl"`), ou `null`.
+     * @return Liste de codes langues dédupliquée séparée par des virgules.
      */
     internal fun buildSearchLangs(preferredLanguage: String?): String {
-        val primary = preferredLanguage?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.length == 2 } ?: "fr"
+        val primary = if (preferredLanguage != null) {
+            val cleaned = preferredLanguage.trim().lowercase(Locale.ROOT)
+            if (cleaned.length == 2) cleaned else "fr"
+        } else {
+            "fr"
+        }
         val ordered = LinkedHashSet<String>()
         ordered.add(primary)
         ordered.addAll(listOf("fr", "nl", "en", "de", "es", "it"))
@@ -67,21 +94,22 @@ object OpenFoodFactsApiClient {
     /**
      * Convertit un code pays ISO-3166 alpha-2 (ex. `"BE"`, `"FR"`, `"CH"`) en tag pays Open Food Facts
      * (ex. `"en:belgium"`, `"en:france"`, `"en:switzerland"`). Retourne `null` si vide ou invalide.
+     *
+     * @param countryCode Code pays ISO-3166 alpha-2 optionnel.
+     * @return Le tag pays Open Food Facts (`"en:<slug>"`), ou `null` si le code est invalide ou inconnu.
      */
     internal fun resolveCountryTag(countryCode: String?): String? {
-        val code = countryCode?.trim()?.uppercase(Locale.ROOT).orEmpty()
+        if (countryCode == null) return null
+        val code = countryCode.trim().uppercase(Locale.ROOT)
         if (code.length != 2 || !code.all { it in 'A'..'Z' }) return null
 
         val mapped = COUNTRY_TAG_OVERRIDES[code]
         if (mapped != null) return mapped
 
         val englishName = Locale("", code).getDisplayCountry(Locale.ENGLISH).trim()
-        if (englishName.isBlank() || englishName.equals(code, ignoreCase = true)) return null
-        val slug = englishName
-            .lowercase(Locale.ROOT)
-            .replace(Regex("[^a-z0-9]+"), "-")
-            .trim('-')
-        return slug.takeIf { it.isNotBlank() }?.let { "en:$it" }
+        if (englishName.equals(code, ignoreCase = true)) return null
+        val slug = NON_ALNUM_SLUG_REGEX.replace(englishName.lowercase(Locale.ROOT), "-").trim('-')
+        return "en:$slug"
     }
 
     private val COUNTRY_TAG_OVERRIDES = mapOf(
@@ -188,10 +216,16 @@ object OpenFoodFactsApiClient {
         }
         return rawLabels.contains("agriculture biologique") ||
             rawLabels.contains("eu-organic") ||
-            Regex("""\b[a-z]{2}-bio-\d+\b""").containsMatchIn(rawLabels)
+            ORGANIC_CODE_REGEX.containsMatchIn(rawLabels)
     }
 
-    private fun isOrganicTag(tag: String): Boolean {
+    /**
+     * Indique si un tag normalisé en minuscules correspond à un label biologique Open Food Facts.
+     *
+     * @param tag Tag de label en minuscules (ex. `"en:organic"`, `"fr:bio"`, `"be:be-bio-01"`).
+     * @return `true` si le tag indique un produit biologique, `false` sinon.
+     */
+    internal fun isOrganicTag(tag: String): Boolean {
         return tag == "en:organic" ||
             tag == "en:eu-organic" ||
             tag == "fr:bio" ||
@@ -293,13 +327,20 @@ object OpenFoodFactsApiClient {
         }
     }
 
-    private fun extractBrands(item: JSONObject): String? {
+    /**
+     * Extrait et nettoie les marques d'un objet produit JSON (tableau Search-a-licious avec préfixes
+     * langue `xx:` ou chaîne texte API v2).
+     *
+     * @param item Objet JSON représentant un produit Open Food Facts.
+     * @return Les marques séparées par `", "`, ou `null` si aucune marque exploitable n'est présente.
+     */
+    internal fun extractBrands(item: JSONObject): String? {
         val array = item.optJSONArray("brands")
         if (array != null) {
             val cleaned = mutableListOf<String>()
             for (i in 0 until array.length()) {
                 val raw = array.optString(i, "").trim()
-                val stripped = raw.replace(Regex("^[a-z]{2}:"), "").trim()
+                val stripped = BRAND_LANG_PREFIX_REGEX.replace(raw, "").trim()
                 if (stripped.isNotBlank()) cleaned.add(stripped)
             }
             return cleaned.joinToString(", ").ifBlank { null }
@@ -307,7 +348,15 @@ object OpenFoodFactsApiClient {
         return item.optString("brands", "").trim().ifBlank { null }
     }
 
-    private fun extractSearchImageUrl(barcode: String, item: JSONObject): String? {
+    /**
+     * Extrait l'URL d'image packaging d'un produit de recherche (champ direct prioritaire, puis
+     * reconstruction depuis `images.selected.front.<lang>.rev` et [buildOpenFoodFactsBarcodePath]).
+     *
+     * @param barcode Code-barres du produit.
+     * @param item Objet JSON du produit issu de Search-a-licious ou API v2.
+     * @return L'URL HTTP de la photo packaging, ou `null` si aucune image n'est exploitable.
+     */
+    internal fun extractSearchImageUrl(barcode: String, item: JSONObject): String? {
         val direct = item.optString("image_front_url", "")
             .ifBlank { item.optString("image_url", "") }
             .ifBlank { item.optString("image_front_small_url", "") }
@@ -333,7 +382,14 @@ object OpenFoodFactsApiClient {
         return "https://images.openfoodfacts.org/images/products/$barcodePath/front_$preferredLang.$rev.400.jpg"
     }
 
-    private fun buildOpenFoodFactsBarcodePath(barcode: String): String? {
+    /**
+     * Convertit un code-barres numérique en chemin hiérarchique d'images Open Food Facts
+     * (identique si `<= 8` chiffres, sinon paddé à 13 chiffres et découpé `AAA/BBB/CCC/DDDD`).
+     *
+     * @param barcode Code-barres brut.
+     * @return Chemin relatif Open Food Facts, ou `null` si [barcode] est vide ou non numérique.
+     */
+    internal fun buildOpenFoodFactsBarcodePath(barcode: String): String? {
         val digits = barcode.trim()
         if (digits.isBlank() || !digits.all { it.isDigit() }) return null
         if (digits.length <= 8) return digits
@@ -366,23 +422,21 @@ object OpenFoodFactsApiClient {
         productQuery: String,
         brandQuery: String = ""
     ): List<String> {
-        val cleanProduct = productQuery.trim().replace(Regex("\\s+"), " ")
-        val cleanBrand = brandQuery.trim().replace(Regex("\\s+"), " ")
+        val cleanProduct = WHITESPACE_REGEX.replace(productQuery.trim(), " ")
+        val cleanBrand = WHITESPACE_REGEX.replace(brandQuery.trim(), " ")
         val primaryKey = listOf(cleanProduct, cleanBrand)
             .filter { it.isNotBlank() }
             .joinToString(" ")
             .lowercase(Locale.ROOT)
 
         val significantProductTokens = cleanProduct
-            .split(Regex("[\\s']+"))
-            .map { it.trim() }
+            .split(TOKEN_SPLIT_REGEX)
             .filter { it.isNotBlank() && it.lowercase(Locale.ROOT) !in PACKAGING_STOPWORDS }
         val simplifiedProduct = significantProductTokens.joinToString(" ").ifBlank { cleanProduct }
 
         val candidates = LinkedHashMap<String, String>()
         fun addCandidate(raw: String) {
-            val normalized = raw.trim().replace(Regex("\\s+"), " ")
-            if (normalized.isBlank()) return
+            val normalized = WHITESPACE_REGEX.replace(raw.trim(), " ")
             val key = normalized.lowercase(Locale.ROOT)
             if (key != primaryKey && !candidates.containsKey(key)) {
                 candidates[key] = normalized
@@ -499,7 +553,16 @@ object OpenFoodFactsApiClient {
         return PackagingSearchResult.Success(merged.values.take(pageSize))
     }
 
-    private fun executeSearchQuery(
+    /**
+     * Exécute un appel HTTP GET vers [searchUrlProvider] pour [effectiveQuery] et mappe le code HTTP
+     * (`200`, `429`/`503`, autre ou exception réseau) vers un [PackagingSearchResult].
+     *
+     * @param effectiveQuery Requête finale éventuellement enrichie du filtre pays.
+     * @param pageSize Nombre maximal de résultats demandé.
+     * @param timeoutMs Délai d'expiration connexion/lecture en millisecondes.
+     * @return Le résultat typé [PackagingSearchResult].
+     */
+    internal fun executeSearchQuery(
         effectiveQuery: String,
         pageSize: Int,
         timeoutMs: Int

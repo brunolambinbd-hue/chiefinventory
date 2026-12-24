@@ -94,6 +94,7 @@ class PackagingSearchDialogTest {
             verify(mockOffRepository, never()).searchProductsWithBrand(any(), any(), any())
 
             dialog.dismiss()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
             assertThat(dialog.isShowing).isFalse()
         } finally {
             controller.pause().stop().destroy()
@@ -283,6 +284,7 @@ class PackagingSearchDialogTest {
             btnSearch.performClick()
             assertThat(progress.visibility).isEqualTo(View.VISIBLE)
             dialog.dismiss()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
             assertThat(dialog.isShowing).isFalse()
         } finally {
             pendingFirstSearch.cancel()
