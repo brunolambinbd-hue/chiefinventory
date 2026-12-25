@@ -6,9 +6,16 @@ import com.chefinventory.app.model.StockPolicy
 import com.google.common.truth.Truth.assertThat
 import com.parabd.lib.traceability.CoveredRequirement
 import org.junit.Test
+import org.mockito.Mockito
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
+import org.xml.sax.SAXParseException
+import java.io.IOException
+import java.io.InputStream
+import javax.xml.parsers.DocumentBuilderFactory
+import javax.xml.parsers.ParserConfigurationException
 
 /**
  * Suite de tests unitaires de Type B vérifiant le parsing et le chargement du catalogue d'ingrédients types par [StandardCatalogLoader].
@@ -229,5 +236,117 @@ class StandardCatalogLoaderTest {
         assertThat(badItemResult.items).isEmpty()
         assertThat(badItemResult.errorMessage).contains("ligne 3")
         assertThat(badItemResult.errorMessage).contains("| 10 | g")
+    }
+
+    /**
+     * Vérifie la gestion des exceptions I/O (avec et sans message) dans [StandardCatalogLoader.loadFromInputStreamWithDiagnostics].
+     */
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testLoadFromInputStreamWithDiagnostics_IoExceptionWithAndWithoutMessage() {
+        val streamWithMessage = object : InputStream() {
+            override fun read(): Int = throw IOException("Erreur lecture disque")
+        }
+        val resWithMessage = StandardCatalogLoader.loadFromInputStreamWithDiagnostics(streamWithMessage)
+        assertThat(resWithMessage.items).isEmpty()
+        assertThat(resWithMessage.errorMessage).isEqualTo("Erreur lecture disque")
+
+        val streamWithoutMessage = object : InputStream() {
+            override fun read(): Int = throw IOException(null as String?)
+        }
+        val resWithoutMessage = StandardCatalogLoader.loadFromInputStreamWithDiagnostics(streamWithoutMessage)
+        assertThat(resWithoutMessage.items).isEmpty()
+        assertThat(resWithoutMessage.errorMessage).isEqualTo("Erreur lors de la lecture du fichier XML.")
+    }
+
+    /**
+     * Vérifie les branches de repli de [StandardCatalogLoader.buildSyntaxErrorDiagnostic].
+     */
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testBuildSyntaxErrorDiagnostic_FallbackBranches() {
+        // 1. Numéro de ligne dans les bornes mais ligne blanche -> repli sur la dernière ligne non blanche
+        val blankLineException = SAXParseException("unexpected EOF", null, null, 2, 1)
+        val fallbackLineDiag = StandardCatalogLoader.buildSyntaxErrorDiagnostic(
+            blankLineException,
+            listOf("<resources>", "   ")
+        )
+        assertThat(fallbackLineDiag).isEqualTo("Erreur de syntaxe XML (ligne 1) : <resources>")
+
+        // 2. Numéro de ligne <= 0 et aucune ligne non blanche -> message de l'exception conservé
+        val zeroLineException = SAXParseException("bad xml", null, null, 0, 1)
+        val msgOnlyDiag = StandardCatalogLoader.buildSyntaxErrorDiagnostic(
+            zeroLineException,
+            listOf("   ")
+        )
+        assertThat(msgOnlyDiag).isEqualTo("Erreur de syntaxe XML : bad xml")
+
+        // 3. Numéro de ligne > taille et message null -> libellé par défaut "format invalide"
+        val nullMsgException = SAXParseException(null, null, null, 99, 1)
+        val defaultMsgDiag = StandardCatalogLoader.buildSyntaxErrorDiagnostic(
+            nullMsgException,
+            emptyList()
+        )
+        assertThat(defaultMsgDiag).isEqualTo("Erreur de syntaxe XML : format invalide")
+    }
+
+    /**
+     * Vérifie les branches de repli de [StandardCatalogLoader.buildEmptyCatalogDiagnostic].
+     */
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testBuildEmptyCatalogDiagnostic_FallbackBranches() {
+        // 1. Aucun <string-array> et uniquement déclaration XML, commentaire et lignes blanches
+        val noArrayNoOffendingLine = StandardCatalogLoader.buildEmptyCatalogDiagnostic(
+            rawXml = "<?xml version=\"1.0\"?>\n<!-- comment -->\n   ",
+            lines = listOf("<?xml version=\"1.0\"?>", "<!-- comment -->", "   ")
+        )
+        assertThat(noArrayNoOffendingLine).isEqualTo("Aucun tableau <string-array> trouvé dans ce fichier XML.")
+
+        // 2. <string-array> présent sans balise <item> -> pointe sur la ligne du <string-array>
+        val emptyArrayWithLine = StandardCatalogLoader.buildEmptyCatalogDiagnostic(
+            rawXml = "<resources>\n<string-array name=\"catalog_cave\"/>\n</resources>",
+            lines = listOf("<resources>", "<string-array name=\"catalog_cave\"/>", "</resources>")
+        )
+        assertThat(emptyArrayWithLine).contains("ligne 2")
+        assertThat(emptyArrayWithLine).contains("<string-array name=\"catalog_cave\"/>")
+
+        // 3. <string-array> présent dans rawXml mais introuvable dans lines -> message générique
+        val emptyArrayNoLine = StandardCatalogLoader.buildEmptyCatalogDiagnostic(
+            rawXml = "<string-array name=\"catalog_cave\"/>",
+            lines = emptyList()
+        )
+        assertThat(emptyArrayNoLine).isEqualTo("Aucun ingrédient valide trouvé dans ce fichier XML.")
+    }
+
+    /**
+     * Vérifie que l'indisponibilité de la fonctionnalité XXE sur [DocumentBuilderFactory.setFeature] est ignorée sans échec.
+     */
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testLoadFromInputStream_IgnoresUnsupportedSetFeatureException() {
+        val realBuilder = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+        val fakeFactory = mock<DocumentBuilderFactory> {
+            on { setFeature(any(), any()) } doThrow ParserConfigurationException("unsupported")
+            on { newDocumentBuilder() } doReturn realBuilder
+        }
+        val xml = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <resources>
+                <string-array name="catalog_frigo">
+                    <item>Lait|1|l|Crémerie</item>
+                </string-array>
+            </resources>
+        """.trimIndent()
+
+        Mockito.mockStatic(DocumentBuilderFactory::class.java).use { mockedStatic ->
+            mockedStatic.`when`<DocumentBuilderFactory> { DocumentBuilderFactory.newInstance() }.thenReturn(fakeFactory)
+
+            val items = StandardCatalogLoader.loadFromInputStream(xml.byteInputStream(Charsets.UTF_8))
+
+            assertThat(items).hasSize(1)
+            assertThat(items[0].name).isEqualTo("Lait")
+            assertThat(items[0].defaultLocationName).isEqualTo("Frigo")
+        }
     }
 }

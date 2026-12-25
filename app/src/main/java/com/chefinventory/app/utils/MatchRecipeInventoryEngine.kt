@@ -88,7 +88,7 @@ public object MatchRecipeInventoryEngine {
      * @param unitPattern Pre-resolved unit-stripping regex to apply.
      * @return The sanitized lowercase string for matching.
      */
-    private fun cleanNameForMatching(
+    internal fun cleanNameForMatching(
         text: String,
         unitPattern: Regex = resolveUnitPrefixPattern()
     ): String {

@@ -212,12 +212,15 @@ class Ocr4MergerBranchCoverageTest {
         assertThat(Ocr4Merger.isHanging("200 g de farine")).isFalse()
         assertThat(Ocr4Merger.isHanging("sel avec", listOf("avec"))).isTrue()
         assertThat(Ocr4Merger.isHanging("huile d'", listOf("d'"))).isTrue()
+        assertThat(Ocr4Merger.isHanging("d'", listOf("d'"))).isTrue()
         assertThat(Ocr4Merger.isHanging("de", listOf("de"))).isTrue()
+        assertThat(Ocr4Merger.isHanging("sans", listOf("sans"))).isTrue()
         assertThat(Ocr4Merger.isHanging("1/2")).isTrue()
         assertThat(Ocr4Merger.isHanging("200 g")).isTrue()
         assertThat(Ocr4Merger.isHanging("2 c. à soupe")).isTrue()
         assertThat(Ocr4Merger.isHanging("ajouter 1/2")).isTrue()
         assertThat(Ocr4Merger.isHanging("ajouter deux")).isTrue()
+        assertThat(Ocr4Merger.isHanging("seize")).isFalse()
         assertThat(Ocr4Merger.isHanging("filet")).isTrue()
 
         // startsWithConnector : vide, connecteur custom, connecteur par défaut, apostrophe, exact, mot normal
@@ -228,5 +231,172 @@ class Ocr4MergerBranchCoverageTest {
         assertThat(Ocr4Merger.startsWithConnector("sans gluten", listOf("sans"))).isTrue()
         assertThat(Ocr4Merger.startsWithConnector("d'ail", listOf("d'"))).isTrue()
         assertThat(Ocr4Merger.startsWithConnector("tomates cerises")).isFalse()
+    }
+
+    /**
+     * Couvre les branches restantes de `allowMerge`, de normalisation de majuscule sur connecteur
+     * et du flux uniquement blanc dans [Ocr4Merger.mergeIngredients].
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testMergeIngredients_AllowMergeRemainingBranchesAndBlankOnly() {
+        // 1. Lignes uniquement blanches -> current reste vide en fin de boucle
+        assertThat(Ocr4Merger.mergeIngredients(listOf("   ", "\t"), emptyList(), emptyList())).isEmpty()
+
+        // 2. isNextCommonIngredient = true + nextStartsWithPreposition = true (sans prevIsHanging)
+        val mergedPrep = Ocr4Merger.mergeIngredients(
+            rawIngredients = listOf("Tomates", "D'olive"),
+            preparationModifiers = emptyList(),
+            commonIngredients = listOf("d'olive"),
+            mandatoryComplements = emptyList(),
+            customConnectors = listOf("d'"),
+        )
+        assertThat(mergedPrep.any { it.contains("d'olive") }).isTrue()
+
+        // 3. isNextCommonIngredient = true + nextIsComplement = true (sans prevIsHanging ni préposition)
+        val mergedComp = Ocr4Merger.mergeIngredients(
+            rawIngredients = listOf("Basilic", "frais"),
+            preparationModifiers = emptyList(),
+            commonIngredients = listOf("frais"),
+            mandatoryComplements = listOf("frais"),
+            customConnectors = listOf("xyz"),
+        )
+        assertThat(mergedComp).containsExactly("Basilic frais")
+
+        // 4. isNextCommonIngredient = true sans aucun déclencheur de fusion -> reste séparé
+        val unmergedCommon = Ocr4Merger.mergeIngredients(
+            rawIngredients = listOf("Basilic", "carotte"),
+            preparationModifiers = emptyList(),
+            commonIngredients = listOf("carotte"),
+            mandatoryComplements = emptyList(),
+            customConnectors = listOf("xyz"),
+        )
+        assertThat(unmergedCommon).hasSize(2)
+
+        // 5. isNewStart = true + hasUnclosedParen = true (ne court-circuite plus hasUnclosedParen)
+        val mergedUnclosed = Ocr4Merger.mergeIngredients(
+            rawIngredients = listOf("1 citron (ou", "2 citrons verts)"),
+            preparationModifiers = emptyList(),
+            commonIngredients = emptyList(),
+        )
+        assertThat(mergedUnclosed).hasSize(1)
+
+        // 6. prevEndsWithRangeConnector = true atteint en fin de allowMerge (prevIsHanging = false via customConnectors)
+        val mergedRange = Ocr4Merger.mergeIngredients(
+            rawIngredients = listOf("2 ou", "3 tomates"),
+            preparationModifiers = emptyList(),
+            commonIngredients = emptyList(),
+            mandatoryComplements = emptyList(),
+            customConnectors = listOf("xyz"),
+        )
+        assertThat(mergedRange).containsExactly("2 ou 3 tomates")
+    }
+
+    /**
+     * Couvre les branches de césure dans [Ocr4Merger.mergeIngredients] lorsque le tiret seul est suivi
+     * d'une ligne ou lorsque [Ocr1Corrector.normalize] supprime le suffixe `+-` avant la fusion.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testMergeIngredients_HyphenNormalizedAwayAndSingleDash() {
+        // 1. Tiret seul suivi d'un mot -> charBeforeDash == null
+        val singleDash = Ocr4Merger.mergeIngredients(
+            rawIngredients = listOf("-", "tomate"),
+            preparationModifiers = emptyList(),
+            commonIngredients = emptyList(),
+        )
+        assertThat(singleDash).isNotEmpty()
+
+        // 2. Suffixe "+-" supprimé par Ocr1Corrector.normalize -> prevWasHyphenated = true mais currentClean ne finit plus par "-"
+        val prefixWithoutDash = Ocr4Merger.mergeIngredients(
+            rawIngredients = listOf("1 demix+-", "citron"),
+            preparationModifiers = emptyList(),
+            commonIngredients = emptyList(),
+        )
+        assertThat(prefixWithoutDash).containsExactly("1 demix-citron")
+
+        val splitWordWithoutDash = Ocr4Merger.mergeIngredients(
+            rawIngredients = listOf("courx+-", "gettes"),
+            preparationModifiers = emptyList(),
+            commonIngredients = emptyList(),
+        )
+        assertThat(splitWordWithoutDash).containsExactly("courxgettes")
+
+        val parenWithoutDash = Ocr4Merger.mergeIngredients(
+            rawIngredients = listOf("1 citron (123+-", "zeste)"),
+            preparationModifiers = emptyList(),
+            commonIngredients = emptyList(),
+        )
+        assertThat(parenWithoutDash).containsExactly("1 citron (123 zeste)")
+
+        val fallbackWithoutDash = Ocr4Merger.mergeIngredients(
+            rawIngredients = listOf("123+-", "tomates"),
+            preparationModifiers = emptyList(),
+            commonIngredients = emptyList(),
+        )
+        assertThat(fallbackWithoutDash).containsExactly("123 tomates")
+    }
+
+    /**
+     * Couvre les branches restantes de [Ocr4Merger.mergeInstructions] : flux uniquement blanc,
+     * conjonctions/articles sans point, déclencheurs révélés après normalisation OCR (`t 1.`, `ģ`),
+     * tiret seul, chiffre après césure lettre et césures avec suffixe `+-` normalisé.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testMergeInstructions_NormalizedTriggersHyphenFallbacksAndBlankOnly() {
+        // 1. Lignes uniquement blanches -> currentBlock vide en fin de boucle
+        assertThat(Ocr4Merger.mergeInstructions(listOf("   ", "\t"))).isEmpty()
+
+        // 2. Conjonction sans point, article sans point, abréviation suivie d'une minuscule
+        val conjAndArticle = Ocr4Merger.mergeInstructions(
+            listOf(
+                "Faites cuire et",
+                "Servez chaud.",
+                "Versez dans le",
+                "saladier.",
+                "Ajoutez 2 c.",
+                "à soupe d'huile.",
+            )
+        )
+        assertThat(conjAndArticle.any { it.contains("Faites cuire et Servez chaud.") }).isTrue()
+        assertThat(conjAndArticle.any { it.contains("Versez dans le saladier.") }).isTrue()
+        assertThat(conjAndArticle.any { it.contains("2 c. à soupe d'huile.") }).isTrue()
+
+        // 3. Déclencheurs révélés uniquement sur normalizedLine (préfixes OCR "t " et "ģ ")
+        val normalizedTriggers = Ocr4Merger.mergeInstructions(
+            listOf(
+                "Faites chauffer le plat",
+                "t 1. Versez le lait.",
+                "Faites chauffer le plat",
+                "ģ et servez.",
+                "Faites chauffer le plat",
+                "ģ Versez le lait.",
+            )
+        )
+        assertThat(normalizedTriggers).isNotEmpty()
+
+        // 4. Tiret seul + césure lettre suivie d'un chiffre
+        val dashAndDigit = Ocr4Merger.mergeInstructions(
+            listOf(
+                "-",
+                "ajoutez du sel.",
+                "Cuire pendant-",
+                "15 minutes.",
+            )
+        )
+        assertThat(dashAndDigit.any { it.contains("Cuire pendant 15 minutes.") }).isTrue()
+
+        // 5. Suffixe "+-" supprimé par Ocr1Corrector.normalize sur les 5 branches de césure
+        assertThat(Ocr4Merger.mergeInstructions(listOf("Mélangezx+-", "les bien.")))
+            .containsExactly("Mélangezx-les bien.")
+        assertThat(Ocr4Merger.mergeInstructions(listOf("Ajoutez un demix+-", "verre d'eau.")))
+            .containsExactly("Ajoutez un demix-verre d'eau.")
+        assertThat(Ocr4Merger.mergeInstructions(listOf("Faites cuire (15+-", "20 min).")))
+            .containsExactly("Faites cuire (15 20 min).")
+        assertThat(Ocr4Merger.mergeInstructions(listOf("Coupez en morx+-", "ceaux fins.")))
+            .containsExactly("Coupez en morxceaux fins.")
+        assertThat(Ocr4Merger.mergeInstructions(listOf("Préchauffez 180+-", "200 degrés.")))
+            .containsExactly("Préchauffez 180 200 degrés.")
     }
 }

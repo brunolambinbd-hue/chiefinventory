@@ -113,6 +113,17 @@ class Ocr3CategorizerSourceTest {
             .that(Ocr3CategorizerSource.isSourceLine("Pour 4 personnes - 250 kcal", vocabulary))
             .isFalse()
 
+        // Replis textuels sans chiffre devant kcal / pers. / personnes (ligne 65)
+        assertWithMessage("'Restaurant kcal' sans chiffre doit être disqualifié par lowerLine.contains(\"kcal\")")
+            .that(Ocr3CategorizerSource.isSourceLine("Restaurant kcal", vocabulary))
+            .isFalse()
+        assertWithMessage("'Restaurant par pers.' sans chiffre doit être disqualifié par lowerLine.contains(\"pers.\")")
+            .that(Ocr3CategorizerSource.isSourceLine("Restaurant par pers.", vocabulary))
+            .isFalse()
+        assertWithMessage("'Restaurant pour plusieurs personnes' sans chiffre doit être disqualifié par lowerLine.contains(\"personnes\")")
+            .that(Ocr3CategorizerSource.isSourceLine("Restaurant pour plusieurs personnes", vocabulary))
+            .isFalse()
+
         assertWithMessage("Une vraie adresse de source avec code postal doit continuer à être reconnue comme source")
             .that(Ocr3CategorizerSource.isSourceLine("75001 Paris, Tél: 01 23 45 67 89", vocabulary))
             .isTrue()

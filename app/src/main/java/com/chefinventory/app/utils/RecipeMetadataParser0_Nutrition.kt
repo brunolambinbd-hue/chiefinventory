@@ -138,7 +138,7 @@ object RecipeMetadataParser0_Nutrition {
     ): MetadataResult {
         val rawText = if (textWithoutHeader.isNotEmpty()) textWithoutHeader else workingLine
         val evaluatedGrade = OcrNutriScoreBitmapAnalyzer.analyzeNutriScoreFromBitmap(bitmap, bounds, rawText)
-        if (evaluatedGrade != null && evaluatedGrade.length == 1 && evaluatedGrade in setOf("A", "B", "C", "D", "E")) {
+        if (evaluatedGrade != null) {
             results.detectedNutriScore = evaluatedGrade
         } else if (results.detectedNutriScore == null) {
             results.detectedNutriScore = "PENDING"
@@ -161,8 +161,7 @@ object RecipeMetadataParser0_Nutrition {
         // 1. SCÉNARIO 1 : Ligne de texte explicite avec lettre en clair (ex: "NUTRI-SCORE B", "NUTR-SCORE A") ou en-tête ("NUTRI-SCORE")
         val nutriScoreMatch = OcrRegexes.Metadata.NUTRI_SCORE.find(workingLine)
         if (nutriScoreMatch != null) {
-            val group1 = nutriScoreMatch.groupValues.getOrNull(1)?.trim()?.uppercase()
-            val rawGrade = if (!group1.isNullOrEmpty()) group1 else null
+            val rawGrade = nutriScoreMatch.groupValues[1].trim().uppercase().ifEmpty { null }
 
             if (rawGrade != null) {
                 results.detectedNutriScore = rawGrade
@@ -180,12 +179,8 @@ object RecipeMetadataParser0_Nutrition {
                         Rect(0, 0, bitmap.width, bitmap.height)
                     }
                     val recipeTitle = results.detectedTitle ?: "scanned_recipe"
-                    try {
-                        val downloadFolder = java.io.File("/sdcard/Download")
-                        OcrNutriScoreBitmapAnalyzer.saveNutriScoreCropForRecipe(bitmap, targetBounds, recipeTitle, downloadFolder)
-                    } catch (_: Exception) {
-                        Log.w("NutritionParser", "Impossible de sauvegarder le PNG dans /sdcard/Download")
-                    }
+                    val downloadFolder = java.io.File("/sdcard/Download")
+                    OcrNutriScoreBitmapAnalyzer.saveNutriScoreCropForRecipe(bitmap, targetBounds, recipeTitle, downloadFolder)
                     val evaluatedGrade = OcrNutriScoreBitmapAnalyzer.analyzeNutriScoreFromBitmap(bitmap, targetBounds, workingLine)
                     Log.d(TAG, "📊 [METADATA] NutriScore évalué par Bitmap : '$evaluatedGrade' (Texte brut : '$workingLine')")
                     if (evaluatedGrade != null) {
@@ -203,17 +198,8 @@ object RecipeMetadataParser0_Nutrition {
 
         // 2. SCÉNARIO 2 : Analyse de sous-image Bitmap 2D sur pavé graphique multi-lettres ("ACD", "ABCDE")
         val isNutriScoreResolved = results.detectedNutriScore != null && results.detectedNutriScore != "PENDING"
-        val hasNutritionMacros = OcrRegexes.Metadata.NUTRITION_KCAL.containsMatchIn(workingLine) ||
-                OcrRegexes.Metadata.NUTRITION_FAT.containsMatchIn(workingLine) ||
-                OcrRegexes.Metadata.NUTRITION_SAT_FAT.containsMatchIn(workingLine) ||
-                OcrRegexes.Metadata.NUTRITION_CARBS.containsMatchIn(workingLine) ||
-                OcrRegexes.Metadata.NUTRITION_SUGAR.containsMatchIn(workingLine) ||
-                OcrRegexes.Metadata.NUTRITION_PROTEIN.containsMatchIn(workingLine) ||
-                OcrRegexes.Metadata.NUTRITION_SALT.containsMatchIn(workingLine) ||
-                OcrRegexes.Metadata.NUTRITION_FIBER.containsMatchIn(workingLine)
-
         val textWithoutHeader = workingLine.replace(OcrRegexes.Metadata.NUTRI_SCORE_HEADER_STRIP, "").trim()
-        val isMultiLetterMatch = OcrRegexes.Metadata.NUTRI_SCORE_MULTI_LETTER.matches(textWithoutHeader) && !hasNutritionMacros
+        val isMultiLetterMatch = OcrRegexes.Metadata.NUTRI_SCORE_MULTI_LETTER.matches(textWithoutHeader)
 
         if (isMultiLetterMatch) {
             if (!isNutriScoreResolved) {

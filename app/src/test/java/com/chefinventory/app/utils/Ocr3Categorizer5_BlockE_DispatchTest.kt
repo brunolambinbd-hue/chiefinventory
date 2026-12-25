@@ -1003,4 +1003,131 @@ class Ocr3Categorizer5_BlockE_DispatchTest {
             .that(resTip.rawInstructionsList)
             .containsExactly("La première partie de la cuisson, à l'étouffée, vous permettra d'obtenir une lasagne moelleuse")
     }
+
+    /**
+     * Couvre les branches restantes de [Ocr3Categorizer5_BlockE_Dispatch.processBlockE_SectionDispatch] :
+     * `hasWeight == true` sans `hasHardQuantity` (L217), chacun des 7 mots-clés `isInstructionTip` isolé (L228),
+     * priorité + tip avec/sans poids (L237), instruction précédente terminée par `!` et `?` (L241),
+     * `lowerLine` vide et commençant par un chiffre (L242), et `TIME_COMBINED` (L245).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testBlockE_RemainingBranchCoverage_WeightTipsPunctuationEmptyAndTimeCombined() {
+        val priorityVocab = vocabulary.copy(priorityIngredientPhrases = listOf("sauce maison"))
+
+        // 1. L217 (hasHardQuantity = false, hasWeight = true) & L237 (priority + tip + hasHardOrWeight = true -> pullback)
+        val resWeightTip = RawSections()
+        Ocr3Categorizer5_BlockE_Dispatch.processBlockE_SectionDispatch(
+            workingLine = "200 g de sauce maison",
+            lowerLine = "200 g de sauce maison",
+            currentSection = Ocr3Categorizer.SECTION_INSTRUCTIONS,
+            isIngredientListClosed = false,
+            containsAction = false,
+            startsWithBullet = false,
+            startsWithConnector = false,
+            hasWeight = true,
+            hasHardQuantity = false,
+            isReappearance = false,
+            hasInstructionTrigger = false,
+            looksLikeIngredient = true,
+            vocabulary = priorityVocab,
+            results = resWeightTip,
+            seenIngredientKeywords = mutableSetOf()
+        )
+        assertWithMessage("La phrase prioritaire avec poids doit basculer vers les ingrédients")
+            .that(resWeightTip.rawIngredientsList)
+            .containsExactly("200 g de sauce maison")
+
+        // 2. L237 : priority + tip + hasHardOrWeight = false -> bloqué dans instructions
+        val resNoWeightTip = RawSections()
+        Ocr3Categorizer5_BlockE_Dispatch.processBlockE_SectionDispatch(
+            workingLine = "Sauce maison",
+            lowerLine = "sauce maison",
+            currentSection = Ocr3Categorizer.SECTION_INSTRUCTIONS,
+            isIngredientListClosed = false,
+            containsAction = false,
+            startsWithBullet = false,
+            startsWithConnector = false,
+            hasWeight = false,
+            hasHardQuantity = false,
+            isReappearance = false,
+            hasInstructionTrigger = false,
+            looksLikeIngredient = true,
+            vocabulary = priorityVocab,
+            results = resNoWeightTip,
+            seenIngredientKeywords = mutableSetOf()
+        )
+        assertWithMessage("Une astuce sans poids/quantité doit rester dans les instructions")
+            .that(resNoWeightTip.rawIngredientsList)
+            .isEmpty()
+
+        // 3. L228 : chacun des 7 mots-clés isInstructionTip isolément
+        val isolatedTips = listOf("cuisson", "étouffée", "etouffee", "moelleuse", "sauce", "conseil", "astuce")
+        val resTips = RawSections()
+        for (tip in isolatedTips) {
+            Ocr3Categorizer5_BlockE_Dispatch.processBlockE_SectionDispatch(
+                workingLine = "Note $tip",
+                lowerLine = "note $tip",
+                currentSection = Ocr3Categorizer.SECTION_INSTRUCTIONS,
+                isIngredientListClosed = false,
+                containsAction = false,
+                startsWithBullet = false,
+                startsWithConnector = false,
+                hasWeight = false,
+                hasHardQuantity = false,
+                isReappearance = false,
+                hasInstructionTrigger = false,
+                looksLikeIngredient = false,
+                vocabulary = priorityVocab,
+                results = resTips,
+                seenIngredientKeywords = mutableSetOf()
+            )
+        }
+        assertWithMessage("Les 7 notes isolées doivent rester dans les instructions")
+            .that(resTips.rawInstructionsList)
+            .hasSize(7)
+
+        // 4. L241 (prevInst terminée par '!' puis '?'), L242 (lowerLine == "" et premier caractère non-minuscule), L245 (TIME_COMBINED)
+        val resPunct = RawSections()
+        resPunct.rawInstructionsList.add("Servez chaud !")
+        Ocr3Categorizer5_BlockE_Dispatch.processBlockE_SectionDispatch(
+            workingLine = "",
+            lowerLine = "",
+            currentSection = Ocr3Categorizer.SECTION_INSTRUCTIONS,
+            isIngredientListClosed = false,
+            containsAction = false,
+            startsWithBullet = false,
+            startsWithConnector = false,
+            hasWeight = false,
+            hasHardQuantity = false,
+            isReappearance = false,
+            hasInstructionTrigger = false,
+            looksLikeIngredient = false,
+            vocabulary = priorityVocab,
+            results = resPunct,
+            seenIngredientKeywords = mutableSetOf()
+        )
+
+        resPunct.rawInstructionsList.add("Prêt à servir ?")
+        Ocr3Categorizer5_BlockE_Dispatch.processBlockE_SectionDispatch(
+            workingLine = "15 min + 30 min de cuisson",
+            lowerLine = "15 min + 30 min de cuisson",
+            currentSection = Ocr3Categorizer.SECTION_INSTRUCTIONS,
+            isIngredientListClosed = false,
+            containsAction = false,
+            startsWithBullet = false,
+            startsWithConnector = false,
+            hasWeight = false,
+            hasHardQuantity = false,
+            isReappearance = false,
+            hasInstructionTrigger = false,
+            looksLikeIngredient = false,
+            vocabulary = priorityVocab,
+            results = resPunct,
+            seenIngredientKeywords = mutableSetOf()
+        )
+        assertWithMessage("La ligne TIME_COMBINED doit rester dans les instructions")
+            .that(resPunct.rawInstructionsList)
+            .contains("15 min + 30 min de cuisson")
+    }
 }

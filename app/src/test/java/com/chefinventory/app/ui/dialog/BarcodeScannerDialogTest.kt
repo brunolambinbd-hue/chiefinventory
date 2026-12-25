@@ -425,15 +425,22 @@ class BarcodeScannerDialogTest {
         assertThat(BarcodeScannerDialog.scannerClientProvider).isSameInstanceAs(dummyProvider)
         assertThat(BarcodeScannerDialog.toastShower).isSameInstanceAs(dummyToast)
 
-        // 2. scannerClientProvider == null avec Activity Robolectric -> GmsBarcodeScanning.getClient(activity, options) (ligne 92)
-        val controller = org.robolectric.Robolectric.buildActivity(androidx.fragment.app.FragmentActivity::class.java).setup()
-        val activity = controller.get()
-        try {
+        // 2. scannerClientProvider == null avec mockStatic(GmsBarcodeScanning) -> getClient retourne proprement (ligne 92)
+        org.mockito.Mockito.mockStatic(com.google.mlkit.vision.codescanner.GmsBarcodeScanning::class.java).use { mockedStatic ->
+            val mockScanner = mock<com.google.mlkit.vision.codescanner.GmsBarcodeScanner>()
+            @Suppress("UNCHECKED_CAST")
+            val mockTask = mock<com.google.android.gms.tasks.Task<com.google.mlkit.vision.barcode.common.Barcode>>()
+            whenever(mockScanner.startScan()).thenReturn(mockTask)
+            whenever(mockTask.addOnSuccessListener(any())).thenReturn(mockTask)
+            whenever(mockTask.addOnFailureListener(any())).thenReturn(mockTask)
+            mockedStatic.`when`<com.google.mlkit.vision.codescanner.GmsBarcodeScanner> {
+                com.google.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(any(), any())
+            }.thenReturn(mockScanner)
+
             BarcodeScannerDialog.cameraScannerLauncher = null
             BarcodeScannerDialog.scannerClientProvider = null
-            BarcodeScannerDialog.launchCameraScanner(activity, kotlinx.coroutines.CoroutineScope(testDispatcher), isEntryMode = true)
-        } finally {
-            controller.pause().stop().destroy()
+            BarcodeScannerDialog.launchCameraScanner(mockContext, kotlinx.coroutines.CoroutineScope(testDispatcher), isEntryMode = true)
+            org.mockito.kotlin.verify(mockScanner).startScan()
         }
 
         // 3. Suspension effective sur les 3 withContext(Dispatchers.Main) (lignes 143, 171, 177) via StandardTestDispatcher

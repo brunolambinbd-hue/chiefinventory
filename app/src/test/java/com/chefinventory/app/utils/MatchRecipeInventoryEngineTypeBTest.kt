@@ -4,6 +4,7 @@ import com.chefinventory.app.model.Ingredient
 import com.chefinventory.app.model.Recipe
 import com.chefinventory.app.model.RecipeIngredient
 import com.google.common.truth.Truth.assertThat
+import com.parabd.lib.traceability.CoveredRequirement
 import org.junit.Test
 
 /**
@@ -356,5 +357,22 @@ class MatchRecipeInventoryEngineTypeBTest {
             canonicalResolver = resolver
         ).first()
         assertThat(fallbackMatch.totalInStock).isEqualTo(1)
+    }
+
+    /**
+     * Teste unitairement [MatchRecipeInventoryEngine.cleanNameForMatching] avec le motif par défaut
+     * puis avec un motif `unitPattern` explicite.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testCleanNameForMatching_DefaultAndExplicitUnitPattern() {
+        val cleanedDefault = MatchRecipeInventoryEngine.cleanNameForMatching("200 g de Tomates-cerises !")
+        assertThat(cleanedDefault).isEqualTo("tomates cerises")
+
+        val cleanedExplicit = MatchRecipeInventoryEngine.cleanNameForMatching(
+            text = "  250 ml d'Huile (extra-vierge)  ",
+            unitPattern = OcrRegexes.Matching.DEFAULT_UNIT_PREFIX_PATTERN
+        )
+        assertThat(cleanedExplicit).isEqualTo("huile extra vierge")
     }
 }

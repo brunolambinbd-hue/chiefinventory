@@ -5,6 +5,7 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asFlow
 import androidx.lifecycle.asLiveData
+import androidx.lifecycle.map
 import androidx.lifecycle.viewModelScope
 import com.chefinventory.app.model.Location
 import com.chefinventory.app.model.LocationType
@@ -14,7 +15,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -40,7 +40,7 @@ class LocationViewModel(private val repository: LocationRepository) : ViewModel(
     private val _expandedStates = MutableLiveData<Set<Long>>(emptySet())
 
     /** Liste hiérarchique aplatie de tous les emplacements enrichis de leur profondeur. */
-    val displayLocations: LiveData<List<DisplayLocation>> = allLocations.asFlow().map { buildDisplayList(it) }.asLiveData()
+    val displayLocations: LiveData<List<DisplayLocation>> = allLocations.map { buildDisplayList(it) }
 
     /** Emplacements visibles exposés à l'adaptateur (alias de [displayLocations]). */
     val visibleLocations: LiveData<List<DisplayLocation>> = displayLocations

@@ -267,4 +267,109 @@ class Ocr3CategorizerTwoColumnsIngredientFirstTest {
             )
             .inOrder()
     }
+
+    /**
+     * Couvre les branches restantes de [Ocr3CategorizerTwoColumnsIngredientFirst.cleanIngredientStream] :
+     * en-tête protégé suivi de `:` et texte, bruit purement non-alphanumérique sans `€`/`Ô` (`###`),
+     * et ingrédient connu court de longueur <= 2 lettres (`"ok"`).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testCleanIngredientStream_HeaderColonNoiseAndShortKnownIngredient() {
+        val customVocab = vocabulary.copy(
+            ocr1ProtectedIngredientsHeaders = listOf("ingrédients"),
+            commonIngredientsNoQty = listOf("ok", "sel"),
+        )
+        val cleaned = Ocr3CategorizerTwoColumnsIngredientFirst.cleanIngredientStream(
+            rawIngredientsStream = listOf(
+                "Ingrédients: 4 pers",
+                "###",
+                "ok",
+                "200 g de farine",
+            ),
+            vocabulary = customVocab,
+        )
+
+        assertWithMessage("L'en-tête avec ':' et le bruit non-alphanumérique doivent être filtrés, mais l'ingrédient court connu conservé")
+            .that(cleaned)
+            .containsExactly("ok", "200 g de farine")
+            .inOrder()
+    }
+
+    /**
+     * Couvre les branches restantes de [Ocr3CategorizerTwoColumnsIngredientFirst.extractWineAndSources] :
+     * nom propre détecté directement (`isLikelyProperNameOrSource`), source pure (`isSourceLine`),
+     * source devenue vide après nettoyage (`cleanSourceLine` -> `""`) et vin déjà présent dans `results`.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testExtractWineAndSources_ProperNameEmptyCleanedSourceAndDuplicateWine() {
+        val customVocab = vocabulary.copy(
+            sourceKeywords = vocabulary.sourceKeywords + "tél",
+            phonePrefixes = vocabulary.phonePrefixes + "tél",
+        )
+        val results = RawSections()
+        val lines2D = listOf(
+            OcrTextLine("Paul Bocuse", top = 100, left = 50),
+            OcrTextLine("Tél : 02/123.45.67", top = 130, left = 50),
+            OcrTextLine("Tél.", top = 160, left = 50),
+            OcrTextLine("Vin conseillé : Bordeaux rouge", top = 190, left = 50),
+        )
+
+        Ocr3CategorizerTwoColumnsIngredientFirst.extractWineAndSources(
+            lines2D = lines2D,
+            instructionTopLimit = 500,
+            vocabulary = customVocab,
+            results = results,
+        )
+        // Second passage sur le même RawSections pour couvrir la garde de déduplication des vins
+        Ocr3CategorizerTwoColumnsIngredientFirst.extractWineAndSources(
+            lines2D = lines2D,
+            instructionTopLimit = 500,
+            vocabulary = customVocab,
+            results = results,
+        )
+
+        assertWithMessage("Le nom propre Paul Bocuse doit être détecté comme source")
+            .that(results.detectedSourceList)
+            .contains("Paul Bocuse")
+        assertWithMessage("Une source vidée par cleanSourceLine ne doit pas être ajoutée")
+            .that(results.detectedSourceList)
+            .doesNotContain("")
+        assertWithMessage("Le vin ne doit être ajouté qu'une seule fois même après un second appel")
+            .that(results.detectedWineList)
+            .hasSize(1)
+    }
+
+    /**
+     * Couvre les branches restantes de [Ocr3CategorizerTwoColumnsIngredientFirst.extractInstructionLines] :
+     * en-tête `"Instructions:."` (non capté par `ORPHAN_TIME_HEADER`, déclenchant `lower == "$h:"`),
+     * mot-clé nutritionnel non capté par `RecipeMetadataParser` et bruit non-alphanumérique (`"###"`).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testExtractInstructionLines_BlankAfterStripHeaderColonDotNutritionAndNoise() {
+        val customVocab = vocabulary.copy(
+            ocr1ProtectedInstructionsHeaders = listOf("instructions", "préparation"),
+            ocrNutritionTableKeywords = listOf("glucides_custom"),
+        )
+        val lines2D = listOf(
+            OcrTextLine("A.", top = 420, left = 100),
+            OcrTextLine("Instructions:.", top = 440, left = 100),
+            OcrTextLine("Tableau glucides_custom", top = 460, left = 100),
+            OcrTextLine("###", top = 480, left = 100),
+            OcrTextLine("Mélangez la préparation doucement.", top = 500, left = 100),
+        )
+
+        val extracted = Ocr3CategorizerTwoColumnsIngredientFirst.extractInstructionLines(
+            lines2D = lines2D,
+            col1InstructionTopLimit = 400,
+            col2InstructionTopLimit = 400,
+            vocabulary = customVocab,
+        )
+
+        assertWithMessage("Seule la vraie instruction doit être conservée après filtrage")
+            .that(extracted)
+            .containsExactly("Mélangez la préparation doucement.")
+    }
 }

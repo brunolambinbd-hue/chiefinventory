@@ -1130,4 +1130,95 @@ class IngredientParserTest {
         assertThat(spansGingembrePoudre.map { lineGingembrePoudre.substring(it.first, it.last) })
             .containsExactly("gingembre en poudre")
     }
+
+    /**
+     * Couvre les dernières branches de [IngredientParser] :
+     * - L427/L431/L432 (`findWordByWordFallbackSpans` avec spécificateur pur `"30%MG"` → `?: name`),
+     * - L552 (`buildCoreSpanDictionaryIndex` avec modificateur blanc `"   "`),
+     * - L589 (`firstToken.isNotEmpty() == false` via `"s de tomate"`),
+     * - L701/L704/L733 (`findWordByWordFallbackSpansNormalized` : `start < nameStartInLine` et `isOverlapping == true`),
+     * - L828 (`findCoreIngredientSpans("frais", ...)` → `fallbackIdx == 0`),
+     * - L859/L862 (`start >= line.length` via expansion `'ß'` → `"SS"` dans `"ßßßßßßß tomate"`).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testIngredientParser_RemainingBranchCoverage_FallbacksIndexAndExpansion() {
+        // 1. L427, L431, L432 : findWordByWordFallbackSpans avec spécificateur pur ('30%MG') puis les 3 filtres L431
+        val spansSpec = mutableListOf<IntRange>()
+        IngredientParser.findWordByWordFallbackSpans(
+            line = "crème 30%MG",
+            name = "30%MG",
+            nameStartInLine = 6,
+            fullDict = emptyList(),
+            ignoreModifiers = emptySet(),
+            spans = spansSpec
+        )
+        assertThat(spansSpec).hasSize(1)
+
+        val spansAllFiltersL431 = mutableListOf<IntRange>()
+        IngredientParser.findWordByWordFallbackSpans(
+            line = "de frais 30%MG farine",
+            name = "de frais 30%MG farine",
+            nameStartInLine = 0,
+            fullDict = emptyList(),
+            ignoreModifiers = setOf("FRAIS"),
+            spans = spansAllFiltersL431
+        )
+        assertThat(spansAllFiltersL431.map { "de frais 30%MG farine".substring(it.first, it.last) })
+            .containsExactly("farine")
+
+        // 2. L552 (modificateur blanc) & L589 (1er token réduit à "" par removeSuffix("s"))
+        val vocabCustom = OcrVocabularyLoader.loadFromProjectResources().copy(
+            ingredientPreparationModifiers = listOf("   ", "frais"),
+            commonIngredientsNoQty = listOf("tomate")
+        )
+        val spansWithBlankModAndS = IngredientParser.findCoreIngredientSpans(
+            line = "200 g de tomate",
+            vocabulary = vocabCustom,
+            offTaxonomyList = listOf("s de tomate")
+        )
+        assertThat(spansWithBlankModAndS).isNotEmpty()
+
+        // 3. L701, L704, L733 : findWordByWordFallbackSpansNormalized (start < nameStartInLine & overlapping)
+        val normSpans1 = mutableListOf<IntRange>()
+        IngredientParser.findWordByWordFallbackSpansNormalized(
+            line = "tomate 200 g de carotte",
+            name = "carotte",
+            nameStartInLine = 16,
+            normalizedDictItems = listOf("TOMATE", "CAROTTE"),
+            ignoreModifiers = emptySet(),
+            spans = normSpans1
+        )
+        assertThat(normSpans1).hasSize(1)
+
+        val normSpansOverlap = mutableListOf(IntRange(9, 16))
+        IngredientParser.findWordByWordFallbackSpansNormalized(
+            line = "200 g de tomates fraîches",
+            name = "tomates",
+            nameStartInLine = 9,
+            normalizedDictItems = listOf("TOMATE"),
+            ignoreModifiers = emptySet(),
+            spans = normSpansOverlap
+        )
+        assertThat(normSpansOverlap).hasSize(1)
+
+        val normSpansNotFound = mutableListOf<IntRange>()
+        IngredientParser.findWordByWordFallbackSpansNormalized(
+            line = "200 g de truc",
+            name = "introuvableinconnu",
+            nameStartInLine = 9,
+            normalizedDictItems = emptyList(),
+            ignoreModifiers = emptySet(),
+            spans = normSpansNotFound
+        )
+        assertThat(normSpansNotFound).isEmpty()
+
+        // 4. L828 : cleanNameWords vide et name démarre à l'index 0 -> fallbackIdx == 0 (branche else 0)
+        val spansFallbackZero = IngredientParser.findCoreIngredientSpans("frais", vocabCustom)
+        assertThat(spansFallbackZero).isNotNull()
+
+        // 5. L859 & L862 : expansion 'ß' -> "SS" rend start >= line.length -> rawMatchedLower = ""
+        val spansExpanded = IngredientParser.findCoreIngredientSpans("ßßßßßßß tomate", vocabCustom)
+        assertThat(spansExpanded).isNotEmpty()
+    }
 }

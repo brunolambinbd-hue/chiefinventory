@@ -370,4 +370,42 @@ class CanonicalIngredientResolverTest {
         assertThat(resolver.areMatchesEquivalent(semiSkimmed, milk)).isTrue()
         assertThat(resolver.areMatchesEquivalent(semiSkimmed, dairy)).isFalse()
     }
+
+    /**
+     * Couvre les branches restantes de [CanonicalIngredientResolver] :
+     * - mots ignorés (`IGNORED_SINGLE_TOKENS`) et entrées raccourcies `< 3` après `normalize()` (`"ab."`)
+     *   dans `multilingualNames` (L70) et `synonyms` (L90),
+     * - résolution via `strippedBest` lorsque `rawBest == null` (L151),
+     * - [CanonicalIngredientResolver.findLongestNgramMatch] avec paramètre par défaut, liste vide et token ignoré,
+     * - graphe d'ancêtres avec arête raccourci (`en:d3` direct et via `en:d1`) déclenchant `visited.add == false` (L353).
+     */
+    @Test
+    fun testRemainingBranches_IgnoredTokensStrippedBestFindLongestNgramAndDiamondAncestors() {
+        val taxonomy = listOf(
+            OpenFoodFactsTaxonomy(
+                cleanName = "lait demi-écrémé",
+                canonicalId = "en:semi-skimmed",
+                synonyms = "bio, ab., eau",
+                multilingualNames = "bio, ab., halbentrahmte milch",
+                parentsStr = "en:d1, en:d3"
+            ),
+            OpenFoodFactsTaxonomy(cleanName = "branche1", canonicalId = "en:d1", parentsStr = "en:d3"),
+            OpenFoodFactsTaxonomy(cleanName = "racine commune", canonicalId = "en:d3")
+        )
+        val resolver = CanonicalIngredientResolver(taxonomy)
+
+        // 1. L151 : rawBest == null (car "lait" seul absent de l'index) mais strippedBest != null ("lait demi ecreme")
+        val strippedOnly = resolver.resolve("lait bio demi ecreme")
+        assertThat(strippedOnly?.canonicalId).isEqualTo("en:semi-skimmed")
+        assertThat(resolver.resolve("ab")).isNull()
+
+        // 2. findLongestNgramMatch (1 argument par défaut, liste vide, token ignoré seul)
+        assertThat(resolver.findLongestNgramMatch(emptyList())).isNull()
+        assertThat(resolver.findLongestNgramMatch(listOf("bio"))).isNull()
+        assertThat(resolver.findLongestNgramMatch(listOf("lait", "demi", "ecreme"))?.second?.canonicalId)
+            .isEqualTo("en:semi-skimmed")
+
+        // 3. L353 : arête raccourci -> en:d3 ajouté à profondeur 0 puis revisité via en:d1 à profondeur 1 (visited.add == false)
+        assertThat(resolver.areEquivalent("lait demi-écrémé", "racine commune")).isTrue()
+    }
 }

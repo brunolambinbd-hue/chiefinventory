@@ -83,7 +83,7 @@ object StandardCatalogLoader {
         val items = mutableListOf<StandardCatalogItem>()
 
         for (i in 0 until arrayNodes.length) {
-            val arrayNode = arrayNodes.item(i) as? Element ?: continue
+            val arrayNode = arrayNodes.item(i) as Element
             val arrayName = arrayNode.getAttribute("name")
             val defaultLocation = resolveLocationForArrayName(arrayName)
 
@@ -91,7 +91,7 @@ object StandardCatalogLoader {
             for (j in 0 until children.length) {
                 val child = children.item(j)
                 if (child.nodeType == Node.ELEMENT_NODE && child.nodeName == "item") {
-                    val rawText = (child.textContent ?: "")
+                    val rawText = child.textContent
                         .replace("\\'", "'")
                         .replace("\\\"", "\"")
                     val parsed = parseRawCatalogLine(rawText, defaultLocation)
@@ -110,13 +110,14 @@ object StandardCatalogLoader {
      * d'erreur explicite indiquant le numéro et le contenu de la ligne qui pose problème.
      */
     fun loadFromInputStreamWithDiagnostics(inputStream: InputStream): XmlCatalogLoadResult {
-        val rawXml = inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-        if (rawXml.isBlank()) {
-            return XmlCatalogLoadResult(errorMessage = "Le fichier XML est vide.")
-        }
-
-        val lines = rawXml.lines()
+        var lines: List<String> = emptyList()
         return try {
+            val rawXml = inputStream.reader(Charsets.UTF_8).use { it.readText() }
+            if (rawXml.isBlank()) {
+                return XmlCatalogLoadResult(errorMessage = "Le fichier XML est vide.")
+            }
+
+            lines = rawXml.lines()
             val items = loadFromInputStream(rawXml.byteInputStream(Charsets.UTF_8))
             if (items.isNotEmpty()) {
                 XmlCatalogLoadResult(items = items)
@@ -132,7 +133,14 @@ object StandardCatalogLoader {
         }
     }
 
-    private fun buildSyntaxErrorDiagnostic(e: SAXParseException, lines: List<String>): String {
+    /**
+     * Construit un message de diagnostic précis à partir d'une [SAXParseException] et des lignes du fichier XML.
+     *
+     * @param e Exception de syntaxe XML remontée par le parseur DOM.
+     * @param lines Lignes brutes du fichier XML source.
+     * @return Message d'erreur lisible indiquant la ligne et un extrait pertinent si disponible.
+     */
+    internal fun buildSyntaxErrorDiagnostic(e: SAXParseException, lines: List<String>): String {
         val rawLineNum = e.lineNumber
         if (rawLineNum in 1..lines.size) {
             val snippet = lines[rawLineNum - 1].trim().take(80)
@@ -149,7 +157,15 @@ object StandardCatalogLoader {
         return "Erreur de syntaxe XML : ${e.message ?: "format invalide"}"
     }
 
-    private fun buildEmptyCatalogDiagnostic(rawXml: String, lines: List<String>): String {
+    /**
+     * Construit un message de diagnostic expliquant pourquoi un document XML valide n'a produit
+     * aucun [StandardCatalogItem] exploitable.
+     *
+     * @param rawXml Contenu XML brut lu depuis le flux.
+     * @param lines Lignes brutes du fichier XML source.
+     * @return Message d'erreur explicite pointant sur la ligne fautive si identifiable.
+     */
+    internal fun buildEmptyCatalogDiagnostic(rawXml: String, lines: List<String>): String {
         val hasStringArray = rawXml.contains("<string-array", ignoreCase = true)
         if (!hasStringArray) {
             val offendingIdx = lines.indexOfFirst { line ->

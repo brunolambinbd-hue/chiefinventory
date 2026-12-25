@@ -1,10 +1,16 @@
 package com.chefinventory.app.utils
 
+import android.content.Context
+import android.content.res.Resources
+import com.chefinventory.app.R
+import com.chefinventory.app.data.AppDatabase
 import com.google.common.truth.Truth.assertWithMessage
 import com.parabd.lib.traceability.CoveredRequirement
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
 import org.w3c.dom.Document
 import org.w3c.dom.Element
@@ -465,7 +471,7 @@ class OcrVocabularyLoaderTest {
         val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val db = androidx.room.Room.inMemoryDatabaseBuilder(
             context,
-            com.chefinventory.app.data.AppDatabase::class.java
+            AppDatabase::class.java
         ).allowMainThreadQueries().build()
 
         val vocab = OcrVocabularyLoader.loadFromProjectResources(context, db)
@@ -511,6 +517,7 @@ class OcrVocabularyLoaderTest {
             <resources>
                 <string-array name="common_ingredients_no_qty">
                     <item>carotte</item>
+                    <item>   </item>
                 </string-array>
                 <string-array name="pepper_de_origin_items">
                     <item>d'Espelette</item>
@@ -533,7 +540,115 @@ class OcrVocabularyLoaderTest {
             .that(vocab.commonIngredientsNoQty)
             .contains("sel d’Añana")
 
+        assertWithMessage("Les entrées blanches de common_ingredients_no_qty doivent être filtrées")
+            .that(vocab.commonIngredientsNoQty)
+            .doesNotContain("")
+
         tempDir.deleteRecursively()
         OcrVocabularyLoader.clearCache()
+    }
+
+    /**
+     * Vérifie que [OcrVocabularyLoader.loadFromProjectResources] avec base Room retourne une taxonomie vide
+     * lorsqu'une exception survient lors de l'accès à la base Open Food Facts.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testLoadFromProjectResources_OffDatabaseException_ReturnsEmptyTaxonomy() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<Context>()
+        val failingDb = mock<AppDatabase> {
+            on { openFoodFactsDao() } doThrow RuntimeException("db failure")
+        }
+
+        val vocab = OcrVocabularyLoader.loadFromProjectResources(context, failingDb)
+        assertWithMessage("En cas d'erreur Room, offTaxonomyList doit retomber sur une liste vide")
+            .that(vocab.offTaxonomyList)
+            .isEmpty()
+    }
+
+    /**
+     * Vérifie le comportement lorsque le cache contient un vocabulaire partiel (`titleKeywords.size <= 20`)
+     * ainsi que les branches de repli de [OcrVocabularyLoader.loadFromProjectResources] lorsque `resDirs` est vide.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testLoadFromContextAndProject_SmallCachedVocabularyAndMissingDirsFallback() {
+        try {
+            OcrVocabularyLoader.clearCache()
+            val mockRes = mock<Resources> {
+                on { getStringArray(any()) } doReturn emptyArray()
+                on { getStringArray(R.array.title_keywords) } doReturn arrayOf("tarte")
+            }
+            val mockCtx = mock<Context> {
+                on { resources } doReturn mockRes
+            }
+
+            // 1. Premier appel : met en cache un vocabulaire partiel (1 seul mot-clé de titre <= 20)
+            val smallCached = OcrVocabularyLoader.loadFromContext(mockCtx)
+            assertWithMessage("Le vocabulaire partiel doit contenir 1 mot-clé de titre")
+                .that(smallCached.titleKeywords)
+                .containsExactly("tarte")
+
+            // 2. Second appel loadFromContext : cached != null mais size <= 20 -> recharge depuis les ressources
+            val reloadedCtx = OcrVocabularyLoader.loadFromContext(mockCtx)
+            assertWithMessage("Un cache partiel (<= 20 titres) doit être réévalué par loadFromContext")
+                .that(reloadedCtx.titleKeywords)
+                .containsExactly("tarte")
+
+            // 3. Repli dossier courant "." avec cache présent et resDirs vide -> retourne l'instance en cache
+            val fallbackCached = OcrVocabularyLoader.loadFromProjectResources(File(".")) { emptyList() }
+            assertWithMessage("Le repli sur '.' avec cache présent doit retourner le cache existant")
+                .that(fallbackCached)
+                .isSameInstanceAs(reloadedCtx)
+
+            // 4. Appel loadFromProjectResources(".") avec cache partiel (<= 20) -> ignore le cache et charge le projet
+            val fullProjectVocab = OcrVocabularyLoader.loadFromProjectResources()
+            assertWithMessage("Un cache partiel (<= 20 titres) doit être ignoré par loadFromProjectResources")
+                .that(fullProjectVocab.titleKeywords.size)
+                .isGreaterThan(20)
+
+            // 5. Repli dossier courant "." sans cache et resDirs vide -> retourne un OcrVocabulary vide par défaut
+            OcrVocabularyLoader.clearCache()
+            val fallbackEmpty = OcrVocabularyLoader.loadFromProjectResources(File(".")) { emptyList() }
+            assertWithMessage("Le repli sur '.' sans cache doit retourner un OcrVocabulary vide")
+                .that(fallbackEmpty.titleKeywords)
+                .isEmpty()
+        } finally {
+            OcrVocabularyLoader.clearCache()
+        }
+    }
+
+    /**
+     * Vérifie que [OcrVocabularyLoader.parseXmlResourceFile] concatène les éléments lorsque plusieurs
+     * `<string-array>` partagent le même attribut `name`.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testParseXmlResourceFile_DuplicateArrayNames_ConcatenatesItems() {
+        val tempFile = File.createTempFile("xml_duplicate_array", ".xml")
+        try {
+            tempFile.writeText(
+                """<?xml version="1.0" encoding="utf-8"?>
+                <resources>
+                    <string-array name="merged_array">
+                        <item>premier</item>
+                    </string-array>
+                    <string-array name="merged_array">
+                        <item>second</item>
+                    </string-array>
+                </resources>""".trimIndent()
+            )
+
+            val stringArrays = mutableMapOf<String, List<String>>()
+            val strings = mutableMapOf<String, String>()
+            OcrVocabularyLoader.parseXmlResourceFile(tempFile, stringArrays, strings)
+
+            assertWithMessage("Deux <string-array> portant le même nom doivent être concaténés")
+                .that(stringArrays["merged_array"])
+                .containsExactly("premier", "second")
+                .inOrder()
+        } finally {
+            tempFile.delete()
+        }
     }
 }

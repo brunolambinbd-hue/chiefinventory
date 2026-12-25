@@ -322,8 +322,7 @@ class AddRecipeMissingToShoppingDialogTest {
                     recipe = savedForEmptySelection,
                     ioDispatcher = testDispatcher,
                     mainDispatcher = testDispatcher,
-                    databaseProvider = { db },
-                    seedTaxonomy = {}
+                    databaseProvider = { db }
                 ).join()
             }
             val emptySelDialog = ShadowAlertDialog.getLatestDialog() as AlertDialog

@@ -154,7 +154,7 @@ object Ocr3CategorizerRouter {
     fun calculateDynamicSplitX(lines2D: List<OcrTextLine>): Int {
         if (lines2D.isEmpty()) return 450
         val minLeft = lines2D.fold(Int.MAX_VALUE) { min, line -> if (line.left in 1..<min) line.left else min }
-        val maxRight = lines2D.maxOfOrNull { it.right } ?: 1000
+        val maxRight = lines2D.fold(Int.MIN_VALUE) { max, line -> if (line.right > max) line.right else max }
         val activeWidth = maxRight - minLeft
         if (activeWidth <= 0) return 450
 

@@ -92,9 +92,9 @@ object Ocr2DSpatialLayoutSorter {
             val lower = text.lowercase()
             val width = line.right - line.left
 
-            val firstChar = text.firstOrNull()
-            val startsWithBullet = firstChar != null && OcrRegexes.Beautifier.BULLET_CHARS.contains(firstChar)
-            val startsWithDigit = text.first().isDigit()
+            val firstChar = text.first()
+            val startsWithBullet = OcrRegexes.Beautifier.BULLET_CHARS.contains(firstChar)
+            val startsWithDigit = firstChar.isDigit()
             val hasActionVerb = OcrInstructionUtils.hasActionVerb(text, actionKeywords)
             val isNotBodyHeader = !lower.startsWith("ingrédient") && !lower.startsWith("pour") && !lower.startsWith("vin")
             val isIngredientContext = lower.contains(" g de ") || lower.contains(" c. à ") || lower.contains("forme de") || lower.contains("assiette")

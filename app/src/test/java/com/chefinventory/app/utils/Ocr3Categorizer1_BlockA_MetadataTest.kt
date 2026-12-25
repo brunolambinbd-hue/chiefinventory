@@ -246,4 +246,33 @@ class Ocr3Categorizer1_BlockA_MetadataTest {
             .that(resHangingBullet.shouldContinue)
             .isFalse()
     }
+
+    /**
+     * Vérifie que lorsqu'un article isolé (`"du"`) est suivi d'un libellé sans quantité (`"beurre fondu"`),
+     * la condition `isStandaloneArticleOnly && nextStartsWithQty` (ligne 106) est fausse et la suite est fusionnée.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testStandaloneArticleFollowedByNonQuantityText_FusesIntoIngredient() {
+        val results = RawSections()
+        results.rawIngredientsList.add("du")
+        val seenKeywords = mutableSetOf<String>()
+
+        val blockResult = Ocr3Categorizer1_BlockA_Metadata.processBlockA_MetadataAndHangingLine(
+            rawLine = "beurre fondu",
+            results = results,
+            vocabulary = vocabulary,
+            containsActionRegex = null,
+            ingredientConnectors = vocabulary.ingredientConnectors,
+            currentSection = Ocr3Categorizer.SECTION_INGREDIENTS,
+            seenIngredientKeywords = seenKeywords
+        )
+
+        assertWithMessage("La continuation sur l'article seul 'du' doit être fusionnée")
+            .that(blockResult.shouldContinue)
+            .isTrue()
+        assertWithMessage("L'ingrédient fusionné doit être 'du beurre fondu'")
+            .that(results.rawIngredientsList)
+            .containsExactly("du beurre fondu")
+    }
 }

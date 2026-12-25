@@ -240,4 +240,22 @@ class Ocr5BeautifierWineTest {
         val resNonNullVocab = Ocr5BeautifierWine.beautifyWines(listOf("Bordeaux 1996"), vocabulary = customVocab)
         assertThat(resNonNullVocab).containsExactly("Bordeaux 1996")
     }
+
+    /**
+     * Vérifie que [Ocr5BeautifierWine.beautifyWines] filtre une lettre isolée (`"B"`)
+     * mais conserve un caractère unique non-alphabétique (`"5"`, ligne 161).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testBeautifyWines_FiltersSingleLetterButKeepsSingleDigit() {
+        val customVocab = OcrVocabularyLoader.loadFromProjectResources()
+        val result = Ocr5BeautifierWine.beautifyWines(
+            wines = listOf("B", "5", "Bordeaux rouge 2020"),
+            vocabulary = customVocab
+        )
+        assertWithMessage("La lettre isolée 'B' doit être écartée mais le chiffre '5' conservé (L161)")
+            .that(result)
+            .containsExactly("5", "Bordeaux rouge 2020")
+            .inOrder()
+    }
 }

@@ -77,12 +77,26 @@ object OcrVocabularyLoader {
      * @return L'objet [OcrVocabulary] alimenté.
      * @throws IllegalStateException si aucun répertoire res-values n'est localisé.
      */
-    fun loadFromProjectResources(projectDir: File = File(".")): OcrVocabulary {
+    fun loadFromProjectResources(projectDir: File = File(".")): OcrVocabulary =
+        loadFromProjectResources(projectDir, ::findResValueDirs)
+
+    /**
+     * Charge le vocabulaire métier complet depuis les fichiers XML localisés par [resDirsFinder].
+     *
+     * @param projectDir Répertoire racine du projet.
+     * @param resDirsFinder Fonction de découverte des répertoires `values/` à parser.
+     * @return L'objet [OcrVocabulary] alimenté.
+     * @throws IllegalStateException si aucun répertoire res-values n'est localisé pour un chemin personnalisé.
+     */
+    internal fun loadFromProjectResources(
+        projectDir: File,
+        resDirsFinder: (File) -> List<File>
+    ): OcrVocabulary {
         if ((projectDir.path == ".") && (cachedDefaultVocabulary != null) && cachedDefaultVocabulary!!.titleKeywords.size > 20) {
             return cachedDefaultVocabulary!!
         }
 
-        val resDirs = findResValueDirs(projectDir)
+        val resDirs = resDirsFinder(projectDir)
         if (resDirs.isEmpty()) {
             val errorMsg = "Could not locate any 'res*/values' directory from: ${projectDir.absolutePath}"
             LogManager.w(TAG, errorMsg)
@@ -327,7 +341,7 @@ object OcrVocabularyLoader {
 
         for (base in baseCandidates) {
             for (sub in subFolders) {
-                val candidateValues = File(base, "$sub/values")
+                val candidateValues = File(base, "$sub/values").absoluteFile.normalize()
                 if (candidateValues.isDirectory && !foundDirs.contains(candidateValues)) {
                     foundDirs.add(candidateValues)
                 }

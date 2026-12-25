@@ -291,4 +291,50 @@ class Ocr4MergerIngredientSplitterTest {
             .that(result)
             .containsExactly("200 g de feuilles de lasagne aux œufs")
     }
+
+    /**
+     * Couvre l'ensemble des garde-fous de [Ocr4MergerIngredientSplitter.insertSplitMarkers]
+     * (lignes 214 et 220 : `isInsideParen`, `startsWith("(")`, `isSpoonUnitCafe` vrai/faux,
+     * `isPrecededByFoodPrefix`, `isPrecededByConnector`, `isPrecededByNumberWord`,
+     * `isFollowedByDePreposition` et scission nominale).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testInsertSplitMarkers_AllGuardConditionsOnLines214And220() {
+        val spaceSplit = Regex(" ")
+
+        // 1. isInsideParen == true
+        assertThat(Ocr4MergerIngredientSplitter.insertSplitMarkers("(sel poivre)", spaceSplit))
+            .doesNotContain("##SPLIT##")
+
+        // 2. matchEndText.startsWith("(") == true
+        assertThat(Ocr4MergerIngredientSplitter.insertSplitMarkers("tomates (bio)", spaceSplit))
+            .doesNotContain("##SPLIT##")
+
+        // 3. isSpoonUnitCafe : prefix match + 'café' (true -> bloqué) vs prefix match + 'soupe' (false sur L214)
+        assertThat(Ocr4MergerIngredientSplitter.insertSplitMarkers("1 c. à café", spaceSplit))
+            .doesNotContain("à ##SPLIT##café")
+        assertThat(Ocr4MergerIngredientSplitter.insertSplitMarkers("1 c. à soupe", spaceSplit))
+            .contains("à ##SPLIT##soupe")
+
+        // 4. isPrecededByFoodPrefix == true ('huile de' matche huile\s+de\s*$)
+        assertThat(Ocr4MergerIngredientSplitter.insertSplitMarkers("huile de olive", spaceSplit))
+            .doesNotContain("de ##SPLIT##olive")
+
+        // 5. isPrecededByConnector == true (sans food prefix)
+        assertThat(Ocr4MergerIngredientSplitter.insertSplitMarkers("tarte de pommes", spaceSplit))
+            .doesNotContain("de ##SPLIT##pommes")
+
+        // 6. isPrecededByNumberWord == true
+        assertThat(Ocr4MergerIngredientSplitter.insertSplitMarkers("deux pommes", spaceSplit))
+            .doesNotContain("##SPLIT##")
+
+        // 7. isFollowedByDePreposition == true
+        assertThat(Ocr4MergerIngredientSplitter.insertSplitMarkers("filet de poulet", spaceSplit))
+            .doesNotContain("##SPLIT##")
+
+        // 8. Tous les garde-fous à false -> scission insérée
+        assertThat(Ocr4MergerIngredientSplitter.insertSplitMarkers("sel poivre", spaceSplit))
+            .contains("##SPLIT##")
+    }
 }

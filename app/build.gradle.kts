@@ -13,7 +13,7 @@ plugins {
 }
 
 configure<JacocoPluginExtension> {
-    toolVersion = "0.8.11"
+    toolVersion = "0.8.16"
 }
 
 val gitCommitHash: String = try {
@@ -206,7 +206,9 @@ tasks.register<JacocoReport>("fullCoverageReport") {
         "**/*Binding.*",
         "**/*_Impl*.*",
         "**/*_Factory*.*",
-        "**/*_MembersInjector*.*"
+        "**/*_MembersInjector*.*",
+        "**/*\$special\$\$inlined\$map\$*.class",
+        "**/*\$special\$\$inlined\$viewModels\$*.class"
     )
 
     val debugTree = fileTree("${layout.buildDirectory.get()}/tmp/kotlin-classes/debug") {

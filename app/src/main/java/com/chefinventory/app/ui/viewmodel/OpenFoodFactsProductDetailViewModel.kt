@@ -108,7 +108,7 @@ class OpenFoodFactsProductDetailViewModel(
         val currentTax = _taxonomy.value
 
         val rawName = currentProd?.productName?.trim().takeUnless { it.isNullOrBlank() }
-            ?: currentTax?.cleanName?.trim().takeUnless { it.isNullOrBlank() }
+            ?: (if (currentTax != null) currentTax.cleanName.trim().takeIf(String::isNotEmpty) else null)
             ?: return@launch
 
         val ingredientName = rawName[0].titlecase() + rawName.substring(1)

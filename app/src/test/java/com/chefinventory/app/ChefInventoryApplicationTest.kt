@@ -7,6 +7,7 @@ import com.chefinventory.app.repo.RecipeRepository
 import com.chefinventory.app.utils.GlobalExceptionHandler
 import com.google.common.truth.Truth.assertThat
 import com.parabd.lib.traceability.CoveredRequirement
+import kotlinx.coroutines.async
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
@@ -105,6 +106,69 @@ class ChefInventoryApplicationTest {
         assertThat(third).isNotNull()
         assertThat(third).isNotSameInstanceAs(first)
         assertThat(daoCalls).isEqualTo(2)
+
+        app.clearCanonicalResolverCache()
+    }
+
+    /**
+     * Couvre les branches restantes de [ChefInventoryApplication] :
+     * - double-checked locking sous `canonicalResolverMutex.withLock` lors d'appels concurrents (lignes 64–65),
+     * - appel avec `ensureTaxonomySeeded == null` (ligne 68),
+     * - [ChefInventoryApplication.onTerminate] lorsque `globalExceptionHandler == null` (ligne 113).
+     */
+    @Test
+    @CoveredRequirement("4.6.1.1")
+    fun testCanonicalResolverConcurrencyNullSeederAndRepeatedOnTerminate() = kotlinx.coroutines.test.runTest {
+        val app = ApplicationProvider.getApplicationContext<ChefInventoryApplication>()
+        app.clearCanonicalResolverCache()
+
+        val mockDao = mock<com.chefinventory.app.dao.OpenFoodFactsDao>()
+        var daoCalls = 0
+        val sampleTaxonomy = listOf(
+            com.chefinventory.app.model.OpenFoodFactsTaxonomy(
+                cleanName = "tomates",
+                canonicalId = "en:tomato"
+            )
+        )
+        org.mockito.kotlin.whenever(mockDao.getAllTaxonomyItems()).thenAnswer {
+            daoCalls++
+            sampleTaxonomy
+        }
+
+        // 1. Concurrence sur canonicalResolverMutex.withLock -> 2e coroutine prend return@withLock cached (L64-L65)
+        val enteredLock = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val releaseFirst = kotlinx.coroutines.CompletableDeferred<Unit>()
+
+        val firstDeferred = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            app.getOrLoadCanonicalResolver(mockDao) {
+                enteredLock.complete(Unit)
+                releaseFirst.await()
+            }
+        }
+        enteredLock.await()
+
+        val secondDeferred = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            app.getOrLoadCanonicalResolver(mockDao, ensureTaxonomySeeded = null)
+        }
+
+        releaseFirst.complete(Unit)
+        val firstResult = firstDeferred.await()
+        val secondResult = secondDeferred.await()
+
+        assertThat(firstResult).isNotNull()
+        assertThat(secondResult).isSameInstanceAs(firstResult)
+        assertThat(daoCalls).isEqualTo(1)
+
+        // 2. Appel avec ensureTaxonomySeeded == null sur cache vidé (L68)
+        app.clearCanonicalResolverCache()
+        val loadedWithoutSeeder = app.getOrLoadCanonicalResolver(mockDao, ensureTaxonomySeeded = null)
+        assertThat(loadedWithoutSeeder).isNotNull()
+        assertThat(daoCalls).isEqualTo(2)
+
+        // 3. onTerminate() après onCreate() puis second appel avec globalExceptionHandler == null (L113)
+        app.onCreate()
+        app.onTerminate()
+        app.onTerminate()
 
         app.clearCanonicalResolverCache()
     }

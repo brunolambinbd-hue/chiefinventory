@@ -446,4 +446,29 @@ class RecipeMetadataParser0_NutritionTest {
         val resPure = RecipeMetadataParser0_Nutrition.processNutritionBlock("ABCDE", "abcde", resultsPure)
         assertThat(resPure?.isPureMetadata).isTrue()
     }
+
+    /**
+     * Couvre la branche `bitmap.width == bounds.width() && bitmap.height != bounds.height()`
+     * lors de l'évaluation bitmap d'un en-tête `"NUTRI-SCORE"`.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testProcessNutritionBlock_SameWidthDifferentHeightBoundsBranch() {
+        val bitmap = android.graphics.Bitmap.createBitmap(100, 120, android.graphics.Bitmap.Config.ARGB_8888)
+        try {
+            bitmap.eraseColor(android.graphics.Color.WHITE)
+            val results = RawSections(detectedTitle = "Gratin")
+            val res = RecipeMetadataParser0_Nutrition.processNutritionBlock(
+                workingLine = "NUTRI-SCORE",
+                lower = "nutri-score",
+                results = results,
+                bitmap = bitmap,
+                bounds = android.graphics.Rect(0, 10, 100, 30)
+            )
+            assertThat(res?.isPureMetadata).isTrue()
+            assertThat(results.detectedNutriScore).isEqualTo("PENDING")
+        } finally {
+            bitmap.recycle()
+        }
+    }
 }

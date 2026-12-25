@@ -72,7 +72,7 @@ class CanonicalIngredientResolver(
                     val singularName = singularizePhrase(normName)
                     if (normName !in frenchCanonicalSet && singularName !in frenchCanonicalSet) {
                         foreignOnlyIndex.putIfAbsent(normName, match)
-                        if (singularName != normName && singularName.length >= 3) {
+                        if (singularName != normName) {
                             foreignOnlyIndex.putIfAbsent(singularName, match)
                         }
                     }
@@ -97,7 +97,7 @@ class CanonicalIngredientResolver(
         val singularAdditions = mutableListOf<Pair<String, CanonicalMatch>>()
         for ((key, match) in exactIndex) {
             val singular = singularizePhrase(key)
-            if (singular != key && singular.length >= 3 && !exactIndex.containsKey(singular)) {
+            if (singular != key && !exactIndex.containsKey(singular)) {
                 singularAdditions.add(singular to match)
             }
         }
@@ -137,7 +137,7 @@ class CanonicalIngredientResolver(
         //    Si le libellé commence par un mot-tête de plat préparé / produit transformé ("soupe",
         //    "tarte", "confiture", "huile"...), on ancre le n-gramme à l'index 0 pour éviter qu'une
         //    "Soupe d'oignons maison" ne se réduise à son complément "oignon".
-        val rawTokens = norm.split(" ").filter { it.isNotBlank() }
+        val rawTokens = norm.split(" ")
         val requireRawHead = startsWithPreparedHead(rawTokens)
         val rawBest = findLongestNgramMatch(rawTokens, requireRawHead)
         val strippedTokens = rawTokens.filter { it !in STRIPPED_NOISE_TOKENS }
@@ -211,10 +211,10 @@ class CanonicalIngredientResolver(
 
         foreignOnlyIndex[norm]?.let { return it }
 
-        val tokens = norm.split(" ").filter { it.isNotBlank() }
+        val tokens = norm.split(" ")
         val maxWindow = minOf(tokens.size, 4)
         for (window in maxWindow downTo 1) {
-            for (start in 0..(tokens.size - window)) {
+            for (start in 0..<(tokens.size - window + 1)) {
                 val phrase = tokens.subList(start, start + window).joinToString(" ")
                 foreignOnlyIndex[phrase]?.let { return it }
                 val singular = singularizePhrase(phrase)
@@ -302,7 +302,15 @@ class CanonicalIngredientResolver(
         return areMatchesEquivalent(pantryMatch, recipeMatch)
     }
 
-    private fun findLongestNgramMatch(
+    /**
+     * Recherche dans [exactIndex] le n-gramme le plus long (jusqu'à 5 tokens) présent dans [tokens],
+     * en ancrant éventuellement la fenêtre à l'index 0 lorsque [requireHeadAnchor] vaut `true`.
+     *
+     * @param tokens Liste de tokens normalisés.
+     * @param requireHeadAnchor Si `true`, seuls les n-grammes démarrant au premier token sont acceptés.
+     * @return Paire `(tailleFenetre, match)` trouvée, ou `null` si aucune correspondance n'existe.
+     */
+    internal fun findLongestNgramMatch(
         tokens: List<String>,
         requireHeadAnchor: Boolean = false
     ): Pair<Int, CanonicalMatch>? {

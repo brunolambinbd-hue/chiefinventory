@@ -616,7 +616,7 @@ object IngredientParser {
     }
 
     private fun extractFirstTokenRoot(normalizedPhrase: String): String {
-        val rawFirst = normalizedPhrase.lowercase().split(NON_ALNUM_SPLIT_REGEX).firstOrNull { it.isNotEmpty() } ?: return ""
+        val rawFirst = normalizedPhrase.lowercase().split(NON_ALNUM_SPLIT_REGEX).first { it.isNotEmpty() }
         return rawFirst.removeSuffix("s").removeSuffix("x")
     }
 

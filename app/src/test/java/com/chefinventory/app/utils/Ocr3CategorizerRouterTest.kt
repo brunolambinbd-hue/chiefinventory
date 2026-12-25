@@ -379,4 +379,73 @@ class Ocr3CategorizerRouterTest {
             .containsExactly("FONDUE EE *", "•75 cl de bière blonde", "•poivre du moulin", "PRÉPARATION")
             .inOrder()
     }
+
+    /**
+     * Couvre les branches restantes de [Ocr3CategorizerRouter.evaluateColumnIngredientSignal]
+     * (lignes 190, 198, 207) et de [Ocr3CategorizerRouter.align2DLinesWithCleanedLines] (ligne 267).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testEvaluateColumnSignalAndAlign2DLines_RemainingBranches() {
+        // 1. L190 : chacun des 6 mots-clés de filtre sur une ligne distincte + L207 (unit != null sans quantity)
+        val unitOnlyVocab = vocabulary.copy(culinaryMeasurementUnits = listOf("pincée", "cuillère à soupe"))
+        val skipAndUnitLines = listOf(
+            OcrTextLine("Marché", top = 10, left = 0, bottom = 20, right = 100),
+            OcrTextLine("Marche", top = 20, left = 0, bottom = 30, right = 100),
+            OcrTextLine("Mardh", top = 30, left = 0, bottom = 40, right = 100),
+            OcrTextLine("Budget", top = 40, left = 0, bottom = 50, right = 100),
+            OcrTextLine("Prix", top = 50, left = 0, bottom = 60, right = 100),
+            OcrTextLine("Facile", top = 60, left = 0, bottom = 70, right = 100),
+            OcrTextLine("pincée de safran", top = 70, left = 0, bottom = 80, right = 150)
+        )
+        val (hasAnyUnit, hasStrongUnit) = Ocr3CategorizerRouter.evaluateColumnIngredientSignal(skipAndUnitLines, unitOnlyVocab)
+        assertWithMessage("Une unité sans quantité doit fournir un signal fort d'ingrédient (L207)")
+            .that(hasAnyUnit && hasStrongUnit)
+            .isTrue()
+
+        // 2. L198 : en-tête d'instructions suivi d'un espace ('Préparation de la sauce') puis de ':' au milieu ('Préparation: étape 1')
+        val (hasAfterSpaceHeader, _) = Ocr3CategorizerRouter.evaluateColumnIngredientSignal(
+            listOf(OcrTextLine("Préparation de la sauce", top = 10, left = 0, bottom = 20, right = 200)),
+            vocabulary
+        )
+        assertWithMessage("En-tête suivi d'un espace doit interrompre la détection (L198)")
+            .that(hasAfterSpaceHeader)
+            .isFalse()
+
+        val (hasAfterColonHeader, _) = Ocr3CategorizerRouter.evaluateColumnIngredientSignal(
+            listOf(OcrTextLine("Préparation: étape 1", top = 10, left = 0, bottom = 20, right = 200)),
+            vocabulary
+        )
+        assertWithMessage("En-tête suivi de ':' interne doit interrompre la détection (L198)")
+            .that(hasAfterColonHeader)
+            .isFalse()
+
+        val (hasAfterInstSpace, _) = Ocr3CategorizerRouter.evaluateColumnIngredientSignal(
+            listOf(OcrTextLine("Instructions de montage", top = 10, left = 0, bottom = 20, right = 200)),
+            vocabulary
+        )
+        assertWithMessage("'Instructions de montage' doit interrompre via startsWith(\"h \") (L198)")
+            .that(hasAfterInstSpace)
+            .isFalse()
+
+        val (hasAfterInstColon, _) = Ocr3CategorizerRouter.evaluateColumnIngredientSignal(
+            listOf(OcrTextLine("Instructions: début", top = 10, left = 0, bottom = 20, right = 200)),
+            vocabulary
+        )
+        assertWithMessage("'Instructions: début' doit interrompre via startsWith(\"h:\") (L198)")
+            .that(hasAfterInstColon)
+            .isFalse()
+
+        // 3. L267 : cible blanche dans linesWithoutTitle + ligne non appariée en passe 2
+        val aligned = Ocr3CategorizerRouter.align2DLinesWithCleanedLines(
+            lines2D = listOf(OcrTextLine("beurre salé", top = 10, left = 10, bottom = 20, right = 100)),
+            linesWithoutTitle = listOf("   ", "carottes râpées"),
+            titleLines2D = emptyList(),
+            repairs = emptyList(),
+            diacriticRepairs = emptyList()
+        )
+        assertWithMessage("Aucune correspondance partielle ne doit être trouvée entre 'beurre salé' et 'carottes râpées'")
+            .that(aligned)
+            .isEmpty()
+    }
 }

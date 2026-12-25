@@ -951,6 +951,12 @@ class OpenFoodFactsApiClientTest {
             OpenFoodFactsApiClient.searchUrlProvider = { _, _ -> "not_a_valid_url" }
             assertThat(OpenFoodFactsApiClient.executeSearchQuery("tomate", pageSize = 5, timeoutMs = 1000))
                 .isEqualTo(OpenFoodFactsApiClient.PackagingSearchResult.NetworkError)
+
+            // 9. executeSearchQuery : port local fermé -> ConnectException après openConnection (urlConnection != null dans catch -> finally)
+            val closedPort = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
+            OpenFoodFactsApiClient.searchUrlProvider = { _, _ -> "http://127.0.0.1:$closedPort/search" }
+            assertThat(OpenFoodFactsApiClient.executeSearchQuery("tomate", pageSize = 5, timeoutMs = 500))
+                .isEqualTo(OpenFoodFactsApiClient.PackagingSearchResult.NetworkError)
         } finally {
             OpenFoodFactsApiClient.resetSearchUrlProvider()
             try { serverSocket.close() } catch (_: Exception) {}

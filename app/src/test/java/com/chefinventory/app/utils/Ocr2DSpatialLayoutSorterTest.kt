@@ -267,5 +267,22 @@ class Ocr2DSpatialLayoutSorterTest {
 
         val merged = Ocr2DSpatialLayoutSorter.sortSingleColumn(listOf(lineA, lineB, lineC, lineD, lineE, lineF, lineG, lineH, lineI, lineJ, lineK))
         assertWithMessage("Merged single column results").that(merged).isNotEmpty()
+
+        // 6. L196 : couverture complète des 4 préfixes d'unité ('1', '2', 'c.', 'c') suivis d'un fragment numérique
+        val prefixLines = listOf(
+            OcrTextLine("1", top = 100, left = 10, right = 20),
+            OcrTextLine("2 c. à café", top = 100, left = 25, right = 80),
+            OcrTextLine("2", top = 200, left = 10, right = 20),
+            OcrTextLine("3 tomates", top = 200, left = 25, right = 80),
+            OcrTextLine("1 c.", top = 300, left = 10, right = 35),
+            OcrTextLine("2 soupe", top = 300, left = 40, right = 90),
+            OcrTextLine("1 c", top = 400, left = 10, right = 30),
+            OcrTextLine("2 café", top = 400, left = 35, right = 80)
+        )
+        val mergedPrefixes = Ocr2DSpatialLayoutSorter.sortSingleColumn(prefixLines)
+        assertWithMessage("Chaque préfixe d'unité ('1', '2', 'c.', 'c') doit fusionner avec son fragment suivant")
+            .that(mergedPrefixes.map { it.text })
+            .containsExactly("1 2 c. à café", "2 3 tomates", "1 c. 2 soupe", "1 c 2 café")
+            .inOrder()
     }
 }
