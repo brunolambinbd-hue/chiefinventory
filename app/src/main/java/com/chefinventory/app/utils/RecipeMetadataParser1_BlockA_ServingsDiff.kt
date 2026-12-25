@@ -49,7 +49,7 @@ object RecipeMetadataParser1_BlockA_ServingsDiff {
 
         val sMatch = OcrRegexes.Metadata.SERVINGS.find(workingLine)
         if (sMatch != null) {
-            val matchedNum = sMatch.groupValues.drop(1).firstOrNull { it.isNotEmpty() }?.toIntOrNull()
+            val matchedNum = sMatch.groupValues.drop(1).first { it.isNotEmpty() }.toIntOrNull()
             if (matchedNum != null && matchedNum in 1..24) {
                 if (results.detectedServings == null) {
                     results.detectedServings = matchedNum.toString()

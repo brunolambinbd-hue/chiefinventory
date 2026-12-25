@@ -347,4 +347,31 @@ class Ocr3CategorizerUnfinishedIngredientTest {
         )
         assertWithMessage("merged2").that(merged2).isTrue()
     }
+
+    /**
+     * Vérifie que lorsque la dernière ligne contient une quantité suivie d'un nom court (< 3 lettres)
+     * qui n'est ni blanc, ni une unité culinaire, ni un modificateur (ex. `"2 os"`), aucune fusion
+     * n'est effectuée et la méthode retourne `false` (lignes 90 et 117).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testTryMergeUnfinishedQuantityLine_ShortNonUnitNonModifierNameReturnsFalse() {
+        val rawList = mutableListOf("2 os")
+        val keywords = mutableSetOf<String>()
+        val merged = Ocr3CategorizerUnfinishedIngredient.tryMergeUnfinishedQuantityLine(
+            workingLine = "à moelle",
+            currentSection = Ocr3Categorizer.SECTION_INGREDIENTS,
+            containsAction = false,
+            startsWithBullet = false,
+            vocabulary = vocabulary,
+            rawIngredientsList = rawList,
+            seenIngredientKeywords = keywords
+        )
+        assertWithMessage("Un nom court non-unité/non-modificateur ne doit pas déclencher la fusion")
+            .that(merged)
+            .isFalse()
+        assertWithMessage("La liste brute ne doit pas être modifiée")
+            .that(rawList)
+            .containsExactly("2 os")
+    }
 }

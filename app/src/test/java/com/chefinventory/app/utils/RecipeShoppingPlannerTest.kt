@@ -464,5 +464,12 @@ class RecipeShoppingPlannerTest {
 
         // 7. normalizeStrictKey sur chaîne vide
         assertThat(RecipeShoppingPlanner.normalizeStrictKey("   ")).isEmpty()
+
+        // 8. isOutOfStockPermanent : quantity == 0.0 avec minThreshold négatif -> couvre effectiveQuantity == 0.0 (L320)
+        assertThat(
+            RecipeShoppingPlanner.isOutOfStockPermanent(
+                Ingredient(name = "Sel", quantity = 0.0, minThreshold = -1.0, stockPolicy = StockPolicy.PERMANENT)
+            )
+        ).isTrue()
     }
 }

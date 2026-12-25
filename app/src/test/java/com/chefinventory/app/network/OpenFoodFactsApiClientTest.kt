@@ -860,6 +860,8 @@ class OpenFoodFactsApiClientTest {
                         }
                         decoded == "fallback_rate" ->
                             "HTTP/1.1 429 Too Many Requests\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        decoded == "fallback_error" ->
+                            "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
                         decoded.contains("primary_error") ->
                             "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
                         decoded.contains("primary_hit") -> {
@@ -929,6 +931,14 @@ class OpenFoodFactsApiClientTest {
                 )
             ).isEqualTo(OpenFoodFactsApiClient.PackagingSearchResult.RateLimited)
 
+            val fallbackError = OpenFoodFactsApiClient.searchProductsWithBrand(
+                productQuery = "boîte de fallback_error",
+                brandQuery = "Marque",
+                timeoutMs = 1500,
+                countryCode = ""
+            )
+            assertThat((fallbackError as OpenFoodFactsApiClient.PackagingSearchResult.Success).products).isEmpty()
+
             val allEmpty = OpenFoodFactsApiClient.searchProductsWithBrand(
                 productQuery = "boîte de rien",
                 brandQuery = "Inconnue",
@@ -936,6 +946,11 @@ class OpenFoodFactsApiClientTest {
                 countryCode = ""
             )
             assertThat((allEmpty as OpenFoodFactsApiClient.PackagingSearchResult.Success).products).isEmpty()
+
+            // 8. executeSearchQuery : URL malformée -> exception avant openConnection (urlConnection == null dans finally)
+            OpenFoodFactsApiClient.searchUrlProvider = { _, _ -> "not_a_valid_url" }
+            assertThat(OpenFoodFactsApiClient.executeSearchQuery("tomate", pageSize = 5, timeoutMs = 1000))
+                .isEqualTo(OpenFoodFactsApiClient.PackagingSearchResult.NetworkError)
         } finally {
             OpenFoodFactsApiClient.resetSearchUrlProvider()
             try { serverSocket.close() } catch (_: Exception) {}

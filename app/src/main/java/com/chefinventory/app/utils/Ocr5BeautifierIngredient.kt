@@ -276,8 +276,12 @@ object Ocr5BeautifierIngredient {
         var cleaned = line.trim()
         // Purge d'un bloc final en MAJUSCULES terminé par '*' (ex: "FONDUE EE *", "poivre du moulin FONDUE EE *")
         cleaned = cleaned.replace(Regex("(?:^|\\s+)[\\p{Lu}]{2,}(?:\\s+[\\p{Lu}]{1,})*\\s*\\*\\s*$"), "").trim()
-        val hangingSet = vocab?.hangingConnectors?.map { it.lowercase().trim() }?.toSet() ?: setOf("de", "du", "d'", "des", "au", "aux", "en", "à", "a")
-        val trailingWord = cleaned.split(Regex("\\s+")).lastOrNull()?.lowercase()?.removeSuffix(".")?.trim() ?: ""
+        val hangingSet = if (vocab != null) {
+            vocab.hangingConnectors.map { it.lowercase().trim() }.toSet()
+        } else {
+            setOf("de", "du", "d'", "des", "au", "aux", "en", "à", "a")
+        }
+        val trailingWord = cleaned.split(Regex("\\s+")).last().lowercase().removeSuffix(".").trim()
 
         if (trailingWord !in hangingSet) {
             cleaned = cleaned.replace(Regex("(?i)\\s+\\b(?:3s|s3|S3|3S|3|[a-z]{1,2})\\.?$"), "").trim()

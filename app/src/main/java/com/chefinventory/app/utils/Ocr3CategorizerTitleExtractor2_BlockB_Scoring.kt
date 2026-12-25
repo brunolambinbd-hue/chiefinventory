@@ -1,7 +1,14 @@
 package com.chefinventory.app.utils
 
 /**
- * Sous-composant du Bloc B de l'Étape 3 : Filtrage (`isBaseCandidate`) et Scoring (`evaluateScore`) des candidats titres pour [Ocr3CategorizerTitleExtractor].
+ * Sous-composant du Bloc B de l'Étape 3 dédié au filtrage et au scoring des candidats titres
+ * pour [Ocr3CategorizerTitleExtractor].
+ *
+ * Responsabilités :
+ * - Écarter les lignes non éligibles via [isBaseCandidate] (métadonnées de prix, en-têtes de
+ *   catégorie, quantités, verbes d'action, vins, sources, puces et scories OCR).
+ * - Scorer chaque candidat retenu via [evaluateScore] selon un barème pondéré (position en haut de
+ *   fiche, hauteur de police 2D, mots-clés exacts et flous, connecteurs, longueur et ingrédients).
  */
 @Suppress("FoldInitializerAndIfNull", "kotlin:S6529")
 object Ocr3CategorizerTitleExtractor2_BlockB_Scoring {
@@ -15,7 +22,18 @@ object Ocr3CategorizerTitleExtractor2_BlockB_Scoring {
     private const val SCORE_MULTI_WORD_BONUS = 10
     private const val SCORE_RECIPE_INGREDIENT_MATCH = 15
     private const val SCORE_FIRST_INGREDIENT_MATCH = 30
+    private val TITLE_WORD_SPLIT_REGEX = Regex("[^\\p{L}0-9-]+")
 
+    /**
+     * Vérifie si un mot-clé de titre [kw] (non déjà apparié exactement) correspond de manière floue
+     * par distance de Levenshtein à l'un des mots normalisés du candidat titre (ex. lettrine manquante
+     * ou coquille OCR mineure).
+     *
+     * @param kw Le mot-clé de titre issu du vocabulaire OCR.
+     * @param matchedExactTitleKeywords Les mots-clés déjà appariés exactement, exclus du match flou.
+     * @param wordsInCandidate Les mots du candidat titre normalisés en majuscules sans accents.
+     * @return `true` si une correspondance floue valide est trouvée, `false` sinon.
+     */
     internal fun isFuzzyTitleKeywordMatch(
         kw: String,
         matchedExactTitleKeywords: List<String>,
@@ -34,11 +52,33 @@ object Ocr3CategorizerTitleExtractor2_BlockB_Scoring {
     }
 
     /**
-     * Détermine si la ligne constitue une ébauche de candidat titre valide d'après les critères fondamentaux.
+     * Détermine si [trimmed] contient au moins un mot-clé de titre issu de [titleKeywords]
+     * par correspondance sur mot entier normalisé (insensible à la casse, aux accents et au pluriel `S`/`X`).
      *
-     * @param line La ligne de texte à évaluer.
+     * @param trimmed La ligne candidate déjà nettoyée de ses espaces et ponctuations terminales.
+     * @param titleKeywords La liste des mots-clés de titre du vocabulaire OCR.
+     * @return `true` si au moins un mot entier correspond à un mot-clé de titre, `false` sinon.
+     */
+    internal fun containsTitleKeyword(trimmed: String, titleKeywords: List<String>): Boolean {
+        val normalizedWords = OcrLevenshteinUtils.stripAccents(trimmed)
+            .split(TITLE_WORD_SPLIT_REGEX)
+            .filter { it.isNotEmpty() }
+        return titleKeywords.any { kw ->
+            val cleanKw = OcrLevenshteinUtils.stripAccents(kw).removeSuffix("S").removeSuffix("X")
+            normalizedWords.any { word ->
+                word == cleanKw || word == "${cleanKw}S" || word == "${cleanKw}X"
+            }
+        }
+    }
+
+    /**
+     * Détermine si [line] constitue une ébauche de candidat titre valide d'après les filtres
+     * structurels et sémantiques (longueur, ponctuation, quantités, verbes d'action, mentions de prix,
+     * en-têtes de catégorie, ingrédients communs, sources, vins et mots d'arrêt en fin de ligne).
+     *
+     * @param line La ligne de texte brute à évaluer.
      * @param vocabulary Le vocabulaire métier OCR.
-     * @param containsActionRegex Expression régulière pré-compilée des verbes d'action culinaires.
+     * @param containsActionRegex Expression régulière optionnelle des verbes d'action culinaires.
      * @return `true` si la ligne est un candidat titre valide, `false` si elle est disqualifiée.
      */
     internal fun isBaseCandidate(
@@ -52,10 +92,7 @@ object Ocr3CategorizerTitleExtractor2_BlockB_Scoring {
         if (trimmed.length < MIN_TITLE_LENGTH_CHARS || trimmed.length > MAX_TITLE_LENGTH_CHARS) return false
         val wordList = trimmed.split(Regex("\\s+"))
         val isSingleWord = wordList.size < MIN_TITLE_WORDS_COUNT
-        val hasTitleKeyword = vocabulary.titleKeywords.any { kw ->
-            val cleanKw = OcrLevenshteinUtils.stripAccents(kw.lowercase()).removeSuffix("s").removeSuffix("x")
-            OcrLevenshteinUtils.stripAccents(trimmed.lowercase()).contains(cleanKw)
-        }
+        val hasTitleKeyword = containsTitleKeyword(trimmed, vocabulary.titleKeywords)
 
         val lastChar = line.trim().last()
         if (lastChar in setOf('.', '!', '?')) return false
@@ -67,19 +104,26 @@ object Ocr3CategorizerTitleExtractor2_BlockB_Scoring {
         if (OcrRegexes.Titles.DISQUALIFYING_FRACTION.containsMatchIn(trimmed)) return false
         if (OcrRegexes.Titles.DISQUALIFYING_SPOON.containsMatchIn(trimmed)) return false
         if (OcrInstructionUtils.hasActionVerb(trimmed, vocabulary.stepActionKeywords)) return false
-        if (trimmed.endsWith("*") || trimmed.endsWith("EE *")) return false
+        if (trimmed.endsWith("*")) return false
 
         val invalidBullets = OcrRegexes.Beautifier.BULLET_STRINGS
         if (invalidBullets.any { trimmed.startsWith(it) }) return false
 
-        val priceCategories = (vocabulary.priceCategoriesLow + vocabulary.priceCategoriesMedium + vocabulary.priceCategoriesHigh + vocabulary.priceTitleKeywords)
-            .flatMap { listOf(it, OcrLevenshteinUtils.stripAccents(it)) }
-            .map { it.lowercase().trim() }
+        val priceCategories = (
+            vocabulary.priceCategoriesLow +
+                vocabulary.priceCategoriesMedium +
+                vocabulary.priceCategoriesHigh +
+                vocabulary.priceTitleKeywords
+            )
+            .map { OcrLevenshteinUtils.stripAccents(it) }
             .filter { it.isNotBlank() }
+            .distinct()
 
-        val cleanTrimmedLower = OcrLevenshteinUtils.stripAccents(lower)
+        val cleanTrimmedUpper = OcrLevenshteinUtils.stripAccents(trimmed)
         val isPriceRatingWord = priceCategories.any { priceKw ->
-            cleanTrimmedLower == priceKw || cleanTrimmedLower.startsWith("$priceKw ") || cleanTrimmedLower.endsWith(" $priceKw")
+            cleanTrimmedUpper == priceKw ||
+                cleanTrimmedUpper.startsWith("$priceKw ") ||
+                cleanTrimmedUpper.endsWith(" $priceKw")
         }
         if (isPriceRatingWord) return false
 
@@ -150,12 +194,15 @@ object Ocr3CategorizerTitleExtractor2_BlockB_Scoring {
     }
 
     /**
-     * Évalue et calcule le score numérique d'un candidat titre d'après un barème de 7 critères pondérés.
+     * Évalue et calcule le score numérique d'un candidat titre d'après un barème pondéré
+     * (position initiale, hauteur de police 2D, mots-clés exacts/flous, connecteurs, longueur et ingrédients).
      *
      * @param candidate Le texte du candidat titre à évaluer.
      * @param vocabulary Le vocabulaire métier data-driven (`ocr_shared_title_keywords.xml`).
      * @param recipeIngredientWords Les mots d'ingrédients inventoriés sur la fiche scannée.
      * @param firstIngredientWord Le nom du premier ingrédient de la recette pour le départage.
+     * @param lines2D Les lignes OCR avec boîtes englobantes 2D pour détecter les titres en grande police.
+     * @param candidateLineIndex L'index de position du candidat dans la fiche (bonus en haut de fiche pour `<= 1`).
      * @return Une paire `(scoreTotal, detailReglesCalculees)` permettant d'expliquer le score dans les logs Logcat.
      */
     internal fun evaluateScore(
@@ -172,10 +219,7 @@ object Ocr3CategorizerTitleExtractor2_BlockB_Scoring {
         val trimmed = candidate.trim()
         val lower = trimmed.lowercase()
 
-        val hasTitleKeyword = vocabulary.titleKeywords.any { kw ->
-            val cleanKw = OcrLevenshteinUtils.stripAccents(kw.lowercase()).removeSuffix("s").removeSuffix("x")
-            OcrLevenshteinUtils.stripAccents(trimmed.lowercase()).contains(cleanKw)
-        }
+        val hasTitleKeyword = containsTitleKeyword(trimmed, vocabulary.titleKeywords)
 
         // Critère 0 : Bonus de position initiale en haut de fiche (Index 0 ou 1 : +30 pts si la ligne ne dérive pas d'un ingrédient pur)
         val matchesIngredientWord = !hasTitleKeyword && recipeIngredientWords.any { ing ->

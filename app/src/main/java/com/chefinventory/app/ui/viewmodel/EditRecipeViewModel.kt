@@ -29,11 +29,6 @@ class EditRecipeViewModel(
     /** Recette actuellement chargée pour édition, ou `null` si introuvable. */
     val recipe: LiveData<Recipe?> = _recipe
 
-    private val _recipeIngredients = MutableLiveData<List<RecipeIngredient>>()
-
-    /** Liste réactive des ingrédients associés à la recette. */
-    val recipeIngredients: LiveData<List<RecipeIngredient>> = _recipeIngredients
-
     private val _imageUri = MutableLiveData<Uri?>()
 
     /** URI de la photo associée à la recette. */

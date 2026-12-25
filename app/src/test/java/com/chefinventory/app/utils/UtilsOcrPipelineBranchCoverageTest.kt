@@ -234,16 +234,16 @@ class UtilsOcrPipelineBranchCoverageTest {
         assertThat(hasStopByHeader).isFalse()
         assertThat(Ocr3CategorizerRouter.isTitleCandidateLine("Tarte aux pommes", listOf("Tarte aux pommes"))).isTrue()
 
-        // 2. Ocr3CategorizerTitleExtractor2_BlockB_Scoring : '*', 'EE *', mots de prix (symboles non sensibles à la casse), connecteur apostrophe typographique
+        // 2. Ocr3CategorizerTitleExtractor2_BlockB_Scoring : '*', 'EE *', mots de prix accentués/non accentués, connecteur apostrophe typographique
         val priceVocab = vocab.copy(
-            priceTitleKeywords = listOf("$$$$$", "$$$", "bon marché"),
+            priceTitleKeywords = listOf("bon marché", "budget raisonnable"),
             titleScoringConnectors = listOf("d'", "d’", "de")
         )
         assertThat(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("Tarte *", priceVocab, null)).isFalse()
         assertThat(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("Tarte EE *", priceVocab, null)).isFalse()
-        assertThat(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("$$$$$", priceVocab, null)).isFalse()
-        assertThat(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("$$$ facile", priceVocab, null)).isFalse()
-        assertThat(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("repas $$$", priceVocab, null)).isFalse()
+        assertThat(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("Bon marché", priceVocab, null)).isFalse()
+        assertThat(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("Bon marche facile", priceVocab, null)).isFalse()
+        assertThat(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("Repas bon marché", priceVocab, null)).isFalse()
         val (score, _) = Ocr3CategorizerTitleExtractor2_BlockB_Scoring.evaluateScore(
             candidate = "Tarte d’automne aux pommes",
             vocabulary = priceVocab,

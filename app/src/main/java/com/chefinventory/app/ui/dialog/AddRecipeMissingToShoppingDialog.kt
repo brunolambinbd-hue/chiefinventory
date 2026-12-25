@@ -7,7 +7,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.chefinventory.app.R
 import com.chefinventory.app.data.AppDatabase
-import com.chefinventory.app.data.OpenFoodFactsTaxonomyLoader
 import com.chefinventory.app.model.Recipe
 import com.chefinventory.app.model.RecipeIngredient
 import com.chefinventory.app.utils.CanonicalIngredientResolver
@@ -105,9 +104,6 @@ object AddRecipeMissingToShoppingDialog {
         ioDispatcher = Dispatchers.IO,
         mainDispatcher = Dispatchers.Main,
         databaseProvider = { AppDatabase.getDatabase(activity.applicationContext) },
-        seedTaxonomy = { db ->
-            OpenFoodFactsTaxonomyLoader.seedTaxonomyIfEmpty(activity.applicationContext, db)
-        },
         canonicalResolverProvider = {
             val app = activity.application
             if (app is com.chefinventory.app.ChefInventoryApplication) {
@@ -125,7 +121,7 @@ object AddRecipeMissingToShoppingDialog {
         ioDispatcher: CoroutineDispatcher,
         mainDispatcher: CoroutineDispatcher,
         databaseProvider: () -> AppDatabase,
-        seedTaxonomy: suspend (AppDatabase) -> Unit,
+        seedTaxonomy: suspend (AppDatabase) -> Unit = {},
         canonicalResolverProvider: (suspend () -> CanonicalIngredientResolver?)? = null,
         onAdded: (Int) -> Unit = {}
     ): Job {

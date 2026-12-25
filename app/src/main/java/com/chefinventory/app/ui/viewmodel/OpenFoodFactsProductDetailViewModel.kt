@@ -111,7 +111,7 @@ class OpenFoodFactsProductDetailViewModel(
             ?: currentTax?.cleanName?.trim().takeUnless { it.isNullOrBlank() }
             ?: return@launch
 
-        val ingredientName = rawName.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+        val ingredientName = rawName[0].titlecase() + rawName.substring(1)
         val ingredientCat = currentProd?.brand?.trim().takeUnless { it.isNullOrBlank() }
             ?: currentTax?.category?.trim().takeUnless { it.isNullOrBlank() }
             ?: "Épicerie"

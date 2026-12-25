@@ -330,4 +330,31 @@ class Ocr1CorrectorTest {
             .that(biereAigu)
             .isEqualTo("bière blonde")
     }
+
+    /**
+     * Teste unitairement [Ocr1Corrector.applyDynamicActionVerbRules] sur liste vide,
+     * verbes trop courts (`< 3` caractères) et mix de verbes courts/valides pour les 3 règles dynamiques.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testApplyDynamicActionVerbRules_EmptyShortAndValidActionVerbs() {
+        assertWithMessage("Liste vide -> texte inchangé")
+            .that(Ocr1Corrector.applyDynamicActionVerbRules("Cuire l heure", emptyList()))
+            .isEqualTo("Cuire l heure")
+
+        assertWithMessage("Verbes < 3 caractères ignorés -> texte inchangé")
+            .that(Ocr1Corrector.applyDynamicActionVerbRules("Cuire l heure", listOf("a", "ab")))
+            .isEqualTo("Cuire l heure")
+
+        val mixedVerbs = listOf("ab", "cuire", "étalez", "répartissez")
+        assertWithMessage("Verbe + 'l heure' doit devenir '1 heure'")
+            .that(Ocr1Corrector.applyDynamicActionVerbRules("Cuire l heure au four", mixedVerbs))
+            .isEqualTo("Cuire 1 heure au four")
+        assertWithMessage("Verbe + 'A de la' doit devenir '1/4 de la'")
+            .that(Ocr1Corrector.applyDynamicActionVerbRules("Étalez A de la sauce", mixedVerbs))
+            .isEqualTo("Étalez 1/4 de la sauce")
+        assertWithMessage("Verbe + 'Ys du' doit devenir '1/3 du'")
+            .that(Ocr1Corrector.applyDynamicActionVerbRules("Répartissez Ys du fromage", mixedVerbs))
+            .isEqualTo("Répartissez 1/3 du fromage")
+    }
 }

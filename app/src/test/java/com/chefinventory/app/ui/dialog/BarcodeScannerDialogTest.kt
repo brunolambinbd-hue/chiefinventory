@@ -403,4 +403,66 @@ class BarcodeScannerDialogTest {
             AppDatabase.closeInstance()
         }
     }
+
+    /**
+     * Couvre les getters des propriétés `internal var` (lignes 71, 72, 112), le client GMS par défaut
+     * sur une activité Robolectric (ligne 92) et la suspension effective des 3 blocs
+     * `withContext(Dispatchers.Main)` de [BarcodeScannerDialog.processBarcodeScan] (lignes 143, 171, 177).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testInternalProviderGettersDefaultGmsClientAndMainDispatcherSuspension() = runBlocking {
+        // 1. Lecture explicite des getters internal var (lignes 71, 72, 112)
+        val dummyLauncher: (Context, com.google.mlkit.vision.codescanner.GmsBarcodeScanner?, Boolean) -> Unit = { _, _, _ -> }
+        val dummyProvider: (Context, com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions) -> com.google.mlkit.vision.codescanner.GmsBarcodeScanner = { _, _ -> mock() }
+        val dummyToast: (Context, String, Int) -> Unit = { _, _, _ -> }
+
+        BarcodeScannerDialog.cameraScannerLauncher = dummyLauncher
+        BarcodeScannerDialog.scannerClientProvider = dummyProvider
+        BarcodeScannerDialog.toastShower = dummyToast
+
+        assertThat(BarcodeScannerDialog.cameraScannerLauncher).isSameInstanceAs(dummyLauncher)
+        assertThat(BarcodeScannerDialog.scannerClientProvider).isSameInstanceAs(dummyProvider)
+        assertThat(BarcodeScannerDialog.toastShower).isSameInstanceAs(dummyToast)
+
+        // 2. scannerClientProvider == null avec Activity Robolectric -> GmsBarcodeScanning.getClient(activity, options) (ligne 92)
+        val controller = org.robolectric.Robolectric.buildActivity(androidx.fragment.app.FragmentActivity::class.java).setup()
+        val activity = controller.get()
+        try {
+            BarcodeScannerDialog.cameraScannerLauncher = null
+            BarcodeScannerDialog.scannerClientProvider = null
+            BarcodeScannerDialog.launchCameraScanner(activity, kotlinx.coroutines.CoroutineScope(testDispatcher), isEntryMode = true)
+        } finally {
+            controller.pause().stop().destroy()
+        }
+
+        // 3. Suspension effective sur les 3 withContext(Dispatchers.Main) (lignes 143, 171, 177) via StandardTestDispatcher
+        val mainDispatcher = kotlinx.coroutines.test.StandardTestDispatcher()
+        Dispatchers.setMain(mainDispatcher)
+        try {
+            val workerScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.test.StandardTestDispatcher(mainDispatcher.scheduler))
+            var launchCount = 0
+            var toastCount = 0
+            BarcodeScannerDialog.databaseProvider = { mockDatabase }
+            BarcodeScannerDialog.repositoryProvider = { mockOffRepo }
+            BarcodeScannerDialog.activityLauncher = { _, _ -> launchCount++ }
+            BarcodeScannerDialog.toastShower = { _, _, _ -> toastCount++ }
+
+            val ingr = Ingredient(id = 300L, name = "Lait 3228857000166", locationId = 1L, quantity = 2.0, unit = "L")
+            whenever(mockIngredientDao.getAllSync()).thenReturn(listOf(ingr))
+
+            // Mode Entrée (L143)
+            BarcodeScannerDialog.processBarcodeScan(mockContext, workerScope, "3017620422003", isEntryMode = true, customDatabase = mockDatabase)
+            // Mode Sortie avec match local (L171)
+            BarcodeScannerDialog.processBarcodeScan(mockContext, workerScope, "3228857000166", isEntryMode = false, customDatabase = mockDatabase)
+            // Mode Sortie sans match local (L177)
+            BarcodeScannerDialog.processBarcodeScan(mockContext, workerScope, "9999999999999", isEntryMode = false, customDatabase = mockDatabase)
+
+            mainDispatcher.scheduler.advanceUntilIdle()
+            assertThat(launchCount).isEqualTo(2)
+            assertThat(toastCount).isEqualTo(1)
+        } finally {
+            Dispatchers.setMain(testDispatcher)
+        }
+    }
 }

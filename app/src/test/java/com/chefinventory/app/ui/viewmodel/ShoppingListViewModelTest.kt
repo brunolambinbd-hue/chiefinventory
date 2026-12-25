@@ -248,6 +248,15 @@ class ShoppingListViewModelTest {
         viewModel.clearCheckedItems().join()
         verify(mockRecipeShoppingDao).deleteBought()
 
+        // Cocher un article stock alors que les articles recette sont non cochés -> hasCheckedStock == true (L123 & L125)
+        recipeItemsLive.value = listOf(ricotta)
+        assertThat(hasCheckedValues.last()).isFalse()
+        val milk = Ingredient(id = 56L, name = "Lait", quantity = 0.0, packSize = 1.0)
+        viewModel.markItemBought(milk, isBought = true).join()
+        assertThat(hasCheckedValues.last()).isTrue()
+        viewModel.clearCheckedItems().join()
+        assertThat(hasCheckedValues.last()).isFalse()
+
         // Cas recipeShoppingItemDao == null (fallback sécurisé)
         val vmNoDao = ShoppingListViewModel(app, mockIngrDao, testDispatcher, sessionStore, null)
         assertThat(vmNoDao.recipeShoppingItems.value).isEmpty()

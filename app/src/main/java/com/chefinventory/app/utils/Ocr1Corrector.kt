@@ -142,20 +142,8 @@ object Ocr1Corrector {
         OcrRegexes.Normalizer.ARTICLE_CORRECTIONS.forEach { (regex, replacement) -> text = text.replace(regex, replacement) }
         OcrRegexes.Normalizer.LINGUISTIC_CORRECTIONS.forEach { (regex, replacement) -> text = text.replace(regex, replacement) }
 
-        // 11.4 Correction dynamique "verbe + l heure" -> "verbe + 1 heure" basée sur les verbes d'action XML
-        val actionVerbs = vocab.stepActionKeywords.filter { it.length >= 3 }
-        if (actionVerbs.isNotEmpty()) {
-            val verbsPattern = Regex("(?i)\\b(${actionVerbs.joinToString("|") { Regex.escape(it) }})\\s+l\\s+(?=heures?\\b)")
-            text = text.replace(verbsPattern) { match -> "${match.groupValues[1]} 1 " }
-
-            // 11.4b Correction dynamique de la fraction 'A' en '1/4' après un verbe d'action XML devant 'de/d'' (ex: "Étalez A de la" -> "Étalez 1/4 de la")
-            val aFractionPattern = OcrRegexesDynamicHelpers.getAFractionToQuarterPattern(actionVerbs)
-            text = text.replace(aFractionPattern) { match -> "${match.groupValues[1]} 1/4 " }
-
-            // 11.4c Correction dynamique de la fraction 'Ys'/'Y' en '1/3' après un verbe d'action XML devant 'de/d'' (ex: "Répartissez Ys du" -> "Répartissez 1/3 du")
-            val thirdFractionPattern = OcrRegexesDynamicHelpers.getThirdFractionPattern(actionVerbs)
-            text = text.replace(thirdFractionPattern) { match -> "${match.groupValues[1]} 1/3 " }
-        }
+        // 11.4 Correction dynamique basée sur les verbes d'action XML ("verbe + l heure", fractions 'A'/'Ys')
+        text = applyDynamicActionVerbRules(text, vocab.stepActionKeywords)
 
         // 11.5 Séparation générale d'un mot/verbe collé à un chiffre (ex: "Ajoutez2" -> "Ajoutez 2")
         text = text.replace(Regex("(?i)\\b(\\p{L}{2,})(\\d+)\\b"), "$1 $2")
@@ -261,5 +249,31 @@ object Ocr1Corrector {
             }
             return result
         }
+    }
+
+    /**
+     * Applique les règles dynamiques pilotées par les verbes d'action culinaires (`length >= 3`) :
+     * - `"<verbe> l heure(s)"` → `"<verbe> 1 heure(s)"`
+     * - `"<verbe> A de/d'"` → `"<verbe> 1/4 de/d'"`
+     * - `"<verbe> Ys/Y de/du/d'"` → `"<verbe> 1/3 de/du/d'"`
+     *
+     * @param inputText La ligne de texte en cours de normalisation.
+     * @param stepActionKeywords La liste des verbes d'action culinaires issus du vocabulaire OCR.
+     * @return Le texte corrigé, ou [inputText] inchangé si aucun verbe d'au moins 3 caractères n'est fourni.
+     */
+    internal fun applyDynamicActionVerbRules(inputText: String, stepActionKeywords: List<String>): String {
+        val actionVerbs = stepActionKeywords.filter { it.length >= 3 }
+        if (actionVerbs.isEmpty()) return inputText
+
+        var result = inputText
+        val verbsPattern = Regex("(?i)\\b(${actionVerbs.joinToString("|") { Regex.escape(it) }})\\s+l\\s+(?=heures?\\b)")
+        result = result.replace(verbsPattern) { match -> "${match.groupValues[1]} 1 " }
+
+        val aFractionPattern = OcrRegexesDynamicHelpers.getAFractionToQuarterPattern(actionVerbs)
+        result = result.replace(aFractionPattern) { match -> "${match.groupValues[1]} 1/4 " }
+
+        val thirdFractionPattern = OcrRegexesDynamicHelpers.getThirdFractionPattern(actionVerbs)
+        result = result.replace(thirdFractionPattern) { match -> "${match.groupValues[1]} 1/3 " }
+        return result
     }
 }

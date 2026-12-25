@@ -194,4 +194,102 @@ class Ocr3CategorizerTitleExtractor2_BlockB_ScoringTest {
         val (_, detailsLongKw) = Ocr3CategorizerTitleExtractor2_BlockB_Scoring.evaluateScore("Artichautyyyy aux pommes", longKwVocab, setOf("pommes"), "pommes")
         assertWithMessage("Fuzzy dist > 2 does not give bonus").that(detailsLongKw).doesNotContain("mots_clés_titre_flou_lettrine")
     }
+
+    /**
+     * Vérifie que les mots-clés de prix accentués ou non ("Bon marché", "Budget raisonnable", "Très cher")
+     * sont effectivement disqualifiés par [Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate]
+     * et que les mots-clés de titre au pluriel ("Tartes", "Gâteaux") reconnaissent leur singulier.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testPriceDisqualificationAndPluralTitleKeywordNormalization() {
+        val priceVocab = vocabulary.copy(
+            priceCategoriesLow = listOf("bon marché", "très économique"),
+            priceCategoriesMedium = listOf("budget raisonnable"),
+            priceCategoriesHigh = listOf("très cher"),
+            priceTitleKeywords = listOf("coût", "   "),
+            titleScoringConnectors = listOf("de", "d'", "d’")
+        )
+        assertWithMessage("Exact accented price label must be disqualified")
+            .that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("Bon marché", priceVocab, null)).isFalse()
+        assertWithMessage("Unaccented uppercase price prefix must be disqualified")
+            .that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("TRES ECONOMIQUE rapide", priceVocab, null)).isFalse()
+        assertWithMessage("Price suffix must be disqualified")
+            .that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("Menu très cher", priceVocab, null)).isFalse()
+        assertWithMessage("Medium price label must be disqualified")
+            .that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("Budget raisonnable", priceVocab, null)).isFalse()
+        assertWithMessage("Regular recipe title must remain a valid candidate")
+            .that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("Tarte aux pommes", priceVocab, null)).isTrue()
+        assertWithMessage("Title with typographic apostrophe connector must remain a valid candidate")
+            .that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("Tarte d’automne aux pommes", priceVocab, null)).isTrue()
+
+        val pluralKwVocab = vocabulary.copy(
+            titleKeywords = listOf("Tartes", "Gâteaux"),
+            ingredientPreparationModifiers = listOf("doré")
+        )
+        assertWithMessage("Plural keyword 'Tartes' must match singular 'Tarte' even with sesame")
+            .that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("Tarte au sésame", pluralKwVocab, null)).isTrue()
+        assertWithMessage("Plural keyword 'Gâteaux' must match singular 'Gâteau' even with modifier")
+            .that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("Gâteau doré au miel", pluralKwVocab, null)).isTrue()
+        val singularKwVocab = vocabulary.copy(
+            titleKeywords = listOf("Gâteau"),
+            ingredientPreparationModifiers = listOf("doré")
+        )
+        assertWithMessage("Singular keyword 'Gâteau' must match plural 'Gâteaux' even with modifier")
+            .that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.isBaseCandidate("Gâteaux dorés au miel", singularKwVocab, null)).isTrue()
+
+        val (_, detailsPlural) = Ocr3CategorizerTitleExtractor2_BlockB_Scoring.evaluateScore(
+            candidate = "Gâteau au miel",
+            vocabulary = pluralKwVocab,
+            recipeIngredientWords = setOf("miel"),
+            firstIngredientWord = "miel",
+            candidateLineIndex = 0
+        )
+        assertWithMessage("Top-of-card bonus (+30) must apply when plural keyword matches singular title")
+            .that(detailsPlural).contains("position_initiale_haut_fiche")
+    }
+
+    /**
+     * Teste unitairement [Ocr3CategorizerTitleExtractor2_BlockB_Scoring.containsTitleKeyword] :
+     * correspondance exacte insensible à la casse/accents, pluriels `S`/`X` dans les deux sens,
+     * mots composés avec trait d'union, élision avec apostrophe, protection contre les faux positifs
+     * en sous-chaîne et entrées vides.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testContainsTitleKeyword_ExactPluralsHyphensAndNoSubstringFalsePositives() {
+        assertWithMessage("Exact match ignoring case and accents")
+            .that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.containsTitleKeyword("Velouté de potiron", listOf("veloute")))
+            .isTrue()
+        assertWithMessage("Plural keyword (-s) matches singular candidate")
+            .that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.containsTitleKeyword("Tarte au citron", listOf("Tartes")))
+            .isTrue()
+        assertWithMessage("Plural keyword (-x) matches singular candidate")
+            .that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.containsTitleKeyword("Gâteau au chocolat", listOf("Gâteaux")))
+            .isTrue()
+        assertWithMessage("Singular keyword matches plural (-s) candidate")
+            .that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.containsTitleKeyword("Tartes aux pommes", listOf("tarte")))
+            .isTrue()
+        assertWithMessage("Singular keyword matches plural (-x) candidate")
+            .that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.containsTitleKeyword("Gâteaux au miel", listOf("gâteau")))
+            .isTrue()
+        assertWithMessage("Hyphenated keyword 'saint-jacques' stays a single token")
+            .that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.containsTitleKeyword("Noix de Saint-Jacques poêlées", listOf("saint-jacques")))
+            .isTrue()
+        assertWithMessage("Apostrophe splits 'd'artichauts' so 'artichaut' matches")
+            .that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.containsTitleKeyword("Salade d'artichauts", listOf("artichaut")))
+            .isTrue()
+        assertWithMessage("Keyword 'nems' must NOT match inside 'finement'")
+            .that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.containsTitleKeyword("Haché finement", listOf("nems")))
+            .isFalse()
+        assertWithMessage("Keyword 'blé' must NOT match inside 'raisonnable'")
+            .that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.containsTitleKeyword("Budget raisonnable", listOf("blé")))
+            .isFalse()
+        assertWithMessage("Blank candidate returns false")
+            .that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.containsTitleKeyword("   ", listOf("tarte")))
+            .isFalse()
+        assertWithMessage("Empty keywords list returns false")
+            .that(Ocr3CategorizerTitleExtractor2_BlockB_Scoring.containsTitleKeyword("Tarte aux pommes", emptyList()))
+            .isFalse()
+    }
 }

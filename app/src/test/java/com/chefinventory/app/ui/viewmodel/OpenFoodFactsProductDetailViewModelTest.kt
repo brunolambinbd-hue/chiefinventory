@@ -255,5 +255,66 @@ class OpenFoodFactsProductDetailViewModelTest {
         }
     }
 
+    /**
+     * Couvre le constructeur à 1 argument (`ingredientRepository = null` par défaut),
+     * la lecture de [OpenFoodFactsProductDetailViewModel.isLoading] ainsi que les branches
+     * `productName` nul/blanc, `cleanName` blanc et `brand` blanc lors de [OpenFoodFactsProductDetailViewModel.importToPantry].
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testDefaultConstructorIsLoadingAndBlankFieldImportBranches() {
+        runBlockingTest {
+            // 1. Constructeur à 1 argument (paramètre par défaut ingredientRepository = null)
+            val vmDefault = OpenFoodFactsProductDetailViewModel(mockOffRepository)
+            vmDefault.loadProduct(null, null)
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertThat(vmDefault.isLoading.value).isFalse()
+            vmDefault.importToPantry()
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertThat(vmDefault.importStatus.value).isNull()
+
+            // 2. Produit avec productName = null -> ne peut pas importer (L110)
+            val prodNullName = OpenFoodFactsProduct(barcode = "1111111111111", productName = null, brand = "Marque")
+            whenever(mockOffRepository.getProductByBarcode("1111111111111")).thenReturn(prodNullName)
+            val vmNullName = OpenFoodFactsProductDetailViewModel(mockOffRepository, mockIngredientRepository)
+            vmNullName.loadProduct("1111111111111", null)
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertThat(vmNullName.isLoading.value).isFalse()
+            vmNullName.importToPantry()
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertThat(vmNullName.importStatus.value).isNull()
+
+            // 3. Produit avec productName blanc -> ne peut pas importer (L110)
+            val prodBlankName = OpenFoodFactsProduct(barcode = "2222222222222", productName = "   ", brand = "Marque")
+            whenever(mockOffRepository.getProductByBarcode("2222222222222")).thenReturn(prodBlankName)
+            val vmBlankName = OpenFoodFactsProductDetailViewModel(mockOffRepository, mockIngredientRepository)
+            vmBlankName.loadProduct("2222222222222", null)
+            testDispatcher.scheduler.advanceUntilIdle()
+            vmBlankName.importToPantry()
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertThat(vmBlankName.importStatus.value).isNull()
+
+            // 4. Taxonomie avec cleanName blanc -> ne peut pas importer (L111)
+            val taxBlankName = OpenFoodFactsTaxonomy(id = 77L, cleanName = "   ", category = "Épicerie")
+            whenever(mockOffRepository.getTaxonomyById(77L)).thenReturn(taxBlankName)
+            val vmBlankTax = OpenFoodFactsProductDetailViewModel(mockOffRepository, mockIngredientRepository)
+            vmBlankTax.loadProduct(null, null, taxonomyId = 77L)
+            testDispatcher.scheduler.advanceUntilIdle()
+            vmBlankTax.importToPantry()
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertThat(vmBlankTax.importStatus.value).isNull()
+
+            // 5. Produit avec productName minuscule et brand blanc -> capitalisé + catégorie fallback "Épicerie" (L114-L115)
+            val prodBlankBrand = OpenFoodFactsProduct(barcode = "3333333333333", productName = "eau minérale", brand = "   ")
+            whenever(mockOffRepository.getProductByBarcode("3333333333333")).thenReturn(prodBlankBrand)
+            val vmBlankBrand = OpenFoodFactsProductDetailViewModel(mockOffRepository, mockIngredientRepository)
+            vmBlankBrand.loadProduct("3333333333333", null)
+            testDispatcher.scheduler.advanceUntilIdle()
+            vmBlankBrand.importToPantry()
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertThat(vmBlankBrand.importStatus.value).contains("Eau minérale")
+        }
+    }
+
     private fun runBlockingTest(block: suspend () -> Unit) = kotlinx.coroutines.runBlocking { block() }
 }

@@ -167,4 +167,30 @@ class RecipeMetadataParser1_BlockA_ServingsDiffTest {
         assertWithMessage("'diffcile' returns 'difficile'").that(parser.normalizeDifficulty("Diffcile")).isEqualTo("difficile")
         assertWithMessage("'expert' (unknown) returns 'expert'").that(parser.normalizeDifficulty("Expert")).isEqualTo("expert")
     }
+
+    /**
+     * Couvre le débordement `Int` sur un nombre de portions (`matchedNum == null`, ligne 53)
+     * ainsi que le filtrage des marqueurs narratifs de moins de 2 caractères (`it.length >= 2 == false`, ligne 108).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testServingsOverflowAndShortNarrativeMarkerBranches() {
+        val overflowResults = RawSections()
+        val remaining = RecipeMetadataParser1_BlockA_ServingsDiff.processServingsAndDifficulty(
+            rawWorkingLine = "Pour 99999999999999999999",
+            line = "Pour 99999999999999999999",
+            results = overflowResults
+        )
+        assertWithMessage("Un entier hors capacité Int ne doit pas être retenu comme nombre de portions")
+            .that(overflowResults.detectedServings)
+            .isNull()
+        assertWithMessage("La ligne doit rester intacte lorsque le nombre de portions déborde Int")
+            .that(remaining)
+            .isEqualTo("Pour 99999999999999999999")
+
+        val shortMarkerVocab = OcrVocabulary(ocrSentenceConjunctions = listOf("a"))
+        assertWithMessage("Les marqueurs de < 2 caractères doivent être ignorés dans isNarrativeSentenceContext")
+            .that(RecipeMetadataParser1_BlockA_ServingsDiff.isNarrativeSentenceContext("C'est facile", shortMarkerVocab))
+            .isTrue()
+    }
 }

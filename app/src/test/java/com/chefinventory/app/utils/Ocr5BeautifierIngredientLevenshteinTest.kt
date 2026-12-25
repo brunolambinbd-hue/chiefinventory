@@ -101,4 +101,25 @@ class Ocr5BeautifierIngredientLevenshteinTest {
             .that(result)
             .containsExactly("200 g de pain de campagne")
     }
+
+    /**
+     * Vérifie que [Ocr5BeautifierIngredient.correctWordWithLevenshtein] protège un modificateur
+     * au pluriel lorsque seul son singulier figure dans `allAdjectivesAndModifiers` (ligne 177).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testCorrectWordWithLevenshtein_ProtectsPluralModifierViaSingularLookup() {
+        val line = "200 g de tomates haches"
+        val result = Ocr5BeautifierIngredient.correctWordWithLevenshtein(
+            cleanedLine = line,
+            word = "haches",
+            fullDictionary = listOf("vaches", "tomates"),
+            dictHashSet = setOf("VACHES", "TOMATES"),
+            standaloneTrashWords = emptySet(),
+            allAdjectivesAndModifiers = setOf("HACHE")
+        )
+        assertWithMessage("Le pluriel 'haches' doit être protégé via le singulier 'HACHE'")
+            .that(result)
+            .isEqualTo(line)
+    }
 }

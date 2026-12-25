@@ -76,8 +76,8 @@ object OcrNutriScoreBitmapAnalyzer {
 
         for (grade in gradeLetters) {
             val minY = minMap[grade]
-            val maxY = maxMap[grade]
-            if (minY != null && maxY != null && maxY >= minY) {
+            if (minY != null) {
+                val maxY = maxMap.getValue(grade)
                 val height = maxY - minY + 1
                 if (height > maxBadgeHeight && height >= (cropHeight * 0.20).toInt()) {
                     maxBadgeHeight = height
@@ -133,8 +133,11 @@ object OcrNutriScoreBitmapAnalyzer {
         return try {
             val cropped = Bitmap.createBitmap(bitmap, cropLeft, cropTop, cropWidth, cropHeight)
             outputFile.parentFile?.mkdirs()
-            java.io.FileOutputStream(outputFile).use { out ->
+            val out = java.io.FileOutputStream(outputFile)
+            try {
                 cropped.compress(Bitmap.CompressFormat.PNG, 100, out)
+            } finally {
+                out.close()
             }
             LogManager.d("NutriScoreBitmap", "Bitmap Nutri-Score sauvegardé PNG : ${outputFile.absolutePath}")
             true

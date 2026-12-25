@@ -416,4 +416,27 @@ class Ocr5BeautifierInstructionTest {
             .that(result)
             .containsExactly("Épluchez les pommes de terre et taillez-les en petits dés.")
     }
+
+    /**
+     * Couvre les branches restantes de [Ocr5BeautifierInstruction.beautifyInstructions] :
+     * filtrage d'une lettre isolée résiduelle après suppression du préfixe numérique (`"1. A."`, ligne 100)
+     * et fusion d'une ligne se terminant par un mot suspendu sans virgule ni conjonction (`matchesTrash == true`, ligne 123).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testBeautifyInstructions_FiltersSingleLetterAfterStepPrefixAndMergesTrailingArticle() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val result = Ocr5BeautifierInstruction.beautifyInstructions(
+            instructions = listOf(
+                "1. A.",
+                "Versez la pâte dans le.",
+                "Moule beurré."
+            ),
+            stepActionKeywords = vocab.stepActionKeywords
+        )
+
+        assertWithMessage("'1. A.' doit être filtré (L100) et 'dans le.' fusionné avec 'Moule beurré.' (L123)")
+            .that(result)
+            .containsExactly("Versez la pâte dans le moule beurré.")
+    }
 }

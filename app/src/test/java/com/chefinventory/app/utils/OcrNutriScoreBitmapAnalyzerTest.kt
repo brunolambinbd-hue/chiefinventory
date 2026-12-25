@@ -257,4 +257,62 @@ class OcrNutriScoreBitmapAnalyzerTest {
             tempDir.deleteRecursively()
         }
     }
+
+    /**
+     * Couvre les branches restantes de [OcrNutriScoreBitmapAnalyzer] :
+     * second macaron coloré plus petit que le premier (ligne 82), bornes `hue` hors `[0f..360f]`
+     * dans [OcrNutriScoreBitmapAnalyzer.getGradeFromHue] (ligne 109) et fichier de destination
+     * sans dossier parent (`parentFile == null`, ligne 135).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testRemainingBranches_SmallerSecondBadgeHueBoundsAndNullParentFile() {
+        // 1. Deux grades dans le même crop : 'A' (18 px) > 'B' (10 px) -> couvre height > maxBadgeHeight == false (L82)
+        val bitmap = Bitmap.createBitmap(60, 40, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.WHITE)
+        val darkGreenA = Color.HSVToColor(floatArrayOf(125f, 0.9f, 0.6f))
+        val lightGreenB = Color.HSVToColor(floatArrayOf(85f, 0.9f, 0.8f))
+        for (x in 5 until 20) {
+            for (y in 5 until 23) {
+                bitmap.setPixel(x, y, darkGreenA)
+            }
+        }
+        for (x in 30 until 45) {
+            for (y in 10 until 20) {
+                bitmap.setPixel(x, y, lightGreenB)
+            }
+        }
+        val detected = OcrNutriScoreBitmapAnalyzer.analyzeNutriScoreFromBitmap(bitmap, Rect(0, 0, 60, 40), "AB")
+        assertWithMessage("Le grade 'A' (18px) doit l'emporter sur 'B' (10px)")
+            .that(detected)
+            .isEqualTo("A")
+
+        // 2. Bornes hue hors [0..360] et rouge haut [340..360] (L109)
+        assertWithMessage("hue < 0 doit retourner null")
+            .that(OcrNutriScoreBitmapAnalyzer.getGradeFromHue(-1.0f, 0.8f, 0.8f))
+            .isNull()
+        assertWithMessage("hue > 360 doit retourner null")
+            .that(OcrNutriScoreBitmapAnalyzer.getGradeFromHue(361.0f, 0.8f, 0.8f))
+            .isNull()
+        assertWithMessage("hue dans 340..360 doit retourner E")
+            .that(OcrNutriScoreBitmapAnalyzer.getGradeFromHue(350.0f, 0.8f, 0.8f))
+            .isEqualTo("E")
+        assertWithMessage("hue bleu (200°) doit retourner null")
+            .that(OcrNutriScoreBitmapAnalyzer.getGradeFromHue(200.0f, 0.8f, 0.8f))
+            .isNull()
+
+        // 3. saveNutriScoreCropToFile avec fichier sans dossier parent (parentFile == null, L135)
+        val noParentFile = java.io.File("nutriscore_noparent_unit_test.png")
+        try {
+            assertWithMessage("parentFile doit être null pour un nom de fichier relatif simple")
+                .that(noParentFile.parentFile)
+                .isNull()
+            val saved = OcrNutriScoreBitmapAnalyzer.saveNutriScoreCropToFile(bitmap, Rect(0, 0, 40, 20), noParentFile)
+            assertWithMessage("La sauvegarde sans parentFile doit réussir").that(saved).isTrue()
+            assertWithMessage("Le fichier PNG doit exister").that(noParentFile.exists()).isTrue()
+        } finally {
+            noParentFile.delete()
+            bitmap.recycle()
+        }
+    }
 }
