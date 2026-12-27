@@ -167,8 +167,9 @@ class RecipeAdapterTest {
         val withImage = Recipe(id = 1L, title = "Avec photo", imageUri = "file:///tmp/photo.jpg")
         val withoutImage = Recipe(id = 2L, title = "Sans photo", imageUri = null)
         val blankImage = Recipe(id = 3L, title = "URI vide", imageUri = "   ")
+        val literalNullImage = Recipe(id = 4L, title = "URI littéral null", imageUri = "null")
 
-        adapter.submitList(listOf(withImage, withoutImage, blankImage))
+        adapter.submitList(listOf(withImage, withoutImage, blankImage, literalNullImage))
         val vh = adapter.onCreateViewHolder(parentContainer, 0)
 
         adapter.onBindViewHolder(vh, 0)
@@ -176,6 +177,9 @@ class RecipeAdapterTest {
         assertThat(vh.binding.ivRecipeThumbnail.drawable).isNotNull()
 
         adapter.onBindViewHolder(vh, 2)
+        assertThat(vh.binding.ivRecipeThumbnail.drawable).isNotNull()
+
+        adapter.onBindViewHolder(vh, 3)
         assertThat(vh.binding.ivRecipeThumbnail.drawable).isNotNull()
     }
 

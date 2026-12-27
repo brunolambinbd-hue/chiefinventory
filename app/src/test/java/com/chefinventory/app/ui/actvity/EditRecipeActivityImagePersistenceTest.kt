@@ -96,4 +96,71 @@ class EditRecipeActivityImagePersistenceTest {
         assertThat(parsed[5].ingredientName).isEqualTo("morceau de sucre")
         assertThat(parsed[5].quantityRequired).isEqualTo(1.0)
     }
+
+    /**
+     * Non-régression : vérifie qu'une recette enregistrée en base avec l'ancienne chaîne littérale
+     * `imageUri = "null"` n'affiche aucun Toast d'erreur d'accès image et masque `ivRecipe`.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testUpdateUi_WithLiteralNullImageUri_HidesImageViewWithoutErrorToast() {
+        val activity = org.robolectric.Robolectric.buildActivity(EditRecipeActivity::class.java)
+            .create()
+            .get()
+
+        val legacyRecipe = com.chefinventory.app.model.Recipe(
+            id = 42L,
+            title = "Taboulé exotique",
+            instructions = "Mélanger",
+            imageUri = "null"
+        )
+        val updateUiMethod = EditRecipeActivity::class.java.getDeclaredMethod(
+            "updateUI",
+            com.chefinventory.app.model.Recipe::class.java
+        )
+        updateUiMethod.isAccessible = true
+        updateUiMethod.invoke(activity, legacyRecipe)
+
+        val ivRecipe = activity.findViewById<android.widget.ImageView>(R.id.iv_recipe)
+        assertThat(ivRecipe.visibility).isEqualTo(android.view.View.GONE)
+        assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast()).isNull()
+    }
+
+    /**
+     * Vérifie que [EditRecipeActivity.formatInstructionsForDisplay] et
+     * [EditRecipeActivity.formatIngredientForDisplay] harmonisent aussi les données legacy Room
+     * (`cuiller(s)` → `cuillère(s)`, `oeuf(s)` → `œuf(s)`, suppression des `...`/`…` terminaux).
+     */
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testDisplayFormatting_BeautifiesLegacyCuillerOeufAndEllipsis() {
+        assertThat(EditRecipeActivity.formatInstructionsForDisplay(null)).isEmpty()
+        assertThat(
+            EditRecipeActivity.formatInstructionsForDisplay(
+                "Ajoutez 3 cuillers à soupe de marmelade...\nBattez 2 oeufs avec une cuiller à café…"
+            )
+        ).isEqualTo(
+            "Ajoutez 3 cuillères à soupe de marmelade\nBattez 2 œufs avec une cuillère à café"
+        )
+
+        val legacyIng = com.chefinventory.app.model.RecipeIngredient(
+            recipeId = 1L,
+            ingredientName = "sirop d'orgeat…",
+            quantityRequired = 4.0,
+            unit = "cuillers à café",
+            supplementalInfo = null
+        )
+        assertThat(EditRecipeActivity.formatIngredientForDisplay(legacyIng))
+            .isEqualTo("4 cuillères à café sirop d'orgeat")
+
+        val legacyOeuf = com.chefinventory.app.model.RecipeIngredient(
+            recipeId = 1L,
+            ingredientName = "Oeufs",
+            quantityRequired = 2.5,
+            unit = null,
+            supplementalInfo = "frais..."
+        )
+        assertThat(EditRecipeActivity.formatIngredientForDisplay(legacyOeuf))
+            .isEqualTo("2.5 Œufs (frais...)")
+    }
 }

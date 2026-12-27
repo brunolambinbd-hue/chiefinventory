@@ -454,7 +454,9 @@ class CanonicalIngredientResolverTest {
 
         // 3. Viandes, fromages et produits laitiers/végétaux
         assertThat(resolver.resolve("Jambon fumé")?.canonicalId).isEqualTo("en:smoked-cured-ham")
-        assertThat(resolver.resolve("Jambon blanc")?.canonicalId).isEqualTo("fr:jambon-blanc")
+        assertThat(resolver.resolve("Jambon blanc")?.canonicalId).isEqualTo("en:cooked-ham")
+        assertThat(resolver.areEquivalent("Jambon blanc", "Jambon cuit")).isTrue()
+        assertThat(resolver.areEquivalent("Prosciutto cotto", "Jambon blanc")).isTrue()
         assertThat(resolver.areEquivalent("Jambon blanc", "Jambon fumé")).isFalse()
         assertThat(resolver.areEquivalent("Jambon fumé", "Jambon blanc")).isFalse()
         assertThat(resolver.resolve("Mozzarella di buffala")?.canonicalId).isEqualTo("fr:mozzarella-di-bufala")
@@ -478,7 +480,10 @@ class CanonicalIngredientResolverTest {
 
         // 5. Ingrédients râpés et séchés vendus tels quels
         assertThat(resolver.resolve("Menthe verte séchée")?.canonicalId).isEqualTo("fr:menthe-verte-sechee")
+        assertThat(resolver.resolve("Haricots secs")?.canonicalId).isEqualTo("fr:haricots-secs")
         assertThat(resolver.resolve("Haricots blancs secs")?.canonicalId).isEqualTo("fr:haricots-blancs-secs")
+        assertThat(resolver.areEquivalent("Haricots blancs secs", "Haricots secs")).isTrue()
+        assertThat(resolver.areEquivalent("Haricots", "Haricots secs")).isFalse()
         assertThat(resolver.resolve("Fromage râpé")?.canonicalId).isEqualTo("fr:fromage-rape")
         assertThat(resolver.resolve("Gruyère râpé")?.canonicalId).isEqualTo("fr:gruyere-rape")
         assertThat(resolver.resolve("Emmental râpé")?.canonicalId).isEqualTo("en:grated-emmental-cheese")
@@ -486,5 +491,13 @@ class CanonicalIngredientResolverTest {
         assertThat(resolver.resolve("Noix de coco râpée")?.canonicalId).isEqualTo("fr:noix-de-coco-rapee")
         assertThat(resolver.resolve("Tomates séchées")?.canonicalId).isEqualTo("fr:tomates-sechees")
         assertThat(resolver.resolve("Champignons séchés")?.canonicalId).isEqualTo("fr:champignons-seches")
+
+        // 6. Poudres d'oléagineux : distinctes des fruits à coque entiers
+        assertThat(resolver.resolve("Poudre d'amandes")?.canonicalId).isEqualTo("en:powdered-almonds")
+        assertThat(resolver.areEquivalent("Poudre d'amandes", "Amandes en poudre")).isTrue()
+        assertThat(resolver.areEquivalent("Amandes", "Poudre d'amandes")).isFalse()
+        assertThat(resolver.resolve("Poudre de noisettes")?.canonicalId).isEqualTo("fr:poudre-de-noisettes")
+        assertThat(resolver.areEquivalent("Poudre de noisettes", "Noisettes en poudre")).isTrue()
+        assertThat(resolver.areEquivalent("Noisettes", "Poudre de noisettes")).isFalse()
     }
 }

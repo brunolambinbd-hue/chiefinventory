@@ -86,6 +86,7 @@ class RecipeShoppingBeautifier(
 
         private val MULTI_WHITESPACE_REGEX = Regex("\\s+")
         private val CUILLER_WORD_REGEX = Regex("(?<!\\p{L})([Cc])uiller(s?)(?!\\p{L})")
+        private val OEUF_WORD_REGEX = Regex("(?<!\\p{L})([Oo])euf(s?)(?!\\p{L})")
         private val TRAILING_ELLIPSIS_REGEX = Regex("(?:\\s*(?:\\.{2,}|…))+$")
         private val LEADING_CONJUNCTION_ET_REGEX = Regex("^et\\s+", RegexOption.IGNORE_CASE)
         private val ALTERNATIVE_OU_REGEX = Regex("\\b(?:et/ou|ou)\\b", RegexOption.IGNORE_CASE)
@@ -619,8 +620,9 @@ class RecipeShoppingBeautifier(
 
         /**
          * Harmonise un texte issu de Wikibooks ou d'une saisie brute en remplaçant la graphie
-         * archaïque `cuiller`/`cuillers` par `cuillère`/`cuillères` (sans altérer `cuillerée(s)`)
-         * et en supprimant les points de suspension terminaux (`...` ou `…`).
+         * archaïque `cuiller`/`cuillers` par `cuillère`/`cuillères` (sans altérer `cuillerée(s)`),
+         * en normalisant `oeuf(s)`/`Oeuf(s)` en `œuf(s)`/`Œuf(s)`, et en supprimant les points de
+         * suspension terminaux (`...` ou `…`).
          *
          * @param rawText Texte brut à normaliser.
          * @return Texte harmonisé et trimmé.
@@ -630,7 +632,11 @@ class RecipeShoppingBeautifier(
             val normalizedCuiller = CUILLER_WORD_REGEX.replace(rawText.trim()) { match ->
                 "${match.groupValues[1]}uillère${match.groupValues[2]}"
             }
-            return TRAILING_ELLIPSIS_REGEX.replace(normalizedCuiller, "").trim()
+            val normalizedOeuf = OEUF_WORD_REGEX.replace(normalizedCuiller) { match ->
+                val ligature = if (match.groupValues[1] == "O") "Œ" else "œ"
+                "${ligature}uf${match.groupValues[2]}"
+            }
+            return TRAILING_ELLIPSIS_REGEX.replace(normalizedOeuf, "").trim()
         }
 
         /**

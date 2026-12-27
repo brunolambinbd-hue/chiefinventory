@@ -106,6 +106,15 @@ object OcrRegexes {
         val PARENTHESES: Regex = Regex("\\s*\\((.*?)\\)")
 
         /**
+         * Détecte si le contenu d'une parenthèse introduit explicitement une alternative,
+         * une substitution ou un exemple d'ingrédient (ex. `"ou crème fraîche"`, `"à défaut de..."`,
+         * `"remplaçable par..."`, `"noisettes par exemple"`, `"type muscadet"`).
+         */
+        val PARENTHETICAL_ALTERNATIVE: Regex = Regex(
+            "(?i)^(?:ou\\b|ex\\s*:|ex\\.|type\\b)|\\b(?:rempla[cç](?:able|er)|[àa]\\s+d[ée]faut|par\\s+exemple)\\b"
+        )
+
+        /**
          * Identifie les quantifieurs vagues ou articles en début de ligne pour les placer en information complémentaire.
          *
          * Structure du motif :
@@ -199,10 +208,10 @@ object OcrRegexes {
         val WINE_APPELLATION_CONNECTOR: Regex = Regex("(?i)^\\s+(?:de|du|d'|des)?\\s+([\\p{L}\\-\\s]+)")
 
         /** Efface les articles et prépositions de liaison en début de nom d'aliment (ex: "de la farine" -> "farine", "l'huile" -> "huile"). */
-        val ARTICLE_PREFIX_FULL: Regex = Regex("(?i)^(?:de\\s+la|de\\s+l'|du|de|d'|des|la|le|l'|un|une)\\s+")
+        val ARTICLE_PREFIX_FULL: Regex = Regex("(?i)^(?:de\\s+la|de\\s+l['’]|du|de|d['’]|des|la|le|l['’]|un|une)\\s+")
 
         /** Efface les articles et prépositions de liaison avec espace optionnel en début de mot. */
-        val ARTICLE_PREFIX_OPTIONAL_SPACE: Regex = Regex("(?i)^(?:de\\s+la|de\\s+l'|du|de|d'|des|la|le|l'|un|une)\\s*")
+        val ARTICLE_PREFIX_OPTIONAL_SPACE: Regex = Regex("(?i)^(?:de\\s+la|de\\s+l['’]|du|de|d['’]|des|la|le|l['’]|un|une)\\s*")
 
         /** Détecte les pourcentages de concentration, cacao ou matière grasse (ex: "20%", "15 %", "70%"). */
         val PERCENTAGE_SPECIFIER: Regex = Regex("(?i)\\b\\d+\\s*%")

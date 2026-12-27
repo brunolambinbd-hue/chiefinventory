@@ -2112,7 +2112,7 @@
     "prepTimeMinutes": null,
     "cookTimeMinutes": null,
     "servings": 6,
-    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/7/78/Zucchini_flowers_in_beignets.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "imageUrl": "file:///android_asset/recipe_images/beignets_de_fleurs_de_courgettes.jpg",
     "ingredients": [
       "3 douzaines de fleurs de courgettes",
       "1 bouquet de persil",
@@ -3547,7 +3547,7 @@
     "prepTimeMinutes": null,
     "cookTimeMinutes": null,
     "servings": 4,
-    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/2/2e/Saint-L%C3%B4_-_La_laiti%C3%A8re_normande_%28DPJ_-_GFfaDwAAQBAJ%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "imageUrl": null,
     "ingredients": [
       "1/2 camembert de Normandie|camembert",
       "1/2 pont-l'évêque|pont-l’évêque",
@@ -7974,7 +7974,7 @@
     "prepTimeMinutes": null,
     "cookTimeMinutes": null,
     "servings": null,
-    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/f/fc/Paris_comique_sous_le_second_Empire.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "imageUrl": null,
     "ingredients": [
       "100 g de pommes de terre",
       "1 oignon",
@@ -8139,7 +8139,7 @@
     "prepTimeMinutes": null,
     "cookTimeMinutes": null,
     "servings": null,
-    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/d/d4/Pot%C3%A9e_de_chou_blanc.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "imageUrl": "file:///android_asset/recipe_images/pot_e_de_chou_blanc.jpg",
     "ingredients": [
       "1 chou blanc",
       "100 g de tofu fumé",

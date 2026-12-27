@@ -90,6 +90,34 @@ object StarterRecipeSeedLoader {
     }
 
     /**
+     * Normalise une URI d'image (ou chaîne optionnelle issue de JSON/Room) en retournant `null`
+     * si la valeur est nulle, vide/blanche ou égale à la chaîne littérale `"null"` (bug historique
+     * de `org.json.JSONObject.optString` sur les valeurs `JSONObject.NULL`).
+     *
+     * @param rawUri Chaîne brute à assainir.
+     * @return La chaîne trimmée si valide, ou `null` sinon.
+     */
+    fun sanitizeImageUri(rawUri: String?): String? {
+        if (rawUri == null) return null
+        val trimmed = rawUri.trim()
+        if (trimmed.isEmpty() || trimmed.equals("null", ignoreCase = true)) {
+            return null
+        }
+        return trimmed
+    }
+
+    /**
+     * Lit une chaîne optionnelle dans un [JSONObject] en respectant `JSONObject.isNull(key)`
+     * afin de ne jamais retourner la chaîne littérale `"null"`.
+     */
+    internal fun optNullableString(obj: JSONObject, key: String): String? {
+        if (!obj.has(key) || obj.isNull(key)) {
+            return null
+        }
+        return sanitizeImageUri(obj.optString(key, ""))
+    }
+
+    /**
      * Parse un objet JSON de recette du fichier seed.
      */
     fun parseSeedRecipeJsonObject(obj: JSONObject): SeedRecipe? {
@@ -100,7 +128,7 @@ object StarterRecipeSeedLoader {
         val prep = if (obj.has("prepTimeMinutes") && !obj.isNull("prepTimeMinutes")) obj.optInt("prepTimeMinutes") else null
         val cook = if (obj.has("cookTimeMinutes") && !obj.isNull("cookTimeMinutes")) obj.optInt("cookTimeMinutes") else null
         val serv = if (obj.has("servings") && !obj.isNull("servings")) obj.optInt("servings") else null
-        val sourceUrl = obj.optString("sourceUrl", "").ifBlank { null }
+        val sourceUrl = optNullableString(obj, "sourceUrl")
 
         val ingredientsList = mutableListOf<String>()
         val ingrArray = obj.optJSONArray("ingredients")
@@ -120,8 +148,8 @@ object StarterRecipeSeedLoader {
             }
         }
 
-        val cuisineOrigin = obj.optString("cuisineOrigin", "").ifBlank { null }
-        val imageUrl = obj.optString("imageUrl", "").ifBlank { null }
+        val cuisineOrigin = optNullableString(obj, "cuisineOrigin")
+        val imageUrl = optNullableString(obj, "imageUrl")
 
         return SeedRecipe(
             title = title,
@@ -214,11 +242,11 @@ object StarterRecipeSeedLoader {
                     existing.recipe.locationId
                 }
 
-                val seedImage = seed.imageUrl
-                val updatedImageUri = if (seedImage != null && seedImage.isNotBlank()) {
+                val seedImage = sanitizeImageUri(seed.imageUrl)
+                val updatedImageUri = if (seedImage != null) {
                     seedImage
                 } else {
-                    existing.recipe.imageUri
+                    sanitizeImageUri(existing.recipe.imageUri)
                 }
 
                 val updatedRecipe = existing.recipe.copy(

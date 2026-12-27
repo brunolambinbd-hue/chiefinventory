@@ -330,11 +330,12 @@ class OpenFoodFactsTaxonomyLoaderTest {
         val overrides = OpenFoodFactsTaxonomyLoader.parseOverridesJson(overridesJson)
 
         assertThat(overrides.version).isAtLeast(1)
-        assertThat(overrides.enrichExisting).hasSize(16)
-        assertThat(overrides.addEntries).hasSize(20)
+        assertThat(overrides.enrichExisting).hasSize(21)
+        assertThat(overrides.addEntries).hasSize(21)
 
         val baseCanonicalIds = baseItems.mapNotNull { it.canonicalId?.lowercase() }.toSet()
         val baseCleanNames = baseItems.map { it.cleanName.lowercase() }.toSet()
+        val validParentIds = baseCanonicalIds + overrides.addEntries.mapNotNull { it.canonicalId?.lowercase() }
 
         // Chaque canonicalId enrichi doit exister dans off_french_taxonomy.json
         for (enrichment in overrides.enrichExisting) {
@@ -353,7 +354,7 @@ class OpenFoodFactsTaxonomyLoaderTest {
             assertThat(seenNewIds.add(idLower)).isTrue()
             assertThat(seenNewNames.add(nameLower)).isTrue()
             entry.parentsStr?.split(",")?.map { it.trim().lowercase() }?.filter { it.isNotEmpty() }?.forEach { parent ->
-                assertThat(baseCanonicalIds).contains(parent)
+                assertThat(validParentIds).contains(parent)
             }
         }
 
@@ -382,7 +383,12 @@ class OpenFoodFactsTaxonomyLoaderTest {
             "lait de coco",
             "bouillon de légumes",
             "mozzarella di bufala",
-            "mozzarella di buffala"
+            "mozzarella di buffala",
+            "poudre d'amandes",
+            "poudre de noisettes",
+            "oeuf",
+            "jaune d'oeuf",
+            "blanc d'oeuf"
         )
     }
 
@@ -482,5 +488,175 @@ class OpenFoodFactsTaxonomyLoaderTest {
             "sucre à confiture",
             "entree sans id ni synonyme"
         )
+    }
+
+    /**
+     * Étape 7 : vérifie la montée automatique de version (`TAXONOMY_SEED_VERSION`) sur une base
+     * déjà peuplée (simulation smartphone existant en v1), l'idempotence au 2e appel, la recherche
+     * DAO par synonyme FR (`searchTaxonomy`, `searchTaxonomyPaged`) et la robustesse des helpers.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testStep7_VersionUpgradeReseedsExistingDb_SynonymDaoSearchAndHelperBranches() = runBlocking {
+        // 1. Seeding initial v2 -> puis on force la version stockée à 1 pour simuler un smartphone en v1.2.1
+        val initialInserted = OpenFoodFactsTaxonomyLoader.seedTaxonomyIfEmpty(context, database)
+        assertThat(initialInserted).isGreaterThan(0)
+        assertThat(OpenFoodFactsTaxonomyLoader.getStoredSeedVersion(context))
+            .isEqualTo(OpenFoodFactsTaxonomyLoader.CURRENT_TAXONOMY_SEED_VERSION)
+
+        // Idempotence immédiate quand déjà en version courante
+        assertThat(OpenFoodFactsTaxonomyLoader.seedTaxonomyIfEmpty(context, database)).isEqualTo(0)
+
+        // Simulation d'un smartphone en v1 : la base est déjà pleine mais storedVersion < CURRENT_TAXONOMY_SEED_VERSION
+        OpenFoodFactsTaxonomyLoader.saveStoredSeedVersion(context, 1)
+        val reseededCount = OpenFoodFactsTaxonomyLoader.seedTaxonomyIfEmpty(context, database)
+        assertThat(reseededCount).isEqualTo(initialInserted)
+        assertThat(OpenFoodFactsTaxonomyLoader.getStoredSeedVersion(context))
+            .isEqualTo(OpenFoodFactsTaxonomyLoader.CURRENT_TAXONOMY_SEED_VERSION)
+
+        // 2. Recherche DAO par synonyme FR (searchTaxonomy & searchTaxonomyPaged)
+        val dao = database.openFoodFactsDao()
+        assertThat(dao.searchTaxonomy("%sucre roux%").first().canonicalId).isEqualTo("en:brown-sugar")
+        assertThat(dao.searchTaxonomy("%poudre d'amandes%").first().canonicalId).isEqualTo("en:powdered-almonds")
+        assertThat(dao.searchTaxonomy("%jambon fumé%").first().canonicalId).isEqualTo("en:smoked-cured-ham")
+        assertThat(dao.searchTaxonomy("%fécule de maïs%").first().canonicalId).isEqualTo("en:corn-starch")
+        assertThat(dao.searchTaxonomy("%bicarbonate de soude%").first().canonicalId).isEqualTo("en:sodium-bicarbonate")
+        assertThat(dao.searchTaxonomyPaged("%sucre roux%", 20, 0).map { it.canonicalId })
+            .contains("en:brown-sugar")
+        assertThat(dao.searchTaxonomyPaged("%poudre d'amandes%", 20, 0).map { it.canonicalId })
+            .contains("en:powdered-almonds")
+
+        // 3. Branches d'erreur/repli des helpers SharedPreferences, assets et cache invalidation
+        val throwingContext = mock<Context>()
+        whenever(throwingContext.getSharedPreferences(
+            OpenFoodFactsTaxonomyLoader.TAXONOMY_SEED_PREFS_NAME,
+            Context.MODE_PRIVATE
+        )).thenThrow(RuntimeException("Prefs unavailable"))
+        whenever(throwingContext.assets).thenThrow(RuntimeException("Assets unavailable"))
+        whenever(throwingContext.applicationContext).thenThrow(RuntimeException("App unavailable"))
+
+        assertThat(OpenFoodFactsTaxonomyLoader.getStoredSeedVersion(throwingContext)).isEqualTo(0)
+        OpenFoodFactsTaxonomyLoader.saveStoredSeedVersion(throwingContext, 2)
+        assertThat(OpenFoodFactsTaxonomyLoader.loadOverridesFromAssets(throwingContext))
+            .isEqualTo(OpenFoodFactsTaxonomyLoader.TaxonomyOverrides())
+        OpenFoodFactsTaxonomyLoader.invalidateTaxonomyCaches(throwingContext)
+
+        val nullAssetsContext = mock<Context>()
+        assertThat(OpenFoodFactsTaxonomyLoader.loadOverridesFromAssets(nullAssetsContext))
+            .isEqualTo(OpenFoodFactsTaxonomyLoader.TaxonomyOverrides())
+    }
+
+    /**
+     * Étape 7 (bilan bout-en-bout des 39 remarques terrain Wikibooks) : vérifie après seeding Room
+     * complet (`off_french_taxonomy.json` + `custom_taxonomy_overrides.json`) que les liens cliquables
+     * (`IngredientParser.findCoreIngredientSpans` alimenté par `OpenFoodFactsRepository.getAllCleanNames()`),
+     * la résolution canonique (`CanonicalIngredientResolver`) et la recherche produit (`searchTaxonomy`)
+     * reconnaissent exactement chaque ingrédient attendu.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testStep7_EndToEnd_AllWikibooksRemarks_SpansCanonicalAndSearch() = runBlocking {
+        val inMemoryDb = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            OpenFoodFactsTaxonomyLoader.saveStoredSeedVersion(context, 0)
+            val inserted = OpenFoodFactsTaxonomyLoader.seedTaxonomyIfEmpty(context, inMemoryDb)
+            assertThat(inserted).isGreaterThan(0)
+
+            val offRepo = com.chefinventory.app.repository.OpenFoodFactsRepository(inMemoryDb.openFoodFactsDao())
+            val offTaxonomyList = offRepo.getAllCleanNames()
+            val resolver = com.chefinventory.app.utils.CanonicalIngredientResolver(
+                inMemoryDb.openFoodFactsDao().getAllTaxonomyItems()
+            )
+            val vocab = OcrVocabularyLoader.loadFromProjectResources()
+
+            fun spansOf(line: String): List<String> =
+                com.chefinventory.app.utils.IngredientParser.findCoreIngredientSpans(line, vocab, offTaxonomyList)
+                    .map { range -> line.substring(range.first, range.last).trim() }
+
+            // 1. Liens cliquables exacts (1 seul lien par ingrédient composé / overlay)
+            val expectedSingleSpans = mapOf(
+                "500 g poudre d'amandes" to "poudre d'amandes",
+                "8 jaunes d’œuf" to "jaunes d’œuf",
+                "50 g de sucre roux" to "sucre roux",
+                "500 g de sucre gélifiant" to "sucre gélifiant",
+                "1 cuillerée à café de sucre cristallisé" to "sucre cristallisé",
+                "farine de froment" to "farine de froment",
+                "500 g de farine de blé noir" to "farine de blé noir",
+                "1 cuillère à café de menthe verte séchée" to "menthe verte séchée",
+                "3 douzaines de fleurs de courgettes" to "fleurs de courgettes",
+                "1 litre de lait de coco" to "lait de coco",
+                "150 g de petits pois" to "petits pois",
+                "100 g de petits pois écossés" to "petits pois",
+                "150 g de haricots blancs secs" to "haricots blancs secs",
+                "200 g de haricots secs" to "haricots secs",
+                "2 pommes de terre" to "pommes de terre",
+                "2L de Bouillon de légumes" to "Bouillon de légumes",
+                "Noix muscade" to "Noix muscade",
+                "200 g de fromage mozzarella égoutté" to "fromage mozzarella",
+                "400 g de concassé de tomates" to "concassé de tomates",
+                "4 tranches fines de jambon blanc" to "jambon blanc",
+                "3 tranches de jambon fumé" to "jambon fumé",
+                "200 g de fromage râpé" to "fromage râpé",
+                "Tranches de pain rassis" to "pain rassis",
+                "une boule de mozzarella di buffala" to "mozzarella di buffala",
+                "2/3 d’un sachet de levure boulangère" to "levure boulangère",
+                "3 cl de liqueur d'anis" to "liqueur d'anis",
+                "13 g de levure sèche de boulanger" to "levure sèche de boulanger",
+                "50 g fécule de maïs" to "fécule de maïs",
+                "¼ c. à café de bicarbonate de soude" to "bicarbonate de soude",
+                "200 g de poitrine de lard" to "poitrine de lard",
+                "baies de genévrier" to "baies de genévrier",
+                "1 sachet de gelée au madère" to "gelée au madère",
+                "250 g de hachis de porc" to "hachis de porc",
+                "Levure de vin" to "Levure de vin",
+                "50ml d'alcool de fraise" to "alcool de fraise",
+                "1 petite tranche de lard cru" to "lard cru",
+                "Une noisette de curry en pot" to "curry",
+                "10 noisettes toastées" to "noisettes"
+            )
+            for ((line, expectedSpan) in expectedSingleSpans) {
+                assertWithMessage("Lien cliquable attendu sur '$line'")
+                    .that(spansOf(line))
+                    .containsExactly(expectedSpan)
+            }
+            assertThat(spansOf("sucre complet ou miel (facultatif)")).containsExactly("sucre complet", "miel").inOrder()
+            assertThat(spansOf("6 tranches de jambon italien tranché fin (prosciutto cotto)"))
+                .containsExactly("jambon", "prosciutto cotto")
+                .inOrder()
+
+            // 2. Non-ingrédients & ustensiles : 0 lien cliquable
+            for (nonIng in listOf(
+                "Un pot en grès",
+                "1 grande bouteille en verre ou un pot en terre",
+                "Un linge propre",
+                "Un verre doseur",
+                "Une casserole",
+                "selon goût"
+            )) {
+                assertWithMessage("Aucun lien cliquable attendu sur '$nonIng'")
+                    .that(spansOf(nonIng))
+                    .isEmpty()
+            }
+
+            // 3. Résolution canonique & recherche produit sur les liens cliqués
+            assertThat(resolver.resolve("poudre d'amandes")?.canonicalId).isEqualTo("en:powdered-almonds")
+            assertThat(resolver.resolve("sucre complet")?.canonicalId).isEqualTo("en:whole-cane-sugar")
+            assertThat(resolver.resolve("haricots secs")?.canonicalId).isEqualTo("fr:haricots-secs")
+            assertThat(resolver.areEquivalent("haricots blancs secs", "haricots secs")).isTrue()
+            assertThat(resolver.areEquivalent("haricot", "haricots secs")).isFalse()
+            assertThat(resolver.areEquivalent("sucre", "sucre gélifiant")).isFalse()
+            assertThat(resolver.areEquivalent("jambon blanc", "jambon cuit")).isTrue()
+            assertThat(resolver.areEquivalent("prosciutto cotto", "jambon blanc")).isTrue()
+            assertThat(resolver.areEquivalent("jambon blanc", "jambon fumé")).isFalse()
+            assertThat(offRepo.searchTaxonomy("poudre d'amandes")).isNotEmpty()
+            assertThat(offRepo.searchTaxonomy("sucre roux")).isNotEmpty()
+            assertThat(offRepo.searchTaxonomy("jambon fumé")).isNotEmpty()
+            assertThat(offRepo.searchTaxonomy("haricots secs")).isNotEmpty()
+            assertThat(offRepo.searchTaxonomy("prosciutto cotto").first().canonicalId).isEqualTo("en:cooked-ham")
+        } finally {
+            inMemoryDb.close()
+        }
     }
 }

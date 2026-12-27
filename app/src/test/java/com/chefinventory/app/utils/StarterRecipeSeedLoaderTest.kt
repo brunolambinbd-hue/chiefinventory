@@ -880,10 +880,10 @@ class StarterRecipeSeedLoaderTest {
         val feculeLine = cake.ingredients.first { it.contains("fécule de maïs", ignoreCase = true) }
         assertThat(spansOf(feculeLine)).containsExactly("fécule de maïs")
 
-        // 9. Crêpe bretonne (FR) : "farine de froment (crêpe de froment)"
+        // 9. Crêpe bretonne (FR) : "farine de froment (crêpe de froment)" -> seul "farine de froment" (pas "crêpe")
         val crepe = frSeeds.first { it.title == "Crêpe bretonne" }
         val farineFromentLine = crepe.ingredients.first { it.contains("farine de froment", ignoreCase = true) }
-        assertThat(spansOf(farineFromentLine)).contains("farine de froment")
+        assertThat(spansOf(farineFromentLine)).containsExactly("farine de froment")
 
         // 10. Carottes au lait de coco, au gingembre et aux raisins secs (FR) : "1 litre de lait de coco"
         val carottesCoco = frSeeds.first { it.title == "Carottes au lait de coco, au gingembre et aux raisins secs" }
@@ -946,5 +946,110 @@ class StarterRecipeSeedLoaderTest {
         // 5. Noix muscade (sans préposition "de") -> 1 seul lien
         assertThat(spansOf("Noix muscade")).containsExactly("Noix muscade")
         assertThat(spansOf("1 noix muscade")).containsExactly("noix muscade")
+    }
+
+    /**
+     * Non-régression : vérifie que `JSONObject.NULL` sur `imageUrl`, `sourceUrl` et `cuisineOrigin`
+     * ne produit jamais la chaîne littérale `"null"`, que tous les seeds Wikibooks chargés ont des
+     * `imageUrl` propres (`null` ou URI valide) et que la réimportation nettoie un ancien `imageUri = "null"`.
+     */
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testSanitizeImageUri_AndSeedJsonNull_NeverPersistsLiteralNullString() = runTest {
+        // 1. Couverture unitaire de sanitizeImageUri et optNullableString
+        assertThat(StarterRecipeSeedLoader.sanitizeImageUri(null)).isNull()
+        assertThat(StarterRecipeSeedLoader.sanitizeImageUri("")).isNull()
+        assertThat(StarterRecipeSeedLoader.sanitizeImageUri("   ")).isNull()
+        assertThat(StarterRecipeSeedLoader.sanitizeImageUri("null")).isNull()
+        assertThat(StarterRecipeSeedLoader.sanitizeImageUri("  NULL ")).isNull()
+        assertThat(StarterRecipeSeedLoader.sanitizeImageUri("  file:///android_asset/a.jpg  "))
+            .isEqualTo("file:///android_asset/a.jpg")
+
+        val jsonWithNulls = JSONObject(
+            """{"title":"Test Accompagnement","category":"Accompagnement","imageUrl":null,"sourceUrl":null,"cuisineOrigin":null,"ingredients":["sel"],"instructions":["servir"]}"""
+        )
+        assertThat(StarterRecipeSeedLoader.optNullableString(jsonWithNulls, "missingKey")).isNull()
+        assertThat(StarterRecipeSeedLoader.optNullableString(jsonWithNulls, "imageUrl")).isNull()
+        val parsed = StarterRecipeSeedLoader.parseSeedRecipeJsonObject(jsonWithNulls)!!
+        assertThat(parsed.imageUrl).isNull()
+        assertThat(parsed.sourceUrl).isNull()
+        assertThat(parsed.cuisineOrigin).isNull()
+
+        // 2. Aucun des 347 seeds Wikibooks réels ne doit contenir la chaîne littérale "null",
+        //    et chaque imageUrl non nul doit pointer vers un asset local existant (0 URL http(s) distante)
+        val allSeeds = StarterRecipeSeedLoader.loadSeedRecipesFromAssets(context)
+        assertThat(allSeeds).isNotEmpty()
+        assertThat(allSeeds.none { it.imageUrl.equals("null", ignoreCase = true) }).isTrue()
+        assertThat(allSeeds.none { it.sourceUrl.equals("null", ignoreCase = true) }).isTrue()
+        assertThat(allSeeds.none { it.cuisineOrigin.equals("null", ignoreCase = true) }).isTrue()
+        val assetPrefix = "file:///android_asset/"
+        for (seed in allSeeds) {
+            val img = seed.imageUrl ?: continue
+            assertThat(img).startsWith(assetPrefix)
+            val assetRelPath = img.removePrefix(assetPrefix)
+            context.assets.open(assetRelPath).use { stream ->
+                assertThat(stream.read()).isNotEqualTo(-1)
+            }
+        }
+        val tabouleExotique = allSeeds.first { it.title == "Taboulé exotique aux oranges et aux pruneaux" }
+        assertThat(tabouleExotique.imageUrl).isNull()
+        val beignetsFleurs = allSeeds.first { it.title == "Beignets de fleurs de courgettes" }
+        assertThat(beignetsFleurs.imageUrl).isEqualTo("file:///android_asset/recipe_images/beignets_de_fleurs_de_courgettes.jpg")
+
+        // 3. Nettoyage en base Room d'une recette existante ayant un ancien imageUri = "null"
+        val recipeDao = db.recipeDao()
+        val existingId = recipeDao.insertRecipe(
+            com.chefinventory.app.model.Recipe(
+                title = "Test Accompagnement",
+                instructions = "servir",
+                imageUri = "null"
+            )
+        )
+        StarterRecipeSeedLoader.importSeedListToDatabase(listOf(parsed), db, context)
+        val refreshed = recipeDao.getAllRecipesWithIngredients().first { it.recipe.id == existingId }.recipe
+        assertThat(refreshed.imageUri).isNull()
+    }
+
+    /**
+     * Vérifie l'harmonisation `oeuf(s)` → `œuf(s)` sur tous les seeds Wikibooks (ex. *Tian de courgettes*)
+     * et la reconnaissance complète des liens cliquables avec apostrophe typographique (`’`) sur
+     * *Bienmesabe* (`8 jaunes d’œuf`) et *Macarons d'Amiens* (`4 blancs d’œufs`).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testWikibooksSeeds_HarmonizedOeufsAndTypographicApostropheEggSpans() {
+        OcrVocabularyLoader.clearCache()
+        IngredientParser.clearCoreSpanIndexCache()
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val frSeeds = StarterRecipeSeedLoader.loadSeedRecipesFromAssetFile(context, "seeds/recipes_seed_fr.json")
+
+        val plainOeufRegex = Regex("(?<!\\p{L})oeufs?(?!\\p{L})", RegexOption.IGNORE_CASE)
+        for (seed in frSeeds) {
+            for (ing in seed.ingredients) {
+                assertThat(plainOeufRegex.containsMatchIn(ing)).isFalse()
+            }
+            for (inst in seed.instructions) {
+                assertThat(plainOeufRegex.containsMatchIn(inst)).isFalse()
+            }
+        }
+        val tian = frSeeds.first { it.title == "Tian de courgettes" }
+        assertThat(tian.ingredients).contains("3 Œufs")
+
+        val offJson = context.assets.open("off_french_taxonomy.json").use { it.readBytes().toString(Charsets.UTF_8) }
+        val offCleanNames = com.chefinventory.app.data.OpenFoodFactsTaxonomyLoader.parseTaxonomyJson(offJson)
+            .map { it.cleanName }
+            .distinct()
+
+        fun spansOf(line: String): List<String> =
+            IngredientParser.findCoreIngredientSpans(line, vocab, offCleanNames)
+                .map { range -> line.substring(range.first, range.last).trim() }
+
+        val bienmesabe = frSeeds.first { it.title == "Bienmesabe" }
+        val jaunesLine = bienmesabe.ingredients.first { it.contains("jaunes", ignoreCase = true) }
+        assertThat(spansOf(jaunesLine)).containsExactly("jaunes d’œuf")
+
+        val macaronsAmiens = frSeeds.first { it.title == "Macarons d'Amiens" }
+        val blancsLine = macaronsAmiens.ingredients.first { it.contains("blancs", ignoreCase = true) }
+        assertThat(spansOf(blancsLine)).containsExactly("blancs d’œufs")
     }
 }

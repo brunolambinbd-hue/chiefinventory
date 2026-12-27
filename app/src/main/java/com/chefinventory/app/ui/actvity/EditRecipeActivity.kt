@@ -36,6 +36,7 @@ import com.chefinventory.app.utils.OcrVocabularyLoader
 import com.chefinventory.app.utils.RecipeOcrParser
 import com.chefinventory.app.utils.RecipeOcrParserLogger
 import com.chefinventory.app.utils.RecipeShoppingBeautifier
+import com.chefinventory.app.utils.StarterRecipeSeedLoader
 import com.chefinventory.app.utils.TextRecognitionHelper
 import com.parabd.lib.traceability.utils.LogManager
 import kotlinx.coroutines.Dispatchers
@@ -114,8 +115,9 @@ class EditRecipeActivity : AppCompatActivity() {
             }
         }
         binding.ivRecipe.setOnClickListener {
-            val uriStr = lastImageUri?.toString() ?: currentRecipe?.imageUri
-            if (!uriStr.isNullOrBlank()) {
+            val uriStr = StarterRecipeSeedLoader.sanitizeImageUri(lastImageUri?.toString())
+                ?: StarterRecipeSeedLoader.sanitizeImageUri(currentRecipe?.imageUri)
+            if (uriStr != null) {
                 val intent = Intent(this, FullScreenImageActivity::class.java).apply {
                     putExtra(FullScreenImageActivity.EXTRA_IMAGE_URI, uriStr)
                     putExtra(FullScreenImageActivity.EXTRA_TITLE, binding.etTitle.text.toString().ifBlank { currentRecipe?.title ?: "" })
@@ -334,7 +336,7 @@ class EditRecipeActivity : AppCompatActivity() {
 
     private fun updateUI(recipe: Recipe) {
         binding.etTitle.setText(recipe.title)
-        binding.etInstructions.setText(recipe.instructions ?: "")
+        binding.etInstructions.setText(formatInstructionsForDisplay(recipe.instructions))
         binding.etPrepTime.setText(recipe.preparationTimeMinutes?.toString() ?: "")
         binding.etCookTime.setText(recipe.cookingTimeMinutes?.toString() ?: "")
         binding.etRestingTime.setText(recipe.restingTimeMinutes?.toString() ?: "")
@@ -348,16 +350,26 @@ class EditRecipeActivity : AppCompatActivity() {
         binding.actvPriceRating.setText(mapPriceRatingToDisplay(recipe.priceRating), false)
         binding.etNutritionInfo.setText(recipe.nutritionInfo ?: "")
         
-        recipe.imageUri?.let {
+        val cleanImageUri = StarterRecipeSeedLoader.sanitizeImageUri(recipe.imageUri)
+        if (cleanImageUri != null) {
             try {
-                val uri = it.toUri()
+                val uri = cleanImageUri.toUri()
                 lastImageUri = uri
                 binding.ivRecipe.isVisible = true
                 binding.ivRecipe.load(uri) {
                     listener(
                         onError = { _, result ->
                             LogManager.e("EditRecipe", "Failed to load recipe image: ${result.throwable.message}")
-                            Toast.makeText(this@EditRecipeActivity, getString(R.string.toast_recipe_image_permission_denied), Toast.LENGTH_LONG).show()
+                            binding.ivRecipe.isVisible = false
+                            val isRemoteUrl = uri.scheme.equals("http", ignoreCase = true) ||
+                                uri.scheme.equals("https", ignoreCase = true)
+                            if (!isRemoteUrl) {
+                                Toast.makeText(
+                                    this@EditRecipeActivity,
+                                    getString(R.string.toast_recipe_image_permission_denied),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
                         }
                     )
                 }
@@ -372,19 +384,17 @@ class EditRecipeActivity : AppCompatActivity() {
                     }
                 }
             } catch (e: Exception) {
-                LogManager.e("EditRecipe", "SecurityException or error accessing image URI: $it", e)
+                LogManager.e("EditRecipe", "SecurityException or error accessing image URI: $cleanImageUri", e)
                 Toast.makeText(this@EditRecipeActivity, getString(R.string.toast_recipe_image_permission_denied), Toast.LENGTH_LONG).show()
             }
+        } else {
+            lastImageUri = null
+            binding.ivRecipe.isVisible = false
         }
         
         viewModel.getIngredientsForRecipe(recipe.id).observe(this) { ingredients ->
             if (!isOcrScanning) {
-                val text = ingredients.joinToString("\n") { 
-                    val qty = it.quantityRequired?.let { q -> if (q % 1.0 == 0.0) q.toInt().toString() else q.toString() } ?: ""
-                    val unitStr = if (!it.unit.isNullOrBlank()) "${it.unit} " else ""
-                    val info = it.supplementalInfo?.takeIf { i -> i.isNotBlank() }?.let { i -> " ($i)" } ?: ""
-                    "$qty $unitStr${it.ingredientName}$info".replace(Regex("\\s+"), " ").trim()
-                }
+                val text = ingredients.joinToString("\n") { formatIngredientForDisplay(it) }
                 // Affichage immédiat du texte brut (0 ms d'attente) avant l'enrichissement hypertexte
                 binding.etIngredients.setText(text)
                 if (text.isBlank()) return@observe
@@ -428,6 +438,8 @@ class EditRecipeActivity : AppCompatActivity() {
             binding.btnSave.isEnabled = false
             try {
                 withContext(Dispatchers.IO) {
+                    val fallbackImageUri = StarterRecipeSeedLoader.sanitizeImageUri(lastImageUri?.toString())
+                        ?: StarterRecipeSeedLoader.sanitizeImageUri(currentRecipe?.imageUri)
                     val savedImageUriStr = if (newBitmap != null) {
                         try {
                             val fileName = "recipe_${System.currentTimeMillis()}.jpg"
@@ -435,10 +447,10 @@ class EditRecipeActivity : AppCompatActivity() {
                             internalUri.toString()
                         } catch (e: Exception) {
                             LogManager.e("EditRecipe", "Failed to save image to internal storage", e)
-                            lastImageUri?.toString() ?: currentRecipe?.imageUri
+                            fallbackImageUri
                         }
                     } else {
-                        lastImageUri?.toString() ?: currentRecipe?.imageUri
+                        fallbackImageUri
                     }
 
                     val recipe = (currentRecipe ?: Recipe(title = "")).copy(
@@ -508,6 +520,31 @@ class EditRecipeActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_RECIPE_ID: String = "recipe_id"
         const val EXTRA_LOCATION_ID: String = "location_id"
+
+        /**
+         * Harmonise un texte d'instructions issu de la base Room (y compris legacy) ligne par ligne
+         * via [RecipeShoppingBeautifier.beautifyWikiText] (`cuiller(s)` → `cuillère(s)`, `oeuf(s)` → `œuf(s)`,
+         * suppression des `...`/`…` terminaux).
+         */
+        internal fun formatInstructionsForDisplay(rawInstructions: String?): String {
+            if (rawInstructions.isNullOrEmpty()) return ""
+            return rawInstructions.lines()
+                .joinToString("\n") { line -> RecipeShoppingBeautifier.beautifyWikiText(line) }
+        }
+
+        /**
+         * Formate un [RecipeIngredient] issu de Room pour affichage dans l'éditeur en appliquant
+         * [RecipeShoppingBeautifier.beautifyWikiText] afin d'harmoniser aussi les données legacy.
+         */
+        internal fun formatIngredientForDisplay(ingredient: RecipeIngredient): String {
+            val qty = ingredient.quantityRequired?.let { q ->
+                if (q % 1.0 == 0.0) q.toInt().toString() else q.toString()
+            } ?: ""
+            val unitStr = if (!ingredient.unit.isNullOrBlank()) "${ingredient.unit} " else ""
+            val info = ingredient.supplementalInfo?.takeIf { i -> i.isNotBlank() }?.let { i -> " ($i)" } ?: ""
+            val rawLine = "$qty $unitStr${ingredient.ingredientName}$info".replace(Regex("\\s+"), " ").trim()
+            return RecipeShoppingBeautifier.beautifyWikiText(rawLine)
+        }
 
         fun extractUrlFromSource(sourceText: String?): String? {
             if (sourceText.isNullOrBlank()) {

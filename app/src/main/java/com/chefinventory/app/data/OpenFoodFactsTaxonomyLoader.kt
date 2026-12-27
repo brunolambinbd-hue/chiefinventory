@@ -1,7 +1,10 @@
 package com.chefinventory.app.data
 
 import android.content.Context
+import com.chefinventory.app.ChefInventoryApplication
 import com.chefinventory.app.model.OpenFoodFactsTaxonomy
+import com.chefinventory.app.repository.OpenFoodFactsRepository
+import com.chefinventory.app.utils.IngredientParser
 import com.parabd.lib.traceability.utils.LogManager
 import org.json.JSONArray
 import org.json.JSONObject
@@ -16,6 +19,9 @@ object OpenFoodFactsTaxonomyLoader {
     private const val TAG = "OFFTaxonomyLoader"
     private const val ASSET_FILE_NAME = "off_french_taxonomy.json"
     internal const val OVERRIDES_ASSET_FILE_NAME = "custom_taxonomy_overrides.json"
+    internal const val TAXONOMY_SEED_PREFS_NAME = "off_taxonomy_seed_prefs"
+    internal const val KEY_TAXONOMY_SEED_VERSION = "taxonomy_seed_version"
+    internal const val CURRENT_TAXONOMY_SEED_VERSION = 4
 
     /**
      * Enrichissement de synonymes à fusionner sur un taxon OFF existant identifié par [canonicalId].
@@ -301,11 +307,74 @@ object OpenFoodFactsTaxonomyLoader {
     }
 
     /**
-     * Alimente la table `openfoodfacts_taxonomy` à partir de l'asset `off_french_taxonomy.json` si la table est vide ou contient des données non mises à jour.
+     * Lit la version de seeding de taxonomie persistée en `SharedPreferences`, ou `0` si absente.
+     */
+    internal fun getStoredSeedVersion(context: Context): Int {
+        return try {
+            context.getSharedPreferences(TAXONOMY_SEED_PREFS_NAME, Context.MODE_PRIVATE)
+                ?.getInt(KEY_TAXONOMY_SEED_VERSION, 0) ?: 0
+        } catch (_: Exception) {
+            0
+        }
+    }
+
+    /**
+     * Enregistre la version de seeding de taxonomie en `SharedPreferences`.
+     */
+    internal fun saveStoredSeedVersion(context: Context, version: Int) {
+        try {
+            context.getSharedPreferences(TAXONOMY_SEED_PREFS_NAME, Context.MODE_PRIVATE)
+                ?.edit()
+                ?.putInt(KEY_TAXONOMY_SEED_VERSION, version)
+                ?.apply()
+        } catch (_: Exception) {
+            // Toléré dans les tests unitaires à Context mocké minimal
+        }
+    }
+
+    /**
+     * Charge l'overlay `custom_taxonomy_overrides.json` depuis les assets, ou retourne un overlay
+     * vide si l'asset est absent ou illisible.
+     */
+    internal fun loadOverridesFromAssets(context: Context): TaxonomyOverrides {
+        return try {
+            val stream = context.assets?.open(OVERRIDES_ASSET_FILE_NAME) ?: return TaxonomyOverrides()
+            stream.use { inputStream ->
+                parseOverridesJson(inputStream.readBytes().toString(Charsets.UTF_8))
+            }
+        } catch (e: Exception) {
+            LogManager.w(TAG, "Overlay taxonomie absent ou illisible ($OVERRIDES_ASSET_FILE_NAME) : ${e.message}")
+            TaxonomyOverrides()
+        }
+    }
+
+    /**
+     * Invalide les 3 caches RAM liés à la taxonomie OFF après un re-seeding :
+     * - cache des noms/synonymes dans [OpenFoodFactsRepository],
+     * - index inversé des liens cliquables dans [IngredientParser],
+     * - cache du [com.chefinventory.app.utils.CanonicalIngredientResolver] sur [ChefInventoryApplication].
+     */
+    internal fun invalidateTaxonomyCaches(context: Context) {
+        OpenFoodFactsRepository.clearStaticCache()
+        IngredientParser.clearCoreSpanIndexCache()
+        val appContext = try {
+            context.applicationContext
+        } catch (_: Exception) {
+            null
+        }
+        if (appContext is ChefInventoryApplication) {
+            appContext.clearCanonicalResolverCache()
+        }
+    }
+
+    /**
+     * Alimente ou met à jour la table `openfoodfacts_taxonomy` à partir de `off_french_taxonomy.json`
+     * fusionné avec `custom_taxonomy_overrides.json` si la table est vide, incomplète ou dans une
+     * version antérieure à [CURRENT_TAXONOMY_SEED_VERSION].
      *
      * @param context Le contexte Android.
      * @param database L'instance de la base de données Room [AppDatabase].
-     * @return Le nombre d'ingrédients insérés dans la base de données.
+     * @return Le nombre d'ingrédients insérés dans la base de données (`0` si déjà à jour).
      */
     suspend fun seedTaxonomyIfEmpty(context: Context, database: AppDatabase): Int {
         val dao = database.openFoodFactsDao()
@@ -316,24 +385,42 @@ object OpenFoodFactsTaxonomyLoader {
         } else {
             0
         }
+        val storedVersion = getStoredSeedVersion(context)
+        val isUpToDate = currentCount > 0 &&
+            synonymsCount >= 100 &&
+            canonicalCount >= 100 &&
+            storedVersion >= CURRENT_TAXONOMY_SEED_VERSION
 
-        if (currentCount > 0 && synonymsCount >= 100 && canonicalCount >= 100) {
-            LogManager.d(TAG, "Taxonomie Open Food Facts déjà alimentée avec clés canoniques et synonymes (count=$currentCount, synonymsCount=$synonymsCount, canonicalCount=$canonicalCount). Seeding ignoré.")
+        if (isUpToDate) {
+            LogManager.d(
+                TAG,
+                "Taxonomie Open Food Facts déjà à jour (v$storedVersion, count=$currentCount, synonymsCount=$synonymsCount, canonicalCount=$canonicalCount). Seeding ignoré."
+            )
             return 0
         } else {
-            LogManager.d(TAG, "Ré-initialisation de la taxonomie pour chargement des clés canoniques/synonymes (count=$currentCount, synonymsCount=$synonymsCount, canonicalCount=$canonicalCount)")
+            LogManager.d(
+                TAG,
+                "Ré-initialisation de la taxonomie (v$storedVersion -> v$CURRENT_TAXONOMY_SEED_VERSION, count=$currentCount, synonymsCount=$synonymsCount, canonicalCount=$canonicalCount)"
+            )
             dao.clearTaxonomy()
         }
 
         return try {
-            val items = context.assets.open(ASSET_FILE_NAME).use { inputStream ->
+            val baseItems = context.assets.open(ASSET_FILE_NAME).use { inputStream ->
                 val jsonString = inputStream.readBytes().toString(Charsets.UTF_8)
                 parseTaxonomyJson(jsonString)
             }
-            if (items.isNotEmpty()) {
-                dao.insertAllTaxonomy(items)
-                LogManager.d(TAG, "Seeding de la taxonomie Open Food Facts réussi (${items.size} entrées insérées).")
-                items.size
+            if (baseItems.isNotEmpty()) {
+                val overrides = loadOverridesFromAssets(context)
+                val mergedItems = mergeTaxonomyWithOverrides(baseItems, overrides)
+                dao.insertAllTaxonomy(mergedItems)
+                saveStoredSeedVersion(context, CURRENT_TAXONOMY_SEED_VERSION)
+                invalidateTaxonomyCaches(context)
+                LogManager.d(
+                    TAG,
+                    "Seeding de la taxonomie Open Food Facts v$CURRENT_TAXONOMY_SEED_VERSION réussi (${mergedItems.size} entrées insérées dont ${overrides.addEntries.size} ajouts overlay)."
+                )
+                mergedItems.size
             } else {
                 0
             }

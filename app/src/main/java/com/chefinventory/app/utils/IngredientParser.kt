@@ -654,7 +654,7 @@ object IngredientParser {
         for (dictItem in fullDict) {
             val lowerItem = dictItem.trim().lowercase()
             val lowerNoPrefix = lowerItem.replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_FULL, "").trim()
-            val cleanItem = OcrLevenshteinUtils.stripAccents(lowerItem)
+            val cleanItem = OcrLevenshteinUtils.stripAccents(lowerItem).replace('’', '\'')
             normalizedDictItems.add(cleanItem)
 
             val cleanItemNoPrefix = cleanItem.replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_FULL, "").trim()
@@ -851,6 +851,56 @@ object IngredientParser {
     }
 
     /**
+     * Filtre les spans trouvés à l'intérieur de parenthèses `(...)` lorsqu'au moins un ingrédient
+     * principal existe déjà hors parenthèses :
+     * - écarte les notes contextuelles ou noms de plat (ex. `(crêpe de froment)`, `(crêpe de sarrasin)`,
+     *   `(pour la pâte)`),
+     * - conserve les alternatives explicites ([OcrRegexes.Ingredients.PARENTHETICAL_ALTERNATIVE],
+     *   ex. `(ou lardons non fumés)`, `(remplaçable par de la crème fraîche)`) ainsi que les alias
+     *   exacts couvrant tout le contenu de la parenthèse (ex. `(prosciutto cotto)`, `(cassonade)`).
+     *
+     * @param line Ligne d'ingrédient originale.
+     * @param spans Spans candidats triés et fusionnés.
+     * @return Liste filtrée des spans cliquables.
+     */
+    internal fun filterParentheticalSpans(
+        line: String,
+        spans: List<IntRange>
+    ): List<IntRange> {
+        if (spans.isEmpty() || !line.contains('(')) {
+            return spans
+        }
+        val parenBlocks = OcrRegexes.Ingredients.PARENTHESES.findAll(line).map { match ->
+            val openIdx = line.indexOf('(', match.range.first)
+            Triple(openIdx, match.range.last, match.groupValues[1].trim())
+        }.toList()
+        if (parenBlocks.isEmpty()) {
+            return spans
+        }
+
+        val hasOutsideSpan = spans.any { span ->
+            parenBlocks.none { (openIdx, closeIdx, _) -> span.first >= openIdx && span.last <= closeIdx + 1 }
+        }
+        if (!hasOutsideSpan) {
+            return spans
+        }
+
+        return spans.filter { span ->
+            val containingBlock = parenBlocks.firstOrNull { (openIdx, closeIdx, _) ->
+                span.first >= openIdx && span.last <= closeIdx + 1
+            }
+            if (containingBlock == null) {
+                true
+            } else {
+                val inner = containingBlock.third
+                val spanText = line.substring(span.first, span.last).trim()
+                OcrRegexes.Ingredients.PARENTHETICAL_ALTERNATIVE.containsMatchIn(inner) ||
+                    spanText.equals(inner, ignoreCase = true)
+            }
+        }
+    }
+
+    /**
      * Checks whether a normalized uppercase candidate word [wordUpper] matches any whole word
      * inside [dictItemUpper], tolerating simple French singular/plural `-S`/`-X` suffixes while
      * rejecting internal substring collisions (e.g. `"GOUT"` inside `"RAGOUT"` or `"GOUTTE"`).
@@ -1021,7 +1071,7 @@ object IngredientParser {
         if (name.isEmpty()) return emptyList()
 
         val spans = mutableListOf<IntRange>()
-        val lineAccent = OcrLevenshteinUtils.stripAccents(line.lowercase())
+        val lineAccent = OcrLevenshteinUtils.stripAccents(line.lowercase()).replace('’', '\'')
 
         val cleanNameWords = name.split(Regex("\\s+")).filter { word ->
             val cleanWord = word.trim().trim('.', ',', ';', ':', '!', '?', '•', '-', '*', '(', ')')
@@ -1038,10 +1088,10 @@ object IngredientParser {
             )
             cleanWord.any { it.isLetter() } && w.length >= 3 && !isIgnored && !isSpecifier
         }
-        val parsedNameIdx = lineAccent.indexOf(OcrLevenshteinUtils.stripAccents(name.lowercase()))
+        val parsedNameIdx = lineAccent.indexOf(OcrLevenshteinUtils.stripAccents(name.lowercase()).replace('’', '\''))
         val firstCoreWord = cleanNameWords.firstOrNull()
         val nameStartInLine = if (firstCoreWord != null) {
-            val idx = lineAccent.indexOf(OcrLevenshteinUtils.stripAccents(firstCoreWord.lowercase()))
+            val idx = lineAccent.indexOf(OcrLevenshteinUtils.stripAccents(firstCoreWord.lowercase()).replace('’', '\''))
             if (idx > 0) idx else 0
         } else {
             if (parsedNameIdx > 0) parsedNameIdx else 0
@@ -1118,7 +1168,8 @@ object IngredientParser {
                     spans.add(candidate)
                 }
             }
-            return mergeAdjacentCompoundSpans(line, spans.sortedBy { it.first })
+            val merged = mergeAdjacentCompoundSpans(line, spans.sortedBy { it.first })
+            return filterParentheticalSpans(line, merged)
         }
 
         // 2. Si aucune expression multi-mots n'a été trouvée, évaluer mot par mot en mode fallback

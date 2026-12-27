@@ -28,13 +28,28 @@ interface OpenFoodFactsDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAllProducts(products: List<OpenFoodFactsProduct>)
 
-    @Query("SELECT * FROM openfoodfacts_taxonomy WHERE LOWER(cleanName) LIKE LOWER(:query) ORDER BY cleanName LIMIT 50")
+    @Query("""
+        SELECT * FROM openfoodfacts_taxonomy
+        WHERE LOWER(cleanName) LIKE LOWER(:query) OR LOWER(synonyms) LIKE LOWER(:query)
+        ORDER BY CASE
+            WHEN LOWER(cleanName) = LOWER(TRIM(:query, '%')) THEN 0
+            WHEN (', ' || LOWER(COALESCE(synonyms, '')) || ',') LIKE ('%, ' || LOWER(TRIM(:query, '%')) || ',%') THEN 1
+            WHEN LOWER(cleanName) LIKE LOWER(:query) THEN 2
+            ELSE 3
+        END, LENGTH(cleanName), cleanName
+        LIMIT 50
+    """)
     suspend fun searchTaxonomy(query: String): List<OpenFoodFactsTaxonomy>
 
     @Query("SELECT * FROM openfoodfacts_taxonomy ORDER BY cleanName LIMIT :limit OFFSET :offset")
     suspend fun getTaxonomyPaged(limit: Int, offset: Int): List<OpenFoodFactsTaxonomy>
 
-    @Query("SELECT * FROM openfoodfacts_taxonomy WHERE cleanName LIKE :query OR category LIKE :query ORDER BY cleanName LIMIT :limit OFFSET :offset")
+    @Query("""
+        SELECT * FROM openfoodfacts_taxonomy
+        WHERE LOWER(cleanName) LIKE LOWER(:query) OR LOWER(synonyms) LIKE LOWER(:query) OR LOWER(category) LIKE LOWER(:query)
+        ORDER BY cleanName
+        LIMIT :limit OFFSET :offset
+    """)
     suspend fun searchTaxonomyPaged(query: String, limit: Int, offset: Int): List<OpenFoodFactsTaxonomy>
 
     @Query("""

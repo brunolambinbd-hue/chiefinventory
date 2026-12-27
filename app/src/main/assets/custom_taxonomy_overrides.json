@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 3,
   "enrichExisting": [
     {
       "canonicalId": "en:brown-sugar",
@@ -64,6 +64,26 @@
     {
       "canonicalId": "en:juniper-berry",
       "addSynonyms": ["baie de genièvre", "baie de genévrier", "baies de genévrier", "baie de genevrier", "baies de genevrier"]
+    },
+    {
+      "canonicalId": "en:powdered-almonds",
+      "addSynonyms": ["poudre d'amande", "poudre d'amandes", "amandes en poudre", "poudre d’amande", "poudre d’amandes"]
+    },
+    {
+      "canonicalId": "en:egg",
+      "addSynonyms": ["oeuf", "oeufs"]
+    },
+    {
+      "canonicalId": "en:egg-yolk",
+      "addSynonyms": ["jaune d'oeuf", "jaunes d'oeuf", "jaunes d'oeufs", "jaunes d'œuf"]
+    },
+    {
+      "canonicalId": "en:egg-white",
+      "addSynonyms": ["blanc d'oeuf", "blancs d'oeuf", "blancs d'oeufs", "blancs d'œuf"]
+    },
+    {
+      "canonicalId": "en:cooked-ham",
+      "addSynonyms": ["jambon blanc", "jambon de paris", "prosciutto cotto"]
     }
   ],
   "addEntries": [
@@ -82,14 +102,6 @@
       "synonyms": "bicarbonate alimentaire, bicarbonate de sodium",
       "parentsStr": null,
       "canonicalId": "en:sodium-bicarbonate"
-    },
-    {
-      "cleanName": "jambon blanc",
-      "category": "Viandes Rouges",
-      "categoryCode": 4,
-      "synonyms": "jambon cuit, jambon de paris",
-      "parentsStr": "en:ham",
-      "canonicalId": "fr:jambon-blanc"
     },
     {
       "cleanName": "mozzarella di bufala",
@@ -172,11 +184,19 @@
       "canonicalId": "fr:menthe-verte-sechee"
     },
     {
+      "cleanName": "haricots secs",
+      "category": "Légumineuses",
+      "categoryCode": 1,
+      "synonyms": "haricot sec",
+      "parentsStr": "en:beans",
+      "canonicalId": "fr:haricots-secs"
+    },
+    {
       "cleanName": "haricots blancs secs",
       "category": "Épicerie & Divers",
       "categoryCode": 10,
       "synonyms": "haricot blanc sec",
-      "parentsStr": "en:white-beans",
+      "parentsStr": "en:white-beans, fr:haricots-secs",
       "canonicalId": "fr:haricots-blancs-secs"
     },
     {
@@ -226,6 +246,14 @@
       "synonyms": "champignon séché, champignons seches, champignon seche",
       "parentsStr": "en:mushroom",
       "canonicalId": "fr:champignons-seches"
+    },
+    {
+      "cleanName": "poudre de noisettes",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "poudre de noisette, noisettes en poudre, noisette en poudre",
+      "parentsStr": "en:hazelnut",
+      "canonicalId": "fr:poudre-de-noisettes"
     }
   ]
 }

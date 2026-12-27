@@ -41,6 +41,7 @@
          incomplètes/suspendues par Ocr4Merger (ex. « 200 g de farine » suivi de « sel »).
          Ordre strict Longest Match First. -->
     <string-array name="compound_ingredient_de_bases">
+        <item>marmelade</item>
         <item>bouillon</item>
         <item>poitrine</item>
         <item>liqueur</item>

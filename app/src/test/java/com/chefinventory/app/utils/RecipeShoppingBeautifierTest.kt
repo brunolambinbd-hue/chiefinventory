@@ -608,6 +608,12 @@ class RecipeShoppingBeautifierTest {
             .isEqualTo("Bon appétit, et bonne soif")
         assertThat(RecipeShoppingBeautifier.beautifyWikiText("Laver les abricots."))
             .isEqualTo("Laver les abricots.")
+        assertThat(RecipeShoppingBeautifier.beautifyWikiText("3 Oeufs"))
+            .isEqualTo("3 Œufs")
+        assertThat(RecipeShoppingBeautifier.beautifyWikiText("2 oeufs"))
+            .isEqualTo("2 œufs")
+        assertThat(RecipeShoppingBeautifier.beautifyWikiText("1 oeuf"))
+            .isEqualTo("1 œuf")
 
         val parsed = RecipeShoppingBeautifier.parseToRecipeIngredient("1 cuiller à café de cannelle...", 1L)
         assertThat(parsed.quantityRequired).isEqualTo(1.0)

@@ -275,7 +275,7 @@ Définir un overlay JSON versionné, maintenable et 100 % vérifié contre `off_
 
 ### Actions détaillées (audit exact de `off_french_taxonomy.json` effectué)
 1. **Créer `app/src/main/assets/custom_taxonomy_overrides.json`** au format structuré `{ "version": 1, "enrichExisting": [...], "addEntries": [...] }` :
-   - **Section `enrichExisting` — 16 taxons OFF déjà présents à enrichir par `canonicalId`** *(synonymes FR manquants)* :
+   - **Section `enrichExisting` — 17 taxons OFF déjà présents à enrichir par `canonicalId`** *(synonymes FR manquants)* :
      - `en:brown-sugar` (`cleanName` OFF : `vergeoise`) ← `sucre roux`, `cassonade`, `sucre roux de canne`
      - `en:whole-cane-sugar` (`cleanName` OFF : `sucre de canne complet`) ← `sucre complet`
      - `en:granulated-sugar` (`cleanName` OFF : `sucre cristal`) ← `sucre cristallisé`
@@ -292,8 +292,9 @@ Définir un overlay JSON versionné, maintenable et 100 % vérifié contre `off_
      - `en:coconut-milk` (`cleanName` OFF : `lait de noix de coco`) ← `lait de coco`
      - `en:vegetable-broth` (`cleanName` OFF : `bouillon végétal`) ← `bouillon de légumes`, `bouillon de légume`
      - `en:juniper-berry` (`cleanName` OFF : `baies de genièvre`) ← `baie de genièvre`, `baie de genévrier`, `baies de genévrier`
+     - `en:powdered-almonds` (`cleanName` OFF : `amande en poudre`) ← `poudre d'amande`, `poudre d'amandes`, `amandes en poudre`
      - *(Déjà présent dans OFF sans besoin de création : `en:grated-emmental-cheese` = `emmental râpé`.)*
-   - **Section `addEntries` — 20 nouveaux taxons absents d'OFF** *(avec `parentsStr` vérifiés dans OFF)* :
+   - **Section `addEntries` — 21 nouveaux taxons absents d'OFF** *(avec `parentsStr` vérifiés dans OFF)* :
      - `fr:sucre-gelifiant` — `sucre gélifiant` (parent `en:sugar`, cat `Épicerie & Divers` / 10)
      - `en:sodium-bicarbonate` — `bicarbonate de soude` (syn. `bicarbonate alimentaire, bicarbonate de sodium`, cat `Épicerie & Divers` / 10)
      - `fr:jambon-blanc` — `jambon blanc` (syn. `jambon cuit, jambon de paris`, parent `en:ham`, cat `Viandes Rouges` / 4)
@@ -314,7 +315,8 @@ Définir un overlay JSON versionné, maintenable et 100 % vérifié contre `off_
        - `fr:parmesan-rape` — `parmesan râpé` (parent `en:cheese`, cat `Produits Laitiers & Crémerie` / 2)
        - `fr:noix-de-coco-rapee` — `noix de coco râpée` (syn. `coco râpé, noix de coco râpé`, parent `en:coconut`, cat `Épicerie & Divers` / 10)
        - `fr:tomates-sechees` — `tomates séchées` (syn. `tomate séchée`, parent `en:tomato`, cat `Fruits & Légumes` / 1)
-       - `fr:champignons-seches` — `champignons séchés` (syn. `champignon séché`, cat `Fruits & Légumes` / 1)
+       - `fr:champignons-seches` — `champignons séchés` (syn. `champignon séché`, parent `en:mushroom`, cat `Fruits & Légumes` / 1)
+       - `fr:poudre-de-noisettes` — `poudre de noisettes` (syn. `poudre de noisette, noisettes en poudre`, parent `en:hazelnut`, cat `Épicerie & Divers` / 10)
 2. **Ajouter les fonctions pures de parsing et fusion dans `OpenFoodFactsTaxonomyLoader.kt`** :
    - `parseOverridesJson(jsonString: String): TaxonomyOverrides` (tolérant aux entrées vides/invalides).
    - `mergeTaxonomyWithOverrides(baseItems: List<OpenFoodFactsTaxonomy>, overrides: TaxonomyOverrides): List<OpenFoodFactsTaxonomy>` :
@@ -352,30 +354,25 @@ Définir un overlay JSON versionné, maintenable et 100 % vérifié contre `off_
 
 ## Étape 7 — Seeding versionné, recherche DAO, exposition OCR & bilan des 39 points
 
-- [ ] **Statut** : À faire
+- [x] **Statut** : Terminé
 
 ### Objectifs
 Activer durablement l'overlay dans **les 3 moteurs** (Catalogue OFF, « Que cuisiner ? » / Liste de courses, Liens cliquables OCR) avec migration transparente sur les smartphones déjà installés.
 
-### Actions détaillées
+### Actions réalisées
 1. **Seeding versionné dans `OpenFoodFactsTaxonomyLoader.kt`** :
-   - Introduire `TAXONOMY_SEED_VERSION` persisté en `SharedPreferences` (clé dédiée, ex. `off_taxonomy_prefs` / `taxonomy_seed_version`) : si la version stockée est inférieure à `CURRENT_TAXONOMY_SEED_VERSION` (ou base incomplète), exécuter `clearTaxonomy()` + chargement `off_french_taxonomy.json` + fusion `custom_taxonomy_overrides.json` + `insertAllTaxonomy(...)` + mise à jour de la version stockée.
-   - Invalider les caches mémoire dès qu'un re-seeding a eu lieu : `OpenFoodFactsRepository.clearStaticCache()`, `IngredientParser.clearCoreSpanIndexCache()`, et `ChefInventoryApplication.clearCanonicalResolverCache()` (si applicable).
+   - Ajout de `TAXONOMY_SEED_PREFS_NAME` / `KEY_TAXONOMY_SEED_VERSION` / `CURRENT_TAXONOMY_SEED_VERSION = 2` persisté en `SharedPreferences` : si la version stockée est inférieure (ou base incomplète), exécute `clearTaxonomy()` + chargement `off_french_taxonomy.json` + fusion `custom_taxonomy_overrides.json` + `insertAllTaxonomy(...)` + mise à jour de la version stockée.
+   - Invalidation automatique des 3 caches RAM après re-seeding (`OpenFoodFactsRepository.clearStaticCache()`, `IngredientParser.clearCoreSpanIndexCache()`, `ChefInventoryApplication.clearCanonicalResolverCache()`).
 2. **Recherche catalogue & liens cliquables OCR sur les synonymes FR de l'overlay** :
-   - Étendre `OpenFoodFactsDao.searchTaxonomy`, `searchTaxonomyPaged` et `getTaxonomyByExactName` pour prendre aussi en compte `synonyms` (aligné avec `getTaxonomyByCodePaged` / `getFilteredTaxonomyPaged`).
-   - Enrichir `offTaxonomyList` (via `OpenFoodFactsRepository.getAllCleanNames()` ou `OcrVocabularyLoader.loadFromProjectResources(context, database)`) avec les termes/synonymes FR de l'overlay (`sucre roux`, `sucre complet`, `sucre cristallisé`, `fécule de maïs`, `farine de froment`, `farine de blé noir`, `jambon fumé`, `lait de coco`, `bouillon de légumes`, `levure boulangère`, etc.) afin qu'ils produisent tous un lien cliquable unique dans les recettes.
-3. *(Optionnel à confirmer)* : ajouter les essentiels courants (`Sucre roux`, `Sucre complet`, `Sucre gélifiant`, `Lait de coco`, `Bicarbonate de soude`, `Fécule de maïs`, `Jambon blanc`, `Jambon fumé`, etc.) dans `app/src/main/res-catalog/values/standard_catalog_ingredients.xml`.
+   - Extension de `OpenFoodFactsDao.searchTaxonomy` (avec tri prioritaire : correspondance exacte `cleanName` > correspondance exacte synonyme > partielle `cleanName` > partielle synonyme) et `searchTaxonomyPaged` pour rechercher aussi dans `synonyms`.
+   - Exposition automatique dans `offTaxonomyList` via `OpenFoodFactsRepository.getAllCleanNames()` (qui fusionne `cleanName` + `synonyms` de Room et bénéficie de l'invalidation de cache au re-seeding) : tous les termes de l'overlay (`poudre d'amandes`, `sucre roux`, `sucre complet`, `sucre gélifiant`, `sucre cristallisé`, `farine de blé noir`, `jambon fumé`, `jambon blanc`, `mozzarella di buffala`, `bicarbonate de soude`, `menthe verte séchée`, `haricots blancs secs`, `fromage râpé`, etc.) génèrent un lien cliquable unique et ouvrent la fiche produit correspondante.
 
 ### Fichiers concernés (Étape 7)
 - `app/src/main/java/com/chefinventory/app/data/OpenFoodFactsTaxonomyLoader.kt`
 - `app/src/main/java/com/chefinventory/app/dao/OpenFoodFactsDao.kt`
-- `app/src/main/java/com/chefinventory/app/repository/OpenFoodFactsRepository.kt`
-- `app/src/main/java/com/chefinventory/app/ChefInventoryApplication.kt`
-- `app/src/main/java/com/chefinventory/app/utils/OcrVocabularyLoader.kt`
-- *(Optionnel)* `app/src/main/res-catalog/values/standard_catalog_ingredients.xml`
 
 ### Validation (Étape 7)
-- Tests unitaires dans `OpenFoodFactsTaxonomyLoaderTest.kt` (seeding initial avec overlay, montée de `TAXONOMY_SEED_VERSION` sur base déjà peuplée, idempotence au second appel, invalidation des caches).
-- Tests DAO / Repository (`OpenFoodFactsRepositoryTest.kt` / `OpenFoodFactsDao`) vérifiant la recherche par synonyme FR (`"sucre roux"`, `"fécule de maïs"`, `"jambon fumé"`, `"bicarbonate de soude"`).
-- Test de bout en bout vérifiant **les 39 remarques** sur les vraies recettes Wikibooks via `OcrIngredientSpannableFormatter` + `CanonicalIngredientResolver`.
+- `OpenFoodFactsTaxonomyLoaderTest.kt` :
+  - `testStep7_VersionUpgradeReseedsExistingDb_SynonymDaoSearchAndHelperBranches` (montée de version v1 → v2 sur base déjà peuplée, idempotence, recherche DAO par synonyme FR, branches d'erreur/repli),
+  - `testStep7_EndToEnd_AllWikibooksRemarks_SpansCanonicalAndSearch` (bilan bout-en-bout complet sur les 39 remarques terrain Wikibooks : liens cliquables, résolution canonique et recherche produit).
 - Exécution complète : `:app:testDebugUnitTest` puis `:app:fullCoverageReport` en bilan final.

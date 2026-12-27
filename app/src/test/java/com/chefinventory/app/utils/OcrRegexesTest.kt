@@ -784,5 +784,15 @@ class OcrRegexesTest {
             .that(OcrRegexes.Ingredients.NOMINALIZED_DE_COMPOUND.find("1 pincee de poivre concasse")).isNull()
         assertWithMessage("'preconcasse de tomates' (sans frontière de mot) ne doit pas matcher")
             .that(OcrRegexes.Ingredients.NOMINALIZED_DE_COMPOUND.find("preconcasse de tomates")).isNull()
+
+        // 3. PARENTHETICAL_ALTERNATIVE : alternatives/substitutions vs notes contextuelles
+        assertWithMessage("'ou crème fraîche' doit matcher PARENTHETICAL_ALTERNATIVE")
+            .that(OcrRegexes.Ingredients.PARENTHETICAL_ALTERNATIVE.containsMatchIn("ou crème fraîche")).isTrue()
+        assertWithMessage("'remplaçable par du sucre' doit matcher PARENTHETICAL_ALTERNATIVE")
+            .that(OcrRegexes.Ingredients.PARENTHETICAL_ALTERNATIVE.containsMatchIn("remplaçable par du sucre")).isTrue()
+        assertWithMessage("'noisettes par exemple' doit matcher PARENTHETICAL_ALTERNATIVE")
+            .that(OcrRegexes.Ingredients.PARENTHETICAL_ALTERNATIVE.containsMatchIn("noisettes par exemple")).isTrue()
+        assertWithMessage("'crêpe de froment' ne doit pas matcher PARENTHETICAL_ALTERNATIVE")
+            .that(OcrRegexes.Ingredients.PARENTHETICAL_ALTERNATIVE.containsMatchIn("crêpe de froment")).isFalse()
     }
 }

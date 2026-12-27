@@ -1554,6 +1554,7 @@ class IngredientParserTest {
         assertThat(spansOf("200 g de farine de froment")).containsExactly("farine de froment")
         assertThat(spansOf("1 litre de lait de coco")).containsExactly("lait de coco")
         assertThat(spansOf("3 cuillères à soupe de gelée de groseille")).containsExactly("gelée de groseille")
+        assertThat(spansOf("400 g de marmelade d'ananas")).containsExactly("marmelade d'ananas")
 
         // 2. Garde-fous : usages autonomes et compléments non alimentaires (ex. "de qualité") préservés
         assertThat(spansOf("200 g de farine")).containsExactly("farine")
@@ -1640,5 +1641,78 @@ class IngredientParserTest {
             listOf(IntRange(0, 6), IntRange(7, 13))
         )
         assertThat(unrelatedMerged).containsExactly(IntRange(0, 6), IntRange(7, 13)).inOrder()
+    }
+
+    /**
+     * Vérifie la normalisation de l'apostrophe typographique (`’` ↔ `'`) et des œufs (`jaunes d’œuf`,
+     * `blancs d’œufs`, `huile d’olive`, `Œufs`) lors de l'extraction des liens cliquables.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_TypographicApostropheAndEggVariants() {
+        OcrVocabularyLoader.clearCache()
+        IngredientParser.clearCoreSpanIndexCache()
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val offDict = listOf("œuf", "jaune d'œuf", "blanc d'œuf", "huile d'olive")
+
+        fun spansOf(line: String): List<String> =
+            IngredientParser.findCoreIngredientSpans(line, vocab, offDict)
+                .map { line.substring(it.first, it.last).trim() }
+
+        assertThat(spansOf("8 jaunes d’œuf")).containsExactly("jaunes d’œuf")
+        assertThat(spansOf("1 jaune d’œuf")).containsExactly("jaune d’œuf")
+        assertThat(spansOf("4 blancs d’œufs")).containsExactly("blancs d’œufs")
+        assertThat(spansOf("6 cuillères à soupe d’huile d’olive")).containsExactly("huile d’olive")
+        assertThat(spansOf("3 Œufs")).containsExactly("Œufs")
+        assertThat(spansOf("1 œuf")).containsExactly("œuf")
+    }
+
+    /**
+     * Vérifie le filtrage nuancé des parenthèses ([IngredientParser.filterParentheticalSpans]) :
+     * - ignore les notes contextuelles ou noms de plat (`(crêpe de froment)`, `(crêpe de sarrasin)`,
+     *   `(pour la pâte)`) dès qu'un ingrédient existe hors parenthèses,
+     * - conserve les alternatives explicites (`(ou lardons non fumés)`, `(remplaçable par de la crème fraîche)`)
+     *   et les alias exacts (`(prosciutto cotto)`, `(cassonade)`),
+     * - préserve les spans si aucun span n'existe hors parenthèses ou si la parenthèse n'est pas fermée.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFilterParentheticalSpans_IgnoresContextualNotesAndKeepsAlternativesOrAliases() {
+        OcrVocabularyLoader.clearCache()
+        IngredientParser.clearCoreSpanIndexCache()
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val offDict = listOf(
+            "farine de froment", "farine de blé noir", "crêpe", "sarrasin",
+            "beurre", "crème fraîche", "jambon", "prosciutto cotto",
+            "poitrine de porc", "lardons", "sucre roux", "cassonade", "pâte"
+        )
+
+        fun spansOf(line: String): List<String> =
+            IngredientParser.findCoreIngredientSpans(line, vocab, offDict)
+                .map { line.substring(it.first, it.last).trim() }
+
+        // 1. Notes contextuelles / nom de plat dans les parenthèses -> écartées
+        assertThat(spansOf("farine de froment (crêpe de froment)")).containsExactly("farine de froment")
+        assertThat(spansOf("farine de blé noir (crêpe de sarrasin)")).containsExactly("farine de blé noir")
+        assertThat(spansOf("200 g de farine de froment (pour la pâte)")).containsExactly("farine de froment")
+
+        // 2. Alternatives explicites et alias exacts -> conservés
+        assertThat(spansOf("6 tranches de jambon italien tranché fin (prosciutto cotto)"))
+            .containsExactly("jambon", "prosciutto cotto").inOrder()
+        assertThat(spansOf("2 cuillères à soupe de sucre roux (cassonade)"))
+            .containsExactly("sucre roux", "cassonade").inOrder()
+        assertThat(spansOf("100 g de poitrine de porc (ou lardons non fumés)"))
+            .containsExactly("poitrine de porc", "lardons").inOrder()
+        assertThat(spansOf("Autant de beurre (qu'on peut remplacer par de la crème fraîche)"))
+            .containsExactly("beurre", "crème fraîche").inOrder()
+
+        // 3. Branches limites de filterParentheticalSpans (liste vide, parenthèse ouverte non fermée, uniquement dans parenthèse)
+        assertThat(IngredientParser.filterParentheticalSpans("farine (bio)", emptyList())).isEmpty()
+        assertThat(
+            IngredientParser.filterParentheticalSpans("farine (non fermée", listOf(IntRange(0, 6)))
+        ).containsExactly(IntRange(0, 6))
+        assertThat(
+            IngredientParser.filterParentheticalSpans("(crêpe de froment)", listOf(IntRange(1, 6)))
+        ).containsExactly(IntRange(1, 6))
     }
 }

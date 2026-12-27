@@ -11,6 +11,7 @@ import coil.load
 import com.chefinventory.app.R
 import com.chefinventory.app.databinding.ItemRecipeBinding
 import com.chefinventory.app.model.Recipe
+import com.chefinventory.app.utils.StarterRecipeSeedLoader
 
 /**
  * RecyclerView adapter displaying recipe summary cards (title, positive prep/cook/kcal info,
@@ -117,8 +118,8 @@ class RecipeAdapter(private val onRecipeClick: (Recipe) -> Unit) :
                 binding.tvRecipeCategory.visibility = View.VISIBLE
             }
 
-            val imageUri = recipe.imageUri
-            if (!imageUri.isNullOrBlank()) {
+            val imageUri = StarterRecipeSeedLoader.sanitizeImageUri(recipe.imageUri)
+            if (imageUri != null) {
                 binding.ivRecipeThumbnail.load(imageUri)
             } else {
                 binding.ivRecipeThumbnail.setImageResource(android.R.drawable.ic_menu_gallery)
