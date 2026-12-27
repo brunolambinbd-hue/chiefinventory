@@ -624,4 +624,80 @@ class RecipeShoppingBeautifierTest {
         assertThat(legacyCleaned.unit).isEqualTo("cuillères à soupe")
         assertThat(legacyCleaned.supplementalInfo).isEqualTo("selon goût")
     }
+
+    /**
+     * Étape 4 : vérifie l'extraction contextuelle de `noisette(s)` et `noix` dans
+     * [RecipeShoppingBeautifier.parseToRecipeIngredient] et [RecipeShoppingBeautifier.beautifyFields]
+     * (unité de mesure vs fruit à coque / épice / composé figé).
+     */
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testContextualUnits_NoisetteAndNoix_ParseAndLegacyBeautify() {
+        OcrVocabularyLoader.clearCache()
+        RecipeShoppingBeautifier.clearCache()
+
+        // 1. Parsing de lignes réelles : unité contextuelle noisette(s) & noix
+        val curry = RecipeShoppingBeautifier.parseToRecipeIngredient("Une noisette de curry en pot", 1L)
+        assertThat(curry.quantityRequired).isEqualTo(1.0)
+        assertThat(curry.unit).isEqualTo("noisette")
+        assertThat(curry.ingredientName).isEqualTo("curry en pot")
+        assertThat(curry.supplementalInfo).isNull()
+
+        val beurreNoisette = RecipeShoppingBeautifier.parseToRecipeIngredient("1 noisette de beurre", 1L)
+        assertThat(beurreNoisette.quantityRequired).isEqualTo(1.0)
+        assertThat(beurreNoisette.unit).isEqualTo("noisette")
+        assertThat(beurreNoisette.ingredientName).isEqualTo("beurre")
+
+        val beurreNoisettes = RecipeShoppingBeautifier.parseToRecipeIngredient("quelques noisettes de beurre", 1L)
+        assertThat(beurreNoisettes.quantityRequired).isNull()
+        assertThat(beurreNoisettes.unit).isEqualTo("noisettes")
+        assertThat(beurreNoisettes.ingredientName).isEqualTo("beurre")
+        assertThat(beurreNoisettes.supplementalInfo).isEqualTo("quelques")
+
+        val noixBeurre = RecipeShoppingBeautifier.parseToRecipeIngredient("1 noix de beurre", 1L)
+        assertThat(noixBeurre.quantityRequired).isEqualTo(1.0)
+        assertThat(noixBeurre.unit).isEqualTo("noix")
+        assertThat(noixBeurre.ingredientName).isEqualTo("beurre")
+
+        val grosseNoixMie = RecipeShoppingBeautifier.parseToRecipeIngredient("1 grosse noix de mie de pain", 1L)
+        assertThat(grosseNoixMie.quantityRequired).isEqualTo(1.0)
+        assertThat(grosseNoixMie.unit).isEqualTo("noix")
+        assertThat(grosseNoixMie.ingredientName).isEqualTo("mie de pain")
+        assertThat(grosseNoixMie.supplementalInfo).isEqualTo("grosse")
+
+        // 2. Parsing de lignes réelles : fruits à coque & épices préservés (unit = null)
+        val toastees = RecipeShoppingBeautifier.parseToRecipeIngredient("10 noisettes toastées", 1L)
+        assertThat(toastees.quantityRequired).isEqualTo(10.0)
+        assertThat(toastees.unit).isNull()
+        assertThat(toastees.ingredientName).isEqualTo("noisettes toastées")
+
+        val muscade = RecipeShoppingBeautifier.parseToRecipeIngredient("Noix de muscade", 1L)
+        assertThat(muscade.quantityRequired).isNull()
+        assertThat(muscade.unit).isNull()
+        assertThat(muscade.ingredientName).isEqualTo("Noix de muscade")
+
+        // 3. Embellissement legacy (données déjà en base avec unit = null)
+        val legacyNoisette = RecipeShoppingBeautifier.beautifyFields("Une noisette de beurre", null, null, null)
+        assertThat(legacyNoisette.quantity).isEqualTo(1.0)
+        assertThat(legacyNoisette.unit).isEqualTo("noisette")
+        assertThat(legacyNoisette.ingredientName).isEqualTo("beurre")
+
+        val legacyNoixBeurre = RecipeShoppingBeautifier.beautifyFields("Une noix de beurre", null, null, null)
+        assertThat(legacyNoixBeurre.quantity).isEqualTo(1.0)
+        assertThat(legacyNoixBeurre.unit).isEqualTo("noix")
+        assertThat(legacyNoixBeurre.ingredientName).isEqualTo("beurre")
+
+        val legacyPiemont = RecipeShoppingBeautifier.beautifyFields("noisette du Piémont", null, null, null)
+        assertThat(legacyPiemont.unit).isNull()
+        assertThat(legacyPiemont.ingredientName).isEqualTo("noisette du Piémont")
+
+        val legacyCoco = RecipeShoppingBeautifier.beautifyFields("noix de coco", null, null, null)
+        assertThat(legacyCoco.unit).isNull()
+        assertThat(legacyCoco.ingredientName).isEqualTo("noix de coco")
+
+        val legacyPecan = RecipeShoppingBeautifier.beautifyFields("noix de pécan", 50.0, null, null)
+        assertThat(legacyPecan.quantity).isEqualTo(50.0)
+        assertThat(legacyPecan.unit).isNull()
+        assertThat(legacyPecan.ingredientName).isEqualTo("noix de pécan")
+    }
 }

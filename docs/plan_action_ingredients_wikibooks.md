@@ -140,20 +140,40 @@
 
 ## Étape 4 — `Noisette` comme unité culinaire contextuelle
 
-- [ ] **Statut** : À faire
+- [x] **Statut** : Terminé
 
 ### Objectifs
-- Permettre la reconnaissance de `noisette` / `noisettes` comme **unité de mesure** uniquement en contexte **`<quantité/article> noisette(s) de/d' <aliment>`** (ex. `"1 noisette de beurre"`, `"une noisette de beurre"`, `"quelques noisettes de beurre"`).
-- Préserver intégralement **`noisette` comme ingrédient** (fruit à coque) dans tous les autres contextes (`"10 noisettes toastées"`, `"100 g de noisettes"`, `"huile de noisette"`, `"poudre de noisettes"`).
-- Vérifier la cohérence du même garde-fou contextuel pour `noix` (`"1 noix de beurre"` vs `"100 g de noix"` / `"noix de muscade"`).
+- Permettre la reconnaissance de `noisette` / `noisettes` comme **unité de mesure** uniquement en contexte **`<quantité/article> noisette(s) de/d' <aliment>`** (ex. `"1 noisette de beurre"`, `"Une noisette de curry en pot"`, `"quelques noisettes de beurre"`).
+- Préserver intégralement **`noisette` comme ingrédient** (fruit à coque) dans tous les autres contextes (`"10 noisettes toastées"`, `"100 g de noisettes"`, `"huile de noisette"`, `"poudre de noisettes"`, `"noisette du Piémont"`).
+- Aligner le même garde-fou contextuel (`IngredientParser.isContextualFoodUnitValid`) pour `noix` (`"1 noix de beurre"`, `"1 grosse noix de mie de pain"`, `"1 noix de levure de boulangerie"` vs `"100 g de noix"`, `"Noix de muscade"`, `"noix de pécan"`, `"noix de coco"`, `"huile de noix"`), tout en excluant `noisette(s)` et `noix` de `ignoreModifiers` / `NON_UNIT_FOOD_WORDS` / `titleWordsToKeep`.
+
+### Recettes Wikibooks retenues comme base de test
+1. **`Curry d'aubergines`** (`app/src/main/assets/seeds/recipes_seed_fr.json`) — **`noisette` comme unité** :
+   - `"Une noisette de curry en pot"` → `qty = 1.0`, `unit = "noisette"`, `ingredientName = "curry en pot"`, seul `"curry"` cliquable (aucun lien sur `"noisette"`).
+2. **`Sauce Romesco`**, **`Banane au chocolat`** et **`Bonbons pralinés au chocolat`** (`recipes_seed_fr.json`) — **`noisettes` comme fruit à coque** :
+   - `"10 noisettes toastées"` (*Sauce Romesco*) → `qty = 10.0`, `unit = null`, `ingredientName = "noisettes toastées"`, span cliquable sur `"noisettes"`.
+   - `"quelques pignons de pin ou noisettes"` (*Banane au chocolat*) → `unit = null`, spans cliquables incluant `"noisettes"`.
+   - `"fruits secs (noisettes par exemple)"` (*Bonbons pralinés au chocolat*) → `unit = null`, `ingredientName = "fruits secs"`.
+3. **`Tarte au riz`** (`recipes_seed_be.json`), **`Risotto`** (`recipes_seed_it.json`), **`Chrik`** et **`Bouillabaisse`** (`recipes_seed_fr.json`) — **`noix` comme unité** :
+   - `"1 noix de beurre"` (*Tarte au riz*, *Risotto*) → `qty = 1.0`, `unit = "noix"`, `ingredientName = "beurre"`, seul `"beurre"` cliquable.
+   - `"1 noix de levure de boulangerie"` (*Chrik*) → `qty = 1.0`, `unit = "noix"`, `ingredientName = "levure de boulangerie"`, aucun lien sur `"noix"`.
+   - `"1 grosse noix de mie de pain"` (*Bouillabaisse*) → `qty = 1.0`, `unit = "noix"`, `ingredientName = "mie de pain"`, `supplementalInfo = "grosse"`, aucun lien sur `"noix"`.
+4. **`Cookies aux pépites de chocolat`**, **`Mogettes cuisinées`**, **`Brownies`** (`recipes_seed_fr.json`) et **`Biersupp`** (`recipes_seed_be.json`) — **`noix` comme fruit à coque / épice / composé** :
+   - `"100 g de noix"` (*Cookies aux pépites de chocolat*) → `qty = 100.0`, `unit = "g"`, `ingredientName = "noix"`, span cliquable `"noix"`.
+   - `"Noix de muscade"` (*Biersupp*) → `qty = null`, `unit = null`, `ingredientName = "Noix de muscade"`, span cliquable complet `"Noix de muscade"`.
+   - `"1 g de noix de muscade"` et `"huile de noix"` (*Mogettes cuisinées*) → spans cliquables `"noix de muscade"` et `"huile de noix"`.
+   - `"50 g de noix de pécan hachées"` (*Brownies*) → `qty = 50.0`, `unit = "g"`, span cliquable `"noix de pécan"`.
+5. **Cas réalistes complémentaires** : `"1 noisette de beurre"`, `"quelques noisettes de beurre"`, `"1 noisette d'ail"`, `"100 g de noisettes"`, `"huile de noisette"`, `"noisette du Piémont"`, `"10 noix fraîches"`, `"1 noisette"`, `"1 noix"`, `"noix de coco"`.
 
 ### Fichiers concernés
 - `app/src/main/res-ocr/values/ocr_shared_units.xml`
 - `app/src/main/java/com/chefinventory/app/utils/IngredientParser.kt`
 - `app/src/main/java/com/chefinventory/app/utils/RecipeShoppingBeautifier.kt`
+- `app/src/main/java/com/chefinventory/app/utils/OcrRegexes.kt`
+- `app/src/main/java/com/chefinventory/app/utils/Ocr3CategorizerTitleExtractor.kt`
 
 ### Validation
-- Tests unitaires dédiés dans `IngredientParserTest.kt` et `RecipeShoppingBeautifierTest.kt` couvrant les 2 sens (unité vs fruit à coque) pour `noisette` et `noix`.
+- Tests unitaires dédiés dans `IngredientParserTest.kt`, `RecipeShoppingBeautifierTest.kt`, `CulinaryUnitsTest.kt`, `OcrRegexesTest.kt` et `StarterRecipeSeedLoaderTest.kt` (chargés directement depuis les vraies recettes Wikibooks ci-dessus avec la taxonomie OFF).
 - Exécution complète : `:app:testDebugUnitTest`.
 
 ---

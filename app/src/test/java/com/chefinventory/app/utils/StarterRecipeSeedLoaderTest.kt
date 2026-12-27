@@ -664,4 +664,133 @@ class StarterRecipeSeedLoaderTest {
         assertThat(tomatesSpans.any { it.contains("tomates", ignoreCase = true) }).isTrue()
         assertThat(tomatesSpans.none { it.lowercase() in forbiddenLoneModifiers }).isTrue()
     }
+
+    /**
+     * Vérifie sur les vraies recettes Wikibooks de l'Étape 4 (`recipes_seed_fr.json`, `recipes_seed_be.json`,
+     * `recipes_seed_it.json`) la désambiguïsation contextuelle de `noisette(s)` et `noix` :
+     * - Unité `noisette` : *Curry d'aubergines* (`"Une noisette de curry en pot"` → `qty=1.0, unit="noisette"`, lien sur `curry` seul).
+     * - Fruit `noisettes` : *Sauce Romesco* (`"10 noisettes toastées"`), *Banane au chocolat* (`"quelques pignons de pin ou noisettes"`),
+     *   *Bonbons pralinés au chocolat* (`"fruits secs (noisettes par exemple)"`).
+     * - Unité `noix` : *Tarte au riz*, *Risotto* (`"1 noix de beurre"`), *Chrik* (`"1 noix de levure de boulangerie"`),
+     *   *Bouillabaisse* (`"1 grosse noix de mie de pain"`).
+     * - Fruit / épice / composé `noix` : *Cookies aux pépites de chocolat* (`"100 g de noix"`), *Biersupp* (`"Noix de muscade"`),
+     *   *Mogettes cuisinées* (`"1 g de noix de muscade"`, `"huile de noix"`), *Brownies* (`"50 g de noix de pécan hachées"`).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testWikibooksSeedStep4_ContextualUnitsNoisetteAndNoix() {
+        OcrVocabularyLoader.clearCache()
+        IngredientParser.clearCoreSpanIndexCache()
+        RecipeShoppingBeautifier.clearCache()
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val frSeeds = StarterRecipeSeedLoader.loadSeedRecipesFromAssetFile(context, "seeds/recipes_seed_fr.json")
+        val beSeeds = StarterRecipeSeedLoader.loadSeedRecipesFromAssetFile(context, "seeds/recipes_seed_be.json")
+        val itSeeds = StarterRecipeSeedLoader.loadSeedRecipesFromAssetFile(context, "seeds/recipes_seed_it.json")
+
+        val offJson = context.assets.open("off_french_taxonomy.json").use { it.readBytes().toString(Charsets.UTF_8) }
+        val offCleanNames = com.chefinventory.app.data.OpenFoodFactsTaxonomyLoader.parseTaxonomyJson(offJson)
+            .map { it.cleanName }
+            .distinct()
+
+        fun spansOf(line: String): List<String> =
+            IngredientParser.findCoreIngredientSpans(line, vocab, offCleanNames)
+                .map { range -> line.substring(range.first, range.last).trim() }
+
+        // 1. Curry d'aubergines (FR) : "Une noisette de curry en pot" -> unité "noisette", seul "curry" cliquable
+        val curryAubergines = frSeeds.first { it.title == "Curry d'aubergines" }
+        val noisetteCurryLine = curryAubergines.ingredients.first { it.contains("noisette", ignoreCase = true) }
+        val parsedCurry = RecipeShoppingBeautifier.parseToRecipeIngredient(noisetteCurryLine, 1L, context)
+        assertThat(parsedCurry.quantityRequired).isEqualTo(1.0)
+        assertThat(parsedCurry.unit).isEqualTo("noisette")
+        assertThat(parsedCurry.ingredientName).isEqualTo("curry en pot")
+        assertThat(spansOf(noisetteCurryLine)).containsExactly("curry")
+
+        // 2. Sauce Romesco (FR) : "10 noisettes toastées" -> fruit à coque (unit = null), "noisettes" cliquable
+        val romesco = frSeeds.first { it.title == "Sauce Romesco" }
+        val noisettesToasteesLine = romesco.ingredients.first { it.contains("noisettes", ignoreCase = true) }
+        val parsedToastees = RecipeShoppingBeautifier.parseToRecipeIngredient(noisettesToasteesLine, 1L, context)
+        assertThat(parsedToastees.quantityRequired).isEqualTo(10.0)
+        assertThat(parsedToastees.unit).isNull()
+        assertThat(parsedToastees.ingredientName).isEqualTo("noisettes toastées")
+        assertThat(spansOf(noisettesToasteesLine)).contains("noisettes")
+
+        // 3. Banane au chocolat (FR) : "quelques pignons de pin ou noisettes" -> "noisettes" cliquable
+        val bananeChoc = frSeeds.first { it.title == "Banane au chocolat" }
+        val pignonsNoisettesLine = bananeChoc.ingredients.first { it.contains("noisettes", ignoreCase = true) }
+        val parsedPignons = RecipeShoppingBeautifier.parseToRecipeIngredient(pignonsNoisettesLine, 1L, context)
+        assertThat(parsedPignons.unit).isNull()
+        assertThat(spansOf(pignonsNoisettesLine)).contains("noisettes")
+
+        // 4. Bonbons pralinés au chocolat (FR) : "fruits secs (noisettes par exemple)" -> unit = null
+        val bonbons = frSeeds.first { it.title == "Bonbons pralinés au chocolat" }
+        val fruitsSecsLine = bonbons.ingredients.first { it.contains("noisettes", ignoreCase = true) }
+        val parsedFruitsSecs = RecipeShoppingBeautifier.parseToRecipeIngredient(fruitsSecsLine, 1L, context)
+        assertThat(parsedFruitsSecs.unit).isNull()
+        assertThat(parsedFruitsSecs.ingredientName).isEqualTo("fruits secs")
+
+        // 5. Tarte au riz (BE) & Risotto (IT) : "1 noix de beurre" -> unité "noix", seul "beurre" cliquable
+        val noixBeurreRecipes = listOf(
+            beSeeds.first { it.title == "Tarte au riz" },
+            itSeeds.first { it.title == "Risotto" }
+        )
+        for (recipe in noixBeurreRecipes) {
+            val line = recipe.ingredients.first { it.equals("1 noix de beurre", ignoreCase = true) }
+            val parsed = RecipeShoppingBeautifier.parseToRecipeIngredient(line, 1L, context)
+            assertThat(parsed.quantityRequired).isEqualTo(1.0)
+            assertThat(parsed.unit).isEqualTo("noix")
+            assertThat(parsed.ingredientName).isEqualTo("beurre")
+            assertThat(spansOf(line)).containsExactly("beurre")
+        }
+
+        // 6. Chrik (FR) : "1 noix de levure de boulangerie" -> unité "noix", aucun span sur "noix"
+        val chrik = frSeeds.first { it.title == "Chrik" }
+        val noixLevureLine = chrik.ingredients.first { it.contains("noix de levure", ignoreCase = true) }
+        val parsedLevure = RecipeShoppingBeautifier.parseToRecipeIngredient(noixLevureLine, 1L, context)
+        assertThat(parsedLevure.quantityRequired).isEqualTo(1.0)
+        assertThat(parsedLevure.unit).isEqualTo("noix")
+        assertThat(parsedLevure.ingredientName).isEqualTo("levure de boulangerie")
+        assertThat(spansOf(noixLevureLine).none { it.equals("noix", ignoreCase = true) }).isTrue()
+
+        // 7. Bouillabaisse (FR) : "1 grosse noix de mie de pain" -> unité "noix", supplementalInfo "grosse"
+        val bouillabaisse = frSeeds.first { it.title == "Bouillabaisse" }
+        val noixMieLine = bouillabaisse.ingredients.first { it.contains("noix de mie", ignoreCase = true) }
+        val parsedMie = RecipeShoppingBeautifier.parseToRecipeIngredient(noixMieLine, 1L, context)
+        assertThat(parsedMie.quantityRequired).isEqualTo(1.0)
+        assertThat(parsedMie.unit).isEqualTo("noix")
+        assertThat(parsedMie.ingredientName).isEqualTo("mie de pain")
+        assertThat(parsedMie.supplementalInfo).isEqualTo("grosse")
+        assertThat(spansOf(noixMieLine).none { it.equals("noix", ignoreCase = true) }).isTrue()
+
+        // 8. Cookies aux pépites de chocolat (FR) : "100 g de noix" -> fruit à coque, "noix" cliquable
+        val cookies = frSeeds.first { it.title == "Cookies aux pépites de chocolat" }
+        val noixLine = cookies.ingredients.first { it.equals("100 g de noix", ignoreCase = true) }
+        val parsedNoix = RecipeShoppingBeautifier.parseToRecipeIngredient(noixLine, 1L, context)
+        assertThat(parsedNoix.quantityRequired).isEqualTo(100.0)
+        assertThat(parsedNoix.unit).isEqualTo("g")
+        assertThat(parsedNoix.ingredientName).isEqualTo("noix")
+        assertThat(spansOf(noixLine)).containsExactly("noix")
+
+        // 9. Biersupp (BE) : "Noix de muscade" -> jamais coupé en unité "noix", span complet "Noix de muscade"
+        val biersupp = beSeeds.first { it.title == "Biersupp" }
+        val muscadeLine = biersupp.ingredients.first { it.equals("Noix de muscade", ignoreCase = true) }
+        val parsedMuscade = RecipeShoppingBeautifier.parseToRecipeIngredient(muscadeLine, 1L, context)
+        assertThat(parsedMuscade.unit).isNull()
+        assertThat(parsedMuscade.ingredientName).isEqualTo("Noix de muscade")
+        assertThat(spansOf(muscadeLine)).containsExactly("Noix de muscade")
+
+        // 10. Mogettes cuisinées (FR) : "1 g de noix de muscade" & "huile de noix"
+        val mogettes = frSeeds.first { it.title == "Mogettes cuisinées" }
+        val muscadeMogettes = mogettes.ingredients.first { it.contains("noix de muscade", ignoreCase = true) }
+        assertThat(spansOf(muscadeMogettes)).containsExactly("noix de muscade")
+        val huileNoixLine = mogettes.ingredients.first { it.equals("huile de noix", ignoreCase = true) }
+        assertThat(spansOf(huileNoixLine)).containsExactly("huile de noix")
+
+        // 11. Brownies (FR) : "50 g de noix de pécan hachées" -> span "noix de pécan"
+        val brownies = frSeeds.first { it.title == "Brownies" }
+        val pecanLine = brownies.ingredients.first { it.contains("noix de pécan", ignoreCase = true) }
+        val parsedPecan = RecipeShoppingBeautifier.parseToRecipeIngredient(pecanLine, 1L, context)
+        assertThat(parsedPecan.quantityRequired).isEqualTo(50.0)
+        assertThat(parsedPecan.unit).isEqualTo("g")
+        assertThat(spansOf(pecanLine)).containsExactly("noix de pécan")
+    }
 }

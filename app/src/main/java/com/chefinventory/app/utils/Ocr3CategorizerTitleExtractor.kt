@@ -73,7 +73,10 @@ object Ocr3CategorizerTitleExtractor {
                 OcrRegexes.getSpellingRepairPattern(kw).containsMatchIn(workingLine)
             }
 
-            val titleWordsToKeep = setOf("soupe", "salade", "tarte", "quiche", "gratin", "mousse", "velouté", "cocktail", "nems")
+            val titleWordsToKeep = setOf(
+                "soupe", "salade", "tarte", "quiche", "gratin", "mousse", "velouté", "cocktail", "nems",
+                "noix", "noisette", "noisettes"
+            )
             val isIngredientLine = OcrRegexes.Titles.HAS_QUANTITY.containsMatchIn(workingLine) ||
                     vocabulary.culinaryMeasurementUnits.filter { it.trim().lowercase() !in titleWordsToKeep }.any { unit ->
                         val u = unit.trim().lowercase()

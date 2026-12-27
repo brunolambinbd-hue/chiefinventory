@@ -233,6 +233,63 @@ object IngredientParser {
     internal data class UnitInfo(val unit: String?, val remainingText: String)
 
     /**
+     * Unités culinaires homonymes d'aliments courants (`noisette`/`noisettes`, `noix`) :
+     * elles ne sont reconnues comme unité de mesure qu'en contexte `<unité> de/d' <aliment>`.
+     */
+    private val CONTEXTUAL_FOOD_UNITS: Set<String> = setOf("noisette", "noisettes", "noix")
+
+    /**
+     * Compléments botaniques ou culinaires formant un aliment composé figé avec `"noix de ..."`
+     * (jamais une unité de mesure : ex. `noix de muscade`, `noix de coco`, `noix de pécan`),
+     * stockés en MAJUSCULES sans accents pour correspondre à [OcrLevenshteinUtils.stripAccents].
+     */
+    private val NOIX_COMPOUND_FOOD_COMPLEMENTS: Set<String> = setOf(
+        "MUSCADE",
+        "COCO",
+        "PECAN",
+        "CAJOU",
+        "MACADAMIA",
+        "SAINT-JACQUES",
+        "ST-JACQUES",
+        "VEAU",
+        "JAMBON",
+        "ENTRECOTE",
+        "JOUE"
+    )
+
+    /**
+     * Vérifie si une unité candidate issue de `culinary_measurement_units` est valide dans le contexte
+     * de [namePart] et [finalName].
+     *
+     * Pour les unités homonymes d'aliments ([CONTEXTUAL_FOOD_UNITS] : `noisette`, `noisettes`, `noix`),
+     * exige une préposition explicite `de`/`d'` suivie d'un nom d'aliment non vide, et rejette les
+     * aliments composés figés en `"noix de <complément>"` (`noix de muscade`, `noix de coco`, etc.).
+     *
+     * @param unit Unité culinaire candidate.
+     * @param namePart Texte brut suivant immédiatement l'unité (incluant une éventuelle préposition).
+     * @param finalName Nom d'aliment résiduel après suppression de la préposition `de`/`d'`.
+     * @return `true` si l'unité est valide dans ce contexte, `false` si elle désigne plutôt l'aliment.
+     */
+    internal fun isContextualFoodUnitValid(unit: String, namePart: String, finalName: String): Boolean {
+        val lowerUnit = unit.lowercase()
+        if (lowerUnit !in CONTEXTUAL_FOOD_UNITS) {
+            return true
+        }
+        if (finalName.isEmpty() || !OcrRegexes.Ingredients.DE_PREFIX.containsMatchIn(namePart)) {
+            return false
+        }
+        if (lowerUnit == "noix") {
+            val firstComplementWord = OcrLevenshteinUtils.stripAccents(
+                finalName.trim().substringBefore(' ')
+            )
+            if (firstComplementWord in NOIX_COMPOUND_FOOD_COMPLEMENTS) {
+                return false
+            }
+        }
+        return true
+    }
+
+    /**
      * Recherche la plus longue unité de mesure correspondant au début du texte transmis.
      *
      * @param text Le texte d'ingrédient purgé de sa quantité numérique.
@@ -246,6 +303,9 @@ object IngredientParser {
             if (match != null) {
                 val namePart = text.substring(match.range.last + 1).trim()
                 val finalName = namePart.replace(OcrRegexes.Ingredients.DE_PREFIX, "").trim()
+                if (!isContextualFoodUnitValid(unit, namePart, finalName)) {
+                    continue
+                }
                 return UnitInfo(unit, finalName.ifEmpty { text })
             }
         }
@@ -550,10 +610,13 @@ object IngredientParser {
             .filter { it.isNotEmpty() }
             .toSet()
 
+        val nonFoodCulinaryUnits = vocabulary.culinaryMeasurementUnits
+            .filter { it.trim().lowercase() !in CONTEXTUAL_FOOD_UNITS }
+
         val rawModifiers = vocabulary.ingredientPreparationModifiers +
             vocabulary.ingredientPreparationSuffixModifiers +
             vocabulary.ingredientVarietyQualifiers +
-            vocabulary.culinaryMeasurementUnits +
+            nonFoodCulinaryUnits +
             vocabulary.countableContainerUnits +
             vocabulary.ingredientFillers +
             vocabulary.ingredientMeatCuts +

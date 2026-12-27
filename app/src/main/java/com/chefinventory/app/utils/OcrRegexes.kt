@@ -638,7 +638,7 @@ object OcrRegexes {
         /** Supprime tout caractère qui n'est ni une lettre Unicode ni un espace. */
         val NON_LETTER_OR_SPACE: Regex = Regex("[^\\p{L}\\s]")
 
-        private val NON_UNIT_FOOD_WORDS: Set<String> = setOf("soupe", "café", "cafe", "noix")
+        private val NON_UNIT_FOOD_WORDS: Set<String> = setOf("soupe", "café", "cafe", "noix", "noisette", "noisettes")
 
         private val DEFAULT_UNIT_PREFIX_WORDS: List<String> = listOf(
             "cuillerées à soupe", "cuillerée à soupe", "cuillerées à café", "cuillerée à café",
@@ -655,7 +655,7 @@ object OcrRegexes {
 
         /**
          * Motif pré-compilé par défaut supprimant les préfixes d'unités culinaires et connecteurs
-         * sans jamais supprimer les mots-têtes alimentaires (`soupe`, `café`, `noix`).
+         * sans jamais supprimer les mots-têtes alimentaires (`soupe`, `café`, `noix`, `noisette(s)`).
          */
         val DEFAULT_UNIT_PREFIX_PATTERN: Regex = compileUnitPrefixPattern(DEFAULT_UNIT_PREFIX_WORDS)
 

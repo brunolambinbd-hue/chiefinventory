@@ -149,14 +149,14 @@ class RecipeShoppingBeautifier(
 
         /**
          * Unités ou fragments OCR présents dans `culinary_measurement_units` qui ne doivent jamais
-         * être extraits en tant que préfixe de nom (ex. `"soupe de légumes"`, `"noix de coco"`,
-         * `"café d'Éthiopie"`).
+         * être extraits en tant que préfixe de nom (ex. `"soupe de légumes"`, `"café d'Éthiopie"`).
+         * Les unités homonymes contextuelles (`noix`, `noisette`, `noisettes`) sont filtrées finement
+         * via [IngredientParser.isContextualFoodUnitValid].
          */
         private val NON_EXTRACTABLE_PREFIX_UNITS = setOf(
             "soupe",
             "café",
             "cafe",
-            "noix",
             "température",
             "thermostat",
             "temp.",
@@ -824,7 +824,9 @@ class RecipeShoppingBeautifier(
                     continue
                 }
                 val remainingName = trimmedAfterUnit.substring(prepMatch.range.last + 1).trim()
-                if (remainingName.isNotEmpty()) {
+                if (remainingName.isNotEmpty() &&
+                    IngredientParser.isContextualFoodUnitValid(candidate, trimmedAfterUnit, remainingName)
+                ) {
                     return candidate to remainingName
                 }
             }

@@ -1383,4 +1383,137 @@ class IngredientParserTest {
         assertThat(spansOf("150 g de haricots blancs secs", extendedDict)).containsExactly("haricots blancs secs")
         assertThat(spansOf("50 g de tomates séchées", extendedDict)).containsExactly("tomates séchées")
     }
+
+    /**
+     * Étape 4 : vérifie le garde-fou contextuel [IngredientParser.isContextualFoodUnitValid],
+     * le parsing [IngredientParser.parse] et les liens cliquables [IngredientParser.findCoreIngredientSpans]
+     * pour `noisette`/`noisettes` et `noix` (unité de mesure vs fruit à coque / épice / composé figé).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testContextualUnits_NoisetteAndNoix_UnitVsNutAndSpice() {
+        OcrVocabularyLoader.clearCache()
+        IngredientParser.clearCoreSpanIndexCache()
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val units = vocab.culinaryMeasurementUnits
+        val offDict = listOf(
+            "beurre", "curry", "ail", "noisette", "noix", "noix de muscade",
+            "noix de pécan", "noix de coco", "huile de noix", "huile de noisette",
+            "pignons de pin", "levure", "pain"
+        )
+
+        fun spansOf(line: String): List<String> =
+            IngredientParser.findCoreIngredientSpans(line, vocab, offDict)
+                .map { line.substring(it.first, it.last).trim() }
+
+        // 1. Garde-fou direct isContextualFoodUnitValid (toutes les branches)
+        assertThat(IngredientParser.isContextualFoodUnitValid("g", "de beurre", "beurre")).isTrue()
+        assertThat(IngredientParser.isContextualFoodUnitValid("noisette", "de beurre", "beurre")).isTrue()
+        assertThat(IngredientParser.isContextualFoodUnitValid("noisettes", "de beurre", "beurre")).isTrue()
+        assertThat(IngredientParser.isContextualFoodUnitValid("noisette", "d'ail", "ail")).isTrue()
+        assertThat(IngredientParser.isContextualFoodUnitValid("noisette", "d'", "")).isFalse()
+        assertThat(IngredientParser.isContextualFoodUnitValid("noisettes", "toastées", "toastées")).isFalse()
+        assertThat(IngredientParser.isContextualFoodUnitValid("noisette", "du Piémont", "Piémont")).isFalse()
+        assertThat(IngredientParser.isContextualFoodUnitValid("noix", "de beurre", "beurre")).isTrue()
+        assertThat(IngredientParser.isContextualFoodUnitValid("noix", "de muscade", "muscade")).isFalse()
+        assertThat(IngredientParser.isContextualFoodUnitValid("noix", "de coco", "coco")).isFalse()
+        assertThat(IngredientParser.isContextualFoodUnitValid("noix", "de pécan hachées", "pécan hachées")).isFalse()
+        assertThat(IngredientParser.isContextualFoodUnitValid("noix", "de Saint-Jacques", "Saint-Jacques")).isFalse()
+
+        // 2. Cas UNITÉ (noisette / noisettes / noix + de/d' + aliment) : unité extraite et non cliquable
+        val noisetteBeurre = IngredientParser.parse("1 noisette de beurre", units)
+        assertThat(noisetteBeurre.quantity).isEqualTo(1.0)
+        assertThat(noisetteBeurre.unit).isEqualTo("noisette")
+        assertThat(noisetteBeurre.name).isEqualTo("beurre")
+        assertThat(spansOf("1 noisette de beurre")).containsExactly("beurre")
+
+        val noisetteCurry = IngredientParser.parse("Une noisette de curry en pot", units)
+        assertThat(noisetteCurry.unit).isEqualTo("noisette")
+        assertThat(noisetteCurry.name).isEqualTo("curry en pot")
+        assertThat(noisetteCurry.supplementalInfo).isEqualTo("Une")
+        assertThat(spansOf("Une noisette de curry en pot")).containsExactly("curry")
+
+        val quelquesNoisettes = IngredientParser.parse("quelques noisettes de beurre", units)
+        assertThat(quelquesNoisettes.unit).isEqualTo("noisettes")
+        assertThat(quelquesNoisettes.name).isEqualTo("beurre")
+        assertThat(quelquesNoisettes.supplementalInfo).isEqualTo("quelques")
+        assertThat(spansOf("quelques noisettes de beurre")).containsExactly("beurre")
+
+        val noisetteAil = IngredientParser.parse("1 noisette d'ail", units)
+        assertThat(noisetteAil.quantity).isEqualTo(1.0)
+        assertThat(noisetteAil.unit).isEqualTo("noisette")
+        assertThat(noisetteAil.name).isEqualTo("ail")
+
+        val noixBeurre = IngredientParser.parse("1 noix de beurre", units)
+        assertThat(noixBeurre.quantity).isEqualTo(1.0)
+        assertThat(noixBeurre.unit).isEqualTo("noix")
+        assertThat(noixBeurre.name).isEqualTo("beurre")
+        assertThat(spansOf("1 noix de beurre")).containsExactly("beurre")
+
+        val grosseNoixMie = IngredientParser.parse("1 grosse noix de mie de pain", units)
+        assertThat(grosseNoixMie.quantity).isEqualTo(1.0)
+        assertThat(grosseNoixMie.unit).isEqualTo("noix")
+        assertThat(grosseNoixMie.name).isEqualTo("mie de pain")
+        assertThat(grosseNoixMie.supplementalInfo).isEqualTo("grosse")
+        assertThat(spansOf("1 grosse noix de mie de pain")).doesNotContain("noix")
+
+        val noixLevure = IngredientParser.parse("1 noix de levure de boulangerie", units)
+        assertThat(noixLevure.quantity).isEqualTo(1.0)
+        assertThat(noixLevure.unit).isEqualTo("noix")
+        assertThat(noixLevure.name).isEqualTo("levure de boulangerie")
+        assertThat(spansOf("1 noix de levure de boulangerie")).doesNotContain("noix")
+
+        // 3. Cas INGRÉDIENT (fruit à coque / épice / composé figé) : jamais consommé comme unité et toujours cliquable
+        val noisettesToastees = IngredientParser.parse("10 noisettes toastées", units)
+        assertThat(noisettesToastees.quantity).isEqualTo(10.0)
+        assertThat(noisettesToastees.unit).isNull()
+        assertThat(noisettesToastees.name).isEqualTo("noisettes toastées")
+        assertThat(spansOf("10 noisettes toastées")).containsExactly("noisettes")
+
+        val noisettesGrammes = IngredientParser.parse("100 g de noisettes", units)
+        assertThat(noisettesGrammes.quantity).isEqualTo(100.0)
+        assertThat(noisettesGrammes.unit).isEqualTo("g")
+        assertThat(noisettesGrammes.name).isEqualTo("noisettes")
+        assertThat(spansOf("100 g de noisettes")).containsExactly("noisettes")
+
+        val uneNoisetteSeule = IngredientParser.parse("1 noisette", units)
+        assertThat(uneNoisetteSeule.quantity).isEqualTo(1.0)
+        assertThat(uneNoisetteSeule.unit).isNull()
+        assertThat(uneNoisetteSeule.name).isEqualTo("noisette")
+
+        assertThat(spansOf("huile de noisette")).containsExactly("huile de noisette")
+        assertThat(spansOf("quelques pignons de pin ou noisettes")).containsAtLeast("pignons de pin", "noisettes")
+
+        val muscade = IngredientParser.parse("Noix de muscade", units)
+        assertThat(muscade.quantity).isNull()
+        assertThat(muscade.unit).isNull()
+        assertThat(muscade.name).isEqualTo("Noix de muscade")
+        assertThat(spansOf("Noix de muscade")).containsExactly("Noix de muscade")
+
+        val uneNoixMuscade = IngredientParser.parse("1 noix de muscade", units)
+        assertThat(uneNoixMuscade.quantity).isEqualTo(1.0)
+        assertThat(uneNoixMuscade.unit).isNull()
+        assertThat(uneNoixMuscade.name).isEqualTo("noix de muscade")
+
+        val noixGrammes = IngredientParser.parse("100 g de noix", units)
+        assertThat(noixGrammes.quantity).isEqualTo(100.0)
+        assertThat(noixGrammes.unit).isEqualTo("g")
+        assertThat(noixGrammes.name).isEqualTo("noix")
+        assertThat(spansOf("100 g de noix")).containsExactly("noix")
+
+        val noixFraiches = IngredientParser.parse("10 noix fraîches", units)
+        assertThat(noixFraiches.quantity).isEqualTo(10.0)
+        assertThat(noixFraiches.unit).isNull()
+        assertThat(noixFraiches.name).isEqualTo("noix fraîches")
+        assertThat(spansOf("10 noix fraîches")).containsExactly("noix")
+
+        val uneNoixSeule = IngredientParser.parse("1 noix", units)
+        assertThat(uneNoixSeule.quantity).isEqualTo(1.0)
+        assertThat(uneNoixSeule.unit).isNull()
+        assertThat(uneNoixSeule.name).isEqualTo("noix")
+
+        assertThat(spansOf("huile de noix")).containsExactly("huile de noix")
+        assertThat(spansOf("50 g de noix de pécan hachées")).containsExactly("noix de pécan")
+        assertThat(spansOf("de la noix de coco râpée")).containsExactly("noix de coco")
+    }
 }

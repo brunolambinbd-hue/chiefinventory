@@ -268,7 +268,8 @@ class CulinaryUnitsTest {
             "cuillers à café" to "cuiller",
             "cuiller à café" to "cuiller",
             "tasses à café" to "tasse",
-            "tasse à café" to "tasse"
+            "tasse à café" to "tasse",
+            "noisettes" to "noisette"
         )
         for ((longer, shorter) in orderingPairs) {
             assertWithMessage("'$longer' doit précéder '$shorter' (Longest Match First)")

@@ -687,16 +687,16 @@ class OcrRegexesTest {
             .isSameInstanceAs(OcrRegexes.Matching.DEFAULT_UNIT_PREFIX_PATTERN)
 
         val customVocab = OcrVocabulary(
-            culinaryMeasurementUnits = listOf("pincée", "soupe", "café", "noix", "   "),
+            culinaryMeasurementUnits = listOf("pincée", "soupe", "café", "noix", "noisette", "noisettes", "   "),
             ingredientConnectors = listOf("d’")
         )
         val customRegex = OcrRegexes.Matching.buildUnitPrefixPattern(customVocab)
         assertWithMessage("Le motif personnalisé doit supprimer l'unité ajoutée 'pincée'")
             .that("pincée de sel".replace(customRegex, " ").replace(OcrRegexes.Ingredients.MULTI_SPACES, " ").trim())
             .isEqualTo("sel")
-        assertWithMessage("Les mots alimentaires (soupe, café, noix) ne doivent jamais être supprimés")
-            .that("soupe café noix".replace(customRegex, " ").replace(OcrRegexes.Ingredients.MULTI_SPACES, " ").trim())
-            .isEqualTo("soupe café noix")
+        assertWithMessage("Les mots alimentaires (soupe, café, noix, noisette(s)) ne doivent jamais être supprimés")
+            .that("soupe café noix noisette noisettes".replace(customRegex, " ").replace(OcrRegexes.Ingredients.MULTI_SPACES, " ").trim())
+            .isEqualTo("soupe café noix noisette noisettes")
     }
 
     /**
