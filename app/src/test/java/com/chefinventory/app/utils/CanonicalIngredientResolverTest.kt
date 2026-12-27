@@ -408,4 +408,83 @@ class CanonicalIngredientResolverTest {
         // 3. L353 : arête raccourci -> en:d3 ajouté à profondeur 0 puis revisité via en:d1 à profondeur 1 (visited.add == false)
         assertThat(resolver.areEquivalent("lait demi-écrémé", "racine commune")).isTrue()
     }
+
+    /**
+     * Étape 6 : vérifie sur la taxonomie OFF réelle fusionnée avec `custom_taxonomy_overrides.json`
+     * la résolution canonique et les équivalences/distinctions culinaires de tous les ingrédients
+     * identifiés lors des tests terrain Wikibooks (sucres, farines, jambons, laits, levures,
+     * épices, composés, ingrédients râpés et séchés).
+     */
+    @Test
+    fun testCustomTaxonomyOverrides_ResolvesAllWikibooksIngredientsAndDistinctions() {
+        val assetsDir = listOf(
+            java.io.File("src/main/assets"),
+            java.io.File("app/src/main/assets")
+        ).first { it.isDirectory }
+        val baseJson = java.io.File(assetsDir, "off_french_taxonomy.json").readText(Charsets.UTF_8)
+        val overridesJson = java.io.File(
+            assetsDir,
+            OpenFoodFactsTaxonomyLoader.OVERRIDES_ASSET_FILE_NAME
+        ).readText(Charsets.UTF_8)
+
+        val merged = OpenFoodFactsTaxonomyLoader.mergeTaxonomyWithOverrides(
+            OpenFoodFactsTaxonomyLoader.parseTaxonomyJson(baseJson),
+            OpenFoodFactsTaxonomyLoader.parseOverridesJson(overridesJson)
+        )
+        val resolver = CanonicalIngredientResolver(merged)
+
+        // 1. Sucres : équivalences synonymes + distinction stricte sucre vs sucre gélifiant / sucre roux
+        assertThat(resolver.resolve("Sucre roux")?.canonicalId).isEqualTo("en:brown-sugar")
+        assertThat(resolver.areEquivalent("Sucre roux", "Vergeoise")).isTrue()
+        assertThat(resolver.areEquivalent("Sucre roux", "Cassonade")).isTrue()
+        assertThat(resolver.resolve("Sucre complet")?.canonicalId).isEqualTo("en:whole-cane-sugar")
+        assertThat(resolver.resolve("Sucre cristallisé")?.canonicalId).isEqualTo("en:granulated-sugar")
+        assertThat(resolver.resolve("Sucre gélifiant")?.canonicalId).isEqualTo("fr:sucre-gelifiant")
+        assertThat(resolver.areEquivalent("Sucre", "Sucre gélifiant")).isFalse()
+        assertThat(resolver.areEquivalent("Sucre", "Sucre roux")).isFalse()
+
+        // 2. Farines, fécules, levures et aides pâtissières
+        assertThat(resolver.areEquivalent("Farine de froment", "Farine de blé")).isTrue()
+        assertThat(resolver.areEquivalent("Farine de blé noir", "Farine de sarrasin")).isTrue()
+        assertThat(resolver.areEquivalent("Fécule de maïs", "Amidon de maïs")).isTrue()
+        assertThat(resolver.resolve("Levure boulangère")?.canonicalId).isEqualTo("en:baker-s-yeast")
+        assertThat(resolver.resolve("Levure sèche de boulanger")?.canonicalId).isEqualTo("en:dry-baker-s-yeast")
+        assertThat(resolver.resolve("Levure de vin")?.canonicalId).isEqualTo("fr:levure-de-vin")
+        assertThat(resolver.resolve("Bicarbonate de soude")?.canonicalId).isEqualTo("en:sodium-bicarbonate")
+
+        // 3. Viandes, fromages et produits laitiers/végétaux
+        assertThat(resolver.resolve("Jambon fumé")?.canonicalId).isEqualTo("en:smoked-cured-ham")
+        assertThat(resolver.resolve("Jambon blanc")?.canonicalId).isEqualTo("fr:jambon-blanc")
+        assertThat(resolver.areEquivalent("Jambon blanc", "Jambon fumé")).isFalse()
+        assertThat(resolver.areEquivalent("Jambon fumé", "Jambon blanc")).isFalse()
+        assertThat(resolver.resolve("Mozzarella di buffala")?.canonicalId).isEqualTo("fr:mozzarella-di-bufala")
+        assertThat(resolver.areEquivalent("Mozzarella di buffala", "Mozzarella")).isTrue()
+        assertThat(resolver.areEquivalent("Fromage mozzarella", "Mozzarella")).isTrue()
+        assertThat(resolver.areEquivalent("Lait de coco", "Lait de noix de coco")).isTrue()
+        assertThat(resolver.resolve("Poitrine de lard")?.canonicalId).isEqualTo("fr:poitrine-de-lard")
+        assertThat(resolver.resolve("Lard cru")?.canonicalId).isEqualTo("fr:lard-cru")
+        assertThat(resolver.areEquivalent("Hachis de porc", "Viande de porc hachée")).isTrue()
+
+        // 4. Épices, bouillons, alcools et composés Wikibooks
+        assertThat(resolver.areEquivalent("Bouillon de légumes", "Bouillon végétal")).isTrue()
+        assertThat(resolver.areEquivalent("Noix muscade", "Noix de muscade")).isTrue()
+        assertThat(resolver.areEquivalent("Concassé de tomates", "Tomate concassée")).isTrue()
+        assertThat(resolver.areEquivalent("Baie de genévrier", "Baies de genièvre")).isTrue()
+        assertThat(resolver.resolve("Fleurs de courgettes")?.canonicalId).isEqualTo("fr:fleurs-de-courgettes")
+        assertThat(resolver.resolve("Pain rassis")?.canonicalId).isEqualTo("fr:pain-rassis")
+        assertThat(resolver.resolve("Liqueur d'anis")?.canonicalId).isEqualTo("fr:liqueur-d-anis")
+        assertThat(resolver.resolve("Alcool de fraise")?.canonicalId).isEqualTo("fr:alcool-de-fraise")
+        assertThat(resolver.resolve("Gelée au madère")?.canonicalId).isEqualTo("fr:gelee-au-madere")
+
+        // 5. Ingrédients râpés et séchés vendus tels quels
+        assertThat(resolver.resolve("Menthe verte séchée")?.canonicalId).isEqualTo("fr:menthe-verte-sechee")
+        assertThat(resolver.resolve("Haricots blancs secs")?.canonicalId).isEqualTo("fr:haricots-blancs-secs")
+        assertThat(resolver.resolve("Fromage râpé")?.canonicalId).isEqualTo("fr:fromage-rape")
+        assertThat(resolver.resolve("Gruyère râpé")?.canonicalId).isEqualTo("fr:gruyere-rape")
+        assertThat(resolver.resolve("Emmental râpé")?.canonicalId).isEqualTo("en:grated-emmental-cheese")
+        assertThat(resolver.resolve("Parmesan râpé")?.canonicalId).isEqualTo("fr:parmesan-rape")
+        assertThat(resolver.resolve("Noix de coco râpée")?.canonicalId).isEqualTo("fr:noix-de-coco-rapee")
+        assertThat(resolver.resolve("Tomates séchées")?.canonicalId).isEqualTo("fr:tomates-sechees")
+        assertThat(resolver.resolve("Champignons séchés")?.canonicalId).isEqualTo("fr:champignons-seches")
+    }
 }

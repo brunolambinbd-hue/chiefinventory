@@ -4,6 +4,8 @@ import android.content.Context
 import com.chefinventory.app.model.OpenFoodFactsTaxonomy
 import com.parabd.lib.traceability.utils.LogManager
 import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Locale
 
 /**
  * Chargeur et alimentateur de la taxonomie française d'Open Food Facts dans la base Room locale (Niveau 2).
@@ -13,6 +15,69 @@ object OpenFoodFactsTaxonomyLoader {
 
     private const val TAG = "OFFTaxonomyLoader"
     private const val ASSET_FILE_NAME = "off_french_taxonomy.json"
+    internal const val OVERRIDES_ASSET_FILE_NAME = "custom_taxonomy_overrides.json"
+
+    /**
+     * Enrichissement de synonymes à fusionner sur un taxon OFF existant identifié par [canonicalId].
+     *
+     * @property canonicalId Identifiant canonique cible dans `off_french_taxonomy.json` (ex. `"en:brown-sugar"`).
+     * @property addSynonyms Synonymes français à ajouter (dédupliqués insensiblement à la casse).
+     */
+    internal data class TaxonomyEnrichment(
+        val canonicalId: String,
+        val addSynonyms: List<String>
+    )
+
+    /**
+     * Représentation parsée du fichier overlay `custom_taxonomy_overrides.json`.
+     *
+     * @property version Numéro de version logique de l'overlay.
+     * @property enrichExisting Enrichissements de synonymes à appliquer aux taxons OFF existants.
+     * @property addEntries Nouveaux taxons absents d'OFF à ajouter lors de la fusion.
+     */
+    internal data class TaxonomyOverrides(
+        val version: Int = 0,
+        val enrichExisting: List<TaxonomyEnrichment> = emptyList(),
+        val addEntries: List<OpenFoodFactsTaxonomy> = emptyList()
+    )
+
+    /**
+     * Parse un objet JSON individuel en [OpenFoodFactsTaxonomy], ou `null` si `cleanName` est vide.
+     */
+    private fun parseTaxonomyObject(obj: JSONObject): OpenFoodFactsTaxonomy? {
+        val cleanName = optCleanString(obj, "cleanName")
+        if (cleanName.isBlank()) {
+            return null
+        }
+        val rawCategory = optCleanString(obj, "category")
+        val rawCategoryCode = optInt(obj, "categoryCode", 10)
+        val rawSynonyms = optCleanString(obj, "synonyms")
+        val rawWeight = optCleanString(obj, "averageWeightStr")
+        val rawSeason = optCleanString(obj, "seasonStr")
+        val rawCarbon = optCleanString(obj, "carbonFootprintStr")
+        val rawCiqual = optCleanString(obj, "ciqualName")
+        val rawEcobalyse = optCleanString(obj, "ecobalyseCategory")
+        val rawParents = optCleanString(obj, "parentsStr")
+        val rawChildren = optCleanString(obj, "childrenStr")
+        val rawCanonicalId = optCleanString(obj, "canonicalId")
+        val rawMultilingualNames = optCleanString(obj, "multilingualNames")
+
+        return OpenFoodFactsTaxonomy(
+            cleanName = cleanName,
+            category = rawCategory.ifBlank { null },
+            categoryCode = rawCategoryCode,
+            synonyms = rawSynonyms.ifBlank { null },
+            averageWeightStr = rawWeight.ifBlank { null },
+            seasonStr = rawSeason.ifBlank { null },
+            carbonFootprintStr = rawCarbon.ifBlank { null },
+            ciqualName = rawCiqual.ifBlank { null },
+            ecobalyseCategory = rawEcobalyse.ifBlank { null },
+            parentsStr = rawParents.ifBlank { null },
+            childrenStr = rawChildren.ifBlank { null },
+            canonicalId = rawCanonicalId.ifBlank { null },
+            multilingualNames = rawMultilingualNames.ifBlank { null }
+        )
+    }
 
     /**
      * Parse une chaîne JSON représentant une liste d'ingrédients de taxonomie Open Food Facts.
@@ -26,39 +91,9 @@ object OpenFoodFactsTaxonomyLoader {
             val list = mutableListOf<OpenFoodFactsTaxonomy>()
             val jsonArray = JSONArray(jsonString)
             for (i in 0 until jsonArray.length()) {
-                val obj = jsonArray.getJSONObject(i)
-                val cleanName = optCleanString(obj, "cleanName")
-                if (cleanName.isNotBlank()) {
-                    val rawCategory = optCleanString(obj, "category")
-                    val rawCategoryCode = optInt(obj, "categoryCode", 10)
-                    val rawSynonyms = optCleanString(obj, "synonyms")
-                    val rawWeight = optCleanString(obj, "averageWeightStr")
-                    val rawSeason = optCleanString(obj, "seasonStr")
-                    val rawCarbon = optCleanString(obj, "carbonFootprintStr")
-                    val rawCiqual = optCleanString(obj, "ciqualName")
-                    val rawEcobalyse = optCleanString(obj, "ecobalyseCategory")
-                    val rawParents = optCleanString(obj, "parentsStr")
-                    val rawChildren = optCleanString(obj, "childrenStr")
-                    val rawCanonicalId = optCleanString(obj, "canonicalId")
-                    val rawMultilingualNames = optCleanString(obj, "multilingualNames")
-
-                    list.add(
-                        OpenFoodFactsTaxonomy(
-                            cleanName = cleanName,
-                            category = rawCategory.ifBlank { null },
-                            categoryCode = rawCategoryCode,
-                            synonyms = rawSynonyms.ifBlank { null },
-                            averageWeightStr = rawWeight.ifBlank { null },
-                            seasonStr = rawSeason.ifBlank { null },
-                            carbonFootprintStr = rawCarbon.ifBlank { null },
-                            ciqualName = rawCiqual.ifBlank { null },
-                            ecobalyseCategory = rawEcobalyse.ifBlank { null },
-                            parentsStr = rawParents.ifBlank { null },
-                            childrenStr = rawChildren.ifBlank { null },
-                            canonicalId = rawCanonicalId.ifBlank { null },
-                            multilingualNames = rawMultilingualNames.ifBlank { null }
-                        )
-                    )
+                val parsed = parseTaxonomyObject(jsonArray.getJSONObject(i))
+                if (parsed != null) {
+                    list.add(parsed)
                 }
             }
             list
@@ -68,7 +103,184 @@ object OpenFoodFactsTaxonomyLoader {
         }
     }
 
-    private fun optCleanString(obj: org.json.JSONObject, key: String): String {
+    /**
+     * Parse le fichier JSON overlay `custom_taxonomy_overrides.json` en [TaxonomyOverrides].
+     * Retourne un [TaxonomyOverrides] vide en cas de chaîne blanche ou de JSON malformé.
+     *
+     * @param jsonString Contenu JSON brut de l'overlay.
+     * @return L'objet [TaxonomyOverrides] parsé.
+     */
+    internal fun parseOverridesJson(jsonString: String): TaxonomyOverrides {
+        if (jsonString.isBlank()) return TaxonomyOverrides()
+        return try {
+            val root = JSONObject(jsonString)
+            val version = optInt(root, "version", 0)
+            val enrichments = mutableListOf<TaxonomyEnrichment>()
+            val enrichArray = root.optJSONArray("enrichExisting")
+            if (enrichArray != null) {
+                for (i in 0 until enrichArray.length()) {
+                    val obj = enrichArray.getJSONObject(i)
+                    val canonicalId = optCleanString(obj, "canonicalId")
+                    val synArray = obj.optJSONArray("addSynonyms")
+                    if (canonicalId.isNotBlank() && synArray != null) {
+                        val synonyms = mutableListOf<String>()
+                        for (j in 0 until synArray.length()) {
+                            val syn = synArray.optString(j, "").trim()
+                            if (syn.isNotBlank()) {
+                                synonyms.add(syn)
+                            }
+                        }
+                        if (synonyms.isNotEmpty()) {
+                            enrichments.add(TaxonomyEnrichment(canonicalId, synonyms))
+                        }
+                    }
+                }
+            }
+            val addedEntries = mutableListOf<OpenFoodFactsTaxonomy>()
+            val addArray = root.optJSONArray("addEntries")
+            if (addArray != null) {
+                for (i in 0 until addArray.length()) {
+                    val parsed = parseTaxonomyObject(addArray.getJSONObject(i))
+                    if (parsed != null) {
+                        addedEntries.add(parsed)
+                    }
+                }
+            }
+            TaxonomyOverrides(
+                version = version,
+                enrichExisting = enrichments,
+                addEntries = addedEntries
+            )
+        } catch (e: Exception) {
+            LogManager.e(TAG, "Erreur d'analyse JSON de l'overlay taxonomie", e)
+            TaxonomyOverrides()
+        }
+    }
+
+    /**
+     * Fusionne de manière pure la taxonomie de base [baseItems] avec les enrichissements et
+     * ajouts de [overrides] :
+     * - les synonymes de [TaxonomyOverrides.enrichExisting] sont ajoutés aux taxons correspondants
+     *   par `canonicalId` sans doublon (insensible à la casse),
+     * - les nouveaux taxons de [TaxonomyOverrides.addEntries] sont ajoutés s'ils n'entrent pas en
+     *   collision avec un `canonicalId` ou `cleanName` déjà présent.
+     *
+     * @param baseItems Liste de base issue de `off_french_taxonomy.json`.
+     * @param overrides Overlay parsé issu de `custom_taxonomy_overrides.json`.
+     * @return Nouvelle liste fusionnée prête à être indexée ou persistée.
+     */
+    internal fun mergeTaxonomyWithOverrides(
+        baseItems: List<OpenFoodFactsTaxonomy>,
+        overrides: TaxonomyOverrides
+    ): List<OpenFoodFactsTaxonomy> {
+        if (overrides.enrichExisting.isEmpty() && overrides.addEntries.isEmpty()) {
+            return baseItems
+        }
+
+        val enrichByCanonicalId = LinkedHashMap<String, MutableList<String>>()
+        for (enrichment in overrides.enrichExisting) {
+            val key = enrichment.canonicalId.lowercase(Locale.ROOT)
+            enrichByCanonicalId.getOrPut(key) { mutableListOf() }.addAll(enrichment.addSynonyms)
+        }
+
+        val existingCanonicalIds = HashSet<String>(baseItems.size * 2)
+        val existingCleanNames = HashSet<String>(baseItems.size * 2)
+        val merged = ArrayList<OpenFoodFactsTaxonomy>(baseItems.size + overrides.addEntries.size)
+
+        for (item in baseItems) {
+            val idKey = item.canonicalId?.trim()?.lowercase(Locale.ROOT)
+            if (idKey != null) {
+                existingCanonicalIds.add(idKey)
+            }
+            existingCleanNames.add(item.cleanName.trim().lowercase(Locale.ROOT))
+
+            val extraSynonyms = if (idKey != null) enrichByCanonicalId[idKey] else null
+            if (extraSynonyms != null) {
+                val combinedSynonyms = mergeSynonymStrings(item.cleanName, item.synonyms, extraSynonyms)
+                merged.add(item.copy(synonyms = combinedSynonyms))
+            } else {
+                merged.add(item)
+            }
+        }
+
+        for (entry in overrides.addEntries) {
+            val idKey = entry.canonicalId?.trim()?.lowercase(Locale.ROOT)
+            val nameKey = entry.cleanName.trim().lowercase(Locale.ROOT)
+            val idExists = idKey != null && idKey in existingCanonicalIds
+            if (!idExists && nameKey !in existingCleanNames) {
+                merged.add(entry)
+                if (idKey != null) {
+                    existingCanonicalIds.add(idKey)
+                }
+                existingCleanNames.add(nameKey)
+            }
+        }
+
+        return merged
+    }
+
+    /**
+     * Extrait l'ensemble des termes français (noms propres et synonymes) définis par [overrides],
+     * dédupliqués insensiblement à la casse, afin d'alimenter les dictionnaires OCR et la recherche.
+     *
+     * @param overrides Overlay parsé issu de `custom_taxonomy_overrides.json`.
+     * @return Liste ordonnée des termes français uniques de l'overlay.
+     */
+    internal fun extractOverlayFrenchTerms(overrides: TaxonomyOverrides): List<String> {
+        val seenLower = LinkedHashSet<String>()
+        val terms = mutableListOf<String>()
+
+        fun addTerm(raw: String) {
+            val trimmed = raw.trim()
+            if (trimmed.isNotEmpty() && seenLower.add(trimmed.lowercase(Locale.ROOT))) {
+                terms.add(trimmed)
+            }
+        }
+
+        for (enrichment in overrides.enrichExisting) {
+            for (syn in enrichment.addSynonyms) {
+                addTerm(syn)
+            }
+        }
+        for (entry in overrides.addEntries) {
+            addTerm(entry.cleanName)
+            val rawSyns = entry.synonyms
+            if (rawSyns != null) {
+                for (syn in rawSyns.split(",")) {
+                    addTerm(syn)
+                }
+            }
+        }
+        return terms
+    }
+
+    private fun mergeSynonymStrings(
+        cleanName: String,
+        existingSynonyms: String?,
+        extraSynonyms: List<String>
+    ): String {
+        val seenLower = LinkedHashSet<String>()
+        seenLower.add(cleanName.trim().lowercase(Locale.ROOT))
+        val ordered = mutableListOf<String>()
+
+        if (existingSynonyms != null) {
+            for (raw in existingSynonyms.split(",")) {
+                val trimmed = raw.trim()
+                if (trimmed.isNotEmpty() && seenLower.add(trimmed.lowercase(Locale.ROOT))) {
+                    ordered.add(trimmed)
+                }
+            }
+        }
+        for (raw in extraSynonyms) {
+            val trimmed = raw.trim()
+            if (trimmed.isNotEmpty() && seenLower.add(trimmed.lowercase(Locale.ROOT))) {
+                ordered.add(trimmed)
+            }
+        }
+        return ordered.joinToString(", ")
+    }
+
+    private fun optCleanString(obj: JSONObject, key: String): String {
         if (!obj.has(key)) {
             return ""
         } else if (obj.isNull(key)) {
@@ -78,7 +290,7 @@ object OpenFoodFactsTaxonomyLoader {
         }
     }
 
-    private fun optInt(obj: org.json.JSONObject, key: String, defaultVal: Int): Int {
+    private fun optInt(obj: JSONObject, key: String, defaultVal: Int): Int {
         if (!obj.has(key)) {
             return defaultVal
         } else if (obj.isNull(key)) {

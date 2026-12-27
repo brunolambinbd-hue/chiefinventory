@@ -1,0 +1,231 @@
+{
+  "version": 1,
+  "enrichExisting": [
+    {
+      "canonicalId": "en:brown-sugar",
+      "addSynonyms": ["sucre roux", "cassonade", "sucre roux de canne"]
+    },
+    {
+      "canonicalId": "en:whole-cane-sugar",
+      "addSynonyms": ["sucre complet"]
+    },
+    {
+      "canonicalId": "en:granulated-sugar",
+      "addSynonyms": ["sucre cristallisé", "sucre cristallise"]
+    },
+    {
+      "canonicalId": "en:wheat-flour",
+      "addSynonyms": ["farine de froment"]
+    },
+    {
+      "canonicalId": "en:buckwheat-flour",
+      "addSynonyms": ["farine de blé noir", "farine de ble noir"]
+    },
+    {
+      "canonicalId": "en:corn-starch",
+      "addSynonyms": ["fécule de maïs", "fecule de mais"]
+    },
+    {
+      "canonicalId": "en:baker-s-yeast",
+      "addSynonyms": ["levure boulangère", "levure boulangere", "levure de boulangerie"]
+    },
+    {
+      "canonicalId": "en:dry-baker-s-yeast",
+      "addSynonyms": ["levure sèche de boulanger", "levure seche de boulanger", "levure de boulanger déshydratée"]
+    },
+    {
+      "canonicalId": "en:nutmeg-nut",
+      "addSynonyms": ["noix muscade"]
+    },
+    {
+      "canonicalId": "en:chopped-tomato",
+      "addSynonyms": ["concassé de tomates", "concassé de tomate", "concasse de tomates"]
+    },
+    {
+      "canonicalId": "en:minced-pork",
+      "addSynonyms": ["hachis de porc"]
+    },
+    {
+      "canonicalId": "en:mozzarella",
+      "addSynonyms": ["fromage mozzarella"]
+    },
+    {
+      "canonicalId": "en:smoked-cured-ham",
+      "addSynonyms": ["jambon fumé", "jambon fume"]
+    },
+    {
+      "canonicalId": "en:coconut-milk",
+      "addSynonyms": ["lait de coco"]
+    },
+    {
+      "canonicalId": "en:vegetable-broth",
+      "addSynonyms": ["bouillon de légumes", "bouillon de légume", "bouillon de legumes"]
+    },
+    {
+      "canonicalId": "en:juniper-berry",
+      "addSynonyms": ["baie de genièvre", "baie de genévrier", "baies de genévrier", "baie de genevrier", "baies de genevrier"]
+    }
+  ],
+  "addEntries": [
+    {
+      "cleanName": "sucre gélifiant",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "sucre gelifiant, sucre à confiture",
+      "parentsStr": "en:sugar",
+      "canonicalId": "fr:sucre-gelifiant"
+    },
+    {
+      "cleanName": "bicarbonate de soude",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "bicarbonate alimentaire, bicarbonate de sodium",
+      "parentsStr": null,
+      "canonicalId": "en:sodium-bicarbonate"
+    },
+    {
+      "cleanName": "jambon blanc",
+      "category": "Viandes Rouges",
+      "categoryCode": 4,
+      "synonyms": "jambon cuit, jambon de paris",
+      "parentsStr": "en:ham",
+      "canonicalId": "fr:jambon-blanc"
+    },
+    {
+      "cleanName": "mozzarella di bufala",
+      "category": "Produits Laitiers & Crémerie",
+      "categoryCode": 2,
+      "synonyms": "mozzarella di buffala",
+      "parentsStr": "en:mozzarella",
+      "canonicalId": "fr:mozzarella-di-bufala"
+    },
+    {
+      "cleanName": "fleurs de courgettes",
+      "category": "Fruits & Légumes",
+      "categoryCode": 1,
+      "synonyms": "fleur de courgette, fleurs de courgette, fleur de courgettes",
+      "parentsStr": "en:courgette",
+      "canonicalId": "fr:fleurs-de-courgettes"
+    },
+    {
+      "cleanName": "pain rassis",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "pains rassis",
+      "parentsStr": "en:bread",
+      "canonicalId": "fr:pain-rassis"
+    },
+    {
+      "cleanName": "levure de vin",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "levures de vin",
+      "parentsStr": "en:yeast",
+      "canonicalId": "fr:levure-de-vin"
+    },
+    {
+      "cleanName": "liqueur d'anis",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "liqueur d’anis",
+      "parentsStr": "en:liqueur",
+      "canonicalId": "fr:liqueur-d-anis"
+    },
+    {
+      "cleanName": "alcool de fraise",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "alcool de fraises",
+      "parentsStr": "en:alcohol",
+      "canonicalId": "fr:alcool-de-fraise"
+    },
+    {
+      "cleanName": "gelée au madère",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "gelee au madere",
+      "parentsStr": null,
+      "canonicalId": "fr:gelee-au-madere"
+    },
+    {
+      "cleanName": "poitrine de lard",
+      "category": "Viandes Rouges",
+      "categoryCode": 4,
+      "synonyms": "poitrine de porc",
+      "parentsStr": "en:pork",
+      "canonicalId": "fr:poitrine-de-lard"
+    },
+    {
+      "cleanName": "lard cru",
+      "category": "Viandes Rouges",
+      "categoryCode": 4,
+      "synonyms": null,
+      "parentsStr": "en:pork",
+      "canonicalId": "fr:lard-cru"
+    },
+    {
+      "cleanName": "menthe verte séchée",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "menthe verte sechee",
+      "parentsStr": "en:spearmint",
+      "canonicalId": "fr:menthe-verte-sechee"
+    },
+    {
+      "cleanName": "haricots blancs secs",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "haricot blanc sec",
+      "parentsStr": "en:white-beans",
+      "canonicalId": "fr:haricots-blancs-secs"
+    },
+    {
+      "cleanName": "fromage râpé",
+      "category": "Produits Laitiers & Crémerie",
+      "categoryCode": 2,
+      "synonyms": "fromage rape, fromages râpés",
+      "parentsStr": "en:cheese",
+      "canonicalId": "fr:fromage-rape"
+    },
+    {
+      "cleanName": "gruyère râpé",
+      "category": "Produits Laitiers & Crémerie",
+      "categoryCode": 2,
+      "synonyms": "gruyere rape",
+      "parentsStr": "en:cheese",
+      "canonicalId": "fr:gruyere-rape"
+    },
+    {
+      "cleanName": "parmesan râpé",
+      "category": "Produits Laitiers & Crémerie",
+      "categoryCode": 2,
+      "synonyms": "parmesan rape",
+      "parentsStr": "en:cheese",
+      "canonicalId": "fr:parmesan-rape"
+    },
+    {
+      "cleanName": "noix de coco râpée",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "noix de coco râpé, noix de coco rapee, coco râpé, coco rape",
+      "parentsStr": "en:coconut",
+      "canonicalId": "fr:noix-de-coco-rapee"
+    },
+    {
+      "cleanName": "tomates séchées",
+      "category": "Fruits & Légumes",
+      "categoryCode": 1,
+      "synonyms": "tomate séchée, tomates sechees, tomate sechee",
+      "parentsStr": "en:tomato",
+      "canonicalId": "fr:tomates-sechees"
+    },
+    {
+      "cleanName": "champignons séchés",
+      "category": "Fruits & Légumes",
+      "categoryCode": 1,
+      "synonyms": "champignon séché, champignons seches, champignon seche",
+      "parentsStr": "en:mushroom",
+      "canonicalId": "fr:champignons-seches"
+    }
+  ]
+}

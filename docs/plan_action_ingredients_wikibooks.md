@@ -1,6 +1,6 @@
 # Plan d'action — Reconnaissance des ingrédients & qualité des recettes Wikibooks
 
-> **Principe d'exécution** : progression incrémentale **du plus simple au plus complexe** (données seeds → exclusions & beautify → parser d'ingrédients → unités contextuelles → composés multi-mots → overlay de taxonomie OFF & versionning du seeding).  
+> **Principe d'exécution** : progression incrémentale **du plus simple au plus complexe** (données seeds → exclusions & beautify → parser d'ingrédients → unités contextuelles → composés multi-mots → overlay de taxonomie OFF → seeding versionné, DAO & caches).  
 > **Règle de validation** : exécuter **l'intégralité de la suite de tests unitaires** (`:app:testDebugUnitTest`) à la fin de **chaque étape** avant de passer à la suivante.
 
 ---
@@ -11,10 +11,11 @@
 |---|---|---|
 | **Beautify Wikibooks** | `cuiller(s)` → `cuillère(s)`, suppression des `...` / `…` en fin de texte | Étape 1 |
 | **Non-ingrédients & ustensiles (non cliquables)** | `Goût` n'est pas un ingrédient ; `Grès` (`pot en grès`), `linge`, `doseur`, `casserole`, `dame-jeanne`, `bouteilles` **conservés dans le texte** de la section ingrédients, mais **sans lien cliquable** | Étape 2 |
-| **Bug `nameStartInLine` & états** | `Petits pois`, `Petits pois écossés`, **ingrédients râpés** (`râpé/râpée/râpés/râpées`), **ingrédients séchés** (`séché/séchée/séchés/séchées`, `sec/sèche/secs/sèches`), `Menthe verte séchée`, `Haricots blancs secs`, `Pain rassis`, `Lard cru` | Étape 3 (+ Étape 6) |
+| **Bug `nameStartInLine` & états** | `Petits pois`, `Petits pois écossés`, **ingrédients râpés** (`râpé/râpée/râpés/râpées`), **ingrédients séchés** (`séché/séchée/séchés/séchées`, `sec/sèche/secs/sèches`), `Menthe verte séchée`, `Haricots blancs secs`, `Pain rassis`, `Lard cru` | Étape 3 (+ Étapes 6–7) |
 | **Unité contextuelle** | `Noisette` peut être une unité (`une noisette de beurre`) sans casser le fruit à coque (`10 noisettes toastées`) | Étape 4 |
-| **Composés en 1 seul lien** | `Levure de vin`, `Alcool de fraise`, `Liqueur d'anis`, `Bouillon de légumes`, `Fleurs de courgettes`, `Hachis de porc`, `Poitrine de lard`, `Baie de genévrier`, `Fécule de maïs`, `Farine de froment`, `Lait de coco` (5.1) ; `Gelée au Madère`, `Concassé de tomates`, `Fromage mozzarella`, `Noix muscade` (5.2) | Étape 5.1 & 5.2 (+ Étape 6) |
-| **Taxonomie OFF & seeding** | `Sucre roux`, `Sucre complet`, `Sucre gélifiant`, `Sucre cristallisé`, `Farine de froment`, `Farine de blé noir`, `Lait de coco`, `Jambon blanc`, **`Jambon fumé`**, `Mozzarella di buffala`, `Levure boulangère`, `Levure sèche de boulanger`, `Fécule de maïs`, `Bicarbonate de soude`, `Baie de genévrier`, `Menthe verte séchée`, `Haricots blancs secs`, `Pain rassis`, `Lard cru`, `Poitrine de lard`, + ingrédients râpés/séchés vendus tels quels | Étape 6 |
+| **Composés en 1 seul lien** | `Levure de vin`, `Alcool de fraise`, `Liqueur d'anis`, `Bouillon de légumes`, `Fleurs de courgettes`, `Hachis de porc`, `Poitrine de lard`, `Baie de genévrier`, `Fécule de maïs`, `Farine de froment`, `Lait de coco` (5.1) ; `Gelée au Madère`, `Concassé de tomates`, `Fromage mozzarella`, `Noix muscade` (5.2) | Étape 5.1 & 5.2 (+ Étapes 6–7) |
+| **Overlay taxonomie OFF (données & fusion pure)** | Enrichissement de 16 taxons OFF existants (`Sucre roux`, `Sucre complet`, `Sucre cristallisé`, `Farine de froment`, `Farine de blé noir`, `Fécule de maïs`, `Levure boulangère`, `Levure sèche de boulanger`, `Noix muscade`, `Concassé de tomates`, `Hachis de porc`, `Fromage mozzarella`, `Jambon fumé`, `Lait de coco`, `Bouillon de légumes`, `Baie de genévrier`) + 20 nouveaux taxons absents d'OFF (`Sucre gélifiant`, `Bicarbonate de soude`, `Jambon blanc`, `Mozzarella di bufala`, `Fleurs de courgettes`, `Pain rassis`, `Levure de vin`, `Liqueur d'anis`, `Alcool de fraise`, `Gelée au madère`, `Poitrine de lard`, `Lard cru`, `Menthe verte séchée`, `Haricots blancs secs`, + râpés/séchés) | Étape 6 |
+| **Seeding versionné, DAO & caches** | Mise à jour automatique sur smartphones déjà installés (`TAXONOMY_SEED_VERSION`), recherche DAO sur `synonyms`, exposition des synonymes FR dans `offTaxonomyList`, invalidation des caches RAM & bilan complet des 39 points | Étape 7 |
 
 ---
 
@@ -265,63 +266,116 @@ Traiter les 3 motifs spéciaux qui ne relèvent pas d'une simple liaison `de`/`d
 
 ---
 
-## Étape 6 — Overlay de taxonomie OFF + versionning du seeding *(action structurante)*
+## Étape 6 — Fichier overlay de taxonomie OFF & logique pure de fusion *(sans Room ni SharedPreferences)*
+
+- [x] **Statut** : Terminé
+
+### Objectifs
+Définir un overlay JSON versionné, maintenable et 100 % vérifié contre `off_french_taxonomy.json` *(sans éditer ses 75 047 lignes)*, accompagné de sa logique pure de parsing et de fusion JVM dans `OpenFoodFactsTaxonomyLoader.kt`.
+
+### Actions détaillées (audit exact de `off_french_taxonomy.json` effectué)
+1. **Créer `app/src/main/assets/custom_taxonomy_overrides.json`** au format structuré `{ "version": 1, "enrichExisting": [...], "addEntries": [...] }` :
+   - **Section `enrichExisting` — 16 taxons OFF déjà présents à enrichir par `canonicalId`** *(synonymes FR manquants)* :
+     - `en:brown-sugar` (`cleanName` OFF : `vergeoise`) ← `sucre roux`, `cassonade`, `sucre roux de canne`
+     - `en:whole-cane-sugar` (`cleanName` OFF : `sucre de canne complet`) ← `sucre complet`
+     - `en:granulated-sugar` (`cleanName` OFF : `sucre cristal`) ← `sucre cristallisé`
+     - `en:wheat-flour` (`cleanName` OFF : `farine de blé`) ← `farine de froment`
+     - `en:buckwheat-flour` (`cleanName` OFF : `farine de sarrasin`) ← `farine de blé noir`
+     - `en:corn-starch` (`cleanName` OFF : `amidon de maïs`) ← `fécule de maïs`, `fecule de mais`
+     - `en:baker-s-yeast` (`cleanName` OFF : `levure de boulanger`) ← `levure boulangère`, `levure de boulangerie`
+     - `en:dry-baker-s-yeast` (`cleanName` OFF : `levure de boulanger sèche`) ← `levure sèche de boulanger`, `levure de boulanger déshydratée`
+     - `en:nutmeg-nut` (`cleanName` OFF : `noix de muscade`) ← `noix muscade`
+     - `en:chopped-tomato` (`cleanName` OFF : `tomate concassée`) ← `concassé de tomates`, `concassé de tomate`
+     - `en:minced-pork` (`cleanName` OFF : `viande de porc hachée`) ← `hachis de porc`
+     - `en:mozzarella` (`cleanName` OFF : `mozzarella`) ← `fromage mozzarella`
+     - `en:smoked-cured-ham` (`cleanName` OFF : `jambon cru fumé`) ← **`jambon fumé`**
+     - `en:coconut-milk` (`cleanName` OFF : `lait de noix de coco`) ← `lait de coco`
+     - `en:vegetable-broth` (`cleanName` OFF : `bouillon végétal`) ← `bouillon de légumes`, `bouillon de légume`
+     - `en:juniper-berry` (`cleanName` OFF : `baies de genièvre`) ← `baie de genièvre`, `baie de genévrier`, `baies de genévrier`
+     - *(Déjà présent dans OFF sans besoin de création : `en:grated-emmental-cheese` = `emmental râpé`.)*
+   - **Section `addEntries` — 20 nouveaux taxons absents d'OFF** *(avec `parentsStr` vérifiés dans OFF)* :
+     - `fr:sucre-gelifiant` — `sucre gélifiant` (parent `en:sugar`, cat `Épicerie & Divers` / 10)
+     - `en:sodium-bicarbonate` — `bicarbonate de soude` (syn. `bicarbonate alimentaire, bicarbonate de sodium`, cat `Épicerie & Divers` / 10)
+     - `fr:jambon-blanc` — `jambon blanc` (syn. `jambon cuit, jambon de paris`, parent `en:ham`, cat `Viandes Rouges` / 4)
+     - `fr:mozzarella-di-bufala` — `mozzarella di bufala` (syn. `mozzarella di buffala`, parent `en:mozzarella`, cat `Produits Laitiers & Crémerie` / 2)
+     - `fr:fleurs-de-courgettes` — `fleurs de courgettes` (syn. `fleur de courgette, fleurs de courgette`, parent `en:courgette`, cat `Fruits & Légumes` / 1)
+     - `fr:pain-rassis` — `pain rassis` (parent `en:bread`, cat `Épicerie & Divers` / 10)
+     - `fr:levure-de-vin` — `levure de vin` (parent `en:yeast`, cat `Épicerie & Divers` / 10)
+     - `fr:liqueur-d-anis` — `liqueur d'anis` (parent `en:liqueur`, cat `Épicerie & Divers` / 10)
+     - `fr:alcool-de-fraise` — `alcool de fraise` (parent `en:alcohol`, cat `Épicerie & Divers` / 10)
+     - `fr:gelee-au-madere` — `gelée au madère` (cat `Épicerie & Divers` / 10)
+     - `fr:poitrine-de-lard` — `poitrine de lard` (syn. `poitrine de porc`, parent `en:pork`, cat `Viandes Rouges` / 4)
+     - `fr:lard-cru` — `lard cru` (parent `en:pork`, cat `Viandes Rouges` / 4)
+     - `fr:menthe-verte-sechee` — `menthe verte séchée` (parent `en:spearmint`, cat `Épicerie & Divers` / 10)
+     - `fr:haricots-blancs-secs` — `haricots blancs secs` (syn. `haricot blanc sec`, parent `en:white-beans`, cat `Épicerie & Divers` / 10)
+     - **Ingrédients râpés & séchés vendus tels quels absents d'OFF** :
+       - `fr:fromage-rape` — `fromage râpé` (parent `en:cheese`, cat `Produits Laitiers & Crémerie` / 2)
+       - `fr:gruyere-rape` — `gruyère râpé` (parent `en:cheese`, cat `Produits Laitiers & Crémerie` / 2)
+       - `fr:parmesan-rape` — `parmesan râpé` (parent `en:cheese`, cat `Produits Laitiers & Crémerie` / 2)
+       - `fr:noix-de-coco-rapee` — `noix de coco râpée` (syn. `coco râpé, noix de coco râpé`, parent `en:coconut`, cat `Épicerie & Divers` / 10)
+       - `fr:tomates-sechees` — `tomates séchées` (syn. `tomate séchée`, parent `en:tomato`, cat `Fruits & Légumes` / 1)
+       - `fr:champignons-seches` — `champignons séchés` (syn. `champignon séché`, cat `Fruits & Légumes` / 1)
+2. **Ajouter les fonctions pures de parsing et fusion dans `OpenFoodFactsTaxonomyLoader.kt`** :
+   - `parseOverridesJson(jsonString: String): TaxonomyOverrides` (tolérant aux entrées vides/invalides).
+   - `mergeTaxonomyWithOverrides(baseItems: List<OpenFoodFactsTaxonomy>, overrides: TaxonomyOverrides): List<OpenFoodFactsTaxonomy>` :
+     - fusionne les synonymes sans doublon (insensible à la casse) sur chaque taxon existant ciblé par `canonicalId`,
+     - ajoute les nouvelles entrées si leur `canonicalId` n'existe pas déjà,
+     - expose également une aide pure `extractOverlayFrenchTerms(overrides: TaxonomyOverrides): List<String>` pour préparer l'Étape 7.
+
+### Recettes Wikibooks retenues comme base de test (Étapes 6 & 7)
+- *Miel de pissenlits* (`recipes_seed_fr.json`) : `"500 g de sucre gélifiant, ou mettre 1 kg de sucre et 2 g d'agar-agar"`
+- *Boissons/Tonic de cynorhodon* (`recipes_seed_fr.json`) : `"sucre complet ou miel (facultatif)"`
+- *Fromage blanc aux fruits* (`recipes_seed_fr.json`) : `"50 g de sucre roux"`
+- *Pâté d'oie* (`recipes_seed_be.json`) : `"1 cuillerée à café de sucre cristallisé"`, `"250 g de hachis de porc"`
+- *Gulabjaman* (`recipes_seed_fr.json`) : `"¼ c. à café de bicarbonate de soude"`
+- *Pizza familiale* (`recipes_seed_it.json`) : `"2/3 d’un sachet de levure boulangère"`, `"une boule de mozzarella di buffala"`
+- *Pastis landais* (`recipes_seed_fr.json`) : `"13 g de levure sèche de boulanger"`, `"3 cl de liqueur d'anis"`
+- *Pizza à la pancetta* (`recipes_seed_it.json`) : `"400 g de concassé de tomates"`, `"3 tranches de jambon fumé"`
+- *Ficelle picarde* (`recipes_seed_fr.json`) : `"4 tranches fines de jambon blanc"`, `"200 g de fromage râpé"`
+- *Biersupp* (`recipes_seed_be.json`) : `"Tranches de pain rassis pour les croûtons"`
+- *Escargots à la bourguignonne* (`recipes_seed_fr.json`) : `"1 petite tranche de lard cru"`
+- *Crêpe bretonne* (`recipes_seed_fr.json`) : `"farine de froment (crêpe de froment)"`, `"farine de blé noir (crêpe de sarrasin)"`
+
+### Fichiers concernés (Étape 6)
+- `app/src/main/assets/custom_taxonomy_overrides.json` *(nouveau)*
+- `app/src/main/java/com/chefinventory/app/data/OpenFoodFactsTaxonomyLoader.kt`
+
+### Validation (Étape 6)
+- Tests unitaires dans `OpenFoodFactsTaxonomyLoaderTest.kt` :
+  - intégrité complète de `custom_taxonomy_overrides.json` face à `off_french_taxonomy.json` (JSON valide, chaque `canonicalId` de `enrichExisting` existe dans OFF, chaque `parentsStr` de `addEntries` existe dans OFF, zéro doublon de `canonicalId`/`cleanName`),
+  - tests de `mergeTaxonomyWithOverrides` (déduplication synonymes, JSON vide/invalide, `canonicalId` inconnu ignoré proprement).
+- Tests unitaires dans `CanonicalIngredientResolverTest.kt` et `MatchRecipeInventoryEngineTypeBTest.kt` sur la liste fusionnée :
+  - `Sucre roux` ↔ `Vergeoise` ↔ `Cassonade` ; `Sucre` ≠ `Sucre gélifiant` ; `Sucre complet` ↔ `Sucre de canne complet` ; `Fécule de maïs` ↔ `Amidon de maïs` ; `Farine de blé noir` ↔ `Farine de sarrasin` ; `Jambon fumé` résolu et distingué du `Jambon blanc` ; `Mozzarella di buffala` → `mozzarella` ; ingrédients râpés & séchés.
+- Exécution complète : `:app:testDebugUnitTest`.
+
+---
+
+## Étape 7 — Seeding versionné, recherche DAO, exposition OCR & bilan des 39 points
 
 - [ ] **Statut** : À faire
 
 ### Objectifs
-Identifier durablement tous les ingrédients manquants et synonymes FR/BE dans **les 3 moteurs** (Catalogue OFF, « Que cuisiner ? » / Liste de courses, Liens cliquables OCR), avec mise à jour automatique sur les smartphones déjà installés.
+Activer durablement l'overlay dans **les 3 moteurs** (Catalogue OFF, « Que cuisiner ? » / Liste de courses, Liens cliquables OCR) avec migration transparente sur les smartphones déjà installés.
 
 ### Actions détaillées
-1. **Créer un fichier overlay dédié `app/src/main/assets/custom_taxonomy_overrides.json`** *(sans éditer les 75 047 lignes de `off_french_taxonomy.json`)* :
-   - **Synonymes sur taxons OFF existants** :
-     - `en:brown-sugar` ← `sucre roux`, `cassonade`
-     - `en:whole-cane-sugar` ← `sucre complet`
-     - `en:granulated-sugar` ← `sucre cristallisé`
-     - `en:wheat-flour` ← `farine de froment`
-     - `en:corn-starch` ← `fécule de maïs`
-     - `en:baker-s-yeast` ← `levure boulangère`
-     - `en:dry-baker-s-yeast` ← `levure sèche de boulanger`
-     - `en:nutmeg-nut` ← `noix muscade`
-     - `en:chopped-tomato` ← `concassé de tomates`
-     - `en:minced-pork` ← `hachis de porc`
-     - `en:mozzarella` ← `fromage mozzarella`
-     - `en:smoked-cured-ham` (ou taxon dédié `fr:jambon-fume`) ← **`jambon fumé`**
-   - **Nouveaux taxons absents d'OFF** :
-     - `sucre gélifiant` (`fr:sucre-gelifiant`, parent `en:sugar`)
-     - `farine de blé noir` (`fr:farine-de-ble-noir`, syn. `farine de sarrasin`, parent `en:flour`)
-     - `lait de coco` (`en:coconut-milk`, parent `en:plant-milk`)
-     - `bouillon de légumes` (`en:vegetable-broth`, parent `en:broth`)
-     - `bicarbonate de soude` (`en:sodium-bicarbonate`, syn. `bicarbonate alimentaire`)
-     - `jambon blanc` (`fr:jambon-blanc`, parent `en:ham`)
-     - **`jambon fumé`** (`fr:jambon-fume`, parent `en:ham` — si créé comme entrée distincte pour apparaître clairement au catalogue)
-     - `mozzarella di bufala` (`fr:mozzarella-di-bufala`, syn. `mozzarella di buffala`, parent `en:mozzarella`)
-     - `fleurs de courgettes` (`fr:fleurs-de-courgettes`, syn. `fleur de courgette`)
-     - `pain rassis` (`fr:pain-rassis`, parent `en:bread`)
-     - `baie de genièvre` (`en:juniper-berry`, syn. `baies de genièvre, baie de genévrier, baies de genévrier`)
-     - `levure de vin` (`fr:levure-de-vin`, parent `en:yeast`)
-     - `liqueur d'anis` (`fr:liqueur-d-anis`, parent `en:liqueur`)
-     - `alcool de fraise` (`fr:alcool-de-fraise`, parent `en:alcohol`)
-     - `gelée au madère` (`fr:gelee-au-madere`)
-     - `poitrine de lard` (`fr:poitrine-de-lard`, parent `en:pork`) & `lard cru` (`fr:lard-cru`, parent `en:pork`)
-     - **Ingrédients séchés & râpés achetés tels quels** : `menthe verte séchée` (`fr:menthe-verte-sechee`, parent `en:spearmint`), `haricots blancs secs` (`fr:haricots-blancs-secs`, parent `en:white-beans`), `fromage râpé` / `gruyère râpé` / `emmental râpé` / `parmesan râpé` / `noix de coco râpée` (selon audit exact des présents/absents dans `off_french_taxonomy.json`), `tomates séchées` / `champignons séchés` (vérification préalable dans OFF).
-2. **Fusion de l'overlay + versionning du seeding dans `OpenFoodFactsTaxonomyLoader.kt`** :
-   - Introduire `TAXONOMY_SEED_VERSION` persisté en `SharedPreferences` : si la version stockée est inférieure, exécuter `clearTaxonomy()` + chargement `off_french_taxonomy.json` + fusion `custom_taxonomy_overrides.json` + `insertAllTaxonomy(...)` + invalidation du cache de `ChefInventoryApplication.clearCanonicalResolverCache()`.
-3. **Alimenter la recherche catalogue et `offTaxonomyList` avec les synonymes FR de l'overlay** :
-   - Étendre `OpenFoodFactsDao.searchTaxonomy` / `getTaxonomyByExactName` (ou exposer les synonymes FR de l'overlay dans le dictionnaire OCR `offTaxonomyList`) afin que `sucre roux`, `sucre complet`, `sucre cristallisé`, `fécule de maïs`, `farine de froment`, `jambon fumé`, etc. soient reconnus en un seul lien cliquable **et** trouvables dans la recherche catalogue OFF.
-4. *(Optionnel à confirmer)* : ajouter les essentiels courants (`Sucre roux`, `Sucre complet`, `Sucre gélifiant`, `Lait de coco`, `Bicarbonate de soude`, `Fécule de maïs`, `Jambon blanc`, `Jambon fumé`, etc.) dans `app/src/main/res-catalog/values/standard_catalog_ingredients.xml`.
+1. **Seeding versionné dans `OpenFoodFactsTaxonomyLoader.kt`** :
+   - Introduire `TAXONOMY_SEED_VERSION` persisté en `SharedPreferences` (clé dédiée, ex. `off_taxonomy_prefs` / `taxonomy_seed_version`) : si la version stockée est inférieure à `CURRENT_TAXONOMY_SEED_VERSION` (ou base incomplète), exécuter `clearTaxonomy()` + chargement `off_french_taxonomy.json` + fusion `custom_taxonomy_overrides.json` + `insertAllTaxonomy(...)` + mise à jour de la version stockée.
+   - Invalider les caches mémoire dès qu'un re-seeding a eu lieu : `OpenFoodFactsRepository.clearStaticCache()`, `IngredientParser.clearCoreSpanIndexCache()`, et `ChefInventoryApplication.clearCanonicalResolverCache()` (si applicable).
+2. **Recherche catalogue & liens cliquables OCR sur les synonymes FR de l'overlay** :
+   - Étendre `OpenFoodFactsDao.searchTaxonomy`, `searchTaxonomyPaged` et `getTaxonomyByExactName` pour prendre aussi en compte `synonyms` (aligné avec `getTaxonomyByCodePaged` / `getFilteredTaxonomyPaged`).
+   - Enrichir `offTaxonomyList` (via `OpenFoodFactsRepository.getAllCleanNames()` ou `OcrVocabularyLoader.loadFromProjectResources(context, database)`) avec les termes/synonymes FR de l'overlay (`sucre roux`, `sucre complet`, `sucre cristallisé`, `fécule de maïs`, `farine de froment`, `farine de blé noir`, `jambon fumé`, `lait de coco`, `bouillon de légumes`, `levure boulangère`, etc.) afin qu'ils produisent tous un lien cliquable unique dans les recettes.
+3. *(Optionnel à confirmer)* : ajouter les essentiels courants (`Sucre roux`, `Sucre complet`, `Sucre gélifiant`, `Lait de coco`, `Bicarbonate de soude`, `Fécule de maïs`, `Jambon blanc`, `Jambon fumé`, etc.) dans `app/src/main/res-catalog/values/standard_catalog_ingredients.xml`.
 
-### Fichiers concernés
-- `app/src/main/assets/custom_taxonomy_overrides.json` *(nouveau)*
+### Fichiers concernés (Étape 7)
 - `app/src/main/java/com/chefinventory/app/data/OpenFoodFactsTaxonomyLoader.kt`
 - `app/src/main/java/com/chefinventory/app/dao/OpenFoodFactsDao.kt`
+- `app/src/main/java/com/chefinventory/app/repository/OpenFoodFactsRepository.kt`
 - `app/src/main/java/com/chefinventory/app/ChefInventoryApplication.kt`
 - `app/src/main/java/com/chefinventory/app/utils/OcrVocabularyLoader.kt`
 - *(Optionnel)* `app/src/main/res-catalog/values/standard_catalog_ingredients.xml`
 
-### Validation
-- Tests unitaires dans `OpenFoodFactsTaxonomyLoaderTest.kt` (fusion overlay, montée de version sur base existante, idempotence).
-- Tests unitaires dans `CanonicalIngredientResolverTest.kt` et `MatchRecipeInventoryEngineTypeBTest.kt` :
-  - `Sucre roux` ↔ `Vergeoise` ↔ `Cassonade` ; `Sucre` ≠ `Sucre gélifiant` ; `Fécule de maïs` ↔ `Amidon de maïs` ; `Jambon fumé` résolu et distingué du `Jambon blanc` ; ingrédients râpés & séchés.
-- Test de bout en bout vérifiant **les 39 remarques** via `OcrIngredientSpannableFormatter` + `CanonicalIngredientResolver`.
-- Exécution complète : `:app:testDebugUnitTest` (puis `:app:fullCoverageReport` en bilan final).
+### Validation (Étape 7)
+- Tests unitaires dans `OpenFoodFactsTaxonomyLoaderTest.kt` (seeding initial avec overlay, montée de `TAXONOMY_SEED_VERSION` sur base déjà peuplée, idempotence au second appel, invalidation des caches).
+- Tests DAO / Repository (`OpenFoodFactsRepositoryTest.kt` / `OpenFoodFactsDao`) vérifiant la recherche par synonyme FR (`"sucre roux"`, `"fécule de maïs"`, `"jambon fumé"`, `"bicarbonate de soude"`).
+- Test de bout en bout vérifiant **les 39 remarques** sur les vraies recettes Wikibooks via `OcrIngredientSpannableFormatter` + `CanonicalIngredientResolver`.
+- Exécution complète : `:app:testDebugUnitTest` puis `:app:fullCoverageReport` en bilan final.

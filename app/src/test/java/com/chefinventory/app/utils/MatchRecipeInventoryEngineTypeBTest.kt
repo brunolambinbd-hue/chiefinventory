@@ -375,4 +375,60 @@ class MatchRecipeInventoryEngineTypeBTest {
         )
         assertThat(cleanedExplicit).isEqualTo("huile extra vierge")
     }
+
+    /**
+     * Étape 6 : vérifie le matching garde-manger ↔ recettes avec la taxonomie OFF fusionnée
+     * à `custom_taxonomy_overrides.json` :
+     * - `Vergeoise` satisfait `Sucre roux`, `Amidon de maïs` satisfait `Fécule de maïs`,
+     *   `Farine de sarrasin` satisfait `Farine de blé noir`,
+     * - `Sucre` ne satisfait PAS `Sucre gélifiant` et `Jambon blanc` ne satisfait PAS `Jambon fumé`.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testEvaluateRecipesFeasibility_WithCustomTaxonomyOverrides_MatchesSynonymsAndDistinguishesProducts() {
+        val assetsDir = listOf(
+            java.io.File("src/main/assets"),
+            java.io.File("app/src/main/assets")
+        ).first { it.isDirectory }
+        val baseJson = java.io.File(assetsDir, "off_french_taxonomy.json").readText(Charsets.UTF_8)
+        val overridesJson = java.io.File(
+            assetsDir,
+            com.chefinventory.app.data.OpenFoodFactsTaxonomyLoader.OVERRIDES_ASSET_FILE_NAME
+        ).readText(Charsets.UTF_8)
+
+        val merged = com.chefinventory.app.data.OpenFoodFactsTaxonomyLoader.mergeTaxonomyWithOverrides(
+            com.chefinventory.app.data.OpenFoodFactsTaxonomyLoader.parseTaxonomyJson(baseJson),
+            com.chefinventory.app.data.OpenFoodFactsTaxonomyLoader.parseOverridesJson(overridesJson)
+        )
+        val resolver = CanonicalIngredientResolver(merged)
+
+        val recipe = Recipe(id = 80L, title = "Recette test Wikibooks")
+        val required = listOf(
+            RecipeIngredient(recipeId = 80L, ingredientName = "Sucre roux", quantityRequired = 50.0, unit = "g"),
+            RecipeIngredient(recipeId = 80L, ingredientName = "Fécule de maïs", quantityRequired = 20.0, unit = "g"),
+            RecipeIngredient(recipeId = 80L, ingredientName = "Farine de blé noir", quantityRequired = 200.0, unit = "g"),
+            RecipeIngredient(recipeId = 80L, ingredientName = "Sucre gélifiant", quantityRequired = 500.0, unit = "g"),
+            RecipeIngredient(recipeId = 80L, ingredientName = "Jambon fumé", quantityRequired = 3.0, unit = "tranches")
+        )
+        val pantry = listOf(
+            Ingredient(id = 1L, name = "Vergeoise", quantity = 1.0),
+            Ingredient(id = 2L, name = "Amidon de maïs", quantity = 1.0),
+            Ingredient(id = 3L, name = "Farine de sarrasin", quantity = 1.0),
+            Ingredient(id = 4L, name = "Sucre", quantity = 1.0),
+            Ingredient(id = 5L, name = "Jambon blanc", quantity = 1.0)
+        )
+
+        val result = MatchRecipeInventoryEngine.evaluateRecipesFeasibility(
+            recipes = listOf(recipe),
+            recipeIngredientsMap = mapOf(80L to required),
+            pantryIngredients = pantry,
+            canonicalResolver = resolver
+        ).first()
+
+        assertThat(result.totalRequired).isEqualTo(5)
+        assertThat(result.totalInStock).isEqualTo(3)
+        assertThat(result.missingIngredients).hasSize(2)
+        assertThat(result.missingIngredients.any { it.contains("Sucre gélifiant") }).isTrue()
+        assertThat(result.missingIngredients.any { it.contains("Jambon fumé") }).isTrue()
+    }
 }
