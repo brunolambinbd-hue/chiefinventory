@@ -128,6 +128,7 @@ import java.io.File
  * @property logOcr5BeautifierVarietyMerged Message de log pour la fusion de variété d'étape 5.
  * @property logOcr5BeautifierWineFormatted Message de log pour le formatage de vin d'étape 5.
  * @property logOcr5BeautifierSourceFormatted Message de log pour le formatage de source d'étape 5.
+ * @property nonIngredientSpanExclusions Ustensiles, matériel et mots de contexte non-alimentaires exclus de la création de liens cliquables.
  * @property logOcrVocabLoaderCustomDirNoCache Message de log pour les répertoires personnalisés non mis en cache.
  * @property logErrDiacriticRepairs Message de log d'erreur de chargement des diacritiques.
  *
@@ -211,6 +212,7 @@ data class OcrVocabulary(
     val titleScoringConnectors: List<String> = emptyList(),
     val imperativePronounClitics: List<String> = emptyList(),
     val ingredientFillers: List<String> = emptyList(),
+    val nonIngredientSpanExclusions: List<String> = emptyList(),
     val ocr1CanonicalIngredientsHeader: String = "",
     val ocr1CanonicalInstructionsHeader: String = "",
     val ocr1IngredientsSuffixPrefix: String = "",
@@ -359,6 +361,7 @@ data class OcrVocabulary(
                 stepStartVerbs = getStringArraySafely(res, R.array.step_start_verbs),
                 stepSecondaryVerbs = getStringArraySafely(res, R.array.step_secondary_verbs),
                 stepContextWords = getStringArraySafely(res, R.array.step_context_words),
+                nonIngredientSpanExclusions = getStringArraySafely(res, R.array.non_ingredient_span_exclusions),
                 ocr1CanonicalIngredientsHeader = getStringSafely(res, R.string.ocr1_canonical_ingredients_header),
                 ocr1CanonicalInstructionsHeader = getStringSafely(res, R.string.ocr1_canonical_instructions_header),
                 ocr1IngredientsSuffixPrefix = getStringSafely(res, R.string.ocr1_ingredients_suffix_prefix),

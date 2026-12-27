@@ -13,6 +13,7 @@ Les ressources XML sont ventilées dans 4 dossiers de domaines sous `app/src/mai
 - 🧊 **`res-pantry/values/`** : Textes du Garde-Manger & Stock.
 - 🥬 **`res-catalog/values/`** : Ingrédients du catalogue initial & symboles.
 - 🤖 **`res-ocr/values/`** : Tous les dictionnaires, en-têtes et verbes d'action du pipeline OCR.
+  - Dont **`ocr_shared_non_ingredients.xml`** (`non_ingredient_span_exclusions`) : ustensiles, matériel (`pot en grès` → `grès`, `linge`, `doseur`, `casserole`, `dame-jeanne`, `bouteilles`, etc.) et mots de contexte non-alimentaires (`goût`, `goûts`, `selon`, `suivant`, `votre`, `facultatif`, `propre`, `assaisonnement`) conservés dans le texte des recettes mais exclus de la création de liens cliquables d'ingrédients dans [IngredientParser.kt](file:///C:/Users/bruno/AndroidStudioProjects/ChiefInventory/app/src/main/java/com/chefinventory/app/utils/IngredientParser.kt) (contrairement à `ocr_step3_ingredient_exclusions.xml` qui supprime les mots du texte OCR).
 
 ---
 

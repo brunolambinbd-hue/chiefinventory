@@ -586,4 +586,42 @@ class RecipeShoppingBeautifierTest {
         assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("sel ) et poivre"))
             .containsExactly("sel )", "poivre").inOrder()
     }
+
+    /**
+     * Vérifie l'harmonisation Wikibooks (`cuiller`/`cuillers` → `cuillère`/`cuillères`,
+     * préservation de `cuillerée(s)`, suppression des `...` et `…` en fin de texte).
+     */
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testBeautifyWikiText_CuillerSpellingAndTrailingEllipsis() {
+        assertThat(RecipeShoppingBeautifier.beautifyWikiText("1 cuiller à café de cannelle"))
+            .isEqualTo("1 cuillère à café de cannelle")
+        assertThat(RecipeShoppingBeautifier.beautifyWikiText("Cuiller à soupe"))
+            .isEqualTo("Cuillère à soupe")
+        assertThat(RecipeShoppingBeautifier.beautifyWikiText("6 cuillers à soupe d'huile d'olive"))
+            .isEqualTo("6 cuillères à soupe d'huile d'olive")
+        assertThat(RecipeShoppingBeautifier.beautifyWikiText("1 cuillerée à café de sucre"))
+            .isEqualTo("1 cuillerée à café de sucre")
+        assertThat(RecipeShoppingBeautifier.beautifyWikiText("de la menthe…"))
+            .isEqualTo("de la menthe")
+        assertThat(RecipeShoppingBeautifier.beautifyWikiText("Bon appétit, et bonne soif ..."))
+            .isEqualTo("Bon appétit, et bonne soif")
+        assertThat(RecipeShoppingBeautifier.beautifyWikiText("Laver les abricots."))
+            .isEqualTo("Laver les abricots.")
+
+        val parsed = RecipeShoppingBeautifier.parseToRecipeIngredient("1 cuiller à café de cannelle...", 1L)
+        assertThat(parsed.quantityRequired).isEqualTo(1.0)
+        assertThat(parsed.unit).isEqualTo("cuillère à café")
+        assertThat(parsed.ingredientName).isEqualTo("cannelle")
+
+        val legacyCleaned = RecipeShoppingBeautifier.beautifyFields(
+            name = "de la menthe…",
+            quantity = 2.0,
+            unit = "cuillers à soupe",
+            supplementalInfo = "selon goût..."
+        )
+        assertThat(legacyCleaned.ingredientName).isEqualTo("de la menthe")
+        assertThat(legacyCleaned.unit).isEqualTo("cuillères à soupe")
+        assertThat(legacyCleaned.supplementalInfo).isEqualTo("selon goût")
+    }
 }

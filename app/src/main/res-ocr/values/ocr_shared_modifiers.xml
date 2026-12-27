@@ -51,6 +51,7 @@
 <item>sans peau</item>
 <item>avec peau</item>
 <item>sans</item>
+<item>écossées</item>
 <item>fouettées</item>
 <item>nettoyées</item>
 <item>surgelées</item>
@@ -94,6 +95,9 @@
 <item>pressés</item>
 <item>surgelé</item>
 <item>égoutté</item>
+<item>écossée</item>
+<item>écossés</item>
+<item>séchées</item>
 <item>en cubes</item>
 <item>à point</item>
 <item>cuites</item>
@@ -118,6 +122,11 @@
 <item>petits</item>
 <item>pressé</item>
 <item>râpées</item>
+<item>rapées</item>
+<item>écossé</item>
+<item>séchée</item>
+<item>séchés</item>
+<item>sèches</item>
 <item>beaux</item>
 <item>belle</item>
 <item>coupé</item>
@@ -137,6 +146,10 @@
 <item>petit</item>
 <item>râpée</item>
 <item>râpés</item>
+<item>rapée</item>
+<item>rapés</item>
+<item>séché</item>
+<item>sèche</item>
 <item>cuits</item>
 <item>cuite</item>
 <item>beau</item>
@@ -144,7 +157,10 @@
 <item>fumé</item>
 <item>pelé</item>
 <item>râpé</item>
+<item>rapé</item>
+<item>secs</item>
 <item>cuit</item>
+<item>sec</item>
 <item>demi-écrémé</item>
 <item>écrémé</item>
 <item>crémé</item>

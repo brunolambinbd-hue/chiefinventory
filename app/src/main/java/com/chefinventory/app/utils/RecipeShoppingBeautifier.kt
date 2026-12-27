@@ -82,9 +82,11 @@ class RecipeShoppingBeautifier(
         private const val SINGULAR_UNIT_QUANTITY = 1.0
         private const val MIN_ADJECTIVE_ARTICLE_TOKENS = 2
         private const val MAX_COMPOUND_LINE_LENGTH = 110
-        private const val TRAILING_PUNCTUATION_CHARS = ",;."
+        private const val TRAILING_PUNCTUATION_CHARS = ",;.…"
 
         private val MULTI_WHITESPACE_REGEX = Regex("\\s+")
+        private val CUILLER_WORD_REGEX = Regex("(?<!\\p{L})([Cc])uiller(s?)(?!\\p{L})")
+        private val TRAILING_ELLIPSIS_REGEX = Regex("(?:\\s*(?:\\.{2,}|…))+$")
         private val LEADING_CONJUNCTION_ET_REGEX = Regex("^et\\s+", RegexOption.IGNORE_CASE)
         private val ALTERNATIVE_OU_REGEX = Regex("\\b(?:et/ou|ou)\\b", RegexOption.IGNORE_CASE)
         private val QUANTIFIED_SEGMENT_START_REGEX = Regex(
@@ -299,7 +301,8 @@ class RecipeShoppingBeautifier(
             context: Context? = null,
             culinaryUnits: List<String> = loadCulinaryUnits(context)
         ): RecipeIngredient {
-            val parsed = IngredientParser.parse(rawLine, culinaryUnits)
+            val normalizedLine = beautifyWikiText(rawLine)
+            val parsed = IngredientParser.parse(normalizedLine, culinaryUnits)
             val cleaned = beautifyFields(
                 name = parsed.name,
                 quantity = parsed.quantity,
@@ -615,18 +618,35 @@ class RecipeShoppingBeautifier(
         }
 
         /**
-         * Nettoie les espaces multiples et la ponctuation terminale parasite d'un nom d'ingrédient.
+         * Harmonise un texte issu de Wikibooks ou d'une saisie brute en remplaçant la graphie
+         * archaïque `cuiller`/`cuillers` par `cuillère`/`cuillères` (sans altérer `cuillerée(s)`)
+         * et en supprimant les points de suspension terminaux (`...` ou `…`).
+         *
+         * @param rawText Texte brut à normaliser.
+         * @return Texte harmonisé et trimmé.
+         */
+        @SatisfiesRequirement("4.5.1.2")
+        fun beautifyWikiText(rawText: String): String {
+            val normalizedCuiller = CUILLER_WORD_REGEX.replace(rawText.trim()) { match ->
+                "${match.groupValues[1]}uillère${match.groupValues[2]}"
+            }
+            return TRAILING_ELLIPSIS_REGEX.replace(normalizedCuiller, "").trim()
+        }
+
+        /**
+         * Nettoie les espaces multiples, harmonise `cuiller(s)` et supprime la ponctuation terminale parasite d'un nom d'ingrédient.
          *
          * @param rawName Nom brut à normaliser.
          * @return Nom nettoyé.
          */
         private fun cleanNameText(rawName: String): String {
-            val collapsed = MULTI_WHITESPACE_REGEX.replace(rawName.trim(), " ")
+            val collapsed = MULTI_WHITESPACE_REGEX.replace(beautifyWikiText(rawName), " ")
             return collapsed.trimEnd { ch -> ch in TRAILING_PUNCTUATION_CHARS }.trim()
         }
 
         /**
-         * Normalise un champ texte optionnel en réduisant les espaces multiples et en retournant `null` si vide.
+         * Normalise un champ texte optionnel en réduisant les espaces multiples, harmonisant `cuiller(s)`
+         * et retirant les points de suspension terminaux, puis retourne `null` si vide.
          *
          * @param value Valeur optionnelle à normaliser.
          * @return Chaîne normalisée non vide ou `null`.
@@ -635,7 +655,7 @@ class RecipeShoppingBeautifier(
             if (value == null) {
                 return null
             }
-            val collapsed = MULTI_WHITESPACE_REGEX.replace(value.trim(), " ").trim()
+            val collapsed = MULTI_WHITESPACE_REGEX.replace(beautifyWikiText(value), " ").trim()
             return if (collapsed.isNotEmpty()) {
                 collapsed
             } else {

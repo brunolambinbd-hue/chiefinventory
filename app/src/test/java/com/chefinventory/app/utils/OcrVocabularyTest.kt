@@ -168,6 +168,7 @@ class OcrVocabularyTest {
         base.copy(logOcr3WineSectionClosed = "x")
         base.copy(logOcr3WineSectionActive = "x")
         base.copy(logOcr3WineAlreadyClosedIgnored = "x")
+        base.copy(nonIngredientSpanExclusions = listOf("casserole"))
         base.copy(logOcr3WineImplicitVolumeClosed = "x")
         base.copy(logOcr3WineImplicitNoVolumeOpen = "x")
         base.copy(logOcr3WineImplicitDuplicateIgnored = "x")

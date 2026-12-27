@@ -106,7 +106,7 @@ object StarterRecipeSeedLoader {
         val ingrArray = obj.optJSONArray("ingredients")
         if (ingrArray != null) {
             for (i in 0 until ingrArray.length()) {
-                val line = ingrArray.optString(i, "").trim()
+                val line = RecipeShoppingBeautifier.beautifyWikiText(ingrArray.optString(i, ""))
                 if (line.isNotBlank()) ingredientsList.add(line)
             }
         }
@@ -115,7 +115,7 @@ object StarterRecipeSeedLoader {
         val instArray = obj.optJSONArray("instructions")
         if (instArray != null) {
             for (i in 0 until instArray.length()) {
-                val line = instArray.optString(i, "").trim()
+                val line = RecipeShoppingBeautifier.beautifyWikiText(instArray.optString(i, ""))
                 if (line.isNotBlank()) instructionsList.add(line)
             }
         }

@@ -1221,4 +1221,166 @@ class IngredientParserTest {
         val spansExpanded = IngredientParser.findCoreIngredientSpans("ßßßßßßß tomate", vocabCustom)
         assertThat(spansExpanded).isNotEmpty()
     }
+
+    /**
+     * Vérifie en isolation les deux garde-fous de [IngredientParser.findWordByWordFallbackSpansNormalized]
+     * et [IngredientParser.matchesDictItemWholeWord] :
+     * 1. Rejet des faux matchs en sous-chaîne interne (`"GOUT"` dans `"RAGOUT"`/`"GOUTTE"`, `"TABLE"` dans `"VEGETABLE"`,
+     *    `"POIS"` dans `"POISSON"`), tout en préservant les pluriels légitimes (`"CAROTTES"` ↔ `"CAROTTE"`,
+     *    `"POIREAUX"` ↔ `"POIREAU"`) et les tokens avec séparateurs (`"  TOMATE  "`).
+     * 2. Blocage du fallback ultime (`if (spans.isEmpty())`) via `nonIngredientExclusionsExact` (exact)
+     *    et `nonIngredientExclusions` (sans accent), tout en conservant le fallback pour un mot court non exclu (`"os"`).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindWordByWordFallbackSpans_WholeWordMatchingAndNonIngredientExclusions() {
+        // 1. Correspondance par mot entier vs rejet des sous-chaînes internes
+        assertThat(IngredientParser.matchesDictItemWholeWord("RAGOUT", "GOUT")).isFalse()
+        assertThat(IngredientParser.matchesDictItemWholeWord("GOUTTE", "GOUT")).isFalse()
+        assertThat(IngredientParser.matchesDictItemWholeWord("VEGETABLE", "TABLE")).isFalse()
+        assertThat(IngredientParser.matchesDictItemWholeWord("POISSON", "POIS")).isFalse()
+        assertThat(IngredientParser.matchesDictItemWholeWord("CAROTTE", "CAROTTES")).isTrue()
+        assertThat(IngredientParser.matchesDictItemWholeWord("POIREAUX", "POIREAU")).isTrue()
+        assertThat(IngredientParser.matchesDictItemWholeWord("  TOMATE  ", "TOMATE")).isTrue()
+
+        // 2. Sous-chaîne "gout" ne matche PAS "RAGOUT" / "GOUTTE" dans findWordByWordFallbackSpansNormalized
+        val spansNoSubstring = mutableListOf<IntRange>()
+        IngredientParser.findWordByWordFallbackSpansNormalized(
+            line = "poivre (suivant gout)",
+            name = "poivre (suivant gout)",
+            nameStartInLine = 0,
+            normalizedDictItems = listOf("POIVRE", "RAGOUT", "GOUTTE"),
+            ignoreModifiers = setOf("SUIVANT"),
+            spans = spansNoSubstring,
+            ignoreModifiersExact = setOf("suivant")
+        )
+        assertThat(spansNoSubstring.map { "poivre (suivant gout)".substring(it.first, it.last) })
+            .containsExactly("poivre")
+
+        // 3. Fallback ultime bloqué par nonIngredientExclusionsExact (correspondance exacte minuscule)
+        val spansExactExcluded = mutableListOf<IntRange>()
+        IngredientParser.findWordByWordFallbackSpansNormalized(
+            line = "Une casserole",
+            name = "casserole",
+            nameStartInLine = 4,
+            normalizedDictItems = emptyList(),
+            ignoreModifiers = setOf("CASSEROLE"),
+            spans = spansExactExcluded,
+            ignoreModifiersExact = setOf("casserole"),
+            nonIngredientExclusions = setOf("CASSEROLE"),
+            nonIngredientExclusionsExact = setOf("casserole")
+        )
+        assertThat(spansExactExcluded).isEmpty()
+
+        // 4. Fallback ultime bloqué par nonIngredientExclusions (forme majuscule sans accent uniquement)
+        val spansAccentExcluded = mutableListOf<IntRange>()
+        IngredientParser.findWordByWordFallbackSpansNormalized(
+            line = "Un pot en grès",
+            name = "en grès",
+            nameStartInLine = 7,
+            normalizedDictItems = emptyList(),
+            ignoreModifiers = setOf("EN", "GRES"),
+            spans = spansAccentExcluded,
+            ignoreModifiersExact = setOf("en"),
+            nonIngredientExclusions = setOf("GRES"),
+            nonIngredientExclusionsExact = emptySet()
+        )
+        assertThat(spansAccentExcluded).isEmpty()
+
+        // 5. Fallback ultime préservé pour un vrai mot court non exclu ("os")
+        val spansShortFood = mutableListOf<IntRange>()
+        IngredientParser.findWordByWordFallbackSpansNormalized(
+            line = "2 os",
+            name = "os",
+            nameStartInLine = 2,
+            normalizedDictItems = emptyList(),
+            ignoreModifiers = emptySet(),
+            spans = spansShortFood,
+            nonIngredientExclusions = setOf("GRES"),
+            nonIngredientExclusionsExact = setOf("grès")
+        )
+        assertThat(spansShortFood.map { "2 os".substring(it.first, it.last) }).containsExactly("os")
+    }
+
+    /**
+     * Correctif 3.1 : vérifie que `dictSearchStart` basé sur `parsed.name` permet de reconnaître
+     * intégralement les ingrédients composés du dictionnaire débutant par un modificateur de taille/adjectif
+     * (`petits pois`, `gros sel`, `fines herbes`), y compris après une unité (`1 cuillère à soupe de gros sel`),
+     * sans casser la troncature d'un adjectif hors dictionnaire (`1 gros oignon`) ni le repli `parsedNameIdx < 0`.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_LeadingAdjectiveCompounds_PetitsPoisGrosSelAndFinesHerbes() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val offDict = listOf("petits pois", "gros sel", "fines herbes", "oignon", "farine", "beurre")
+
+        fun spansOf(line: String): List<String> =
+            IngredientParser.findCoreIngredientSpans(line, vocab, offDict)
+                .map { line.substring(it.first, it.last).trim() }
+
+        assertThat(spansOf("150 g de petits pois")).containsExactly("petits pois")
+        assertThat(spansOf("100 g de petits pois écossés")).containsExactly("petits pois")
+        assertThat(spansOf("Gros sel")).containsExactly("Gros sel")
+        assertThat(spansOf("1 cuillère à soupe de gros sel")).containsExactly("gros sel")
+        assertThat(spansOf("fines herbes")).containsExactly("fines herbes")
+        assertThat(spansOf("1 gros oignon")).containsExactly("oignon")
+        // Repli parsedNameIdx < 0 (parenthèse retirée au milieu de la ligne)
+        assertThat(spansOf("200 g de farine (T55) et beurre")).containsAtLeast("farine", "beurre")
+    }
+
+    /**
+     * Correctif 3.2 : vérifie le traitement des ingrédients râpés (`râpé/râpée/râpés/râpées` et forme sans accent `rapé`) :
+     * - aucun lien parasite autonome sur `"râpé"` / `"rapé"` pour un ingrédient préparé (`carottes râpées`, `pain rapé`),
+     * - reconnaissance complète en un seul lien lorsqu'un produit râpé figure dans le dictionnaire (`fromage râpé`, `emmental râpé`).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_GratedIngredients_AccentAndAccentlessModifiersVsCompounds() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val baseDict = listOf("carotte", "pain", "gingembre", "emmental", "fromage")
+        val dictWithGratedCompounds = baseDict + listOf("fromage râpé", "emmental râpé")
+
+        fun spansOf(line: String, dict: List<String>): List<String> =
+            IngredientParser.findCoreIngredientSpans(line, vocab, dict)
+                .map { line.substring(it.first, it.last).trim() }
+
+        assertThat(spansOf("2 carottes râpées", baseDict)).containsExactly("carottes")
+        assertThat(spansOf("100 g ou plus de pain rapé", baseDict)).containsExactly("pain")
+        assertThat(spansOf("2 cuillères à soupe de gingembre frais râpé", baseDict)).containsExactly("gingembre frais")
+        assertThat(spansOf("200 g de fromage râpé", baseDict)).containsExactly("fromage")
+
+        // Priorité Longest Match First dès que le produit râpé est dans la taxonomie
+        assertThat(spansOf("200 g de fromage râpé", dictWithGratedCompounds)).containsExactly("fromage râpé")
+        assertThat(spansOf("100 g emmental râpé", dictWithGratedCompounds)).containsExactly("emmental râpé")
+    }
+
+    /**
+     * Correctif 3.3 : vérifie le traitement des ingrédients séchés / secs / écossés :
+     * - aucun faux lien isolé sur `"séchée"`, `"séchés"`, `"séchées"`, `"secs"`, `"écossés"`,
+     * - priorité Longest Match First préservée pour les composés du dictionnaire (`raisin sec` → `raisins secs`,
+     *   `haricots blancs`, `menthe verte`, et `menthe verte séchée` / `haricots blancs secs` lorsqu'ils sont au dictionnaire).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_DriedAndShelledIngredients_ModifiersVsCompounds() {
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val baseDict = listOf("menthe verte", "haricots blancs", "raisin sec", "pruneau", "datte", "figue", "tomate", "petits pois")
+        val extendedDict = baseDict + listOf("menthe verte séchée", "haricots blancs secs", "tomates séchées")
+
+        fun spansOf(line: String, dict: List<String>): List<String> =
+            IngredientParser.findCoreIngredientSpans(line, vocab, dict)
+                .map { line.substring(it.first, it.last).trim() }
+
+        assertThat(spansOf("100 g de petits pois écossés", baseDict)).containsExactly("petits pois")
+        assertThat(spansOf("1 cuillère à café de menthe verte séchée", baseDict)).containsExactly("menthe verte")
+        assertThat(spansOf("150 g de haricots blancs secs", baseDict)).containsExactly("haricots blancs")
+        assertThat(spansOf("1 cuillère à soupe de raisins secs blonds", baseDict)).containsExactly("raisins secs")
+        assertThat(spansOf("4 gros pruneaux séchés", baseDict)).containsExactly("pruneaux")
+        assertThat(spansOf("50 g de tomates séchées", baseDict)).containsExactly("tomates")
+
+        // Priorité Longest Match First dès que les produits séchés sont dans la taxonomie
+        assertThat(spansOf("1 cuillère à café de menthe verte séchée", extendedDict)).containsExactly("menthe verte séchée")
+        assertThat(spansOf("150 g de haricots blancs secs", extendedDict)).containsExactly("haricots blancs secs")
+        assertThat(spansOf("50 g de tomates séchées", extendedDict)).containsExactly("tomates séchées")
+    }
 }

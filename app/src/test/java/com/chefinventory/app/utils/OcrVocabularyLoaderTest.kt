@@ -330,6 +330,10 @@ class OcrVocabularyLoaderTest {
         assertWithMessage("Les en-têtes d'instructions protégés de l'Étape 1 doivent être chargés")
             .that(vocab.ocr1ProtectedInstructionsHeaders)
             .isNotEmpty()
+
+        assertWithMessage("Les exclusions non-ingrédients (ustensiles / contexte) doivent être chargées depuis ocr_shared_non_ingredients.xml")
+            .that(vocab.nonIngredientSpanExclusions)
+            .containsAtLeast("casserole", "grès", "linge", "doseur", "goût")
     }
 
     @Test
