@@ -633,7 +633,7 @@ object IngredientParser {
             .map { OcrLevenshteinUtils.stripAccents(it.trim()).uppercase() }
             .toSet()
 
-        val mandatoryBases = vocabulary.mandatoryComplementIngredients
+        val mandatoryBases = (vocabulary.mandatoryComplementIngredients + vocabulary.compoundIngredientDeBases)
             .map { OcrLevenshteinUtils.stripAccents(it.trim().uppercase()) }
             .toSet()
 
@@ -641,7 +641,7 @@ object IngredientParser {
             .map { OcrLevenshteinUtils.stripAccents(it.trim().uppercase()) }
             .toSet()
 
-        val fullDict = (vocabulary.commonIngredientsNoQty + offTaxonomyList)
+        val fullDict = (vocabulary.commonIngredientsNoQty + vocabulary.compoundIngredientDeBases + offTaxonomyList)
             .filter { it.isNotBlank() }
             .distinct()
             .sortedByDescending { it.length }
@@ -711,8 +711,32 @@ object IngredientParser {
 
     private val NON_COMPLEMENT_CONTEXT_WORDS: Set<String> = setOf(
         "CUISSON", "QUALITE", "CHOIX", "FRITURE", "TABLE", "SOURCE",
-        "POUR", "AVEC", "SANS", "DANS", "SUR"
+        "POUR", "AVEC", "SANS", "DANS", "SUR",
+        "FOUR", "POELE", "GRILL", "BARBECUE", "BAIN", "FEU", "MICRO"
     )
+
+    /**
+     * Bases culinaires acceptant une liaison en `au`/`aux` (ex. `"gelée au madère"`,
+     * `"moutarde au poivre"`, `"mousse au chocolat"`), à l'exclusion des plats ou viandes
+     * afin de ne jamais capturer un mode de cuisson (`"poulet au four"`, `"tomates au four"`).
+     */
+    private val AU_COMPOUND_BASES: Set<String> = setOf(
+        "GELEE", "SAUCE", "MOUSSE", "MOUTARDE", "SIROP", "CREME",
+        "BEURRE", "BOUILLON", "VINAIGRE", "HUILE", "LIQUEUR"
+    )
+
+    /**
+     * Vérifie qu'un mot complément normalisé en majuscules sans accents est un nom alimentaire
+     * valide (longueur >= 3, absent de [ignoreModifiers] et de [NON_COMPLEMENT_CONTEXT_WORDS]).
+     */
+    private fun isValidCompoundComplement(
+        complementWord: String,
+        ignoreModifiers: Set<String>
+    ): Boolean {
+        return complementWord.length >= 3 &&
+            complementWord !in ignoreModifiers &&
+            complementWord !in NON_COMPLEMENT_CONTEXT_WORDS
+    }
 
     /**
      * Extends a mandatory compound base span (e.g. `"sirop"`, `"huile"`, `"jus"`) to include
@@ -732,14 +756,98 @@ object IngredientParser {
         val compoundMatch = OcrRegexes.Ingredients.COMPOUND_LIQUID_CONNECTOR.find(remainingAfterBase)
         if (compoundMatch != null) {
             val complementWord = OcrLevenshteinUtils.stripAccents(compoundMatch.groupValues[1].lowercase())
-            val isValidComplement = complementWord.length >= 3 &&
-                complementWord !in ignoreModifiers &&
-                complementWord !in NON_COMPLEMENT_CONTEXT_WORDS
-            if (isValidComplement) {
+            if (isValidCompoundComplement(complementWord, ignoreModifiers)) {
                 return currentEnd + compoundMatch.value.length
             }
         }
         return currentEnd
+    }
+
+    /**
+     * Étend un span de base culinaire dédiée ([AU_COMPOUND_BASES], ex. `"gelée"`, `"moutarde"`,
+     * `"mousse"`) sur son complément introduit par `au`/`aux` (ex. `"gelée au madère"`),
+     * en rejetant les compléments de cuisson ou modificateurs (`"four"`, `"poêle"`, etc.).
+     *
+     * @param remainingAfterBase Sous-chaîne sans accents suivant immédiatement le mot de base.
+     * @param currentEnd Index de fin exclusif actuel du mot de base dans la ligne.
+     * @param ignoreModifiers Ensemble normalisé (majuscules sans accents) des modificateurs à ignorer.
+     * @return Nouvel index de fin étendu si un complément valide est trouvé, sinon [currentEnd].
+     */
+    internal fun extendAuCompoundEndNormalized(
+        remainingAfterBase: String,
+        currentEnd: Int,
+        ignoreModifiers: Set<String> = emptySet()
+    ): Int {
+        val compoundMatch = OcrRegexes.Ingredients.COMPOUND_AU_CONNECTOR.find(remainingAfterBase)
+        if (compoundMatch != null) {
+            val complementWord = OcrLevenshteinUtils.stripAccents(compoundMatch.groupValues[1].lowercase())
+            if (isValidCompoundComplement(complementWord, ignoreModifiers)) {
+                return currentEnd + compoundMatch.value.length
+            }
+        }
+        return currentEnd
+    }
+
+    /**
+     * Recherche les composés nominalisés en tête introduits par un participe suivi de `de`/`d'`
+     * (ex. `"concassé de tomates"`), sans affecter l'emploi adjectival en suffixe (`"tomates concassées"`).
+     *
+     * @param lineAccent Ligne normalisée sans accents.
+     * @param searchStart Index de départ de la recherche dans [lineAccent].
+     * @param ignoreModifiers Modificateurs normalisés à rejeter comme complément.
+     * @param maxEnd Borne supérieure exclusive (longueur de la ligne originale).
+     * @return Liste d'intervalles demi-ouverts [IntRange] des composés nominalisés trouvés.
+     */
+    internal fun findNominalizedDeCompoundSpans(
+        lineAccent: String,
+        searchStart: Int,
+        ignoreModifiers: Set<String>,
+        maxEnd: Int
+    ): List<IntRange> {
+        val results = mutableListOf<IntRange>()
+        for (match in OcrRegexes.Ingredients.NOMINALIZED_DE_COMPOUND.findAll(lineAccent, searchStart)) {
+            val complementWord = OcrLevenshteinUtils.stripAccents(match.groupValues[2].lowercase())
+            if (isValidCompoundComplement(complementWord, ignoreModifiers)) {
+                results.add(IntRange(match.range.first, minOf(match.range.last + 1, maxEnd)))
+            }
+        }
+        return results
+    }
+
+    /**
+     * Fusionne deux spans adjacents séparés uniquement par des espaces lorsqu'ils forment un
+     * ingrédient composé unique sans préposition :
+     * - catégorie générique `"fromage"` suivie immédiatement d'un fromage spécifique (ex. `"fromage mozzarella"`),
+     * - élision `"noix muscade"` (sans préposition `"de"`).
+     *
+     * @param line Ligne d'ingrédient originale.
+     * @param sortedSpans Spans non chevauchants triés par index de début croissant.
+     * @return Liste de spans fusionnés le cas échéant.
+     */
+    internal fun mergeAdjacentCompoundSpans(
+        line: String,
+        sortedSpans: List<IntRange>
+    ): List<IntRange> {
+        if (sortedSpans.size < 2) return sortedSpans
+        val merged = mutableListOf(sortedSpans[0])
+        for (i in 1 until sortedSpans.size) {
+            val prev = merged.last()
+            val next = sortedSpans[i]
+            val gapIsWhitespaceOnly = line.substring(prev.last, next.first).isBlank()
+            val shouldMerge = if (gapIsWhitespaceOnly) {
+                val prevUpper = OcrLevenshteinUtils.stripAccents(line.substring(prev.first, prev.last).trim())
+                val nextUpper = OcrLevenshteinUtils.stripAccents(line.substring(next.first, next.last).trim())
+                prevUpper == "FROMAGE" || (prevUpper == "NOIX" && nextUpper == "MUSCADE")
+            } else {
+                false
+            }
+            if (shouldMerge) {
+                merged[merged.lastIndex] = IntRange(prev.first, next.last)
+            } else {
+                merged.add(next)
+            }
+        }
+        return merged
     }
 
     /**
@@ -977,21 +1085,31 @@ object IngredientParser {
                     continue
                 }
                 val matchedUpper = lineAccent.substring(start, clampedEnd)
+                val remainingAfterBase = lineAccent.substring(clampedEnd)
                 if (isBaseInSet(matchedUpper, entry.upperNoPrefix, index.mandatoryBases)) {
-                    val remainingAfterBase = lineAccent.substring(clampedEnd)
                     end = extendLiquidCompoundEndNormalized(
                         remainingAfterBase,
                         clampedEnd,
                         ignoreModifiers
                     )
                 } else if (isBaseInSet(matchedUpper, entry.upperNoPrefix, index.alcoholicBases)) {
-                    val remainingAfterBase = lineAccent.substring(clampedEnd)
                     end = extendWineAppellationEnd(remainingAfterBase, clampedEnd, vocabulary)
+                }
+                if (end == clampedEnd && isBaseInSet(matchedUpper, entry.upperNoPrefix, AU_COMPOUND_BASES)) {
+                    end = extendAuCompoundEndNormalized(
+                        remainingAfterBase,
+                        clampedEnd,
+                        ignoreModifiers
+                    )
                 }
 
                 candidateSpans.add(IntRange(start, minOf(end, line.length)))
             }
         }
+
+        candidateSpans.addAll(
+            findNominalizedDeCompoundSpans(lineAccent, dictSearchStart, ignoreModifiers, line.length)
+        )
 
         if (candidateSpans.isNotEmpty()) {
             candidateSpans.sortWith(compareByDescending<IntRange> { it.last - it.first }.thenBy { it.first })
@@ -1000,7 +1118,7 @@ object IngredientParser {
                     spans.add(candidate)
                 }
             }
-            return spans.sortedBy { it.first }
+            return mergeAdjacentCompoundSpans(line, spans.sortedBy { it.first })
         }
 
         // 2. Si aucune expression multi-mots n'a été trouvée, évaluer mot par mot en mode fallback

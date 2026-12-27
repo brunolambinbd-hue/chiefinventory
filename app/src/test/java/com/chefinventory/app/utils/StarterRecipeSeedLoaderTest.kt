@@ -793,4 +793,158 @@ class StarterRecipeSeedLoaderTest {
         assertThat(parsedPecan.unit).isEqualTo("g")
         assertThat(spansOf(pecanLine)).containsExactly("noix de pécan")
     }
+
+    /**
+     * Vérifie sur les 12 vraies recettes Wikibooks de l'Étape 5.1 (`recipes_seed_fr.json`,
+     * `recipes_seed_be.json`, `recipes_seed_it.json`) et la taxonomie OFF réelle que chaque composé
+     * en `de`/`d'` est reconnu en un seul lien cliquable exact :
+     * - *Boissons/Hydromel* (`Levure de vin`), *Fraisier* (`50ml d'alcool de fraise`),
+     * - *Pastis landais* (`3 cl de liqueur d'anis`), *Taboulé exotique...* & *Soupe minestrone* (`bouillon de légumes`),
+     * - *Beignets de fleurs de courgettes* (`fleurs de courgettes`), *Pâté d'oie* (`hachis de porc`),
+     * - *Potjevleesch2* & *Salmis* (`poitrine de lard`, `poitrine de porc`, `baies de genévrier`/`genièvre`, `gelée de groseille`),
+     * - *Cake citron-orange* (`fécule de maïs`), *Crêpe bretonne* (`farine de froment`),
+     * - *Carottes au lait de coco, au gingembre et aux raisins secs* (`lait de coco`).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testWikibooksSeedStep5_1_CompoundDeIngredientsSingleSpan() {
+        OcrVocabularyLoader.clearCache()
+        IngredientParser.clearCoreSpanIndexCache()
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val frSeeds = StarterRecipeSeedLoader.loadSeedRecipesFromAssetFile(context, "seeds/recipes_seed_fr.json")
+        val beSeeds = StarterRecipeSeedLoader.loadSeedRecipesFromAssetFile(context, "seeds/recipes_seed_be.json")
+        val itSeeds = StarterRecipeSeedLoader.loadSeedRecipesFromAssetFile(context, "seeds/recipes_seed_it.json")
+
+        val offJson = context.assets.open("off_french_taxonomy.json").use { it.readBytes().toString(Charsets.UTF_8) }
+        val offCleanNames = com.chefinventory.app.data.OpenFoodFactsTaxonomyLoader.parseTaxonomyJson(offJson)
+            .map { it.cleanName }
+            .distinct()
+
+        fun spansOf(line: String): List<String> =
+            IngredientParser.findCoreIngredientSpans(line, vocab, offCleanNames)
+                .map { range -> line.substring(range.first, range.last).trim() }
+
+        // 1. Boissons/Hydromel (FR) : "Levure de vin"
+        val hydromel = frSeeds.first { it.title == "Boissons/Hydromel" }
+        val levureVinLine = hydromel.ingredients.first { it.contains("Levure de vin", ignoreCase = true) }
+        assertThat(spansOf(levureVinLine)).containsExactly("Levure de vin")
+
+        // 2. Fraisier (FR) : "50ml d'alcool de fraise"
+        val fraisier = frSeeds.first { it.title == "Fraisier" }
+        val alcoolFraiseLine = fraisier.ingredients.first { it.contains("alcool de fraise", ignoreCase = true) }
+        assertThat(spansOf(alcoolFraiseLine)).containsExactly("alcool de fraise")
+
+        // 3. Pastis landais (FR) : "3 cl de liqueur d'anis"
+        val pastis = frSeeds.first { it.title == "Pastis landais" }
+        val liqueurAnisLine = pastis.ingredients.first { it.contains("liqueur d'anis", ignoreCase = true) }
+        assertThat(spansOf(liqueurAnisLine)).containsExactly("liqueur d'anis")
+
+        // 4. Taboulé exotique aux oranges et aux pruneaux (FR) & Soupe minestrone (IT) : bouillon de légumes / basilic
+        val taboule = frSeeds.first { it.title == "Taboulé exotique aux oranges et aux pruneaux" }
+        val bouillonLegLine = taboule.ingredients.first { it.contains("bouillon de légumes", ignoreCase = true) }
+        assertThat(spansOf(bouillonLegLine)).containsExactly("bouillon de légumes")
+        val bouillonBasilicLine = taboule.ingredients.first { it.contains("bouillon de basilic", ignoreCase = true) }
+        assertThat(spansOf(bouillonBasilicLine)).containsExactly("bouillon de basilic")
+
+        val minestrone = itSeeds.first { it.title == "Soupe minestrone" }
+        val bouillonItLine = minestrone.ingredients.first { it.contains("Bouillon de légumes", ignoreCase = true) }
+        assertThat(spansOf(bouillonItLine)).containsExactly("Bouillon de légumes")
+
+        // 5. Beignets de fleurs de courgettes (FR) : "3 douzaines de fleurs de courgettes"
+        val beignetsFleurs = frSeeds.first { it.title == "Beignets de fleurs de courgettes" }
+        val fleursLine = beignetsFleurs.ingredients.first { it.contains("fleurs de courgettes", ignoreCase = true) }
+        assertThat(spansOf(fleursLine)).containsExactly("fleurs de courgettes")
+
+        // 6. Pâté d'oie (BE) : "250 g de hachis de porc"
+        val pateOie = beSeeds.first { it.title == "Pâté d'oie" }
+        val hachisLine = pateOie.ingredients.first { it.contains("hachis de porc", ignoreCase = true) }
+        assertThat(spansOf(hachisLine)).containsExactly("hachis de porc")
+
+        // 7. Potjevleesch2 (BE) & Salmis (FR) : poitrine de lard/porc, baies de genévrier/genièvre, gelée de groseille
+        val potjevleesch = beSeeds.first { it.title == "Potjevleesch2" }
+        val poitrineLardLine = potjevleesch.ingredients.first { it.contains("poitrine de lard", ignoreCase = true) }
+        assertThat(spansOf(poitrineLardLine)).contains("poitrine de lard")
+        val baiesGenevrierLine = potjevleesch.ingredients.first { it.contains("baies de genévrier", ignoreCase = true) }
+        assertThat(spansOf(baiesGenevrierLine)).containsExactly("baies de genévrier")
+
+        val salmis = frSeeds.first { it.title == "Salmis" }
+        val poitrinePorcLine = salmis.ingredients.first { it.contains("poitrine de porc", ignoreCase = true) }
+        assertThat(spansOf(poitrinePorcLine)).contains("poitrine de porc")
+        val baiesGenievreLine = salmis.ingredients.first { it.contains("baies de genièvre", ignoreCase = true) }
+        assertThat(spansOf(baiesGenievreLine)).containsExactly("baies de genièvre")
+        val geleeGroseilleLine = salmis.ingredients.first { it.contains("gelée de groseille", ignoreCase = true) }
+        assertThat(spansOf(geleeGroseilleLine)).containsExactly("gelée de groseille")
+
+        // 8. Cake citron-orange (FR) : "50 g fécule de maïs"
+        val cake = frSeeds.first { it.title == "Cake citron-orange" }
+        val feculeLine = cake.ingredients.first { it.contains("fécule de maïs", ignoreCase = true) }
+        assertThat(spansOf(feculeLine)).containsExactly("fécule de maïs")
+
+        // 9. Crêpe bretonne (FR) : "farine de froment (crêpe de froment)"
+        val crepe = frSeeds.first { it.title == "Crêpe bretonne" }
+        val farineFromentLine = crepe.ingredients.first { it.contains("farine de froment", ignoreCase = true) }
+        assertThat(spansOf(farineFromentLine)).contains("farine de froment")
+
+        // 10. Carottes au lait de coco, au gingembre et aux raisins secs (FR) : "1 litre de lait de coco"
+        val carottesCoco = frSeeds.first { it.title == "Carottes au lait de coco, au gingembre et aux raisins secs" }
+        val laitCocoLine = carottesCoco.ingredients.first { it.contains("lait de coco", ignoreCase = true) }
+        assertThat(spansOf(laitCocoLine)).containsExactly("lait de coco")
+    }
+
+    /**
+     * Vérifie sur les vraies recettes Wikibooks de l'Étape 5.2 (`recipes_seed_be.json`, `recipes_seed_fr.json`,
+     * `recipes_seed_it.json`) et la taxonomie OFF réelle :
+     * - *Potjevleesch2* (BE & FR) : `"1 sachet de gelée au madère"` → 1 seul lien `"gelée au madère"`,
+     * - *Charlotte au chocolat* (FR) : `"200 g de mousse au chocolat"` → 1 seul lien `"mousse au chocolat"`,
+     * - *Pizza à la pancetta* (IT) : `"400 g de concassé de tomates"` → 1 seul lien `"concassé de tomates"`,
+     * - *Crostini à l'italienne* (IT) : `"200 g de fromage mozzarella égoutté"` → 1 seul lien `"fromage mozzarella"`,
+     * - Cas OCR/terrain sans préposition : `"Noix muscade"` et `"1 noix muscade"` → 1 seul lien.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testWikibooksSeedStep5_2_AuAuxConcasseFromageMozzarellaAndNoixMuscade() {
+        OcrVocabularyLoader.clearCache()
+        IngredientParser.clearCoreSpanIndexCache()
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val frSeeds = StarterRecipeSeedLoader.loadSeedRecipesFromAssetFile(context, "seeds/recipes_seed_fr.json")
+        val beSeeds = StarterRecipeSeedLoader.loadSeedRecipesFromAssetFile(context, "seeds/recipes_seed_be.json")
+        val itSeeds = StarterRecipeSeedLoader.loadSeedRecipesFromAssetFile(context, "seeds/recipes_seed_it.json")
+
+        val offJson = context.assets.open("off_french_taxonomy.json").use { it.readBytes().toString(Charsets.UTF_8) }
+        val offCleanNames = com.chefinventory.app.data.OpenFoodFactsTaxonomyLoader.parseTaxonomyJson(offJson)
+            .map { it.cleanName }
+            .distinct()
+
+        fun spansOf(line: String): List<String> =
+            IngredientParser.findCoreIngredientSpans(line, vocab, offCleanNames)
+                .map { range -> line.substring(range.first, range.last).trim() }
+
+        // 1. Potjevleesch2 (BE & FR) : "1 sachet de gelée au madère" -> 1 seul lien
+        val potjevleeschBe = beSeeds.first { it.title == "Potjevleesch2" }
+        val geleeBeLine = potjevleeschBe.ingredients.first { it.contains("gelée au madère", ignoreCase = true) }
+        assertThat(spansOf(geleeBeLine)).containsExactly("gelée au madère")
+
+        val potjevleeschFr = frSeeds.first { it.title == "Potjevleesch2" }
+        val geleeFrLine = potjevleeschFr.ingredients.first { it.contains("gelée au madère", ignoreCase = true) }
+        assertThat(spansOf(geleeFrLine)).containsExactly("gelée au madère")
+
+        // 2. Charlotte au chocolat (FR) : "200 g de mousse au chocolat" -> 1 seul lien
+        val charlotte = frSeeds.first { it.title == "Charlotte au chocolat" }
+        val mousseLine = charlotte.ingredients.first { it.contains("mousse au chocolat", ignoreCase = true) }
+        assertThat(spansOf(mousseLine)).containsExactly("mousse au chocolat")
+
+        // 3. Pizza à la pancetta (IT) : "400 g de concassé de tomates" -> 1 seul lien
+        val pizzaPancetta = itSeeds.first { it.title == "Pizza à la pancetta" }
+        val concasseLine = pizzaPancetta.ingredients.first { it.contains("concassé de tomates", ignoreCase = true) }
+        assertThat(spansOf(concasseLine)).containsExactly("concassé de tomates")
+
+        // 4. Crostini à l'italienne (IT) : "200 g de fromage mozzarella égoutté" -> 1 seul lien
+        val crostini = itSeeds.first { it.title == "Crostini à l'italienne" }
+        val mozzarellaLine = crostini.ingredients.first { it.contains("fromage mozzarella", ignoreCase = true) }
+        assertThat(spansOf(mozzarellaLine)).containsExactly("fromage mozzarella")
+
+        // 5. Noix muscade (sans préposition "de") -> 1 seul lien
+        assertThat(spansOf("Noix muscade")).containsExactly("Noix muscade")
+        assertThat(spansOf("1 noix muscade")).containsExactly("noix muscade")
+    }
 }

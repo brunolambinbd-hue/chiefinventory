@@ -255,6 +255,10 @@ class OcrVocabularyLoaderTest {
             .that(vocab.mandatoryComplementIngredients)
             .isNotEmpty()
 
+        assertWithMessage("Les bases composées (liaison de/d') doivent être chargées")
+            .that(vocab.compoundIngredientDeBases)
+            .containsAtLeast("bouillon", "poitrine", "liqueur", "alcool", "fleurs", "farine", "fécule", "hachis", "levure", "baies", "gelée", "lait")
+
         assertWithMessage("Les connecteurs suspendus doivent être chargés")
             .that(vocab.hangingConnectors)
             .isNotEmpty()

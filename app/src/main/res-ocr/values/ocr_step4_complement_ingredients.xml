@@ -36,6 +36,30 @@
 <item>vin</item>
     </string-array>
 
+    <!-- Bases d'ingrédients composées pouvant s'étendre sur un complément en « de / d' / du / des »
+         en un seul lien cliquable (IngredientParser), sans être traitées comme des fins de ligne
+         incomplètes/suspendues par Ocr4Merger (ex. « 200 g de farine » suivi de « sel »).
+         Ordre strict Longest Match First. -->
+    <string-array name="compound_ingredient_de_bases">
+        <item>bouillon</item>
+        <item>poitrine</item>
+        <item>liqueur</item>
+        <item>alcool</item>
+        <item>fleurs</item>
+        <item>farine</item>
+        <item>fécule</item>
+        <item>fecule</item>
+        <item>hachis</item>
+        <item>levure</item>
+        <item>mousse</item>
+        <item>fleur</item>
+        <item>baies</item>
+        <item>gelée</item>
+        <item>gelee</item>
+        <item>baie</item>
+        <item>lait</item>
+    </string-array>
+
     <!-- Connecteurs, prépositions et unités de liaison pour le découpage des ingrédients combinés -->
     <string-array name="ingredient_splitter_connectors">
 <item>moyennes</item>

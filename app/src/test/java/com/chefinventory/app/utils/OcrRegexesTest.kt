@@ -725,4 +725,64 @@ class OcrRegexesTest {
             .that(slug)
             .isEqualTo("tarte_a_l_oignon_l_echalote_bio")
     }
+
+    /**
+     * Vérifie les expressions régulières pré-compilées de liaison `au`/`aux`
+     * ([OcrRegexes.Ingredients.COMPOUND_AU_CONNECTOR]) et de participe nominalisé en tête
+     * ([OcrRegexes.Ingredients.NOMINALIZED_DE_COMPOUND]).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testIngredientsRegexes_CompoundAuConnectorAndNominalizedDeCompound() {
+        // 1. COMPOUND_AU_CONNECTOR : correspondances valides (au / aux, insensible à la casse)
+        val matchMadere = OcrRegexes.Ingredients.COMPOUND_AU_CONNECTOR.find(" au madere")
+        assertWithMessage("' au madere' doit matcher COMPOUND_AU_CONNECTOR").that(matchMadere).isNotNull()
+        assertWithMessage("Le groupe 1 doit capturer 'madere'").that(matchMadere!!.groupValues[1]).isEqualTo("madere")
+
+        val matchHerbes = OcrRegexes.Ingredients.COMPOUND_AU_CONNECTOR.find(" aux herbes")
+        assertWithMessage("' aux herbes' doit matcher COMPOUND_AU_CONNECTOR").that(matchHerbes).isNotNull()
+        assertWithMessage("Le groupe 1 doit capturer 'herbes'").that(matchHerbes!!.groupValues[1]).isEqualTo("herbes")
+
+        val matchUpper = OcrRegexes.Ingredients.COMPOUND_AU_CONNECTOR.find(" AU POIVRE")
+        assertWithMessage("' AU POIVRE' doit matcher insensiblement à la casse").that(matchUpper).isNotNull()
+        assertWithMessage("Le groupe 1 doit capturer 'POIVRE'").that(matchUpper!!.groupValues[1]).isEqualTo("POIVRE")
+
+        // Cas négatifs COMPOUND_AU_CONNECTOR
+        assertWithMessage("' de groseille' ne doit pas matcher COMPOUND_AU_CONNECTOR")
+            .that(OcrRegexes.Ingredients.COMPOUND_AU_CONNECTOR.find(" de groseille")).isNull()
+        assertWithMessage("'au madere' sans espace initial ne doit pas matcher")
+            .that(OcrRegexes.Ingredients.COMPOUND_AU_CONNECTOR.find("au madere")).isNull()
+        assertWithMessage("' au 123' sans lettres ne doit pas matcher")
+            .that(OcrRegexes.Ingredients.COMPOUND_AU_CONNECTOR.find(" au 123")).isNull()
+
+        // 2. NOMINALIZED_DE_COMPOUND : correspondances valides (de, du, des, d', d’)
+        val matchTomates = OcrRegexes.Ingredients.NOMINALIZED_DE_COMPOUND.find("400 g de concasse de tomates")
+        assertWithMessage("'concasse de tomates' doit matcher NOMINALIZED_DE_COMPOUND").that(matchTomates).isNotNull()
+        assertWithMessage("Le groupe 1 doit capturer 'concasse'").that(matchTomates!!.groupValues[1]).isEqualTo("concasse")
+        assertWithMessage("Le groupe 2 doit capturer 'tomates'").that(matchTomates.groupValues[2]).isEqualTo("tomates")
+
+        val matchOlives = OcrRegexes.Ingredients.NOMINALIZED_DE_COMPOUND.find("concasse d'olives")
+        assertWithMessage("'concasse d'olives' doit matcher avec apostrophe droite").that(matchOlives).isNotNull()
+        assertWithMessage("Le groupe 2 doit capturer 'olives'").that(matchOlives!!.groupValues[2]).isEqualTo("olives")
+
+        val matchTypo = OcrRegexes.Ingredients.NOMINALIZED_DE_COMPOUND.find("concasse d’echalotes")
+        assertWithMessage("'concasse d’echalotes' doit matcher avec apostrophe typographique").that(matchTypo).isNotNull()
+        assertWithMessage("Le groupe 2 doit capturer 'echalotes'").that(matchTypo!!.groupValues[2]).isEqualTo("echalotes")
+
+        val matchDu = OcrRegexes.Ingredients.NOMINALIZED_DE_COMPOUND.find("CONCASSE DU JARDIN")
+        assertWithMessage("'CONCASSE DU JARDIN' doit matcher insensiblement à la casse").that(matchDu).isNotNull()
+        assertWithMessage("Le groupe 2 doit capturer 'JARDIN'").that(matchDu!!.groupValues[2]).isEqualTo("JARDIN")
+
+        val matchDes = OcrRegexes.Ingredients.NOMINALIZED_DE_COMPOUND.find("concasse des champs")
+        assertWithMessage("'concasse des champs' doit matcher avec 'des'").that(matchDes).isNotNull()
+        assertWithMessage("Le groupe 2 doit capturer 'champs'").that(matchDes!!.groupValues[2]).isEqualTo("champs")
+
+        // Cas négatifs NOMINALIZED_DE_COMPOUND (suffixes et préfixes collés)
+        assertWithMessage("'tomates concassees' en suffixe ne doit pas matcher")
+            .that(OcrRegexes.Ingredients.NOMINALIZED_DE_COMPOUND.find("400 g de tomates concassees")).isNull()
+        assertWithMessage("'poivre concasse' en suffixe ne doit pas matcher")
+            .that(OcrRegexes.Ingredients.NOMINALIZED_DE_COMPOUND.find("1 pincee de poivre concasse")).isNull()
+        assertWithMessage("'preconcasse de tomates' (sans frontière de mot) ne doit pas matcher")
+            .that(OcrRegexes.Ingredients.NOMINALIZED_DE_COMPOUND.find("preconcasse de tomates")).isNull()
+    }
 }

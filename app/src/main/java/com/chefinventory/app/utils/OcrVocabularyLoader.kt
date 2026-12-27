@@ -224,6 +224,7 @@ object OcrVocabularyLoader {
             imperativePronounClitics = getList(stringArrays, "imperative_pronoun_clitics"),
             ingredientFillers = getList(stringArrays, "ingredient_fillers"),
             nonIngredientSpanExclusions = getList(stringArrays, "non_ingredient_span_exclusions"),
+            compoundIngredientDeBases = getList(stringArrays, "compound_ingredient_de_bases"),
             ocr1CanonicalIngredientsHeader = getStringVal(strings, "ocr1_canonical_ingredients_header"),
             ocr1CanonicalInstructionsHeader = getStringVal(strings, "ocr1_canonical_instructions_header"),
             ocr1IngredientsSuffixPrefix = getStringVal(strings, "ocr1_ingredients_suffix_prefix"),

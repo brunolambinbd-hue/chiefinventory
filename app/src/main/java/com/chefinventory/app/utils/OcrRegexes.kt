@@ -189,6 +189,12 @@ object OcrRegexes {
         /** Extrait le complément d'un liquide de base avec préposition de liaison obligatoire (ex: "de vin", "d'olive", "d’orgeat"). */
         val COMPOUND_LIQUID_CONNECTOR: Regex = Regex("(?i)^\\s+(?:(?:de|du|des)\\s+|d['’]\\s*)([\\p{L}]+)")
 
+        /** Extrait le complément d'une base culinaire avec préposition `au`/`aux` (ex: "au madère", "aux herbes"). */
+        val COMPOUND_AU_CONNECTOR: Regex = Regex("(?i)^\\s+(?:au|aux)\\s+([\\p{L}]+)")
+
+        /** Détecte un participe nominalisé en tête suivi de `de`/`d'` + aliment (ex: "concassé de tomates"). */
+        val NOMINALIZED_DE_COMPOUND: Regex = Regex("(?i)\\b(concasse)\\s+(?:(?:de|du|des)\\s+|d['’]\\s*)([\\p{L}]+)")
+
         /** Extrait le complément d'appellation d'un vin ou alcool avec préposition optionnelle (ex: "de Bordeaux", "Bordeaux"). */
         val WINE_APPELLATION_CONNECTOR: Regex = Regex("(?i)^\\s+(?:de|du|d'|des)?\\s+([\\p{L}\\-\\s]+)")
 

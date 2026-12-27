@@ -13,7 +13,7 @@
 | **Non-ingrédients & ustensiles (non cliquables)** | `Goût` n'est pas un ingrédient ; `Grès` (`pot en grès`), `linge`, `doseur`, `casserole`, `dame-jeanne`, `bouteilles` **conservés dans le texte** de la section ingrédients, mais **sans lien cliquable** | Étape 2 |
 | **Bug `nameStartInLine` & états** | `Petits pois`, `Petits pois écossés`, **ingrédients râpés** (`râpé/râpée/râpés/râpées`), **ingrédients séchés** (`séché/séchée/séchés/séchées`, `sec/sèche/secs/sèches`), `Menthe verte séchée`, `Haricots blancs secs`, `Pain rassis`, `Lard cru` | Étape 3 (+ Étape 6) |
 | **Unité contextuelle** | `Noisette` peut être une unité (`une noisette de beurre`) sans casser le fruit à coque (`10 noisettes toastées`) | Étape 4 |
-| **Composés en 1 seul lien** | `Levure de vin`, `Alcool de fraise`, `Liqueur d'anis`, `Bouillon de légumes`, `Fleurs de courgettes`, `Hachis de porc`, `Gelée au Madère`, `Poitrine de lard`, `Concassé de tomates`, `Fromage mozzarella`, `Noix muscade` | Étape 5 (+ Étape 6) |
+| **Composés en 1 seul lien** | `Levure de vin`, `Alcool de fraise`, `Liqueur d'anis`, `Bouillon de légumes`, `Fleurs de courgettes`, `Hachis de porc`, `Poitrine de lard`, `Baie de genévrier`, `Fécule de maïs`, `Farine de froment`, `Lait de coco` (5.1) ; `Gelée au Madère`, `Concassé de tomates`, `Fromage mozzarella`, `Noix muscade` (5.2) | Étape 5.1 & 5.2 (+ Étape 6) |
 | **Taxonomie OFF & seeding** | `Sucre roux`, `Sucre complet`, `Sucre gélifiant`, `Sucre cristallisé`, `Farine de froment`, `Farine de blé noir`, `Lait de coco`, `Jambon blanc`, **`Jambon fumé`**, `Mozzarella di buffala`, `Levure boulangère`, `Levure sèche de boulanger`, `Fécule de maïs`, `Bicarbonate de soude`, `Baie de genévrier`, `Menthe verte séchée`, `Haricots blancs secs`, `Pain rassis`, `Lard cru`, `Poitrine de lard`, + ingrédients râpés/séchés vendus tels quels | Étape 6 |
 
 ---
@@ -178,24 +178,89 @@
 
 ---
 
-## Étape 5 — Composés multi-mots en un seul lien cliquable
+## Étape 5 — Composés multi-mots en un seul lien cliquable *(découpée en 5.1 et 5.2)*
 
-- [ ] **Statut** : À faire
+### Étape 5.1 — Enrichissement XML des bases à complément obligatoire (`de` / `d'`)
 
-### Objectifs
-Éviter les doubles liens séparés (`levure` + `vin`, `fromage` + `mozzarella`, `alcool` + `fraise`, `bouillon` + `légumes`, `sucre` + `complet`) et les troncatures :
-1. Enrichir `ingredient_mandatory_complements` (`ocr_step4_complement_ingredients.xml`) avec les bases composées pertinentes : `levure`, `bouillon`, `liqueur`, `alcool`, `fleur`/`fleurs`, `hachis`, `baie`/`baies`, `fécule`, `farine`, `lait`, `poitrine`, `gelée`.
-2. Étendre prudemment `extendLiquidCompoundEndNormalized` (`IngredientParser.kt`) :
-   - supporter la liaison `au`/`aux` pour les bases culinaires dédiées (ex. `Gelée au Madère`) sans capturer les compléments de cuisson (`"poulet au four"`),
-   - gérer proprement `Concassé de tomates` (ne pas ignorer `concassé` quand il est en tête de `"concassé de tomates"`),
-   - éviter les doubles spans sur `Fromage mozzarella` (un seul lien sur `Fromage mozzarella` ou `mozzarella`) et `Noix muscade`.
+- [x] **Statut** : Terminé
 
-### Fichiers concernés
+#### Objectifs
+Éviter les doubles liens séparés (`levure` + `vin`, `alcool` + `fraise`, `bouillon` + `légumes`, `liqueur` + `anis`, etc.) en étendant de manière 100 % *data-driven* la liste dédiée `compound_ingredient_de_bases` (séparée de `ingredient_mandatory_complements` pour ne pas déclencher de fusion abusive dans `Ocr4Merger` sur `"200 g de farine"` / `"50 cl de lait"` suivi de `"sel"`) :
+1. Déclaration de `compound_ingredient_de_bases` dans `app/src/main/res-ocr/values/ocr_step4_complement_ingredients.xml` (*Longest Match First*) avec les bases composées : `bouillon`, `poitrine`, `liqueur`, `alcool`, `fleurs`, `farine`, `fécule`, `fecule`, `hachis`, `levure`, `fleur`, `baies`, `gelée`, `gelee`, `baie`, `lait`.
+2. Intégration dans `OcrVocabulary.compoundIngredientDeBases`, `OcrVocabularyLoader`, `IngredientParser.getOrBuildCoreSpanIndex` (`mandatoryBases` + `fullDict` pour couvrir aussi les bases absentes d'OFF comme `hachis`, `fécule`, `gelée`, `fleurs`) et documentation dans `vocabulary.md`.
+3. Non-régression vérifiée sur `Ocr4Merger` (`"200 g de farine"`, `"sel"`, `"50 cl de lait"`, `"poivre"`).
+
+#### Recettes Wikibooks retenues comme base de test (Étape 5.1)
+1. **`Boissons/Hydromel`** (`recipes_seed_fr.json`) — **`Levure de vin`** :
+   - `"Levure de vin"` → **1 seul lien `"Levure de vin"`** (au lieu de `"Levure"` + `"vin"`).
+2. **`Fraisier`** (`recipes_seed_fr.json`) — **`alcool de fraise`** :
+   - `"50ml d'alcool de fraise"` → **1 seul lien `"alcool de fraise"`**.
+3. **`Pastis landais`** (`recipes_seed_fr.json`) — **`liqueur d'anis`** :
+   - `"3 cl de liqueur d'anis"` → **1 seul lien `"liqueur d'anis"`**.
+4. **`Taboulé exotique aux oranges et aux pruneaux`** (`recipes_seed_fr.json`) & **`Soupe minestrone`** (`recipes_seed_it.json`) — **`bouillon de légumes`** :
+   - `"60 cl de bouillon de légumes"`, `"3 cl de bouillon de basilic"`, `"2L de Bouillon de légumes"` → **1 seul lien** par ligne.
+5. **`Beignets de fleurs de courgettes`** (`recipes_seed_fr.json`) — **`fleurs de courgettes`** :
+   - `"3 douzaines de fleurs de courgettes"` → **1 seul lien `"fleurs de courgettes"`**.
+6. **`Pâté d'oie`** (`recipes_seed_be.json`) — **`hachis de porc`** :
+   - `"250 g de hachis de porc"` → **1 seul lien `"hachis de porc"`**.
+7. **`Potjevleesch2`** (`recipes_seed_be.json`) & **`Salmis`** (`recipes_seed_fr.json`) — **`poitrine de lard`**, **`poitrine de porc`**, **`baies de genévrier` / `genièvre`**, **`gelée de groseille`** :
+   - `"poitrine de lard (200 grammes)+200 g échine de porc"` (*Potjevleesch2*) → lien unique `"poitrine de lard"`.
+   - `"baies de genévrier"` (*Potjevleesch2*) & `"4 à 5 baies de genièvre"` (*Salmis*) → **1 seul lien**.
+   - `"3 cuillères à soupe de gelée de groseille"` (*Salmis*) → **1 seul lien `"gelée de groseille"`**.
+8. **`Cake citron-orange`** (`recipes_seed_fr.json`) — **`fécule de maïs`** :
+   - `"50 g fécule de maïs"` → **1 seul lien `"fécule de maïs"`**.
+9. **`Crêpe bretonne`** (`recipes_seed_fr.json`) — **`farine de froment`** :
+   - `"farine de froment (crêpe de froment)"` → **1 seul lien `"farine de froment"`** *(note : `"farine de blé noir"` étend déjà `"farine de blé"`, et sera promu en `"farine de blé noir"` à l'Étape 6 via l'overlay OFF)*.
+10. **`Carottes au lait de coco, au gingembre et aux raisins secs`** (`recipes_seed_fr.json`) — **`lait de coco`** :
+    - `"1 litre de lait de coco"` → **1 seul lien `"lait de coco"`**.
+
+#### Fichiers concernés (Étape 5.1)
 - `app/src/main/res-ocr/values/ocr_step4_complement_ingredients.xml`
+- `app/src/main/java/com/chefinventory/app/utils/OcrVocabulary.kt`
+- `app/src/main/java/com/chefinventory/app/utils/OcrVocabularyLoader.kt`
 - `app/src/main/java/com/chefinventory/app/utils/IngredientParser.kt`
+- `vocabulary.md`
 
-### Validation
-- Tests unitaires dans `IngredientParserTest.kt` vérifiant qu'**un seul span exact** est produit pour `Levure de vin`, `Alcool de fraise`, `Liqueur d'anis`, `Bouillon de légumes`, `Fleurs de courgettes`, `Hachis de porc`, `Gelée au Madère`, `Poitrine de lard`, `Concassé de tomates`, `Fromage mozzarella`, `Noix muscade`, `Lait de coco`.
+#### Validation (Étape 5.1)
+- Tests unitaires isolés dans `IngredientParserTest.kt`, `OcrVocabularyTest.kt`, `OcrVocabularyLoaderTest.kt` + tests sur les 12 vraies recettes Wikibooks ci-dessus dans `StarterRecipeSeedLoaderTest.kt` (avec `off_french_taxonomy.json`).
+- Exécution complète : `:app:testDebugUnitTest`.
+
+---
+
+### Étape 5.2 — Extensions ciblées du parser (`au`/`aux`, `concassé de ...`, doubles spans)
+
+- [x] **Statut** : Terminé
+
+#### Objectifs
+Traiter les 3 motifs spéciaux qui ne relèvent pas d'une simple liaison `de`/`d'` :
+1. **Liaison `au`/`aux` dédiée dans `IngredientParser.kt`** :
+   - Ajout de `OcrRegexes.Ingredients.COMPOUND_AU_CONNECTOR`, `AU_COMPOUND_BASES` (`gelée`, `sauce`, `mousse`, `moutarde`, `sirop`, `crème`, `beurre`, `bouillon`, `vinaigre`, `huile`, `liqueur`), `extendAuCompoundEndNormalized` et `NON_COMPLEMENT_CONTEXT_WORDS` enrichi des modes de cuisson (`FOUR`, `POELE`, `GRILL`, `BARBECUE`, `BAIN`, `FEU`, `MICRO`) + ajout de `mousse` dans `compound_ingredient_de_bases`.
+2. **`Concassé de tomates` en tête d'ingrédient** :
+   - Ajout de `OcrRegexes.Ingredients.NOMINALIZED_DE_COMPOUND` et `IngredientParser.findNominalizedDeCompoundSpans` : reconnaît `"concassé de tomates"` en 1 seul lien tout en conservant `concassé(e)(s)` comme modificateur ignoré en suffixe (`"tomates concassées"`, `"poivre concassé"`).
+3. **Élimination des doubles spans `Fromage mozzarella` et `Noix muscade`** :
+   - Ajout de `IngredientParser.mergeAdjacentCompoundSpans` : fusionne deux spans adjacents séparés uniquement par des espaces pour `fromage <fromage spécifique>` (`"fromage mozzarella"`) et `"noix muscade"`, sans fusionner en présence de virgule/conjonction ou d'aliments sans lien.
+
+#### Recettes Wikibooks retenues comme base de test (Étape 5.2)
+1. **`Potjevleesch2`** (`recipes_seed_be.json` & `recipes_seed_fr.json`) — **`gelée au madère`** :
+   - `"1 sachet de gelée au madère"` → **1 seul lien `"gelée au madère"`** (et non `"gelée"` + `"madère"`).
+   - Garde-fou cuisson : `"poulet au four"` / `"tomates au four"` / `"1 sachet de gelée au four"` → jamais étendu à `"au four"`.
+2. **`Charlotte au chocolat`** (`recipes_seed_fr.json`) — **`mousse au chocolat`** :
+   - `"200 g de mousse au chocolat"` → **1 seul lien `"mousse au chocolat"`**.
+3. **`Pizza à la pancetta`** (`recipes_seed_it.json`) — **`concassé de tomates`** :
+   - `"400 g de concassé de tomates"` → **1 seul lien `"concassé de tomates"`** (et non `"tomates"` seul).
+   - Garde-fou suffixe : `"400 g de tomates concassées"` → jamais de lien isolé sur `"concassées"`.
+4. **`Crostini à l'italienne`** (`recipes_seed_it.json`) — **`fromage mozzarella`** :
+   - `"200 g de fromage mozzarella égoutté"` → **1 seul lien `"fromage mozzarella"`** (pas 2 spans séparés `"fromage"` + `"mozzarella"`).
+5. **Cas terrain / OCR sans préposition — `Noix muscade`** *(complément de `Biersupp` / `Mogettes cuisinées`)* :
+   - `"Noix muscade"` et `"1 noix muscade"` → **1 seul lien `"Noix muscade"` / `"noix muscade"`** (aucun double span `"Noix"` + `"muscade"`).
+
+#### Fichiers concernés (Étape 5.2)
+- `app/src/main/java/com/chefinventory/app/utils/IngredientParser.kt`
+- `app/src/main/java/com/chefinventory/app/utils/OcrRegexes.kt`
+- `app/src/main/res-ocr/values/ocr_step4_complement_ingredients.xml`
+
+#### Validation (Étape 5.2)
+- Tests unitaires isolés dans `IngredientParserTest.kt` + tests sur les vraies recettes Wikibooks ci-dessus dans `StarterRecipeSeedLoaderTest.kt` (avec `off_french_taxonomy.json`).
 - Exécution complète : `:app:testDebugUnitTest`.
 
 ---

@@ -1516,4 +1516,129 @@ class IngredientParserTest {
         assertThat(spansOf("50 g de noix de pécan hachées")).containsExactly("noix de pécan")
         assertThat(spansOf("de la noix de coco râpée")).containsExactly("noix de coco")
     }
+
+    /**
+     * Étape 5.1 : vérifie qu'un seul lien cliquable complet est produit pour les composés en `de`/`d'`
+     * issus de `compound_ingredient_de_bases` (`ocr_step4_complement_ingredients.xml`), sans régression
+     * sur les usages autonomes ni sur la fusion de lignes de [Ocr4Merger].
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testStep5_1_CompoundDeBases_SingleSpanAndOcr4MergerNonRegression() {
+        OcrVocabularyLoader.clearCache()
+        IngredientParser.clearCoreSpanIndexCache()
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val offDict = listOf(
+            "levure", "vin", "alcool", "fraise", "liqueur", "anis", "bouillon", "légumes",
+            "courgette", "porc", "lard", "baies", "genièvre", "maïs", "farine", "froment",
+            "lait", "coco", "groseille", "poitrine"
+        )
+
+        fun spansOf(line: String): List<String> =
+            IngredientParser.findCoreIngredientSpans(line, vocab, offDict)
+                .map { line.substring(it.first, it.last).trim() }
+
+        // 1. Composés en de/d' reconnus en 1 seul lien exact (pas de double span)
+        assertThat(spansOf("Levure de vin")).containsExactly("Levure de vin")
+        assertThat(spansOf("50ml d'alcool de fraise")).containsExactly("alcool de fraise")
+        assertThat(spansOf("3 cl de liqueur d'anis")).containsExactly("liqueur d'anis")
+        assertThat(spansOf("60 cl de bouillon de légumes")).containsExactly("bouillon de légumes")
+        assertThat(spansOf("2L de Bouillon de légumes")).containsExactly("Bouillon de légumes")
+        assertThat(spansOf("3 douzaines de fleurs de courgettes")).containsExactly("fleurs de courgettes")
+        assertThat(spansOf("250 g de hachis de porc")).containsExactly("hachis de porc")
+        assertThat(spansOf("200 g de poitrine de lard")).containsExactly("poitrine de lard")
+        assertThat(spansOf("4 à 5 baies de genièvre")).containsExactly("baies de genièvre")
+        assertThat(spansOf("baies de genévrier")).containsExactly("baies de genévrier")
+        assertThat(spansOf("baie de genièvre")).containsExactly("baie de genièvre")
+        assertThat(spansOf("50 g fécule de maïs")).containsExactly("fécule de maïs")
+        assertThat(spansOf("200 g de farine de froment")).containsExactly("farine de froment")
+        assertThat(spansOf("1 litre de lait de coco")).containsExactly("lait de coco")
+        assertThat(spansOf("3 cuillères à soupe de gelée de groseille")).containsExactly("gelée de groseille")
+
+        // 2. Garde-fous : usages autonomes et compléments non alimentaires (ex. "de qualité") préservés
+        assertThat(spansOf("200 g de farine")).containsExactly("farine")
+        assertThat(spansOf("50 cl de lait")).containsExactly("lait")
+        assertThat(spansOf("bouillon de qualité")).containsExactly("bouillon")
+
+        // 3. Non-régression Ocr4Merger : farine/lait/levure ne sont pas traités comme lignes suspendues
+        val mergedFarineSel = Ocr4Merger.mergeIngredients(
+            rawIngredients = listOf("200 g de farine", "sel", "50 cl de lait", "poivre"),
+            preparationModifiers = vocab.ingredientPreparationModifiers,
+            commonIngredients = vocab.commonIngredientsNoQty,
+            mandatoryComplements = vocab.mandatoryComplementIngredients
+        )
+        assertThat(mergedFarineSel).containsExactly("200 g de farine", "sel", "50 cl de lait", "poivre").inOrder()
+    }
+
+    /**
+     * Étape 5.2 : vérifie les 3 extensions ciblées de [IngredientParser] et toutes leurs branches :
+     * 1. Liaison `au`/`aux` dédiée ([IngredientParser.extendAuCompoundEndNormalized]) sur bases culinaires
+     *    (`gelée au madère`, `moutarde au poivre`, `mousse au chocolat`, `beurre aux herbes`)
+     *    avec garde-fous cuisson (`poulet au four`, `tomates au four`, `gelée au four`).
+     * 2. Participe nominalisé en tête ([IngredientParser.findNominalizedDeCompoundSpans]) :
+     *    `"400 g de concassé de tomates"` → 1 seul lien `"concassé de tomates"`, sans casser
+     *    les modificateurs en suffixe (`"400 g de tomates concassées"`, `"poivre concassé"`).
+     * 3. Fusion des spans adjacents ([IngredientParser.mergeAdjacentCompoundSpans]) :
+     *    `"200 g de fromage mozzarella égoutté"` → `["fromage mozzarella"]` et
+     *    `"Noix muscade"` / `"1 noix muscade"` → `["Noix muscade"]` / `["noix muscade"]`,
+     *    sans fusionner en présence de ponctuation/conjonction ou d'aliments sans lien.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testStep5_2_AuAuxConnectorConcasseDeAndAdjacentCompoundSpans() {
+        OcrVocabularyLoader.clearCache()
+        IngredientParser.clearCoreSpanIndexCache()
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val offDict = listOf(
+            "madère", "poulet", "tomate", "fromage", "mozzarella",
+            "noix", "muscade", "poivre", "moutarde", "mousse", "chocolat", "beurre", "herbes"
+        )
+
+        fun spansOf(line: String): List<String> =
+            IngredientParser.findCoreIngredientSpans(line, vocab, offDict)
+                .map { line.substring(it.first, it.last).trim() }
+
+        // 1. Liaison au/aux : gelée au madère, moutarde au poivre, mousse au chocolat + garde-fous cuisson
+        assertThat(IngredientParser.extendAuCompoundEndNormalized(" au madere", 5, setOf("FRAIS"))).isEqualTo(15)
+        assertThat(IngredientParser.extendAuCompoundEndNormalized(" aux herbes", 6, setOf("FRAIS"))).isEqualTo(17)
+        assertThat(IngredientParser.extendAuCompoundEndNormalized(" au four", 5, setOf("FRAIS"))).isEqualTo(5)
+        assertThat(IngredientParser.extendAuCompoundEndNormalized(" au frais", 5, setOf("FRAIS"))).isEqualTo(5)
+        assertThat(IngredientParser.extendAuCompoundEndNormalized(" au de", 5, emptySet())).isEqualTo(5)
+        assertThat(IngredientParser.extendAuCompoundEndNormalized(" de groseille", 5, emptySet())).isEqualTo(5)
+
+        assertThat(spansOf("1 sachet de gelée au madère")).containsExactly("gelée au madère")
+        assertThat(spansOf("5 g de moutarde au poivre")).containsExactly("moutarde au poivre")
+        assertThat(spansOf("200 g de mousse au chocolat")).containsExactly("mousse au chocolat")
+        assertThat(spansOf("poulet au four")).containsExactly("poulet")
+        assertThat(spansOf("tomates au four")).containsExactly("tomates")
+        assertThat(spansOf("1 sachet de gelée au four")).containsExactly("gelée")
+
+        // 2. Concassé de tomates en tête vs modificateur concassé(es) en suffixe
+        assertThat(
+            IngredientParser.findNominalizedDeCompoundSpans("concasse de qualite", 0, emptySet(), 19)
+        ).isEmpty()
+        assertThat(spansOf("400 g de concassé de tomates")).containsExactly("concassé de tomates")
+        assertThat(spansOf("1 dose de concassé de tomates")).containsExactly("concassé de tomates")
+        assertThat(spansOf("400 g de tomates concassées")).containsExactly("tomates")
+        assertThat(spansOf("1 pincée de poivre concassé")).containsExactly("poivre")
+
+        // 3. Fusion des spans adjacents : fromage mozzarella & noix muscade + garde-fous
+        assertThat(spansOf("200 g de fromage mozzarella égoutté")).containsExactly("fromage mozzarella")
+        assertThat(spansOf("Noix muscade")).containsExactly("Noix muscade")
+        assertThat(spansOf("1 noix muscade")).containsExactly("noix muscade")
+        assertThat(spansOf("100 g de fromage, mozzarella")).containsExactly("fromage", "mozzarella").inOrder()
+        assertThat(spansOf("100 g de noix et muscade")).containsExactly("noix", "muscade").inOrder()
+
+        val noixBeurreMerged = IngredientParser.mergeAdjacentCompoundSpans(
+            "noix beurre",
+            listOf(IntRange(0, 4), IntRange(5, 11))
+        )
+        assertThat(noixBeurreMerged).containsExactly(IntRange(0, 4), IntRange(5, 11)).inOrder()
+
+        val unrelatedMerged = IngredientParser.mergeAdjacentCompoundSpans(
+            "poulet tomate",
+            listOf(IntRange(0, 6), IntRange(7, 13))
+        )
+        assertThat(unrelatedMerged).containsExactly(IntRange(0, 6), IntRange(7, 13)).inOrder()
+    }
 }
