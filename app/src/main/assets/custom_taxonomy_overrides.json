@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 6,
   "enrichExisting": [
     {
       "canonicalId": "en:brown-sugar",
@@ -23,7 +23,7 @@
     },
     {
       "canonicalId": "en:corn-starch",
-      "addSynonyms": ["fécule de maïs", "fecule de mais"]
+      "addSynonyms": ["fécule de maïs", "fecule de mais", "maïzena", "maizena"]
     },
     {
       "canonicalId": "en:baker-s-yeast",
@@ -88,6 +88,138 @@
     {
       "canonicalId": "en:colour",
       "addSynonyms": ["colorant alimentaire", "colorants alimentaires"]
+    },
+    {
+      "canonicalId": "en:pine-nuts",
+      "addSynonyms": ["pignons de pins", "pignons de pin", "pignons", "pignon"]
+    },
+    {
+      "canonicalId": "en:e428",
+      "addSynonyms": ["gélatine", "gelatine", "gélatines"]
+    },
+    {
+      "canonicalId": "en:e406",
+      "addSynonyms": ["agar-agar", "agar agar"]
+    },
+    {
+      "canonicalId": "en:e336",
+      "addSynonyms": ["crème de tartre", "creme de tartre"]
+    },
+    {
+      "canonicalId": "en:bulgur",
+      "addSynonyms": ["boulgour"]
+    },
+    {
+      "canonicalId": "en:soy-sauce",
+      "addSynonyms": ["sauce de soja", "sauce soja"]
+    },
+    {
+      "canonicalId": "en:starch",
+      "addSynonyms": ["fécule", "fecule"]
+    },
+    {
+      "canonicalId": "en:cod",
+      "addSynonyms": ["morue", "morues"]
+    },
+    {
+      "canonicalId": "en:squid",
+      "addSynonyms": ["calmar", "calmars"]
+    },
+    {
+      "canonicalId": "en:norway-lobster",
+      "addSynonyms": ["langoustine", "langoustines"]
+    },
+    {
+      "canonicalId": "en:shallot",
+      "addSynonyms": ["échalotte", "échalottes", "echalotte", "echalottes"]
+    },
+    {
+      "canonicalId": "en:chartreuse-liqueur",
+      "addSynonyms": ["chartreuse", "chartreuse verte", "chartreuse jaune"]
+    },
+    {
+      "canonicalId": "en:scotch-whisky",
+      "addSynonyms": ["scotch"]
+    },
+    {
+      "canonicalId": "en:ice",
+      "addSynonyms": ["glaçon", "glaçons", "glacon", "glacons"]
+    },
+    {
+      "canonicalId": "en:pig-cheek",
+      "addSynonyms": ["guanciale"]
+    },
+    {
+      "canonicalId": "en:duck-breast",
+      "addSynonyms": ["magret", "magret séché", "magret de canard séché"]
+    },
+    {
+      "canonicalId": "fr:palette-de-porc",
+      "addSynonyms": ["palette", "palette fumée", "palette de porc fumée"]
+    },
+    {
+      "canonicalId": "en:sainte-maure-cheese",
+      "addSynonyms": ["sainte-maure de touraine", "sainte-maure"]
+    },
+    {
+      "canonicalId": "en:rennet",
+      "addSynonyms": ["pressure"]
+    },
+    {
+      "canonicalId": "en:cinnamon",
+      "addSynonyms": ["canelle"]
+    },
+    {
+      "canonicalId": "en:broth",
+      "addSynonyms": ["consommé", "consommé blanc"]
+    },
+    {
+      "canonicalId": "en:montbeliard-sausage",
+      "addSynonyms": ["saucisses de montbéliard", "saucisse de montbeliard", "saucisses de montbeliard"]
+    },
+    {
+      "canonicalId": "fr:saucisse-de-strasbourg",
+      "addSynonyms": ["saucisses de strasbourg", "knack", "knacks"]
+    },
+    {
+      "canonicalId": "en:morteaux-sausage",
+      "addSynonyms": ["saucisses de morteau"]
+    },
+    {
+      "canonicalId": "fr:saucisses-de-toulouse",
+      "addSynonyms": ["saucisse de toulouse"]
+    },
+    {
+      "canonicalId": "en:frankfurter-sausages",
+      "addSynonyms": ["saucisse de francfort"]
+    },
+    {
+      "canonicalId": "en:garlic-sausage",
+      "addSynonyms": ["saucissons à l'ail", "saucisson a l'ail", "saucissons a l'ail"]
+    },
+    {
+      "canonicalId": "fr:saucisson-de-porc",
+      "addSynonyms": ["saucissons de porc"]
+    },
+    {
+      "canonicalId": "en:pacific-oyster",
+      "addSynonyms": ["huître géante du pacifique", "huîtres géantes du pacifique", "huitres geantes du pacifique"]
+    },
+    {
+      "canonicalId": "en:venison",
+      "addSynonyms": ["cerf", "cerfs", "venaison", "filet de cerf", "pavé de cerf"]
+    },
+    {
+      "canonicalId": "en:deer",
+      "addSynonyms": ["viande de biche", "filet de biche", "pavé de biche"]
+    },
+    {
+      "canonicalId": "en:partridge",
+      "addSynonyms": ["perdreau", "perdreaux"]
+    },
+    {
+      "canonicalId": "en:jasmine-petals",
+      "addSynonyms": ["jasmin"]
     }
   ],
   "addEntries": [
@@ -258,6 +390,470 @@
       "synonyms": "poudre de noisette, noisettes en poudre, noisette en poudre",
       "parentsStr": "en:hazelnut",
       "canonicalId": "fr:poudre-de-noisettes"
+    },
+    {
+      "cleanName": "bouquet garni",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "bouquets garnis",
+      "parentsStr": "en:herb",
+      "canonicalId": "fr:bouquet-garni"
+    },
+    {
+      "cleanName": "safran",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "pistils de safran",
+      "parentsStr": "en:spice",
+      "canonicalId": "fr:safran"
+    },
+    {
+      "cleanName": "saucisse",
+      "category": "Viandes Rouges",
+      "categoryCode": 4,
+      "synonyms": "saucisses",
+      "parentsStr": "en:meat",
+      "canonicalId": "fr:saucisse"
+    },
+    {
+      "cleanName": "saucisse blanche",
+      "category": "Viandes Rouges",
+      "categoryCode": 4,
+      "synonyms": "saucisses blanches",
+      "parentsStr": "fr:saucisse",
+      "canonicalId": "fr:saucisse-blanche"
+    },
+    {
+      "cleanName": "gendarme",
+      "category": "Viandes Rouges",
+      "categoryCode": 4,
+      "synonyms": "gendarmes",
+      "parentsStr": "en:smoked-sausage",
+      "canonicalId": "fr:gendarme"
+    },
+    {
+      "cleanName": "chair à saucisse",
+      "category": "Viandes Rouges",
+      "categoryCode": 4,
+      "synonyms": "chair a saucisse",
+      "parentsStr": "en:pork-meat",
+      "canonicalId": "fr:chair-a-saucisse"
+    },
+    {
+      "cleanName": "polenta",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "polenta savoyarde",
+      "parentsStr": "en:cornmeal",
+      "canonicalId": "fr:polenta"
+    },
+    {
+      "cleanName": "bucatini",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": null,
+      "parentsStr": "en:pasta",
+      "canonicalId": "fr:bucatini"
+    },
+    {
+      "cleanName": "cannelloni",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "cannellonis",
+      "parentsStr": "en:pasta",
+      "canonicalId": "fr:cannelloni"
+    },
+    {
+      "cleanName": "brocciu",
+      "category": "Produits Laitiers & Crémerie",
+      "categoryCode": 2,
+      "synonyms": "brocciu frais, brocciu sec",
+      "parentsStr": "en:cheese",
+      "canonicalId": "fr:brocciu"
+    },
+    {
+      "cleanName": "feuille de brick",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "feuilles de brick, feuille de brik, feuilles de brik, feuilles brik, brick, brik",
+      "parentsStr": "en:dough",
+      "canonicalId": "fr:feuille-de-brick"
+    },
+    {
+      "cleanName": "gelée de groseille",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "gelée de groseilles, gelee de groseille",
+      "parentsStr": "en:redcurrant",
+      "canonicalId": "fr:gelee-de-groseille"
+    },
+    {
+      "cleanName": "coulis de fruits rouges",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": null,
+      "parentsStr": "en:red-fruit",
+      "canonicalId": "fr:coulis-de-fruits-rouges"
+    },
+    {
+      "cleanName": "mousse au chocolat",
+      "category": "Produits Laitiers & Crémerie",
+      "categoryCode": 2,
+      "synonyms": null,
+      "parentsStr": "en:chocolate",
+      "canonicalId": "fr:mousse-au-chocolat"
+    },
+    {
+      "cleanName": "pépites de chocolat",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "pépites, pepites, pepites de chocolat",
+      "parentsStr": "en:chocolate",
+      "canonicalId": "fr:pepites-de-chocolat"
+    },
+    {
+      "cleanName": "purée de haricots rouges",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "puree de haricots rouges",
+      "parentsStr": "en:beans",
+      "canonicalId": "fr:puree-de-haricots-rouges"
+    },
+    {
+      "cleanName": "pastis",
+      "category": "Boissons",
+      "categoryCode": 9,
+      "synonyms": null,
+      "parentsStr": "en:alcohol",
+      "canonicalId": "fr:pastis"
+    },
+    {
+      "cleanName": "curaçao",
+      "category": "Boissons",
+      "categoryCode": 9,
+      "synonyms": "curacao",
+      "parentsStr": "en:liqueur",
+      "canonicalId": "fr:curacao"
+    },
+    {
+      "cleanName": "crème de menthe",
+      "category": "Boissons",
+      "categoryCode": 9,
+      "synonyms": "creme de menthe",
+      "parentsStr": "en:liqueur",
+      "canonicalId": "fr:creme-de-menthe"
+    },
+    {
+      "cleanName": "fondant",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "fondant pâtissier, fondant patissier, fondant blanc",
+      "parentsStr": "en:sugar",
+      "canonicalId": "fr:fondant-patissier"
+    },
+    {
+      "cleanName": "vin paillé",
+      "category": "Boissons",
+      "categoryCode": 9,
+      "synonyms": "vin paille, vin de paille",
+      "parentsStr": "en:sweet-wine",
+      "canonicalId": "fr:vin-paille"
+    },
+    {
+      "cleanName": "vin blanc d'alsace",
+      "category": "Boissons",
+      "categoryCode": 9,
+      "synonyms": "blanc d'alsace, vin blanc d’alsace, blanc d’alsace",
+      "parentsStr": "en:white-wine",
+      "canonicalId": "fr:vin-blanc-d-alsace"
+    },
+    {
+      "cleanName": "chorizo",
+      "category": "Viandes Rouges",
+      "categoryCode": 4,
+      "synonyms": "chorizos, chorizo doux, chorizo fort",
+      "parentsStr": "en:cured-sausage",
+      "canonicalId": "fr:chorizo"
+    },
+    {
+      "cleanName": "saucisson sec",
+      "category": "Viandes Rouges",
+      "categoryCode": 4,
+      "synonyms": "saucissons secs",
+      "parentsStr": "en:cured-sausage",
+      "canonicalId": "fr:saucisson-sec"
+    },
+    {
+      "cleanName": "saucisson à cuire",
+      "category": "Viandes Rouges",
+      "categoryCode": 4,
+      "synonyms": "saucissons à cuire, saucisson a cuire, saucisson de lyon",
+      "parentsStr": "en:cured-sausage",
+      "canonicalId": "fr:saucisson-a-cuire"
+    },
+    {
+      "cleanName": "rosette",
+      "category": "Viandes Rouges",
+      "categoryCode": 4,
+      "synonyms": "rosette de lyon",
+      "parentsStr": "en:cured-sausage",
+      "canonicalId": "fr:rosette"
+    },
+    {
+      "cleanName": "boudin noir",
+      "category": "Viandes Rouges",
+      "categoryCode": 4,
+      "synonyms": "boudins noirs",
+      "parentsStr": "en:pork-meat",
+      "canonicalId": "fr:boudin-noir"
+    },
+    {
+      "cleanName": "boudin blanc",
+      "category": "Viandes Rouges",
+      "categoryCode": 4,
+      "synonyms": "boudins blancs",
+      "parentsStr": "en:pork-meat",
+      "canonicalId": "fr:boudin-blanc"
+    },
+    {
+      "cleanName": "andouille",
+      "category": "Viandes Rouges",
+      "categoryCode": 4,
+      "synonyms": "andouilles, andouille de guémené, andouille de vire",
+      "parentsStr": "en:pork-meat",
+      "canonicalId": "fr:andouille"
+    },
+    {
+      "cleanName": "andouillette",
+      "category": "Viandes Rouges",
+      "categoryCode": 4,
+      "synonyms": "andouillettes",
+      "parentsStr": "en:pork-meat",
+      "canonicalId": "fr:andouillette"
+    },
+    {
+      "cleanName": "huîtres creuses",
+      "category": "Poissons & Crustacés",
+      "categoryCode": 6,
+      "synonyms": "huître creuse, huitres creuses, huitre creuse",
+      "parentsStr": "en:oyster",
+      "canonicalId": "fr:huitres-creuses"
+    },
+    {
+      "cleanName": "fines de claire",
+      "category": "Poissons & Crustacés",
+      "categoryCode": 6,
+      "synonyms": "fine de claire, huîtres de marennes-oléron, huitres de marennes-oleron",
+      "parentsStr": "en:oyster",
+      "canonicalId": "fr:fines-de-claire"
+    },
+    {
+      "cleanName": "moules de bouchot",
+      "category": "Poissons & Crustacés",
+      "categoryCode": 6,
+      "synonyms": "moule de bouchot",
+      "parentsStr": "en:mussel",
+      "canonicalId": "fr:moules-de-bouchot"
+    },
+    {
+      "cleanName": "moules de zélande",
+      "category": "Poissons & Crustacés",
+      "categoryCode": 6,
+      "synonyms": "moule de zélande, moules de zelande, moule de zelande",
+      "parentsStr": "en:mussel",
+      "canonicalId": "fr:moules-de-zelande"
+    },
+    {
+      "cleanName": "chevreuil",
+      "category": "Viandes Rouges",
+      "categoryCode": 4,
+      "synonyms": "chevreuils, viande de chevreuil, râble de chevreuil, filet de chevreuil",
+      "parentsStr": "en:game-animal",
+      "canonicalId": "fr:chevreuil"
+    },
+    {
+      "cleanName": "lièvre",
+      "category": "Viandes Rouges",
+      "categoryCode": 4,
+      "synonyms": "lièvres, lievre, lievres, râble de lièvre",
+      "parentsStr": "en:game-animal",
+      "canonicalId": "fr:lievre"
+    },
+    {
+      "cleanName": "marcassin",
+      "category": "Viandes Rouges",
+      "categoryCode": 4,
+      "synonyms": "marcassins",
+      "parentsStr": "en:wild-boar",
+      "canonicalId": "fr:marcassin"
+    },
+    {
+      "cleanName": "daim",
+      "category": "Viandes Rouges",
+      "categoryCode": 4,
+      "synonyms": "daims, viande de daim",
+      "parentsStr": "en:deer",
+      "canonicalId": "fr:daim"
+    },
+    {
+      "cleanName": "lapin de garenne",
+      "category": "Viandes Rouges",
+      "categoryCode": 4,
+      "synonyms": "garenne",
+      "parentsStr": "en:rabbit, en:game-animal",
+      "canonicalId": "fr:lapin-de-garenne"
+    },
+    {
+      "cleanName": "faisan",
+      "category": "Volailles",
+      "categoryCode": 5,
+      "synonyms": "faisans, faisane",
+      "parentsStr": "en:game-animal",
+      "canonicalId": "fr:faisan"
+    },
+    {
+      "cleanName": "pigeon",
+      "category": "Volailles",
+      "categoryCode": 5,
+      "synonyms": "pigeons, pigeonneau, pigeonneaux, pigeon ramier, pigeons ramiers, palombe, palombes",
+      "parentsStr": "en:game-animal, en:poultry",
+      "canonicalId": "fr:pigeon"
+    },
+    {
+      "cleanName": "bécasse",
+      "category": "Volailles",
+      "categoryCode": 5,
+      "synonyms": "bécasses, becasse, becasses",
+      "parentsStr": "en:game-animal",
+      "canonicalId": "fr:becasse"
+    },
+    {
+      "cleanName": "canard colvert",
+      "category": "Volailles",
+      "categoryCode": 5,
+      "synonyms": "colvert, colverts, canard sauvage",
+      "parentsStr": "en:game-animal, en:duck",
+      "canonicalId": "fr:canard-colvert"
+    },
+    {
+      "cleanName": "pintade",
+      "category": "Volailles",
+      "categoryCode": 5,
+      "synonyms": "pintades, pintadeau, pintadeaux",
+      "parentsStr": "en:poultry",
+      "canonicalId": "fr:pintade"
+    },
+    {
+      "cleanName": "chapon",
+      "category": "Volailles",
+      "categoryCode": 5,
+      "synonyms": "chapons",
+      "parentsStr": "en:chicken",
+      "canonicalId": "fr:chapon"
+    },
+    {
+      "cleanName": "poularde",
+      "category": "Volailles",
+      "categoryCode": 5,
+      "synonyms": "poulardes",
+      "parentsStr": "en:chicken",
+      "canonicalId": "fr:poularde"
+    },
+    {
+      "cleanName": "coq",
+      "category": "Volailles",
+      "categoryCode": 5,
+      "synonyms": "coqs",
+      "parentsStr": "en:chicken",
+      "canonicalId": "fr:coq"
+    },
+    {
+      "cleanName": "poule",
+      "category": "Volailles",
+      "categoryCode": 5,
+      "synonyms": "poules, poule au pot",
+      "parentsStr": "en:chicken",
+      "canonicalId": "fr:poule"
+    },
+    {
+      "cleanName": "coucou de malines",
+      "category": "Volailles",
+      "categoryCode": 5,
+      "synonyms": "coucous de malines",
+      "parentsStr": "en:chicken",
+      "canonicalId": "fr:coucou-de-malines"
+    },
+    {
+      "cleanName": "poulet de bresse",
+      "category": "Volailles",
+      "categoryCode": 5,
+      "synonyms": "volaille de bresse, poularde de bresse, chapon de bresse",
+      "parentsStr": "en:chicken",
+      "canonicalId": "fr:poulet-de-bresse"
+    },
+    {
+      "cleanName": "ventrèche",
+      "category": "Viandes Rouges",
+      "categoryCode": 4,
+      "synonyms": "ventreche",
+      "parentsStr": "en:pork-meat",
+      "canonicalId": "fr:ventreche"
+    },
+    {
+      "cleanName": "pissala",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": null,
+      "parentsStr": "en:anchovy",
+      "canonicalId": "fr:pissala"
+    },
+    {
+      "cleanName": "brèdes mafanes",
+      "category": "Fruits & Légumes",
+      "categoryCode": 1,
+      "synonyms": "bredes mafanes, brèdes",
+      "parentsStr": "en:leaf-vegetable",
+      "canonicalId": "fr:bredes-mafanes"
+    },
+    {
+      "cleanName": "masteilles",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "masteille",
+      "parentsStr": "en:bread",
+      "canonicalId": "fr:masteilles"
+    },
+    {
+      "cleanName": "cremovo",
+      "category": "Boissons",
+      "categoryCode": 9,
+      "synonyms": null,
+      "parentsStr": "en:liqueur",
+      "canonicalId": "fr:cremovo"
+    },
+    {
+      "cleanName": "fromage de hollande",
+      "category": "Produits Laitiers & Crémerie",
+      "categoryCode": 2,
+      "synonyms": "hollande",
+      "parentsStr": "en:cheese",
+      "canonicalId": "fr:fromage-de-hollande"
+    },
+    {
+      "cleanName": "schnaps",
+      "category": "Boissons",
+      "categoryCode": 9,
+      "synonyms": null,
+      "parentsStr": "en:alcohol",
+      "canonicalId": "fr:schnaps"
+    },
+    {
+      "cleanName": "aperol",
+      "category": "Boissons",
+      "categoryCode": 9,
+      "synonyms": "aperol spritz",
+      "parentsStr": "en:liqueur",
+      "canonicalId": "fr:aperol"
     }
   ]
 }

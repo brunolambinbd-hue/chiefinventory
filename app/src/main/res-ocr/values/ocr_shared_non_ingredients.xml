@@ -4,27 +4,35 @@
          sans jamais être transformés en liens cliquables d'ingrédients (trié Longest Match First). -->
     <string-array name="non_ingredient_span_exclusions">
         <item>assaisonnement</item>
+        <item>piques en bois</item>
+        <item>autocuiseur</item>
         <item>thermomètre</item>
         <item>dame-jeanne</item>
         <item>bouteilles</item>
         <item>facultatif</item>
         <item>bouteille</item>
         <item>casserole</item>
+        <item>couvercle</item>
         <item>passoire</item>
         <item>saladier</item>
+        <item>sauteuse</item>
         <item>suivant</item>
         <item>torchon</item>
         <item>doseur</item>
         <item>mixeur</item>
+        <item>piques</item>
         <item>propre</item>
         <item>goûts</item>
         <item>gouts</item>
+        <item>jatte</item>
         <item>linge</item>
+        <item>pique</item>
         <item>poêle</item>
         <item>selon</item>
         <item>tamis</item>
         <item>terre</item>
         <item>votre</item>
+        <item>bois</item>
         <item>goût</item>
         <item>gout</item>
         <item>grès</item>

@@ -61,6 +61,12 @@ RUNNER_CLASS = "com.chefinventory.app.audit.WikibooksClickableAuditRunnerTest"
 
 # Heuristiques d'anomalies (lecture seule — n'affecte jamais le moteur Kotlin)
 RE_SUBHEADER = re.compile(r"^(?:pour\s+(?:la|le|les|l['’]|un|une)\b|garniture\b|sauce\b|p[âa]te\b|farce\b|cr[èe]me\b|gla[çc]age\b).*:?\s*$", re.IGNORECASE)
+RE_TIME_METADATA = re.compile(
+    r"^(?:(?:temps|dur[eé]e)(?:\s+de)?$|(?:temps|dur[eé]e)\s+(?:de\s+)?(?:pr[eé]paration|cuisson|repos|r[eé]alisation)\s*:?|"
+    r"(?:pr[eé]paration|cuisson|repos|r[eé]alisation)\s*:|"
+    r"(?:attente|marinade|marinage|mac[eé]ration|refroidissement)\s*:\s*\d+(?:\s*[-–àa]\s*\d+)?\s*(?:mn|min|minutes?|h|heures?|j|jours?|nuits?)\b)",
+    re.IGNORECASE,
+)
 RE_ONLY_NUMBER_OR_PUNCT = re.compile(r"^[\d\s/.,;:()\-+¼½¾⅓⅔]+$")
 RE_PLAIN_CUILLER = re.compile(r"(?<!\w)cuillers?(?!\w)", re.IGNORECASE)
 RE_PLAIN_OEUF = re.compile(r"(?<!\w)oeufs?(?!\w)", re.IGNORECASE)
@@ -176,9 +182,10 @@ def analyze_audit_data(data: dict[str, Any]) -> dict[str, Any]:
                     for ex in exclusions_norm
                 )
                 is_subheader = bool(RE_SUBHEADER.match(display.strip()))
-                if is_excluded or is_subheader:
+                is_time_meta = bool(RE_TIME_METADATA.search(display.strip()))
+                if is_excluded or is_subheader or is_time_meta:
                     flags.append("NO_SPAN_EXCLUDED")
-                    notes.append("Sous-titre ou exclusion non-ingrédient connue")
+                    notes.append("Sous-titre, durée ou exclusion non-ingrédient connue")
                 else:
                     flags.append("NO_SPAN_UNEXPECTED")
                     if RE_ONLY_NUMBER_OR_PUNCT.match(display.strip()):

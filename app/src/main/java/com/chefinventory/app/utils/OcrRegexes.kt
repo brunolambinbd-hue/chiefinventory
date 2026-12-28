@@ -198,8 +198,8 @@ object OcrRegexes {
         /** Extrait le complément d'un liquide de base avec préposition de liaison obligatoire (ex: "de vin", "d'olive", "d’orgeat"). */
         val COMPOUND_LIQUID_CONNECTOR: Regex = Regex("(?i)^\\s+(?:(?:de|du|des)\\s+|d['’]\\s*)([\\p{L}]+)")
 
-        /** Extrait le complément d'une base culinaire avec préposition `au`/`aux` (ex: "au madère", "aux herbes"). */
-        val COMPOUND_AU_CONNECTOR: Regex = Regex("(?i)^\\s+(?:au|aux)\\s+([\\p{L}]+)")
+        /** Extrait le complément d'une base culinaire avec préposition `au`/`aux`/`à la`/`à l'` (ex: "au madère", "aux herbes", "à la camomille", "à l'anis"). */
+        val COMPOUND_AU_CONNECTOR: Regex = Regex("(?i)^\\s+(?:(?:au|aux|[aà]\\s+la)\\s+|[aà]\\s+l['’]\\s*)([\\p{L}]+)")
 
         /** Détecte un participe nominalisé en tête suivi de `de`/`d'` + aliment (ex: "concassé de tomates"). */
         val NOMINALIZED_DE_COMPOUND: Regex = Regex("(?i)\\b(concasse)\\s+(?:(?:de|du|des)\\s+|d['’]\\s*)([\\p{L}]+)")
@@ -486,6 +486,15 @@ object OcrRegexes {
 
         /** Détecte un en-tête de temps orphelin ou suspendu sans chiffre (ex: "Temps de", "Temps de préparation :", "Temps de cuisson"). */
         val ORPHAN_TIME_HEADER: Regex = Regex("(?i)^(?:temps|dur[eé]e)(?:\\s+de)?$|^(?:temps|dur[eé]e)\\s+(?:de\\s+)?(?:pr[eé]paration|cuisson|repos|r[eé]alisation)\\s*:?|^(?:pr[eé]paration|cuisson|repos|r[eé]alisation)\\s*:")
+
+        /**
+         * Détecte une ligne de durée secondaire avec durée chiffrée obligatoire après `:`
+         * (ex. `"Marinade : 2 heures"`, `"Macération : 12 h"`, `"Attente : 30 min"`, `"Refroidissement : 1 h"`),
+         * sans jamais capturer un sous-titre ou une liste d'ingrédients (`"Marinade : huile d'olive, ail"`).
+         */
+        val SECONDARY_TIME_METADATA_LINE: Regex = Regex(
+            "(?i)^(?:attente|marinade|marinage|mac[eé]ration|refroidissement)\\s*:\\s*\\d+(?:\\s*[-–àa]\\s*\\d+)?\\s*(?:mn|min|minutes?|h|heures?|j|jours?|nuits?)\\b"
+        )
 
         /** Extrait les heures et minutes pour conversion en minutes (ex: "1 h 30 min"). */
         val HOURS_PATTERN: Regex = Regex("(\\d+)\\s*[hH]\\s*(\\d*)")

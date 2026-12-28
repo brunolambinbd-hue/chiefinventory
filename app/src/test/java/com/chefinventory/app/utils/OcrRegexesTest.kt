@@ -765,6 +765,14 @@ class OcrRegexesTest {
         assertWithMessage("' AU POIVRE' doit matcher insensiblement à la casse").that(matchUpper).isNotNull()
         assertWithMessage("Le groupe 1 doit capturer 'POIVRE'").that(matchUpper!!.groupValues[1]).isEqualTo("POIVRE")
 
+        val matchALa = OcrRegexes.Ingredients.COMPOUND_AU_CONNECTOR.find(" à la camomille")
+        assertWithMessage("' à la camomille' doit matcher COMPOUND_AU_CONNECTOR").that(matchALa).isNotNull()
+        assertWithMessage("Le groupe 1 doit capturer 'camomille'").that(matchALa!!.groupValues[1]).isEqualTo("camomille")
+
+        val matchALElided = OcrRegexes.Ingredients.COMPOUND_AU_CONNECTOR.find(" à l'anis")
+        assertWithMessage("' à l'anis' doit matcher COMPOUND_AU_CONNECTOR").that(matchALElided).isNotNull()
+        assertWithMessage("Le groupe 1 doit capturer 'anis'").that(matchALElided!!.groupValues[1]).isEqualTo("anis")
+
         // Cas négatifs COMPOUND_AU_CONNECTOR
         assertWithMessage("' de groseille' ne doit pas matcher COMPOUND_AU_CONNECTOR")
             .that(OcrRegexes.Ingredients.COMPOUND_AU_CONNECTOR.find(" de groseille")).isNull()
@@ -812,5 +820,47 @@ class OcrRegexesTest {
             .that(OcrRegexes.Ingredients.PARENTHETICAL_ALTERNATIVE.containsMatchIn("noisettes par exemple")).isTrue()
         assertWithMessage("'crêpe de froment' ne doit pas matcher PARENTHETICAL_ALTERNATIVE")
             .that(OcrRegexes.Ingredients.PARENTHETICAL_ALTERNATIVE.containsMatchIn("crêpe de froment")).isFalse()
+    }
+
+    /**
+     * Étape 1.2 (Option 2) : vérifie que [OcrRegexes.Metadata.SECONDARY_TIME_METADATA_LINE]
+     * reconnaît les lignes de durée secondaire (`Attente`, `Marinade`, `Marinage`, `Macération`,
+     * `Refroidissement`) suivies d'une durée chiffrée obligatoire, sans jamais capturer une liste
+     * d'ingrédients (`"Marinade : huile d'olive, ail"` ou `"Marinade : 2 gousses d'ail"`).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testMetadataRegexes_SecondaryTimeMetadataLine() {
+        val positives = listOf(
+            "Marinade : 2 heures",
+            "Marinade : 2-3 h",
+            "Marinage : 1 nuit",
+            "Macération : 12 h",
+            "Maceration : 2 jours",
+            "Attente : 30 min",
+            "Attente : 20-30 minutes",
+            "Refroidissement : 1 h",
+            "attente: 15 mn"
+        )
+        for (line in positives) {
+            assertWithMessage("'$line' doit matcher SECONDARY_TIME_METADATA_LINE")
+                .that(OcrRegexes.Metadata.SECONDARY_TIME_METADATA_LINE.containsMatchIn(line))
+                .isTrue()
+        }
+
+        val negatives = listOf(
+            "Marinade :",
+            "Marinade : huile d'olive, ail, thym",
+            "Marinade : 2 gousses d'ail",
+            "Macération : 100 g de sucre",
+            "2 cuillères à soupe d'huile de cuisson",
+            "100 g de chocolat de cuisson",
+            "Préparation : 30 min"
+        )
+        for (line in negatives) {
+            assertWithMessage("'$line' ne doit PAS matcher SECONDARY_TIME_METADATA_LINE")
+                .that(OcrRegexes.Metadata.SECONDARY_TIME_METADATA_LINE.containsMatchIn(line))
+                .isFalse()
+        }
     }
 }

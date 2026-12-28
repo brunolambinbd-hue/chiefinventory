@@ -262,6 +262,8 @@ object IngredientParser {
         '.', ',', ';', ':', '!', '?', '•', '-', '*', '(', ')', '®', '™', '©', '«', '»', '"'
     )
 
+    private val NON_WHITESPACE_TOKEN_REGEX: Regex = Regex("\\S+")
+
     /**
      * Compléments botaniques ou culinaires formant un aliment composé figé avec `"noix de ..."`
      * (jamais une unité de mesure : ex. `noix de muscade`, `noix de coco`, `noix de pécan`),
@@ -417,45 +419,62 @@ object IngredientParser {
     }
 
     /**
-     * Recherche un intervalle [IntRange] tolérant aux variations de pluriels (-S / -X) de [cleanItemNoPrefix] dans [lineAccent].
+     * Recherche un intervalle [IntRange] tolérant aux variations de pluriels (`-s` / `-x`) de
+     * [cleanItemNoPrefix] dans [lineAccent], en ignorant la ponctuation périphérique ([WORD_TRIM_CHARS])
+     * et les élisions initiales (`d'`, `l'`) tout en renvoyant les bornes exactes sans ponctuation.
      *
-     * @param lineAccent La ligne d'ingrédient normalisée sans accents et en minuscules.
+     * @param lineAccent La ligne d'ingrédient normalisée sans accents.
      * @param cleanItemNoPrefix L'entrée du dictionnaire d'ingrédients à rechercher sans préfixe d'article.
-     * @return L'intervalle [IntRange] des caractères correspondants dans la ligne, ou null si introuvable.
+     * @return L'intervalle [IntRange] exact des caractères correspondants dans la ligne, ou `null` si introuvable.
      */
     internal fun findPluralTolerantSpan(
         lineAccent: String,
         cleanItemNoPrefix: String
     ): IntRange? {
-        val lineWords = lineAccent.split(Regex("\\s+"))
-        val itemWords = cleanItemNoPrefix.split(Regex("\\s+"))
-        if (lineWords.size < itemWords.size) return null
+        val trimmedItem = cleanItemNoPrefix.trim()
+        if (trimmedItem.isEmpty()) return null
+        val lineTokens = NON_WHITESPACE_TOKEN_REGEX.findAll(lineAccent).toList()
+        val itemWords = trimmedItem.split(Regex("\\s+"))
+        if (lineTokens.size < itemWords.size) return null
 
-        val maxIndex = lineWords.size - itemWords.size
-        var wIdx = 0
-        while (wIdx <= maxIndex) {
+        val maxIndex = lineTokens.size - itemWords.size
+        for (wIdx in 0..maxIndex) {
             var matchesAllWords = true
+            var firstTrimmedStart = -1
+            var lastTrimmedEnd = -1
             for (k in itemWords.indices) {
-                val lw = lineWords[wIdx + k].lowercase().removeSuffix("s").removeSuffix("x")
-                val iw = itemWords[k].lowercase().removeSuffix("s").removeSuffix("x")
+                val tok = lineTokens[wIdx + k]
+                val rawTok = tok.value
+                val crossesOpeningBoundary = k > 0 && rawTok.startsWith("(")
+                val crossesClosingBoundary = k < itemWords.lastIndex && rawTok.last() in "),.;:"
+                if (crossesOpeningBoundary || crossesClosingBoundary) {
+                    matchesAllWords = false
+                    break
+                }
+                val trimmedTok = rawTok.trim(*WORD_TRIM_CHARS)
+                val candidateTok = if (k == 0) {
+                    trimmedTok.replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE, "")
+                } else {
+                    trimmedTok
+                }
+                val lw = candidateTok.lowercase().removeSuffix("s").removeSuffix("x")
+                val iw = itemWords[k].trim(*WORD_TRIM_CHARS).lowercase().removeSuffix("s").removeSuffix("x")
                 if (lw != iw) {
                     matchesAllWords = false
                     break
                 }
+                if (k == 0) {
+                    val leadOffset = rawTok.indexOf(candidateTok)
+                    firstTrimmedStart = tok.range.first + leadOffset
+                }
+                if (k == itemWords.lastIndex) {
+                    val leadOffset = rawTok.indexOf(trimmedTok)
+                    lastTrimmedEnd = tok.range.first + leadOffset + trimmedTok.length
+                }
             }
             if (matchesAllWords) {
-                val firstWordInLine = lineWords[wIdx]
-                val lastWordInLine = lineWords[wIdx + itemWords.size - 1]
-                var currentOffset = 0
-                for (p in 0 until wIdx) {
-                    currentOffset += lineWords[p].length + 1
-                }
-                val start = lineAccent.indexOf(firstWordInLine, currentOffset)
-                val endWordStart = lineAccent.indexOf(lastWordInLine, start)
-                val end = endWordStart + lastWordInLine.length
-                return IntRange(start, end)
+                return IntRange(firstTrimmedStart, lastTrimmedEnd)
             }
-            wIdx++
         }
         return null
     }
@@ -740,13 +759,14 @@ object IngredientParser {
     )
 
     /**
-     * Bases culinaires acceptant une liaison en `au`/`aux` (ex. `"gelée au madère"`,
-     * `"moutarde au poivre"`, `"mousse au chocolat"`), à l'exclusion des plats ou viandes
-     * afin de ne jamais capturer un mode de cuisson (`"poulet au four"`, `"tomates au four"`).
+     * Bases culinaires acceptant une liaison en `au`/`aux`/`à la`/`à l'` (ex. `"gelée au madère"`,
+     * `"moutarde au poivre"`, `"mousse au chocolat"`, `"infusion au jasmin"`, `"tisane à la camomille"`),
+     * à l'exclusion des plats ou viandes afin de ne jamais capturer un mode de cuisson (`"poulet au four"`).
      */
     private val AU_COMPOUND_BASES: Set<String> = setOf(
         "GELEE", "SAUCE", "MOUSSE", "MOUTARDE", "SIROP", "CREME",
-        "BEURRE", "BOUILLON", "VINAIGRE", "HUILE", "LIQUEUR"
+        "BEURRE", "BOUILLON", "VINAIGRE", "HUILE", "LIQUEUR",
+        "INFUSION", "TISANE"
     )
 
     /**
@@ -1086,7 +1106,7 @@ object IngredientParser {
         val vocabulary = index.vocabulary
         val cleanLineLower = OcrLevenshteinUtils.stripAccents(line.trim().lowercase()).removeSuffix(":").removeSuffix(".").trim()
         val isSubHeaderLine = cleanLineLower.startsWith("pour ", ignoreCase = true) || index.allSubHeaders.contains(cleanLineLower)
-        if (isSubHeaderLine) return emptyList()
+        if (isSubHeaderLine || isTimeMetadataLine(line)) return emptyList()
 
         val ignoreModifiers = index.ignoreModifiers
 
@@ -1228,6 +1248,20 @@ object IngredientParser {
         }
         val prefix = if (start <= lineAccent.length) lineAccent.substring(0, start) else lineAccent
         return UNIT_A_PREFIX_REGEX.containsMatchIn(prefix)
+    }
+
+    /**
+     * Retourne `true` lorsque la ligne correspond à une métadonnée de durée (principale via
+     * [OcrRegexes.Metadata.ORPHAN_TIME_HEADER] ou secondaire avec durée chiffrée via
+     * [OcrRegexes.Metadata.SECONDARY_TIME_METADATA_LINE]) qui ne doit générer aucun lien cliquable.
+     *
+     * @param line Ligne brute ou affichée de la section ingrédients.
+     * @return `true` si la ligne est une métadonnée de temps, `false` sinon.
+     */
+    internal fun isTimeMetadataLine(line: String): Boolean {
+        val trimmed = line.trim()
+        return OcrRegexes.Metadata.ORPHAN_TIME_HEADER.containsMatchIn(trimmed) ||
+            OcrRegexes.Metadata.SECONDARY_TIME_METADATA_LINE.containsMatchIn(trimmed)
     }
 
     /**

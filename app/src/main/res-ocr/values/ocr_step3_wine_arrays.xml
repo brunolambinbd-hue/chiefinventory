@@ -219,6 +219,8 @@
     <string-array name="wine_color_qualifiers">
         <item>liquoreux</item>
         <item>moelleux</item>
+        <item>paillé</item>
+        <item>paille</item>
         <item>ambré</item>
         <item>ambre</item>
         <item>vieux</item>

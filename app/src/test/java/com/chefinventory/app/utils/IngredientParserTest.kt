@@ -1749,4 +1749,161 @@ class IngredientParserTest {
         assertThat(spansOf("50 g Nutella™")).containsExactly("Nutella")
         assertThat(spansOf("20 g Speculoos©")).containsExactly("Speculoos")
     }
+
+    /**
+     * Audit Wikibooks (Étape 1.1) : vérifie que les ustensiles ajoutés dans
+     * `ocr_shared_non_ingredients.xml` (`sauteuse`, `autocuiseur`, `jatte`, `couvercle`,
+     * `piques en bois`, `piques`, `bois`) ne produisent aucun lien cliquable tout en préservant
+     * les vrais aliments composés contenant `bois` (`fraises des bois`).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testAuditWikibooksStep1_1_UtensilsExcludedWithoutBreakingWildBerries() {
+        OcrVocabularyLoader.clearCache()
+        IngredientParser.clearCoreSpanIndexCache()
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val offDict = listOf("fraises des bois", "fruits des bois", "fraise")
+
+        fun spansOf(line: String): List<String> =
+            IngredientParser.findCoreIngredientSpans(line, vocab, offDict)
+                .map { line.substring(it.first, it.last).trim() }
+
+        assertThat(spansOf("1 sauteuse ou un autocuiseur")).isEmpty()
+        assertThat(spansOf("Piques en bois")).isEmpty()
+        assertThat(spansOf("1 jatte avec couvercle")).isEmpty()
+        assertThat(spansOf("200 g de fraises des bois")).containsExactly("fraises des bois")
+    }
+
+    /**
+     * Audit Wikibooks (Étape 1.2 — Option 2) : vérifie que les lignes de métadonnées de temps
+     * principales (`ORPHAN_TIME_HEADER`) et secondaires (`SECONDARY_TIME_METADATA_LINE`) ne créent
+     * aucun lien cliquable tout en préservant intacts les ingrédients contenant `cuisson` ou
+     * une liste d'ingrédients introduite par `Marinade :`.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testAuditWikibooksStep1_2_TimeMetadataLinesExcludedWithoutBreakingIngredients() {
+        OcrVocabularyLoader.clearCache()
+        IngredientParser.clearCoreSpanIndexCache()
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val offDict = listOf("huile d'olive", "huile", "ail", "chocolat", "thym")
+
+        fun spansOf(line: String): List<String> =
+            IngredientParser.findCoreIngredientSpans(line, vocab, offDict)
+                .map { line.substring(it.first, it.last).trim() }
+
+        // 1. Les 6 lignes réelles de l'audit Wikibooks (ORPHAN_TIME_HEADER) -> 0 lien
+        val primaryTimeLines = listOf(
+            "Préparation : 30 min",
+            "Cuisson : 15 min",
+            "Repos : 120 min",
+            "Préparation : 30 minutes. Cuisson : 15 heures",
+            "Préparation : 20-30 minutes",
+            "Cuisson : 10 minutes"
+        )
+        for (line in primaryTimeLines) {
+            assertThat(IngredientParser.isTimeMetadataLine(line)).isTrue()
+            assertThat(spansOf(line)).isEmpty()
+        }
+
+        // 2. Durées secondaires avec chiffre + unité de temps (SECONDARY_TIME_METADATA_LINE) -> 0 lien
+        val secondaryTimeLines = listOf(
+            "Marinade : 2 heures",
+            "Macération : 12 h",
+            "Attente : 30 min",
+            "Refroidissement : 1 h"
+        )
+        for (line in secondaryTimeLines) {
+            assertThat(IngredientParser.isTimeMetadataLine(line)).isTrue()
+            assertThat(spansOf(line)).isEmpty()
+        }
+
+        // 3. Garde-fous positifs : ingrédients conservés et jamais écartés
+        assertThat(IngredientParser.isTimeMetadataLine("Marinade : huile d'olive, thym")).isFalse()
+        assertThat(spansOf("Marinade : huile d'olive, thym")).containsExactly("huile d'olive", "thym").inOrder()
+
+        assertThat(IngredientParser.isTimeMetadataLine("Marinade : 2 gousses d'ail")).isFalse()
+        assertThat(spansOf("Marinade : 2 gousses d'ail")).containsExactly("ail")
+
+        assertThat(IngredientParser.isTimeMetadataLine("2 cuillères à soupe d'huile de cuisson")).isFalse()
+        assertThat(spansOf("2 cuillères à soupe d'huile de cuisson")).containsExactly("huile")
+
+        assertThat(IngredientParser.isTimeMetadataLine("100 g de chocolat de cuisson")).isFalse()
+        assertThat(spansOf("100 g de chocolat de cuisson")).containsExactly("chocolat")
+    }
+
+    /**
+     * Vérifie que [IngredientParser.findPluralTolerantSpan] ignore la ponctuation périphérique
+     * (`,`, `.`, `;`, `(`, `)`, `«`, `»`, `®`), tolère les élisions initiales (`d'`, `l'`) et
+     * calcule les bornes exactes même avec espaces multiples — couvrant ainsi les composés OFF
+     * dont le synonyme pluriel est corrompu (`"saucisses de Montbéliard,"`, `"saucissons à l'ail."`,
+     * `"d'huîtres plates,"`, `"piments de Cayenne séchés"`).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindPluralTolerantSpan_HandlesPunctuationElisionsMultipleSpacesAndEdgeCases() {
+        // 1. Composé pluriel suivi d'une virgule (cas réel Choucroute sans synonyme dédié)
+        val lineMontbeliard = "4 SAUCISSES DE MONTBELIARD, OU 4 GENDARMES"
+        val spanMontbeliard = IngredientParser.findPluralTolerantSpan(lineMontbeliard, "SAUCISSE DE MONTBELIARD")
+        assertThat(spanMontbeliard).isNotNull()
+        assertThat(lineMontbeliard.substring(spanMontbeliard!!.first, spanMontbeliard.last))
+            .isEqualTo("SAUCISSES DE MONTBELIARD")
+
+        // 2. Composé pluriel entouré de parenthèses et suivi d'un point
+        val lineGarlicSausage = "2 (SAUCISSONS A L'AIL)."
+        val spanGarlicSausage = IngredientParser.findPluralTolerantSpan(lineGarlicSausage, "SAUCISSON A L'AIL")
+        assertThat(spanGarlicSausage).isNotNull()
+        assertThat(lineGarlicSausage.substring(spanGarlicSausage!!.first, spanGarlicSausage.last))
+            .isEqualTo("SAUCISSONS A L'AIL")
+
+        // 3. Élision initiale (d') + ponctuation finale + pluriel (multi-mots et mot unique)
+        val lineOysters = "12 D'HUITRES PLATES, FRAICHES"
+        val spanOysters = IngredientParser.findPluralTolerantSpan(lineOysters, "HUITRE PLATE")
+        assertThat(spanOysters).isNotNull()
+        assertThat(lineOysters.substring(spanOysters!!.first, spanOysters.last))
+            .isEqualTo("HUITRES PLATES")
+
+        val lineSingleWord = "200 G (D'OIGNONS,)"
+        val spanSingleWord = IngredientParser.findPluralTolerantSpan(lineSingleWord, "OIGNON")
+        assertThat(spanSingleWord).isNotNull()
+        assertThat(lineSingleWord.substring(spanSingleWord!!.first, spanSingleWord.last))
+            .isEqualTo("OIGNONS")
+
+        // 4. Espaces multiples + guillemets/symbole ®
+        val lineSpaces = "200 G   DE   PIMENTS DE CAYENNE SECHES;"
+        val spanSpaces = IngredientParser.findPluralTolerantSpan(lineSpaces, "PIMENT DE CAYENNE SECHE")
+        assertThat(spanSpaces).isNotNull()
+        assertThat(lineSpaces.substring(spanSpaces!!.first, spanSpaces.last))
+            .isEqualTo("PIMENTS DE CAYENNE SECHES")
+
+        // 5. Intégration complète dans findCoreIngredientSpans (sans aucun synonyme pluriel dans le dict)
+        OcrVocabularyLoader.clearCache()
+        IngredientParser.clearCoreSpanIndexCache()
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val singularOnlyOffDict = listOf("saucisse de montbéliard", "saucisson à l'ail", "huître plate")
+
+        fun spansOf(line: String): List<String> =
+            IngredientParser.findCoreIngredientSpans(line, vocab, singularOnlyOffDict)
+                .map { line.substring(it.first, it.last).trim() }
+
+        assertThat(spansOf("4 saucisses de Montbéliard, coupées en rondelles"))
+            .containsExactly("saucisses de Montbéliard")
+        assertThat(spansOf("2 saucissons à l'ail, tranchés"))
+            .containsExactly("saucissons à l'ail")
+        assertThat(spansOf("12 huîtres plates."))
+            .containsExactly("huîtres plates")
+
+        // 6. Garde-fous : ne jamais traverser une parenthèse ou une virgule en milieu d'expression
+        assertThat(IngredientParser.findPluralTolerantSpan("20 OLIVES NOIRES (DENOYAUTEES)", "OLIVE NOIRE DENOYAUTEE"))
+            .isNull()
+        assertThat(IngredientParser.findPluralTolerantSpan("3 POIVRONS (VERT, ROUGE, JAUNE)", "POIVRON VERT"))
+            .isNull()
+        assertThat(IngredientParser.findPluralTolerantSpan("2 POIVRONS, VERTS", "POIVRON VERT"))
+            .isNull()
+
+        // 7. Cas limites : entrée vide, ligne plus courte que l'item, aucun match
+        assertThat(IngredientParser.findPluralTolerantSpan("4 SAUCISSES", "   ")).isNull()
+        assertThat(IngredientParser.findPluralTolerantSpan("SAUCISSE", "SAUCISSE DE MONTBELIARD")).isNull()
+        assertThat(IngredientParser.findPluralTolerantSpan("2 TOMATES ROUGES", "SAUCISSE DE MONTBELIARD")).isNull()
+    }
 }

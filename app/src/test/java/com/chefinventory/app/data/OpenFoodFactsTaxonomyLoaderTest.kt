@@ -330,8 +330,8 @@ class OpenFoodFactsTaxonomyLoaderTest {
         val overrides = OpenFoodFactsTaxonomyLoader.parseOverridesJson(overridesJson)
 
         assertThat(overrides.version).isAtLeast(1)
-        assertThat(overrides.enrichExisting).hasSize(22)
-        assertThat(overrides.addEntries).hasSize(21)
+        assertThat(overrides.enrichExisting).hasSize(55)
+        assertThat(overrides.addEntries).hasSize(79)
 
         val baseCanonicalIds = baseItems.mapNotNull { it.canonicalId?.lowercase() }.toSet()
         val baseCleanNames = baseItems.map { it.cleanName.lowercase() }.toSet()
@@ -662,6 +662,238 @@ class OpenFoodFactsTaxonomyLoaderTest {
             assertThat(offRepo.searchTaxonomy("haricots secs")).isNotEmpty()
             assertThat(offRepo.searchTaxonomy("prosciutto cotto").first().canonicalId).isEqualTo("en:cooked-ham")
             assertThat(offRepo.searchTaxonomy("colorant alimentaire").first().canonicalId).isEqualTo("en:colour")
+
+            // 4. Audit Wikibooks Étape 2 : les 22 taxons OFF enrichis résolvent canoniquement
+            val expectedStep2Canonical = mapOf(
+                "pignons de pins" to "en:pine-nuts",
+                "pignons" to "en:pine-nuts",
+                "gélatine" to "en:e428",
+                "agar-agar" to "en:e406",
+                "crème de tartre" to "en:e336",
+                "boulgour" to "en:bulgur",
+                "sauce de soja" to "en:soy-sauce",
+                "fécule" to "en:starch",
+                "maïzena" to "en:corn-starch",
+                "morue" to "en:cod",
+                "calmars" to "en:squid",
+                "langoustines" to "en:norway-lobster",
+                "échalottes" to "en:shallot",
+                "chartreuse verte" to "en:chartreuse-liqueur",
+                "scotch" to "en:scotch-whisky",
+                "glaçons" to "en:ice",
+                "guanciale" to "en:pig-cheek",
+                "magret séché" to "en:duck-breast",
+                "palette fumée" to "fr:palette-de-porc",
+                "sainte-maure de touraine" to "en:sainte-maure-cheese",
+                "pressure" to "en:rennet",
+                "canelle" to "en:cinnamon",
+                "consommé blanc" to "en:broth"
+            )
+            for ((term, expectedId) in expectedStep2Canonical) {
+                assertWithMessage("Résolution canonique attendue pour '$term'")
+                    .that(resolver.resolve(term)?.canonicalId)
+                    .isEqualTo(expectedId)
+            }
+            assertThat(spansOf("100 g Maïzena®")).containsExactly("Maïzena")
+            assertThat(spansOf("6 langoustines (belles)")).containsExactly("langoustines")
+            assertThat(spansOf("200 g guanciale")).containsExactly("guanciale")
+            assertThat(spansOf("130 g boulgour")).containsExactly("boulgour")
+            assertThat(spansOf("0.5 cuillères à café crème de tartre")).containsExactly("crème de tartre")
+            assertThat(offRepo.searchTaxonomy("guanciale").first().canonicalId).isEqualTo("en:pig-cheek")
+            assertThat(offRepo.searchTaxonomy("boulgour").first().canonicalId).isEqualTo("en:bulgur")
+            assertThat(offRepo.searchTaxonomy("crème de tartre").first().canonicalId).isEqualTo("en:e336")
+
+            // 5. Audit Wikibooks Étape 3 : les 20 nouveaux taxons culinaires courants + hiérarchie vins
+            val expectedStep3Canonical = mapOf(
+                "bouquet garni" to "fr:bouquet-garni",
+                "safran" to "fr:safran",
+                "saucisses" to "fr:saucisse",
+                "saucisses blanches" to "fr:saucisse-blanche",
+                "saucisses de montbéliard" to "en:montbeliard-sausage",
+                "saucisses de strasbourg" to "fr:saucisse-de-strasbourg",
+                "knacks" to "fr:saucisse-de-strasbourg",
+                "saucisses de morteau" to "en:morteaux-sausage",
+                "saucisse de toulouse" to "fr:saucisses-de-toulouse",
+                "saucisse de francfort" to "en:frankfurter-sausages",
+                "gendarmes" to "fr:gendarme",
+                "chair à saucisse" to "fr:chair-a-saucisse",
+                "polenta" to "fr:polenta",
+                "bucatini" to "fr:bucatini",
+                "cannelloni" to "fr:cannelloni",
+                "brocciu" to "fr:brocciu",
+                "feuilles de brick" to "fr:feuille-de-brick",
+                "gelée de groseille" to "fr:gelee-de-groseille",
+                "coulis de fruits rouges" to "fr:coulis-de-fruits-rouges",
+                "mousse au chocolat" to "fr:mousse-au-chocolat",
+                "pépites de chocolat" to "fr:pepites-de-chocolat",
+                "purée de haricots rouges" to "fr:puree-de-haricots-rouges",
+                "pastis" to "fr:pastis",
+                "curaçao" to "fr:curacao",
+                "crème de menthe" to "fr:creme-de-menthe",
+                "fondant" to "fr:fondant-patissier",
+                "vin paillé" to "fr:vin-paille",
+                "vin de paille" to "fr:vin-paille",
+                "vin blanc d'alsace" to "fr:vin-blanc-d-alsace",
+                "blanc d'alsace" to "fr:vin-blanc-d-alsace"
+            )
+            for ((term, expectedId) in expectedStep3Canonical) {
+                assertWithMessage("Résolution canonique Étape 3 attendue pour '$term'")
+                    .that(resolver.resolve(term)?.canonicalId)
+                    .isEqualTo(expectedId)
+            }
+            assertThat(spansOf("1 dl vin paillé")).containsExactly("vin paillé")
+            assertThat(spansOf("20 cl blanc d'Alsace")).containsExactly("blanc d'Alsace")
+            assertThat(spansOf("1 bouquet garni")).containsExactly("bouquet garni")
+            assertThat(spansOf("2 dose de safran")).containsExactly("safran")
+            assertThat(spansOf("250 g chair à saucisse")).containsExactly("chair à saucisse")
+            assertThat(spansOf("180 g purée de haricots rouges")).containsExactly("purée de haricots rouges")
+            assertThat(spansOf("4 saucisses de Montbéliard, ou 4 gendarmes"))
+                .containsExactly("saucisses de Montbéliard", "gendarmes").inOrder()
+            assertThat(resolver.resolve("vin paillé")?.parentIds).contains("en:sweet-wine")
+            assertThat(resolver.resolve("vin blanc d'alsace")?.parentIds).contains("en:white-wine")
+            assertThat(resolver.areEquivalent("vin paillé", "vin doux")).isTrue()
+            assertThat(resolver.areEquivalent("vin paillé", "vin rouge")).isFalse()
+            assertThat(resolver.areEquivalent("vin blanc d'alsace", "vin blanc")).isTrue()
+            assertThat(resolver.areEquivalent("vin blanc d'alsace", "vin rouge")).isFalse()
+            assertThat(resolver.areEquivalent("saucisses blanches", "saucisse")).isTrue()
+            assertThat(resolver.areEquivalent("saucisses de montbéliard", "saucisse de porc")).isTrue()
+            assertThat(resolver.areEquivalent("gendarmes", "saucisses fumées")).isTrue()
+            assertThat(resolver.areEquivalent("saucisses de montbéliard", "saucisses blanches")).isFalse()
+            assertThat(offRepo.searchTaxonomy("bouquet garni").first().canonicalId).isEqualTo("fr:bouquet-garni")
+            assertThat(offRepo.searchTaxonomy("vin paillé").first().canonicalId).isEqualTo("fr:vin-paille")
+            assertThat(offRepo.searchTaxonomy("blanc d'alsace").first().canonicalId).isEqualTo("fr:vin-blanc-d-alsace")
+            assertThat(offRepo.searchTaxonomy("saucisses de montbéliard").first().canonicalId).isEqualTo("en:montbeliard-sausage")
+            assertThat(offRepo.searchTaxonomy("gendarmes").first().canonicalId).isEqualTo("fr:gendarme")
+
+            // 6. Étape 3ter : spécialités saucissons/charcuteries, huîtres et moules en arbre parent -> enfant
+            val expectedStep3TerCanonical = mapOf(
+                "chorizo" to "fr:chorizo",
+                "chorizo fort" to "fr:chorizo",
+                "saucisson sec" to "fr:saucisson-sec",
+                "saucisson à cuire" to "fr:saucisson-a-cuire",
+                "rosette de lyon" to "fr:rosette",
+                "saucissons à l'ail" to "en:garlic-sausage",
+                "saucissons de porc" to "fr:saucisson-de-porc",
+                "boudin noir" to "fr:boudin-noir",
+                "boudin blanc" to "fr:boudin-blanc",
+                "andouille de guémené" to "fr:andouille",
+                "andouillettes" to "fr:andouillette",
+                "huîtres creuses" to "fr:huitres-creuses",
+                "fines de claire" to "fr:fines-de-claire",
+                "huîtres géantes du pacifique" to "en:pacific-oyster",
+                "moules de bouchot" to "fr:moules-de-bouchot",
+                "moules de zélande" to "fr:moules-de-zelande"
+            )
+            for ((term, expectedId) in expectedStep3TerCanonical) {
+                assertWithMessage("Résolution canonique Étape 3ter attendue pour '$term'")
+                    .that(resolver.resolve(term)?.canonicalId)
+                    .isEqualTo(expectedId)
+            }
+            assertThat(spansOf("100 g de chorizo")).containsExactly("chorizo")
+            assertThat(spansOf("1 kg de moules de bouchot")).containsExactly("moules de bouchot")
+            assertThat(spansOf("12 huîtres creuses")).containsExactly("huîtres creuses")
+            assertThat(resolver.resolve("chorizo")?.parentIds).contains("en:cured-sausage")
+            assertThat(resolver.areEquivalent("chorizo", "saucisson")).isTrue()
+            assertThat(resolver.areEquivalent("boudin noir", "boudin blanc")).isFalse()
+            assertThat(resolver.areEquivalent("huîtres creuses", "huîtres")).isTrue()
+            assertThat(resolver.areEquivalent("huîtres creuses", "huîtres plates")).isFalse()
+            assertThat(resolver.areEquivalent("moules de bouchot", "moules")).isTrue()
+            assertThat(resolver.areEquivalent("moules de bouchot", "moules de zélande")).isFalse()
+            assertThat(offRepo.searchTaxonomy("chorizo").first().canonicalId).isEqualTo("fr:chorizo")
+            assertThat(offRepo.searchTaxonomy("moules de bouchot").first().canonicalId).isEqualTo("fr:moules-de-bouchot")
+            assertThat(offRepo.searchTaxonomy("huîtres creuses").first().canonicalId).isEqualTo("fr:huitres-creuses")
+
+            // 7. Étape 4A : gibiers à poil, gibiers à plumes & volailles festives
+            val expectedStep4ACanonical = mapOf(
+                "cerf" to "en:venison",
+                "venaison" to "en:venison",
+                "filet de biche" to "en:deer",
+                "perdreaux" to "en:partridge",
+                "chevreuil" to "fr:chevreuil",
+                "râble de chevreuil" to "fr:chevreuil",
+                "lièvre" to "fr:lievre",
+                "marcassin" to "fr:marcassin",
+                "daim" to "fr:daim",
+                "lapin de garenne" to "fr:lapin-de-garenne",
+                "faisans" to "fr:faisan",
+                "pigeons ramiers" to "fr:pigeon",
+                "palombes" to "fr:pigeon",
+                "bécasses" to "fr:becasse",
+                "canard colvert" to "fr:canard-colvert",
+                "pintade" to "fr:pintade",
+                "chapon" to "fr:chapon",
+                "poularde" to "fr:poularde",
+                "coq" to "fr:coq",
+                "poule" to "fr:poule",
+                "coucou de malines" to "fr:coucou-de-malines",
+                "poulet de bresse" to "fr:poulet-de-bresse",
+                "volaille de bresse" to "fr:poulet-de-bresse"
+            )
+            for ((term, expectedId) in expectedStep4ACanonical) {
+                assertWithMessage("Résolution canonique Étape 4A attendue pour '$term'")
+                    .that(resolver.resolve(term)?.canonicalId)
+                    .isEqualTo(expectedId)
+            }
+            assertThat(spansOf("2 faisans (beaux)")).containsExactly("faisans")
+            assertThat(spansOf("2 pigeons ramiers (ou palombes)")).containsExactly("pigeons ramiers", "palombes").inOrder()
+            assertThat(spansOf("2 bécasses (idéalement)")).containsExactly("bécasses")
+            assertThat(spansOf("4 pigeons")).containsExactly("pigeons")
+            assertThat(spansOf("1 coq coupé en morceaux")).containsExactly("coq")
+            assertThat(spansOf("1 coucou de Malines")).containsExactly("coucou de Malines")
+            assertThat(spansOf("1 poulet de Bresse")).containsExactly("poulet de Bresse")
+            assertThat(resolver.areEquivalent("marcassin", "sanglier")).isTrue()
+            assertThat(resolver.areEquivalent("lapin de garenne", "lapin")).isTrue()
+            assertThat(resolver.areEquivalent("canard colvert", "canard")).isTrue()
+            assertThat(resolver.areEquivalent("chapon", "poulet")).isTrue()
+            assertThat(resolver.areEquivalent("coucou de malines", "poulet")).isTrue()
+            assertThat(resolver.areEquivalent("poulet de bresse", "poulet")).isTrue()
+            assertThat(resolver.areEquivalent("poule", "poulet")).isTrue()
+            assertThat(resolver.areEquivalent("chevreuil", "sanglier")).isFalse()
+            assertThat(resolver.areEquivalent("faisan", "bécasse")).isFalse()
+            assertThat(resolver.areEquivalent("pintade", "canard")).isFalse()
+            assertThat(offRepo.searchTaxonomy("chevreuil").first().canonicalId).isEqualTo("fr:chevreuil")
+            assertThat(offRepo.searchTaxonomy("faisan").first().canonicalId).isEqualTo("fr:faisan")
+            assertThat(offRepo.searchTaxonomy("pintade").first().canonicalId).isEqualTo("fr:pintade")
+            assertThat(offRepo.searchTaxonomy("coucou de malines").first().canonicalId).isEqualTo("fr:coucou-de-malines")
+            assertThat(offRepo.searchTaxonomy("poulet de bresse").first().canonicalId).isEqualTo("fr:poulet-de-bresse")
+
+            // 8. Étape 4B : 8 spécialités régionales & cocktails (hors infusion au jasmin)
+            val expectedStep4BCanonical = mapOf(
+                "ventrèche" to "fr:ventreche",
+                "pissala" to "fr:pissala",
+                "brèdes mafanes" to "fr:bredes-mafanes",
+                "masteilles" to "fr:masteilles",
+                "cremovo" to "fr:cremovo",
+                "hollande" to "fr:fromage-de-hollande",
+                "schnaps" to "fr:schnaps",
+                "aperol" to "fr:aperol",
+                "aperol spritz" to "fr:aperol"
+            )
+            for ((term, expectedId) in expectedStep4BCanonical) {
+                assertWithMessage("Résolution canonique Étape 4B attendue pour '$term'")
+                    .that(resolver.resolve(term)?.canonicalId)
+                    .isEqualTo(expectedId)
+            }
+            assertThat(spansOf("350 g ventrèche")).containsExactly("ventrèche")
+            assertThat(spansOf("50 g brèdes mafanes")).containsExactly("brèdes mafanes")
+            assertThat(spansOf("6 masteilles")).containsExactly("masteilles")
+            assertThat(spansOf("2 verres schnaps (env. 20 cl)")).containsExactly("schnaps")
+            assertThat(spansOf("1 Aperol Spritz")).containsExactly("Aperol Spritz")
+            assertThat(offRepo.searchTaxonomy("ventrèche").first().canonicalId).isEqualTo("fr:ventreche")
+            assertThat(offRepo.searchTaxonomy("aperol").first().canonicalId).isEqualTo("fr:aperol")
+
+            // 9. Infusions & tisanes : lien cliquable composé + résolution canonique portée par la plante
+            assertThat(spansOf("2 sachets d’infusion au jasmin")).containsExactly("infusion au jasmin")
+            assertThat(spansOf("1 sachet d'infusion à la camomille")).containsExactly("infusion à la camomille")
+            assertThat(spansOf("2 sachets de tisane de verveine")).containsExactly("tisane de verveine")
+            assertThat(spansOf("1 sachet de tisane à l'anis")).containsExactly("tisane à l'anis")
+            assertThat(resolver.resolve("infusion au jasmin")?.canonicalId).isEqualTo("en:jasmine-petals")
+            assertThat(resolver.resolve("infusion à la camomille")?.canonicalId).isEqualTo("en:camomile")
+            assertThat(resolver.resolve("tisane de verveine")?.canonicalId).isEqualTo("en:verbena")
+            assertThat(resolver.resolve("tisane à l'anis")?.canonicalId).isEqualTo("en:aniseed")
+            assertThat(resolver.areEquivalent("infusion au jasmin", "pétales de jasmin")).isTrue()
+            assertThat(resolver.areEquivalent("infusion au jasmin", "infusion à la camomille")).isFalse()
+            assertThat(resolver.areEquivalent("tisane de verveine", "infusion à la camomille")).isFalse()
         } finally {
             inMemoryDb.close()
         }
