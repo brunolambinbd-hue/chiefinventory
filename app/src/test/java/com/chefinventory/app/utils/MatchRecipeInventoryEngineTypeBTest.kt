@@ -431,4 +431,83 @@ class MatchRecipeInventoryEngineTypeBTest {
         assertThat(result.missingIngredients.any { it.contains("Sucre gélifiant") }).isTrue()
         assertThat(result.missingIngredients.any { it.contains("Jambon fumé") }).isTrue()
     }
+
+    /**
+     * Sous-catégories d'ingrédients (Option 2 — Étape 4) : vérifie que les lignes sous-titres
+     * (`Pour la soupe :`, `La pommade (le pistou) :`, `Génoise :`) ne sont jamais comptées dans
+     * `totalRequired`, ne dégradent pas `matchPercentage` et n'apparaissent jamais dans
+     * `missingIngredients` / `missingRecipeIngredients`.
+     */
+    @Test
+    @CoveredRequirement("4.6.1.1")
+    fun testEvaluateRecipesFeasibility_IgnoresIngredientSubHeaders() {
+        val recipe = Recipe(id = 90L, title = "Soupe au pistou")
+        val required = listOf(
+            RecipeIngredient(recipeId = 90L, ingredientName = "Pour la soupe :"),
+            RecipeIngredient(recipeId = 90L, ingredientName = "courgettes", quantityRequired = 2.0),
+            RecipeIngredient(recipeId = 90L, ingredientName = "tomates", quantityRequired = 3.0),
+            RecipeIngredient(recipeId = 90L, ingredientName = "La pommade (le pistou) :"),
+            RecipeIngredient(recipeId = 90L, ingredientName = "basilic", quantityRequired = 3.0, unit = "pieds"),
+            RecipeIngredient(recipeId = 90L, ingredientName = "huile d'olive")
+        )
+        val fullPantry = listOf(
+            Ingredient(id = 1L, name = "Courgette", quantity = 3.0),
+            Ingredient(id = 2L, name = "Tomate", quantity = 4.0),
+            Ingredient(id = 3L, name = "Basilic", quantity = 1.0),
+            Ingredient(id = 4L, name = "Huile d'olive", quantity = 1.0)
+        )
+
+        val fullMatch = MatchRecipeInventoryEngine.evaluateRecipesFeasibility(
+            recipes = listOf(recipe),
+            recipeIngredientsMap = mapOf(90L to required),
+            pantryIngredients = fullPantry
+        ).first()
+
+        assertThat(fullMatch.totalRequired).isEqualTo(4)
+        assertThat(fullMatch.totalInStock).isEqualTo(4)
+        assertThat(fullMatch.matchPercentage).isEqualTo(100.0)
+        assertThat(fullMatch.missingIngredients).isEmpty()
+        assertThat(fullMatch.missingRecipeIngredients).isEmpty()
+
+        // Stock partiel : seuls les vrais ingrédients manquants remontent, jamais les sous-titres
+        val partialMatch = MatchRecipeInventoryEngine.evaluateRecipesFeasibility(
+            recipes = listOf(recipe),
+            recipeIngredientsMap = mapOf(90L to required),
+            pantryIngredients = fullPantry.take(2)
+        ).first()
+
+        assertThat(partialMatch.totalRequired).isEqualTo(4)
+        assertThat(partialMatch.totalInStock).isEqualTo(2)
+        assertThat(partialMatch.matchPercentage).isEqualTo(50.0)
+        assertThat(partialMatch.missingIngredients).hasSize(2)
+        assertThat(partialMatch.missingRecipeIngredients.map { it.ingredientName })
+            .containsExactly("basilic", "huile d'olive")
+
+        // Couverture des branches de isSubHeaderIngredient
+        val vocab = MatchRecipeInventoryEngine.loadVocabSafely()
+        assertThat(
+            MatchRecipeInventoryEngine.isSubHeaderIngredient(
+                RecipeIngredient(recipeId = 90L, ingredientName = "Génoise :"),
+                null
+            )
+        ).isFalse()
+        assertThat(
+            MatchRecipeInventoryEngine.isSubHeaderIngredient(
+                RecipeIngredient(recipeId = 90L, ingredientName = "Génoise :", quantityRequired = 1.0),
+                vocab
+            )
+        ).isFalse()
+        assertThat(
+            MatchRecipeInventoryEngine.isSubHeaderIngredient(
+                RecipeIngredient(recipeId = 90L, ingredientName = "Génoise :", unit = "g"),
+                vocab
+            )
+        ).isFalse()
+        assertThat(
+            MatchRecipeInventoryEngine.isSubHeaderIngredient(
+                RecipeIngredient(recipeId = 90L, ingredientName = "Génoise :"),
+                vocab
+            )
+        ).isTrue()
+    }
 }

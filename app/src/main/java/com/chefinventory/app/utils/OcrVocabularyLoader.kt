@@ -158,6 +158,7 @@ object OcrVocabularyLoader {
             ingredientSemanticExclusions = getList(stringArrays, "ingredient_semantic_exclusions"),
             ingredientEndMarkers = getList(stringArrays, "ingredient_end_markers"),
             ingredientSubHeaders = getList(stringArrays, "ingredient_sub_headers"),
+            ingredientSubHeaderKeywords = getList(stringArrays, "ingredient_sub_header_keywords"),
             sourceKeywords = getList(stringArrays, "source_keywords"),
             knownSourceBrands = getList(stringArrays, "known_source_brands"),
             phonePrefixes = getList(stringArrays, "phone_prefixes"),

@@ -43,8 +43,8 @@ object Ocr4MergerIngredientSplitter {
             return resultList
         }
 
-        // ETAPE 2 : Protection des phrases d'assaisonnement & aliments composés
-        if (isProtectedIngredientLine(cleanedLine, effectiveCommon, vocab)) {
+        // ETAPE 2 : Protection des sous-catégories d'ingrédients, phrases d'assaisonnement & aliments composés
+        if (IngredientParser.isIngredientSubHeader(cleanedLine, vocab) || isProtectedIngredientLine(cleanedLine, effectiveCommon, vocab)) {
             return listOf(cleanedLine)
         }
 

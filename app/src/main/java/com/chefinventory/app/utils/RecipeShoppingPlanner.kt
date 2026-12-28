@@ -134,8 +134,10 @@ object RecipeShoppingPlanner {
             .map { normalizeKey(RecipeShoppingBeautifier.beautify(it).ingredientName) }
             .toMutableSet()
 
+        val vocab = MatchRecipeInventoryEngine.loadVocabSafely()
         val result = mutableListOf<RecipeShoppingItem>()
         for (req in selectedIngredients) {
+            if (MatchRecipeInventoryEngine.isSubHeaderIngredient(req, vocab)) continue
             val cleaned = RecipeShoppingBeautifier.beautifyRecipeIngredient(req)
             val cleanName = cleaned.ingredientName
             if (cleanName.isEmpty()) continue

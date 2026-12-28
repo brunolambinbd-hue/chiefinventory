@@ -63,11 +63,8 @@ object Ocr4Merger {
             val hasUnclosedParen = current.count { it == '(' } > current.count { it == ')' }
             val prevEndsWithRangeConnector = current.lowercase().trimEnd().let { it.endsWith(" ou") || it.endsWith(" à") || it.endsWith(" a") || it.endsWith(" -") || it.endsWith("-") }
             val vocab = OcrVocabularyLoader.loadFromProjectResources()
-            val isNextSubHeader = vocab.ingredientSubHeaders.any { sub ->
-                val cleanSub = sub.lowercase().trim()
-                val cleanNext = normalizedLine.lowercase().removeSuffix(":").removeSuffix(".").trim()
-                cleanNext == cleanSub
-            }
+            val isCurrentSubHeader = IngredientParser.isIngredientSubHeader(current, vocab)
+            val isNextSubHeader = IngredientParser.isIngredientSubHeader(normalizedLine, vocab)
             val activeSaltOrigins = saltOrigins.ifEmpty { vocab.saltVarietyOrigins }
             val activePepperOrigins = pepperOrigins.ifEmpty { vocab.pepperDeOriginItems }
             val isSeasoningMerge = (current.lowercase().trim().endsWith("poivre") && Ocr4MergerSeasoningHelper.isPepperWithPrepositionOrigin(normalizedLine, activePepperOrigins)) ||
@@ -80,7 +77,7 @@ object Ocr4Merger {
                     !isSeasoningMerge
             val nextStartsWithPreposition = normalizedLine.lowercase().let { it.startsWith("de ") || it.startsWith("d'") || it.startsWith("du ") || it.startsWith("des ") }
             val nextIsComplement = isSeasoningMerge || mandatoryComplements.any { it.trim().equals(normalizedLine, ignoreCase = true) }
-            val allowMerge = isSeasoningMerge || (!isNextSubHeader && !isInvalidSaltMerge && !isInvalidPepperMerge && (!isNewStart && (!isNextCommonIngredient || prevIsHanging || nextStartsWithPreposition || nextIsComplement) || hasUnclosedParen || prevEndsWithRangeConnector) && !prevEndsWithPunctuation && (prevIsHanging || nextStartsWithConnector || prevWasHyphenated || nextIsModifier || nextIsComplement || prevEndsWithRangeConnector))
+            val allowMerge = isSeasoningMerge || (!isCurrentSubHeader && !isNextSubHeader && !isInvalidSaltMerge && !isInvalidPepperMerge && (!isNewStart && (!isNextCommonIngredient || prevIsHanging || nextStartsWithPreposition || nextIsComplement) || hasUnclosedParen || prevEndsWithRangeConnector) && !prevEndsWithPunctuation && (prevIsHanging || nextStartsWithConnector || prevWasHyphenated || nextIsModifier || nextIsComplement || prevEndsWithRangeConnector))
 
             if (allowMerge) {
                 if (prevWasHyphenated) {

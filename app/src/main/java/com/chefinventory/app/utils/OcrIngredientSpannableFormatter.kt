@@ -2,13 +2,14 @@ package com.chefinventory.app.utils
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Typeface
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.TextPaint
 import android.text.style.ClickableSpan
+import android.text.style.StyleSpan
 import android.view.View
 import com.chefinventory.app.ui.actvity.EditIngredientActivity
-import com.parabd.lib.traceability.utils.LogManager
 
 /**
  * Assistant de l'IHM ("Vieille École") responsable du formatage hypertexte des lignes d'ingrédients.
@@ -47,37 +48,46 @@ object OcrIngredientSpannableFormatter {
 
         for (line in lines) {
             if (line.isNotBlank()) {
-                val spanRanges = IngredientParser.findCoreIngredientSpansWithIndex(line, coreSpanIndex)
-                spanRanges.forEach { spanRange ->
-                    val targetWord = line.substring(spanRange.first, spanRange.last).trim()
-                    createdSpanWords.add(targetWord)
-                    android.util.Log.d("OcrSpannableFormatter", "🔗 [LIEN CLIQUABLE CRÉÉ] Sur la ligne '$line' -> Mot cliquable: '$targetWord' [${spanRange.first}..${spanRange.last}]")
+                if (IngredientParser.isIngredientSubHeader(line, vocabulary)) {
+                    builder.setSpan(
+                        StyleSpan(Typeface.BOLD),
+                        currentOffset,
+                        currentOffset + line.length,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                    )
+                } else {
+                    val spanRanges = IngredientParser.findCoreIngredientSpansWithIndex(line, coreSpanIndex)
+                    spanRanges.forEach { spanRange ->
+                        val targetWord = line.substring(spanRange.first, spanRange.last).trim()
+                        createdSpanWords.add(targetWord)
+                        android.util.Log.d("OcrSpannableFormatter", "🔗 [LIEN CLIQUABLE CRÉÉ] Sur la ligne '$line' -> Mot cliquable: '$targetWord' [${spanRange.first}..${spanRange.last}]")
 
-                    val startInBuilder = currentOffset + spanRange.first
-                    val endInBuilder = currentOffset + spanRange.last
+                        val startInBuilder = currentOffset + spanRange.first
+                        val endInBuilder = currentOffset + spanRange.last
 
-                    val clickableSpan = object : ClickableSpan() {
-                        override fun onClick(widget: View) {
-                            if (onIngredientClick != null) {
-                                onIngredientClick.invoke(targetWord)
-                            } else {
-                                openEditIngredientActivity(context, targetWord)
+                        val clickableSpan = object : ClickableSpan() {
+                            override fun onClick(widget: View) {
+                                if (onIngredientClick != null) {
+                                    onIngredientClick.invoke(targetWord)
+                                } else {
+                                    openEditIngredientActivity(context, targetWord)
+                                }
+                            }
+
+                            override fun updateDrawState(ds: TextPaint) {
+                                super.updateDrawState(ds)
+                                ds.isUnderlineText = true
+                                ds.color = context.getColor(com.chefinventory.app.R.color.colorPrimary)
                             }
                         }
 
-                        override fun updateDrawState(ds: TextPaint) {
-                            super.updateDrawState(ds)
-                            ds.isUnderlineText = true
-                            ds.color = context.getColor(com.chefinventory.app.R.color.colorPrimary)
-                        }
+                        builder.setSpan(
+                            clickableSpan,
+                            startInBuilder,
+                            endInBuilder,
+                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                        )
                     }
-
-                    builder.setSpan(
-                        clickableSpan,
-                        startInBuilder,
-                        endInBuilder,
-                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-                    )
                 }
             }
             currentOffset += line.length + 1 // +1 pour le saut de ligne \n

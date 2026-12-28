@@ -330,8 +330,8 @@ class OpenFoodFactsTaxonomyLoaderTest {
         val overrides = OpenFoodFactsTaxonomyLoader.parseOverridesJson(overridesJson)
 
         assertThat(overrides.version).isAtLeast(1)
-        assertThat(overrides.enrichExisting).hasSize(55)
-        assertThat(overrides.addEntries).hasSize(79)
+        assertThat(overrides.enrichExisting).hasSize(57)
+        assertThat(overrides.addEntries).hasSize(88)
 
         val baseCanonicalIds = baseItems.mapNotNull { it.canonicalId?.lowercase() }.toSet()
         val baseCleanNames = baseItems.map { it.cleanName.lowercase() }.toSet()
@@ -894,6 +894,61 @@ class OpenFoodFactsTaxonomyLoaderTest {
             assertThat(resolver.areEquivalent("infusion au jasmin", "pétales de jasmin")).isTrue()
             assertThat(resolver.areEquivalent("infusion au jasmin", "infusion à la camomille")).isFalse()
             assertThat(resolver.areEquivalent("tisane de verveine", "infusion à la camomille")).isFalse()
+
+            // 10. Étape 4C : Bacardi -> rhum + dé-aplatissement des 9 alcools/liqueurs OFF
+            val expectedStep4CCanonical = mapOf(
+                "bacardi" to "en:rum",
+                "bacardi 151" to "en:rum",
+                "kirsch" to "en:kirsch",
+                "eau-de-vie de cerise" to "en:kirsch",
+                "cerises" to "en:cherry",
+                "calvados" to "en:calvados",
+                "armagnac" to "en:armagnac",
+                "vodka" to "en:vodka",
+                "campari" to "en:campari",
+                "cointreau" to "en:cointreau",
+                "triple sec" to "en:cointreau",
+                "vermouth" to "en:vermouth",
+                "vermouth rouge" to "en:vermouth",
+                "vermouth italien" to "en:vermouth",
+                "amaretto" to "en:amaretto",
+                "limoncello" to "en:limoncello"
+            )
+            for ((term, expectedId) in expectedStep4CCanonical) {
+                assertWithMessage("Résolution canonique Étape 4C attendue pour '$term'")
+                    .that(resolver.resolve(term)?.canonicalId)
+                    .isEqualTo(expectedId)
+            }
+            assertThat(spansOf("1.5 cl Bacardi 151")).containsExactly("Bacardi 151")
+            assertThat(spansOf("50 ml Kirsch")).containsExactly("Kirsch")
+            assertThat(spansOf("10 cl calvados")).containsExactly("calvados")
+            assertThat(spansOf("5 cl Campari soit 7/10")).containsExactly("Campari")
+            assertThat(spansOf("2 cl vermouth rouge soit 3/10 (Martini, Cinzano)")).containsExactly("vermouth rouge")
+            assertThat(spansOf("3 cl vermouth Italien")).containsExactly("vermouth Italien")
+            // Non-équivalences croisées strictes + liens parents conservés
+            assertThat(resolver.areEquivalent("bacardi 151", "rhum")).isTrue()
+            assertThat(resolver.areEquivalent("kirsch", "cerise")).isFalse()
+            assertThat(resolver.areEquivalent("kirsch", "eau-de-vie")).isTrue()
+            assertThat(resolver.areEquivalent("kirsch", "alcool")).isTrue()
+            assertThat(resolver.areEquivalent("calvados", "vodka")).isFalse()
+            assertThat(resolver.areEquivalent("calvados", "campari")).isFalse()
+            assertThat(resolver.areEquivalent("calvados", "cointreau")).isFalse()
+            assertThat(resolver.areEquivalent("calvados", "vermouth")).isFalse()
+            assertThat(resolver.areEquivalent("campari", "vermouth")).isFalse()
+            assertThat(resolver.areEquivalent("amaretto", "limoncello")).isFalse()
+            assertThat(resolver.areEquivalent("campari", "liqueur")).isTrue()
+            assertThat(resolver.areEquivalent("calvados", "eau-de-vie")).isTrue()
+            assertThat(offRepo.searchTaxonomy("kirsch").first().canonicalId).isEqualTo("en:kirsch")
+            assertThat(offRepo.searchTaxonomy("calvados").first().canonicalId).isEqualTo("en:calvados")
+            assertThat(offRepo.searchTaxonomy("campari").first().canonicalId).isEqualTo("en:campari")
+            assertThat(offRepo.searchTaxonomy("bacardi 151").first().canonicalId).isEqualTo("en:rum")
+
+            // 11. Tamarin (synonyme régional tommy/tomi)
+            assertThat(resolver.resolve("tommy")?.canonicalId).isEqualTo("en:tamarind")
+            assertThat(resolver.resolve("tomi")?.canonicalId).isEqualTo("en:tamarind")
+            assertThat(resolver.areEquivalent("tommy", "tamarin")).isTrue()
+            assertThat(spansOf("4 bonnes poignées de tommy")).containsExactly("tommy")
+            assertThat(offRepo.searchTaxonomy("tommy").first().canonicalId).isEqualTo("en:tamarind")
         } finally {
             inMemoryDb.close()
         }

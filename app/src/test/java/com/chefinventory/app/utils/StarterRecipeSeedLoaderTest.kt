@@ -415,6 +415,7 @@ class StarterRecipeSeedLoaderTest {
         val combined = beSeeds + frSeeds + itSeeds
         assertThat(starterSeeds).isEqualTo(combined)
 
+        val vocab = OcrVocabularyLoader.loadFromContext(context)
         val selPoivreRegex = Regex("^(?:du\\s+)?sel\\s*(?:,|et|&)\\s*(?:du\\s+)?poivre$", RegexOption.IGNORE_CASE)
         val leadingEtRegex = Regex("^et\\s+", RegexOption.IGNORE_CASE)
         val forbiddenNavOrUtensilRegex = Regex("Retour aux|sommaire|Ustensiles", RegexOption.IGNORE_CASE)
@@ -423,7 +424,9 @@ class StarterRecipeSeedLoaderTest {
             for (ing in recipe.ingredients) {
                 val trimmed = ing.trim()
                 assertThat(trimmed).doesNotContain("===")
-                assertThat(trimmed.endsWith(":")).isFalse()
+                if (trimmed.endsWith(":")) {
+                    assertThat(IngredientParser.isIngredientSubHeader(trimmed, vocab)).isTrue()
+                }
                 assertThat(forbiddenNavOrUtensilRegex.containsMatchIn(trimmed)).isFalse()
                 assertThat(selPoivreRegex.matches(trimmed)).isFalse()
                 assertThat(leadingEtRegex.containsMatchIn(trimmed)).isFalse()
@@ -1057,5 +1060,67 @@ class StarterRecipeSeedLoaderTest {
         val macaronsAmiens = frSeeds.first { it.title == "Macarons d'Amiens" }
         val blancsLine = macaronsAmiens.ingredients.first { it.contains("blancs", ignoreCase = true) }
         assertThat(spansOf(blancsLine)).containsExactly("blancs d’œufs")
+    }
+
+    /**
+     * Sous-catégories d'ingrédients (Option 2 — Étape 5) : vérifie bout-en-bout la restauration
+     * des 37 sous-catégories culinaires dans les 19 recettes Wikibooks (ex. *Soupe au pistou*,
+     * *Fraisier*, *Calzone*, *Escargot de Bourgogne*, *Osso bucco*, *Tarte au riz*, *Cougnou*) :
+     * persistance intacte, mise en gras `Typeface.BOLD` sans lien cliquable et exclusion du calcul
+     * *Que cuisiner* / panier.
+     */
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testStep5_RestoredWikibooksSubHeadersRecognizedBoldAndExcludedFromMatching() {
+        val vocab = OcrVocabularyLoader.loadFromContext(context)
+        val starterSeeds = StarterRecipeSeedLoader.loadSeedRecipesFromAssets(context)
+
+        val pistouSeed = starterSeeds.first { it.title == "Soupe au pistou" }
+        assertThat(pistouSeed.ingredients).contains("La pommade (le pistou) :")
+
+        val fraisierSeed = starterSeeds.first { it.title == "Fraisier" }
+        assertThat(fraisierSeed.ingredients).containsAtLeast("Génoise :", "Crème mousseline :", "Sirop :", "Décoration :")
+
+        val calzoneSeed = starterSeeds.first { it.title == "Calzone" }
+        assertThat(calzoneSeed.ingredients).containsAtLeast("Pour la pâte :", "Pour la farce :")
+
+        val ossoSeed = starterSeeds.first { it.title == "Osso bucco" }
+        assertThat(ossoSeed.ingredients).contains("Pour la gremolata :")
+
+        val cougnouSeed = starterSeeds.first { it.title == "Cougnou" }
+        assertThat(cougnouSeed.ingredients).contains("Ingrédients facultatifs :")
+
+        // 1. Persistance intacte via parseToRecipeIngredients + affichage gras sans lien cliquable
+        val parsedPistou = pistouSeed.ingredients.flatMap { line ->
+            RecipeShoppingBeautifier.parseToRecipeIngredients(line, 100L, context)
+        }
+        val subHeaderItem = parsedPistou.first { it.ingredientName == "La pommade (le pistou) :" }
+        assertThat(subHeaderItem.quantityRequired).isNull()
+        assertThat(subHeaderItem.unit).isNull()
+        assertThat(subHeaderItem.supplementalInfo).isNull()
+
+        val displayBlock = parsedPistou.joinToString("\n") {
+            com.chefinventory.app.ui.actvity.EditRecipeActivity.formatIngredientForDisplay(it)
+        }
+        val spannable = OcrIngredientSpannableFormatter.formatIngredientHyperlinks(
+            context = context,
+            fullText = displayBlock,
+            vocabulary = vocab,
+            offTaxonomyList = listOf("eau", "haricots", "courgettes", "pommes de terre", "tomates", "pâtes", "ail", "basilic", "huile d'olive", "pistou")
+        )
+        val headerStart = displayBlock.indexOf("La pommade (le pistou) :")
+        val headerEnd = headerStart + "La pommade (le pistou) :".length
+        assertThat(spannable.getSpans(headerStart, headerEnd, android.text.style.ClickableSpan::class.java)).isEmpty()
+        assertThat(spannable.getSpans(headerStart, headerEnd, android.text.style.StyleSpan::class.java).map { it.style })
+            .containsExactly(android.graphics.Typeface.BOLD)
+
+        // 2. MatchRecipeInventoryEngine exclut le sous-titre (11 vrais ingrédients, pas 12)
+        val match = MatchRecipeInventoryEngine.evaluateRecipesFeasibility(
+            recipes = listOf(com.chefinventory.app.model.Recipe(id = 100L, title = "Soupe au pistou")),
+            recipeIngredientsMap = mapOf(100L to parsedPistou),
+            pantryIngredients = emptyList()
+        ).first()
+        assertThat(match.totalRequired).isEqualTo(parsedPistou.size - 1)
+        assertThat(match.missingRecipeIngredients.none { it.ingredientName == "La pommade (le pistou) :" }).isTrue()
     }
 }

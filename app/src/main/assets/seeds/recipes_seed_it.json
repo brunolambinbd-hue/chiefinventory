@@ -193,6 +193,7 @@
       "3 cuillerées à soupe d'huile d'olive",
       "sel",
       "poivre",
+      "Pour la gremolata :",
       "le zeste d'un citron râpé",
       "1 cuillerée à soupe de persil plat haché",
       "1 gousse d'ail écrasée",
@@ -839,11 +840,13 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/pizza_au_tofu_et_aux_champignons2.jpg",
     "ingredients": [
+      "Pâte :",
       "300 g de farine",
       "2 cuillères à soupe d’huile d'olive",
       "150 ml d’eau tiède",
       "0,5 sachet de levure",
       "sel",
+      "Garniture :",
       "300 g de tomates en morceaux",
       "150 g de tofu écrasé",
       "350 g de champignons hachés",
@@ -951,6 +954,7 @@
       "huile d'olive",
       "sel",
       "poivre",
+      "Facultatif :",
       "tomates"
     ],
     "instructions": [
@@ -1106,10 +1110,12 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/calzone.jpg",
     "ingredients": [
+      "Pour la pâte :",
       "320 grammes de farine blanche",
       "15 grammes de levure de bière",
       "2 cuillerées d'huile d'olive extravierge",
       "sel",
+      "Pour la farce :",
       "350 grammes d'oignons pelés",
       "100 g. d'olives noires dénoyautées",
       "2 petits filets d'anchois désalés",

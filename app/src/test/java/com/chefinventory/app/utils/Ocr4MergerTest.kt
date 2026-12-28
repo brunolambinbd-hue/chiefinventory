@@ -209,4 +209,36 @@ class Ocr4MergerTest {
                 "Décorez de salade et de cresson, ajoutez les croûtons."
             )
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testMergeIngredients_NeverMergesAcrossKeywordSubHeaders() {
+        val input = listOf(
+            "200 g de farine",
+            "La pommade (le pistou) :",
+            "d'huile d'olive",
+            "Génoise :",
+            "de sucre semoule",
+            "Crème mousseline :",
+            "250 g de beurre"
+        )
+        val result = Ocr4Merger.mergeIngredients(
+            rawIngredients = input,
+            commonIngredients = emptyList(),
+            preparationModifiers = mockModifiers,
+            mandatoryComplements = emptyList()
+        )
+        assertWithMessage("Aucun ingrédient ne doit être fusionné avant ni après une sous-catégorie")
+            .that(result)
+            .containsExactly(
+                "200 g de farine",
+                "La pommade (le pistou) :",
+                "d'huile d'olive",
+                "Génoise :",
+                "de sucre semoule",
+                "Crème mousseline :",
+                "250 g de beurre"
+            )
+            .inOrder()
+    }
 }

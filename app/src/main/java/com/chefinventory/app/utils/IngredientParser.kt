@@ -596,6 +596,7 @@ object IngredientParser {
         val vocabulary: OcrVocabulary,
         val normalizedDictItems: List<String>,
         val allSubHeaders: Set<String>,
+        val allSubHeaderKeywords: Set<String>,
         val ignoreModifiers: Set<String>,
         val ignoreModifiersExact: Set<String>,
         val nonIngredientExclusions: Set<String>,
@@ -618,10 +619,42 @@ object IngredientParser {
     @Volatile
     private var cachedCoreSpanIndex: CoreSpanDictionaryIndex? = null
 
+    @Volatile
+    private var cachedSubHeaderKeyVocab: OcrVocabulary? = null
+
+    @Volatile
+    private var cachedSubHeaderSets: Pair<Set<String>, Set<String>>? = null
+
+    private const val SUB_HEADER_MAX_LENGTH = 55
+    private val SUB_HEADER_WIKI_REGEX = Regex("^={2,}\\s*(.+?)\\s*={2,}$")
+    private val SUB_HEADER_LEADING_QUANTITY_REGEX = Regex("^(?:\\d|[½¼¾⅓⅔⅛])")
+    private val SUB_HEADER_POUR_ARTICLE_REGEX = Regex("^pour\\s+(?:la\\s+|le\\s+|les\\s+|l')")
+
     internal fun clearCoreSpanIndexCache() {
         cachedCoreSpanKeyVocab = null
         cachedCoreSpanKeyOffList = null
         cachedCoreSpanIndex = null
+        cachedSubHeaderKeyVocab = null
+        cachedSubHeaderSets = null
+    }
+
+    private fun getOrBuildSubHeaderSets(vocabulary: OcrVocabulary): Pair<Set<String>, Set<String>> {
+        val existing = cachedSubHeaderSets
+        if (existing != null && cachedSubHeaderKeyVocab == vocabulary) {
+            return existing
+        }
+        val headers = vocabulary.ingredientSubHeaders
+            .map { OcrLevenshteinUtils.stripAccents(it.trim()).lowercase().replace('’', '\'') }
+            .filter { it.isNotEmpty() }
+            .toSet()
+        val keywords = vocabulary.ingredientSubHeaderKeywords
+            .map { OcrLevenshteinUtils.stripAccents(it.trim()).lowercase().replace('’', '\'') }
+            .filter { it.isNotEmpty() }
+            .toSet()
+        val pair = headers to keywords
+        cachedSubHeaderKeyVocab = vocabulary
+        cachedSubHeaderSets = pair
+        return pair
     }
 
     internal fun getOrBuildCoreSpanIndex(
@@ -636,9 +669,7 @@ object IngredientParser {
             return currentCached
         }
 
-        val allSubHeaders = vocabulary.ingredientSubHeaders
-            .map { OcrLevenshteinUtils.stripAccents(it.trim().lowercase()) }
-            .toSet()
+        val (allSubHeaders, allSubHeaderKeywords) = getOrBuildSubHeaderSets(vocabulary)
 
         val articlesAndDeterminers = vocabulary.standaloneArticles
             .map { it.trim().lowercase() }
@@ -722,6 +753,7 @@ object IngredientParser {
             vocabulary = vocabulary,
             normalizedDictItems = normalizedDictItems,
             allSubHeaders = allSubHeaders,
+            allSubHeaderKeywords = allSubHeaderKeywords,
             ignoreModifiers = ignoreModifiers,
             ignoreModifiersExact = ignoreModifiersExact,
             nonIngredientExclusions = nonIngredientExclusions,
@@ -1104,9 +1136,9 @@ object IngredientParser {
         if (line.isBlank()) return emptyList()
 
         val vocabulary = index.vocabulary
-        val cleanLineLower = OcrLevenshteinUtils.stripAccents(line.trim().lowercase()).removeSuffix(":").removeSuffix(".").trim()
-        val isSubHeaderLine = cleanLineLower.startsWith("pour ", ignoreCase = true) || index.allSubHeaders.contains(cleanLineLower)
-        if (isSubHeaderLine || isTimeMetadataLine(line)) return emptyList()
+        if (isIngredientSubHeaderNormalized(line, index.allSubHeaders, index.allSubHeaderKeywords) || isTimeMetadataLine(line)) {
+            return emptyList()
+        }
 
         val ignoreModifiers = index.ignoreModifiers
 
@@ -1262,6 +1294,98 @@ object IngredientParser {
         val trimmed = line.trim()
         return OcrRegexes.Metadata.ORPHAN_TIME_HEADER.containsMatchIn(trimmed) ||
             OcrRegexes.Metadata.SECONDARY_TIME_METADATA_LINE.containsMatchIn(trimmed)
+    }
+
+    /**
+     * Source de vérité unique déterminant si [line] représente une **sous-catégorie d'ingrédients**
+     * (ex. `"Pour la pâte"`, `"Pour la sauce :"`, `"La pommade (le pistou) :"`, `"Génoise :"`,
+     * `"=== Pour la gremolata ==="`) afin qu'elle soit conservée sans lien cliquable, mise en gras
+     * à l'affichage et ignorée par *Que cuisiner* / la Liste de courses.
+     *
+     * Garde-fous stricts contre les faux positifs :
+     * - rejette les lignes vides ou > [SUB_HEADER_MAX_LENGTH] caractères (textes narratifs) ;
+     * - rejette toute ligne commençant par un chiffre/fraction (`1 pâte brisée`, `200 g de sauce`) ;
+     * - rejette les métadonnées de temps (`Préparation : 30 min`, `Marinade : 2 h`) ;
+     * - rejette les lignes contenant `:` au milieu (`pastis : 2,5 cl`, `Marinade : huile d'olive, thym`) ;
+     * - hors préfixe `Pour ...` / correspondance exacte `ingredientSubHeaders`, exige un `:` final
+     *   ou une balise `=== ... ===` **et** un mot-clé entier issu de `ingredientSubHeaderKeywords`.
+     *
+     * @param line Ligne brute ou affichée de la section ingrédients.
+     * @param vocabulary Vocabulaire OCR contenant `ingredientSubHeaders` et `ingredientSubHeaderKeywords`.
+     * @return `true` si la ligne est une sous-catégorie d'ingrédients, `false` sinon.
+     */
+    fun isIngredientSubHeader(line: String, vocabulary: OcrVocabulary): Boolean {
+        val (subHeaders, keywords) = getOrBuildSubHeaderSets(vocabulary)
+        return isIngredientSubHeaderNormalized(line, subHeaders, keywords)
+    }
+
+    /**
+     * Normalise une sous-catégorie d'ingrédients déjà reconnue par [isIngredientSubHeader] pour
+     * persistance dans Room et ré-affichage :
+     * - retire les balises Wiki (`=== Pour la gremolata ===`, `=== Pâte ===`) en garantissant un
+     *   `:` final (`"Pour la gremolata :"`, `"Pâte :"`) afin que la ligne reste reconnue à la relecture ;
+     * - conserve intacte une ligne standard (`"La pommade (le pistou) :"`, `"Pour la sauce"`).
+     *
+     * @param line Ligne de sous-catégorie brute.
+     * @return Libellé nettoyé prêt à être persisté.
+     */
+    fun normalizeSubHeaderForStorage(line: String): String {
+        val trimmed = line.trim().replace(OcrRegexes.Ingredients.MULTI_SPACES, " ")
+        val wikiMatch = SUB_HEADER_WIKI_REGEX.matchEntire(trimmed)
+        if (wikiMatch != null) {
+            val inner = wikiMatch.groupValues[1].trim().removeSuffix(":").trim()
+            return "$inner :"
+        }
+        return trimmed
+    }
+
+    private fun isIngredientSubHeaderNormalized(
+        line: String,
+        subHeadersNormalized: Set<String>,
+        subHeaderKeywordsNormalized: Set<String>
+    ): Boolean {
+        val trimmed = line.trim()
+        if (trimmed.isEmpty() || trimmed.length > SUB_HEADER_MAX_LENGTH) return false
+
+        val wikiMatch = SUB_HEADER_WIKI_REGEX.matchEntire(trimmed)
+        val isWikiHeader = wikiMatch != null
+        val rawBody = (wikiMatch?.groupValues?.get(1) ?: trimmed).trim()
+        if (rawBody.isEmpty() || SUB_HEADER_LEADING_QUANTITY_REGEX.containsMatchIn(rawBody)) return false
+        if (isTimeMetadataLine(rawBody)) return false
+
+        val endsWithColon = rawBody.endsWith(":")
+        val cleanBody = OcrLevenshteinUtils.stripAccents(rawBody)
+            .lowercase()
+            .replace('’', '\'')
+            .removeSuffix(":")
+            .removeSuffix(".")
+            .trim()
+        if (cleanBody.isEmpty() || cleanBody.contains(':')) return false
+
+        if (SUB_HEADER_POUR_ARTICLE_REGEX.containsMatchIn(cleanBody) || cleanBody in subHeadersNormalized) {
+            return true
+        }
+        if (!endsWithColon && !isWikiHeader) {
+            return false
+        }
+        return containsWholeSubHeaderKeyword(cleanBody, subHeaderKeywordsNormalized)
+    }
+
+    private fun containsWholeSubHeaderKeyword(
+        cleanBody: String,
+        keywordsNormalized: Set<String>
+    ): Boolean {
+        for (kw in keywordsNormalized) {
+            var idx = cleanBody.indexOf(kw)
+            while (idx >= 0) {
+                val beforeOk = idx == 0 || !cleanBody[idx - 1].isLetterOrDigit()
+                val endIdx = idx + kw.length
+                val afterOk = endIdx == cleanBody.length || !cleanBody[endIdx].isLetterOrDigit()
+                if (beforeOk && afterOk) return true
+                idx = cleanBody.indexOf(kw, idx + 1)
+            }
+        }
+        return false
     }
 
     /**

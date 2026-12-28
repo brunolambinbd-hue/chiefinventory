@@ -186,10 +186,7 @@ object Ocr3Categorizer5_BlockE_Dispatch {
                 }
 
                 results.rawIngredientsList.add(workingLine)
-                val cleanLineSub = workingLine.lowercase().removeSuffix(":").removeSuffix(".").trim()
-                val isSubHeader = vocabulary.ingredientSubHeaders.any { sub ->
-                    cleanLineSub == sub.lowercase().trim()
-                }
+                val isSubHeader = IngredientParser.isIngredientSubHeader(workingLine, vocabulary)
                 if (!isSubHeader) {
                     val keywords = Ocr3Categorizer.extractKeywordsFromText(parsed.name, parsed.supplementalInfo, vocabulary)
                         .filter { kw -> vocabulary.ingredientPreparationModifiers.none { mod -> mod.equals(kw, ignoreCase = true) } }

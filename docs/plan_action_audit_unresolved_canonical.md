@@ -3,7 +3,7 @@
 Ce document fait suite à la mise en place de l'outil d'audit complet des **347 recettes Wikibooks** (`tools/audit_wikibooks_clickable.py` + `WikibooksClickableAuditRunnerTest.kt`) et recense de façon structurée et progressive les actions à mener pour résorber les lignes dont un lien cliquable n'est pas encore résolu canoniquement (`canonicalId == null`).
 
 - **Point de départ initial (audit #1)** : **111** lignes `UNRESOLVED_CANONICAL` sur 2 812 lignes affichées (3 009 liens).
-- **État courant (après Étape 3bis)** : **27** lignes `UNRESOLVED_CANONICAL`, **81** `POSSIBLE_TRUNCATION_AFTER`, **0** `NO_SPAN_UNEXPECTED`, **0** `TEXT_QUALITY`, **17** `NO_SPAN_EXCLUDED`.
+- **État courant (après Étape 4C + `tommy`/`parfum`)** : **11** lignes `UNRESOLVED_CANONICAL`, **79** `POSSIBLE_TRUNCATION_AFTER`, **7** `POSSIBLE_TRUNCATION_BEFORE`, **0** `NO_SPAN_UNEXPECTED`, **0** `TEXT_QUALITY`, **18** `NO_SPAN_EXCLUDED`.
 - **Méthode** : avancée par étapes indépendantes, du plus simple (exclusions XML) au plus structurant (taxonomie & nettoyage ciblé des seeds). À chaque étape :
   1. Tests unitaires ciblés + `Run All Unit Tests` (0 échec, 0 régression).
   2. Vérification d'impact sur les 347 recettes via :
@@ -20,13 +20,14 @@ Ce document fait suite à la mise en place de l'outil d'audit complet des **347 
 |---|---|---:|---|
 | **Étape 0** | Outil d'audit + 3 bugs parseur (`langoustines`, `café`, `Maïzena®`) | 111 → **110** *(+ 3 spans corrigés)* | [x] Terminé |
 | **Étape 1** | Exclusions non-ingrédients : ustensiles & lignes de temps (`Préparation :`, `Cuisson :`, `Repos :`, durées secondaires) | −9 lignes (110 → **101**) | [x] Terminé |
-| **Étape 2** | Enrichissement de **22 taxons OFF existants** (`enrichExisting`) — zéro doublon (`bacardi` parqué) | −30 lignes (101 → **71**) | [x] Terminé |
+| **Étape 2** | Enrichissement de **22 taxons OFF existants** (`enrichExisting`) — zéro doublon (`bacardi` traité en 4C) | −30 lignes (101 → **71**) | [x] Terminé |
 | **Étape 3** | Ajout des **20 nouveaux taxons culinaires courants** (`addEntries` — Lot 2A, incluant `vin blanc d'alsace` et `vin paillé`) | −42 lignes (71 → **29**) | [x] Terminé |
 | **Étape 3bis** | Hiérarchie saucisses (5 `enrichExisting` OFF + `saucisse blanche` + `gendarme`) & fix ponctuation `findPluralTolerantSpan` | −2 lignes (29 → **27**) ; troncatures 84 → **81** | [x] Terminé |
 | **Étape 3ter** | Spécialités FR/BE en arbre parent → enfant : **saucissons / charcuteries** (`chorizo`, `saucisson sec`, `boudin`, `andouille`), **huîtres**, **moules** | Précision canonique (`chorizo`: `en:meat` → `fr:chorizo`) + 12 sous-types | [x] Terminé |
 | **Étape 4A** | **Gibiers à poil, gibiers à plumes & volailles festives** (3 `enrichExisting` + 16 `addEntries` dont gibiers, `pintade`, `chapon`, `poularde`, `coq`, `poule`, `coucou de Malines`, `poulet de Bresse`) | −4 lignes (27 → **23**) + couverture gibier/volailles FR/BE | [x] Terminé |
 | **Étape 4B** | Spécialités régionales, cocktails & infusions (8 `addEntries` + séparation générique `infusion`/`tisane` + `jasmin` sur `en:jasmine-petals`) | −9 lignes (23 → **14**) | [x] Terminé |
-| **Étape 5** | *(Optionnel — selon aval)* Nettoyage ciblé des ~13 résidus éditoriaux Wikibooks dans les seeds JSON | −13 lignes (14 → **1**, seul `Bacardi 151` parqué) | [ ] À valider |
+| **Étape 4C** | **Alcools de marque, dé-aplatissement OFF & `tommy`/`parfum`** : `bacardi`/`bacardi 151` → `en:rum`, `tommy`/`tomi` → `en:tamarind`, `parfum(s)` exclu + restauration de **9 taxons OFF** (`kirsch` ≠ `en:cherry`, `calvados`, `vodka`, `campari`, `cointreau`, `vermouth`, `armagnac`, `amaretto`, `limoncello`) | −3 lignes (14 → **11**) + **18 lignes** corrigées (`kirsch`→`en:kirsch`, alcools→taxon dédié) ; troncatures 80 → **79** | [x] Terminé |
+| **Étape 5** | *(Optionnel — selon aval)* Nettoyage ciblé des **11** résidus éditoriaux Wikibooks dans 8 recettes des seeds JSON | −11 lignes (11 → **0**) | [ ] À valider |
 
 ---
 
@@ -285,6 +286,45 @@ Ce document fait suite à la mise en place de l'outil d'audit complet des **347 
 
 ---
 
+## Étape 4C — Alcools de marque & dé-aplatissement de la branche alcool OFF (1 `enrichExisting` + 9 `addEntries`) *(Terminé)*
+
+**Constat & règle métier retenue** :
+- **Marques d'un spiritueux générique** (*Bacardi*, *Havana Club*, *Martini*, *Ricard*…) : ne pas créer de taxon dédié à la marque ; si un alias courant apparaît dans les recettes ou scans, le rattacher en synonyme au spiritueux générique (ici `bacardi, bacardi 151` → `en:rum`, Option A validée).
+- **Liqueurs/apéritifs à recette propriétaire unique** (*Chartreuse*, *Campari*, *Aperol*, *Cointreau*…) et **spiritueux/eaux-de-vie distincts** (*kirsch*, *calvados*, *vodka*, *vermouth*, *armagnac*, *amaretto*, *limoncello*) : doivent disposer de leur **propre taxon feuille** afin d'éviter les faux positifs croisés dans *Que cuisiner*.
+- **Bugs silencieux découverts dans `off_french_taxonomy.json`** :
+  1. `kirsch` résout actuellement vers **`en:cherry` (cerise)** sur 6 recettes (*Kouglof*, *Fraisier*, *Fondue au chocolat*, *Crème Alsacienne*, *Charlotte Portugaise*, *Bûche aux marrons et au chocolat*) à cause du nom allemand `"Kirsch"` présent dans `en:cherry.multilingualNames`, alors que `en:kirsch` n'a pas été extrait en nœud propre.
+  2. `calvados`, `vodka`, `campari`, `cointreau`, `vermouth` et `armagnac` sont listés dans `en:alcohol.childrenStr` mais aplatis dans `en:alcohol.synonyms` (tout comme `amaretto` et `limoncello` dans `en:liqueur.synonyms`), si bien qu'une bouteille de *Calvados* valide actuellement la *Vodka*, le *Campari*, le *Vermouth* ou le *Cointreau*.
+- **Mécanisme technique garanti** : dans `CanonicalIngredientResolver`, la **Passe 1** (`cleanName` exact) a priorité absolue (`putIfAbsent`) sur la Passe 2 (`multilingualNames`) et la Passe 3 (`synonyms`). Déclarer ces 9 entrées avec leurs **IDs canoniques OFF officiels** résout immédiatement les 2 bugs sans modifier `off_french_taxonomy.json`.
+
+### 4C.1 Enrichissements OFF existants (`enrichExisting` — 2 entrées) & exclusion `parfum(s)`
+| # | `canonicalId` OFF | `cleanName` OFF | `addSynonyms` | Recette(s) |
+|---:|---|---|---|---|
+| 1 | `en:rum` | `rhum` | `bacardi, bacardi 151` | *Boissons/Cocktails/Zombie* |
+| 2 | `en:tamarind` | `tamarin` | `tommy, tomi` | *Jus de Tamarin* (`4 bonnes poignées de tommy` → `tommy` (`en:tamarind`)) |
+- Ajout de `parfums` et `parfum` dans `ocr_shared_non_ingredients.xml` (*Crème au beurre* : `parfum` → 0 lien cliquable, `NO_SPAN_EXCLUDED` 17 → 18).
+
+### 4C.2 Restauration des 9 taxons alcools/liqueurs OFF aplatis (`addEntries` — 9 entrées)
+| # | `canonicalId` OFF officiel | `cleanName` | `synonyms` | `parentsStr` (vérifié OFF) | Catégorie (`categoryCode`) | Recette(s) corrigée(s) |
+|---:|---|---|---|---|---|---|
+| 1 | `en:kirsch` | `kirsch` | `eau-de-vie de cerise, eau de vie de cerise` | `en:eau-de-vie` | Boissons (`9`) | *Kouglof*, *Fraisier*, *Fondue au chocolat*, *Crème Alsacienne*, *Charlotte Portugaise*, *Bûche aux marrons et au chocolat* (`en:cherry` → `en:kirsch`) |
+| 2 | `en:calvados` | `calvados` | `null` | `en:eau-de-vie` | Boissons (`9`) | *Embuscade*, *Poulet de Janzé*, *Fondue normande*, *Poulet vallée d'Auge*, *Tripes à la mode de Caen* (`en:alcohol` → `en:calvados`) |
+| 3 | `en:armagnac` | `armagnac` | `null` | `en:eau-de-vie` | Boissons (`9`) | Cohérence eaux-de-vie FR (`en:alcohol` → `en:armagnac`) |
+| 4 | `en:vodka` | `vodka` | `vodkas` | `en:alcohol` | Boissons (`9`) | *Boissons/Cocktails/TNT* (`en:alcohol` → `en:vodka`) |
+| 5 | `en:campari` | `campari` | `null` | `en:liqueur` | Boissons (`9`) | *Americano*, *Negroni*, *Spritz* (`en:alcohol` → `en:campari`) |
+| 6 | `en:cointreau` | `cointreau` | `triple sec` | `en:liqueur` | Boissons (`9`) | *Fiadone* (`en:alcohol` → `en:cointreau`) |
+| 7 | `en:vermouth` | `vermouth` | `vermouth rouge, vermouth blanc, vermouth sec, vermouth italien` | `en:alcohol` | Boissons (`9`) | *Americano*, *Negroni* (`en:alcohol` → `en:vermouth`) |
+| 8 | `en:amaretto` | `amaretto` | `null` | `en:liqueur` | Boissons (`9`) | Dé-aplatissement `en:liqueur` → `en:amaretto` |
+| 9 | `en:limoncello` | `limoncello` | `null` | `en:liqueur` | Boissons (`9`) | Dé-aplatissement `en:liqueur` → `en:limoncello` |
+
+### Validation Étape 4C *(Terminé)*
+- Tests unitaires dans `OpenFoodFactsTaxonomyLoaderTest.kt` (16/16 au vert) :
+  - `Bacardi 151` / `Bacardi` → `en:rum` (`"1.5 cl Bacardi 151"` → span `Bacardi 151`).
+  - `Kirsch` → `en:kirsch` (et **non** `en:cherry`), parent `en:eau-de-vie` → ancêtre `en:alcohol` ; `cerises` reste bien `en:cherry`.
+  - Non-équivalences croisées strictes : `calvados` ≠ `vodka` ≠ `campari` ≠ `cointreau` ≠ `vermouth` ≠ `kirsch` ≠ `amaretto` ≠ `limoncello`, mais chacun matche un besoin générique `alcool` (`en:alcohol`) / `eau-de-vie` / `liqueur` via sa chaîne de parents.
+- `audit_wikibooks_clickable.py --diff` : **19 lignes modifiées dans 17 recettes, 0 régression** (`UNRESOLVED_CANONICAL` 14 → **13**, `POSSIBLE_TRUNCATION_AFTER` 80 → **79**, 6 corrections `en:cherry` → `en:kirsch`, 12 corrections `en:alcohol` → taxon dédié).
+
+---
+
 ## Étape 5 *(Optionnelle — à valider)* — Nettoyage des ~13 résidus éditoriaux Wikibooks dans les seeds JSON
 
 **Constat** : ces dernières lignes ne sont **ni** des bugs du parseur **ni** des ingrédients manquants : ce sont des imperfections du scraping Wikibooks d'origine présentes directement dans `seeds/recipes_seed_fr.json` (et donc `starter_recipes_seed.json`).
@@ -311,13 +351,11 @@ Ce document fait suite à la mise en place de l'outil d'audit complet des **347 
 ## Versioning & déploiement
 
 - `CURRENT_TAXONOMY_SEED_VERSION` est actuellement à `7` (`custom_taxonomy_overrides.json` `version: 6`).
-- Conformément à ta consigne, on **ne ré-incrémente pas** `CURRENT_TAXONOMY_SEED_VERSION` tant que l'ensemble des lots taxonomiques en cours (Étapes 4A, 4B…) ne sont pas finalisés avant le prochain déploiement/test sur appareil.
+- Conformément à ta consigne, on **ne ré-incrémente pas** `CURRENT_TAXONOMY_SEED_VERSION` tant que l'ensemble des lots taxonomiques en cours (Étape 4C…) ne sont pas finalisés avant le prochain déploiement/test sur appareil.
 - Les étapes sont validées au fur et à mesure par `Run All Unit Tests` + `audit_wikibooks_clickable.py --diff`.
 
 ---
 
 ## Points restant à valider
 
-1. **Étape 4A** (3 `enrichExisting` + 13 `addEntries` gibiers à poil, gibiers à plumes & volailles festives Lot D) : **Go pour coder ?**
-2. **Étape 4B** (9 `addEntries` spécialités régionales & cocktails restants) : **Inclure après 4A ou laisser de côté ?**
-3. **Étape 5** (nettoyage des ~13 lignes cassées/phrases narratives dans les seeds Wikibooks) : **Inclure ou laisser tel quel ?**
+1. **Étape 5** (nettoyage des 13 lignes cassées/phrases narratives dans les seeds Wikibooks pour passer `UNRESOLVED_CANONICAL` à **0**) : **Inclure ou laisser tel quel ?**

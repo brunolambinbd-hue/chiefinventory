@@ -309,4 +309,56 @@ class OcrIngredientSpannableFormatterTest {
         )
         assertWithMessage("Un texte blanc doit retourner un builder blanc").that(blankResult.toString()).isEqualTo("   ")
     }
+
+    /**
+     * Sous-catégories d'ingrédients (Option 2 — Étape 3) : vérifie que chaque sous-titre reconnu
+     * (`Pour la sauce`, `La pommade (le pistou) :`, `Génoise :`) est mis en gras (`Typeface.BOLD`)
+     * sans aucun [android.text.style.ClickableSpan], tandis que les ingrédients ordinaires restent
+     * cliquables sans mise en gras.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFormatIngredientHyperlinks_SubHeadersStyledBoldWithZeroClickableLinks() {
+        val fullText = listOf(
+            "2 litres d'eau environ",
+            "La pommade (le pistou) :",
+            "3 pieds de basilic",
+            "Pour la sauce",
+            "Génoise :",
+            "125 g de farine"
+        ).joinToString("\n")
+        val offTaxonomy = listOf("eau", "pistou", "basilic", "sauce", "farine")
+
+        val spannable = OcrIngredientSpannableFormatter.formatIngredientHyperlinks(
+            context = context,
+            fullText = fullText,
+            vocabulary = vocabulary,
+            offTaxonomyList = offTaxonomy
+        )
+
+        var offset = 0
+        val lines = fullText.split("\n")
+        val expectedBold = setOf("La pommade (le pistou) :", "Pour la sauce", "Génoise :")
+        for (line in lines) {
+            val end = offset + line.length
+            val clickSpans = spannable.getSpans(offset, end, android.text.style.ClickableSpan::class.java)
+            val styleSpans = spannable.getSpans(offset, end, android.text.style.StyleSpan::class.java)
+            if (line in expectedBold) {
+                assertWithMessage("Le sous-titre '$line' ne doit avoir aucun lien cliquable")
+                    .that(clickSpans).isEmpty()
+                assertWithMessage("Le sous-titre '$line' doit avoir un StyleSpan(Typeface.BOLD)")
+                    .that(styleSpans.map { it.style }).containsExactly(android.graphics.Typeface.BOLD)
+                assertWithMessage("Le StyleSpan doit couvrir toute la ligne '$line'")
+                    .that(spannable.getSpanStart(styleSpans[0])).isEqualTo(offset)
+                assertWithMessage("Le StyleSpan doit finir à la fin de '$line'")
+                    .that(spannable.getSpanEnd(styleSpans[0])).isEqualTo(end)
+            } else {
+                assertWithMessage("L'ingrédient '$line' ne doit pas être mis en gras")
+                    .that(styleSpans).isEmpty()
+                assertWithMessage("L'ingrédient '$line' doit avoir au moins un lien cliquable")
+                    .that(clickSpans).isNotEmpty()
+            }
+            offset = end + 1
+        }
+    }
 }

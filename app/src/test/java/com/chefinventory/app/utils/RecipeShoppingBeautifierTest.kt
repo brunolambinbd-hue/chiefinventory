@@ -714,4 +714,50 @@ class RecipeShoppingBeautifierTest {
         assertThat(legacyPecan.unit).isNull()
         assertThat(legacyPecan.ingredientName).isEqualTo("noix de pécan")
     }
+
+    /**
+     * Sous-catégories d'ingrédients (Option 2 — Étape 3) : vérifie que
+     * [RecipeShoppingBeautifier.parseToRecipeIngredients],
+     * [RecipeShoppingBeautifier.parseToRecipeIngredient] et
+     * [RecipeShoppingBeautifier.beautifyRecipeIngredient] conservent intacts les sous-titres
+     * (sans déplacer les parenthèses ni découper sur virgule/et) et normalisent proprement les
+     * balises Wiki `=== ... ===`.
+     */
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testSubHeadersPreservedIntactDuringParsingAndBeautification() {
+        // 1. Parenthèse préservée dans le sous-titre (pas déplacée en supplementalInfo après ':')
+        val pistouList = RecipeShoppingBeautifier.parseToRecipeIngredients("La pommade (le pistou) :", 42L)
+        assertThat(pistouList).hasSize(1)
+        assertThat(pistouList[0].ingredientName).isEqualTo("La pommade (le pistou) :")
+        assertThat(pistouList[0].quantityRequired).isNull()
+        assertThat(pistouList[0].unit).isNull()
+        assertThat(pistouList[0].supplementalInfo).isNull()
+
+        // 2. Sous-titre avec virgule et 'et' jamais découpé
+        val compoundSub = RecipeShoppingBeautifier.parseToRecipeIngredients("Pour la pâte, la farce et le glaçage :", 42L)
+        assertThat(compoundSub).hasSize(1)
+        assertThat(compoundSub[0].ingredientName).isEqualTo("Pour la pâte, la farce et le glaçage :")
+
+        // 3. Balises Wiki === ... === normalisées en libellé terminé par ':'
+        val wikiGremolata = RecipeShoppingBeautifier.parseToRecipeIngredients("=== Pour la gremolata ===", 42L)
+        assertThat(wikiGremolata).hasSize(1)
+        assertThat(wikiGremolata[0].ingredientName).isEqualTo("Pour la gremolata :")
+
+        val wikiPate = RecipeShoppingBeautifier.parseToRecipeIngredient("=== Pâte ===", 42L)
+        assertThat(wikiPate.ingredientName).isEqualTo("Pâte :")
+        assertThat(wikiPate.quantityRequired).isNull()
+        assertThat(wikiPate.unit).isNull()
+        assertThat(wikiPate.supplementalInfo).isNull()
+
+        // 4. Idempotence dans beautifyRecipeIngredient
+        val beautified = RecipeShoppingBeautifier.beautifyRecipeIngredient(pistouList[0])
+        assertThat(beautified.ingredientName).isEqualTo("La pommade (le pistou) :")
+        assertThat(beautified.supplementalInfo).isNull()
+
+        // 5. Un vrai ingrédient reste parsé normalement
+        val realIngr = RecipeShoppingBeautifier.parseToRecipeIngredients("1 à 2 gousses d'ail (germe ôté)", 42L)
+        assertThat(realIngr).hasSize(1)
+        assertThat(realIngr[0].supplementalInfo).isEqualTo("germe ôté")
+    }
 }

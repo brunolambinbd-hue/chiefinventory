@@ -118,6 +118,7 @@ class WikibooksClickableAuditRunnerTest {
                     val lineObj = JSONObject()
                         .put("rawSeedLine", rawSeedLine)
                         .put("displayLine", displayLine)
+                        .put("isSubHeader", IngredientParser.isIngredientSubHeader(displayLine, vocabulary))
                         .put("quantity", ingredient.quantityRequired ?: JSONObject.NULL)
                         .put("unit", ingredient.unit ?: JSONObject.NULL)
                         .put("ingredientName", ingredient.ingredientName)

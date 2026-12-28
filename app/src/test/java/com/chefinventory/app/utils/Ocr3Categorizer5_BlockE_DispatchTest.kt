@@ -1130,4 +1130,34 @@ class Ocr3Categorizer5_BlockE_DispatchTest {
             .that(resPunct.rawInstructionsList)
             .contains("15 min + 30 min de cuisson")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testProcessBlockE_KeywordSubHeaderDoesNotPolluteSeenIngredientKeywords() {
+        val results = RawSections()
+        val seenKeywords = mutableSetOf<String>()
+        Ocr3Categorizer5_BlockE_Dispatch.processBlockE_SectionDispatch(
+            workingLine = "La pommade (le pistou) :",
+            lowerLine = "la pommade (le pistou) :",
+            currentSection = Ocr3Categorizer.SECTION_INGREDIENTS,
+            isIngredientListClosed = false,
+            containsAction = false,
+            startsWithBullet = false,
+            startsWithConnector = false,
+            hasWeight = false,
+            hasHardQuantity = false,
+            isReappearance = false,
+            hasInstructionTrigger = false,
+            looksLikeIngredient = false,
+            vocabulary = vocabulary,
+            results = results,
+            seenIngredientKeywords = seenKeywords
+        )
+        assertWithMessage("Le sous-en-tête doit être conservé dans rawIngredientsList")
+            .that(results.rawIngredientsList)
+            .containsExactly("La pommade (le pistou) :")
+        assertWithMessage("Le sous-en-tête ne doit ajouter aucun mot-clé dans seenIngredientKeywords")
+            .that(seenKeywords)
+            .isEmpty()
+    }
 }

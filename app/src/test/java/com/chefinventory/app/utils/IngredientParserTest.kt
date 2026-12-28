@@ -1762,7 +1762,7 @@ class IngredientParserTest {
         OcrVocabularyLoader.clearCache()
         IngredientParser.clearCoreSpanIndexCache()
         val vocab = OcrVocabularyLoader.loadFromProjectResources()
-        val offDict = listOf("fraises des bois", "fruits des bois", "fraise")
+        val offDict = listOf("fraises des bois", "fruits des bois", "fraise", "glace")
 
         fun spansOf(line: String): List<String> =
             IngredientParser.findCoreIngredientSpans(line, vocab, offDict)
@@ -1771,6 +1771,9 @@ class IngredientParserTest {
         assertThat(spansOf("1 sauteuse ou un autocuiseur")).isEmpty()
         assertThat(spansOf("Piques en bois")).isEmpty()
         assertThat(spansOf("1 jatte avec couvercle")).isEmpty()
+        assertThat(spansOf("parfum")).isEmpty()
+        assertThat(spansOf("parfums")).isEmpty()
+        assertThat(spansOf("glace (parfum(s) de votre choix)")).containsExactly("glace")
         assertThat(spansOf("200 g de fraises des bois")).containsExactly("fraises des bois")
     }
 
@@ -1905,5 +1908,99 @@ class IngredientParserTest {
         assertThat(IngredientParser.findPluralTolerantSpan("4 SAUCISSES", "   ")).isNull()
         assertThat(IngredientParser.findPluralTolerantSpan("SAUCISSE", "SAUCISSE DE MONTBELIARD")).isNull()
         assertThat(IngredientParser.findPluralTolerantSpan("2 TOMATES ROUGES", "SAUCISSE DE MONTBELIARD")).isNull()
+    }
+
+    /**
+     * Sous-catégories d'ingrédients (Option 2 — Étape 1) : vérifie la source de vérité unique
+     * [IngredientParser.isIngredientSubHeader] (motifs `Pour ...`, sous-titre court terminé par `:`
+     * avec mot-clé de `ingredient_sub_header_keywords`, balises Wiki `=== ... ===`) ainsi que tous
+     * les garde-fous anti-faux-positifs et l'absence de lien cliquable dans [IngredientParser.findCoreIngredientSpans].
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testIsIngredientSubHeader_PositivesGuardrailsAndZeroClickableSpans() {
+        OcrVocabularyLoader.clearCache()
+        IngredientParser.clearCoreSpanIndexCache()
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val offDict = listOf(
+            "pistou", "beurre", "pâte", "pâte brisée", "crème", "crème fraîche",
+            "sauce", "sauce tomate", "sirop", "sirop d'érable", "huile d'olive",
+            "thym", "pastis", "tomate", "ail", "basilic"
+        )
+
+        // 1. Positifs : Motif A (Pour ...), Motif B (mot-clé + ':' final), Motif C (Wiki === ... ===)
+        val positives = listOf(
+            "Pour la pâte",
+            "Pour la sauce :",
+            "Pour les crêpes",
+            "Pour l'accompagnement",
+            "Pour le pistou :",
+            "Pour le beurre d'escargot :",
+            "La pommade (le pistou) :",
+            "Génoise :",
+            "Crème mousseline :",
+            "Pâte à crêpes :",
+            "Pâte levée :",
+            "Garniture :",
+            "Farce :",
+            "Marinade :",
+            "Variante A :",
+            "Facultatif :",
+            "=== Pour la gremolata ===",
+            "==== Pour la pâte ====",
+            "=== Pâte ===",
+            "=== Garniture ==="
+        )
+        for (line in positives) {
+            assertThat(IngredientParser.isIngredientSubHeader(line, vocab)).isTrue()
+            assertThat(IngredientParser.findCoreIngredientSpans(line, vocab, offDict)).isEmpty()
+        }
+
+        // 2. Négatifs (garde-fous anti-faux-positifs)
+        val negatives = listOf(
+            "",
+            "   ",
+            ":",
+            "===  ===",
+            "=== : ===",
+            "1 pâte brisée",
+            "1 pâte brisée :",
+            "½ pâte feuilletée :",
+            "200 g de sauce tomate",
+            "10 cl de sirop d'érable",
+            "crème fraîche",
+            "pâte feuilletée",
+            "sauce soja",
+            "pastis : 2,5 cl",
+            "Marinade : huile d'olive, thym",
+            "herbe de provence: thym, romarin",
+            "Pour la sauce : huile d'olive, ail",
+            "Pour wok (avec soja)",
+            "Pour friture",
+            "Pour 4 personnes",
+            "Préparation : 30 min",
+            "Cuisson : 15 min",
+            "Marinade : 2 h",
+            "Ustensiles :",
+            "=== Ustensiles spécifiques ===",
+            "Bases :", // sous-chaîne 'base' ne doit pas matcher 'bases'
+            "Ceci est un paragraphe historique beaucoup trop long pour être un sous-titre de sauce :"
+        )
+        for (line in negatives) {
+            assertThat(IngredientParser.isIngredientSubHeader(line, vocab)).isFalse()
+        }
+
+        // 3. Cache & couverture des branches sur vocabulaire custom (avec entrée blanche ignorée et mot-clé répété)
+        val customVocab = vocab.copy(
+            ingredientSubHeaders = listOf(" ", "garniture"),
+            ingredientSubHeaderKeywords = listOf(" ", "base")
+        )
+        assertThat(IngredientParser.isIngredientSubHeader("Garniture", customVocab)).isTrue()
+        assertThat(IngredientParser.isIngredientSubHeader("Ma base de tarte :", customVocab)).isTrue()
+        assertThat(IngredientParser.isIngredientSubHeader("Bases de la base :", customVocab)).isTrue()
+        assertThat(IngredientParser.isIngredientSubHeader("Bases uniquement :", customVocab)).isFalse()
+        assertThat(IngredientParser.isIngredientSubHeader("Rien ici :", customVocab)).isFalse()
+        // Re-appel sur même vocabulaire pour exercer le hit de cache
+        assertThat(IngredientParser.isIngredientSubHeader("Garniture", customVocab)).isTrue()
     }
 }

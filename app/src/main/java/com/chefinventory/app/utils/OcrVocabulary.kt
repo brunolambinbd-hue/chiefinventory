@@ -19,6 +19,7 @@ import java.io.File
  * @property ingredientSemanticExclusions Exclusions sémantiques d'ingrédients.
  * @property ingredientEndMarkers Marqueurs de fin de section d'ingrédients.
  * @property ingredientSubHeaders Sous-en-têtes de sous-sections d'ingrédients.
+ * @property ingredientSubHeaderKeywords Mots-clés noyaux de sous-catégories d'ingrédients (terminées par `:` ou `=== ... ===`).
  * @property sourceKeywords Mots-clés de sources et provenances.
  * @property knownSourceBrands Enseignes et marques connues.
  * @property phonePrefixes Préfixes de numéros de téléphone.
@@ -147,6 +148,7 @@ data class OcrVocabulary(
     val ingredientSemanticExclusions: List<String> = emptyList(),
     val ingredientEndMarkers: List<String> = emptyList(),
     val ingredientSubHeaders: List<String> = emptyList(),
+    val ingredientSubHeaderKeywords: List<String> = emptyList(),
     val sourceKeywords: List<String> = emptyList(),
     val knownSourceBrands: List<String> = emptyList(),
     val phonePrefixes: List<String> = emptyList(),
@@ -307,6 +309,7 @@ data class OcrVocabulary(
                 ingredientSemanticExclusions = getStringArraySafely(res, R.array.ingredient_semantic_exclusions),
                 ingredientEndMarkers = getStringArraySafely(res, R.array.ingredient_end_markers),
                 ingredientSubHeaders = getStringArraySafely(res, R.array.ingredient_sub_headers),
+            ingredientSubHeaderKeywords = getStringArraySafely(res, R.array.ingredient_sub_header_keywords),
                 sourceKeywords = getStringArraySafely(res, R.array.source_keywords),
                 knownSourceBrands = getStringArraySafely(res, R.array.known_source_brands),
                 phonePrefixes = getStringArraySafely(res, R.array.phone_prefixes),

@@ -357,4 +357,26 @@ class Ocr1CorrectorTest {
             .that(Ocr1Corrector.applyDynamicActionVerbRules("Répartissez Ys du fromage", mixedVerbs))
             .isEqualTo("Répartissez 1/3 du fromage")
     }
+
+    /**
+     * Sous-catégories d'ingrédients (Étape 2) : vérifie que le `:` final est conservé sur les
+     * sous-en-têtes reconnus (`La pommade (le pistou) :`, `Génoise :`, `Pour la sauce :`) tout
+     * en continuant à décaper les `:` parasites sur les ingrédients ordinaires (`200 ml d'eau:`).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testCorrect_PreservesTrailingColonOnIngredientSubHeadersOnly() {
+        assertWithMessage("Le ':' final d'une sous-catégorie reconnue doit être préservé")
+            .that(Ocr1Corrector.correct("La pommade (le pistou) :"))
+            .isEqualTo("La pommade (le pistou) :")
+        assertWithMessage("Le ':' final de 'Génoise :' doit être préservé")
+            .that(Ocr1Corrector.correct("Génoise :"))
+            .isEqualTo("Génoise :")
+        assertWithMessage("Le ':' final de 'Pour la garniture :' est décapé car déjà reconnu sans ':'")
+            .that(Ocr1Corrector.correct("Pour la garniture :"))
+            .isEqualTo("Pour la garniture")
+        assertWithMessage("Le ':' final d'un ingrédient quantifié reste supprimé")
+            .that(Ocr1Corrector.correct("200 ml d'eau:"))
+            .isEqualTo("200 ml d'eau")
+    }
 }

@@ -220,6 +220,14 @@
     {
       "canonicalId": "en:jasmine-petals",
       "addSynonyms": ["jasmin"]
+    },
+    {
+      "canonicalId": "en:rum",
+      "addSynonyms": ["bacardi", "bacardi 151"]
+    },
+    {
+      "canonicalId": "en:tamarind",
+      "addSynonyms": ["tommy", "tomi"]
     }
   ],
   "addEntries": [
@@ -854,6 +862,78 @@
       "synonyms": "aperol spritz",
       "parentsStr": "en:liqueur",
       "canonicalId": "fr:aperol"
+    },
+    {
+      "cleanName": "kirsch",
+      "category": "Boissons",
+      "categoryCode": 9,
+      "synonyms": "eau-de-vie de cerise, eau de vie de cerise",
+      "parentsStr": "en:eau-de-vie",
+      "canonicalId": "en:kirsch"
+    },
+    {
+      "cleanName": "calvados",
+      "category": "Boissons",
+      "categoryCode": 9,
+      "synonyms": null,
+      "parentsStr": "en:eau-de-vie",
+      "canonicalId": "en:calvados"
+    },
+    {
+      "cleanName": "armagnac",
+      "category": "Boissons",
+      "categoryCode": 9,
+      "synonyms": null,
+      "parentsStr": "en:eau-de-vie",
+      "canonicalId": "en:armagnac"
+    },
+    {
+      "cleanName": "vodka",
+      "category": "Boissons",
+      "categoryCode": 9,
+      "synonyms": "vodkas",
+      "parentsStr": "en:alcohol",
+      "canonicalId": "en:vodka"
+    },
+    {
+      "cleanName": "campari",
+      "category": "Boissons",
+      "categoryCode": 9,
+      "synonyms": null,
+      "parentsStr": "en:liqueur",
+      "canonicalId": "en:campari"
+    },
+    {
+      "cleanName": "cointreau",
+      "category": "Boissons",
+      "categoryCode": 9,
+      "synonyms": "triple sec",
+      "parentsStr": "en:liqueur",
+      "canonicalId": "en:cointreau"
+    },
+    {
+      "cleanName": "vermouth",
+      "category": "Boissons",
+      "categoryCode": 9,
+      "synonyms": "vermouth rouge, vermouth blanc, vermouth sec, vermouth italien",
+      "parentsStr": "en:alcohol",
+      "canonicalId": "en:vermouth"
+    },
+    {
+      "cleanName": "amaretto",
+      "category": "Boissons",
+      "categoryCode": 9,
+      "synonyms": null,
+      "parentsStr": "en:liqueur",
+      "canonicalId": "en:amaretto"
+    },
+    {
+      "cleanName": "limoncello",
+      "category": "Boissons",
+      "categoryCode": 9,
+      "synonyms": null,
+      "parentsStr": "en:liqueur",
+      "canonicalId": "en:limoncello"
     }
   ]
 }

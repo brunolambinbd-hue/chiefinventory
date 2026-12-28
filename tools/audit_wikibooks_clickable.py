@@ -181,7 +181,7 @@ def analyze_audit_data(data: dict[str, Any]) -> dict[str, Any]:
                     re.search(rf"(?<!\w){re.escape(ex)}(?!\w)", display_norm)
                     for ex in exclusions_norm
                 )
-                is_subheader = bool(RE_SUBHEADER.match(display.strip()))
+                is_subheader = bool(line.get("isSubHeader")) or bool(RE_SUBHEADER.match(display.strip()))
                 is_time_meta = bool(RE_TIME_METADATA.search(display.strip()))
                 if is_excluded or is_subheader or is_time_meta:
                     flags.append("NO_SPAN_EXCLUDED")

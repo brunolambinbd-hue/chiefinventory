@@ -219,6 +219,25 @@ class RecipeShoppingBeautifier(
         }
 
         /**
+         * Charge le vocabulaire OCR de façon sécurisée (depuis [context] sur Android, ou depuis
+         * les ressources XML du projet en tests JVM), en retournant `null` si indisponible.
+         *
+         * @param context Contexte Android optionnel.
+         * @return Le [OcrVocabulary] chargé ou `null`.
+         */
+        internal fun loadVocabularySafely(context: Context?): OcrVocabulary? {
+            return try {
+                if (context != null) {
+                    OcrVocabularyLoader.loadFromContext(context)
+                } else {
+                    OcrVocabularyLoader.loadFromProjectResources()
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        /**
          * Embellit un [RecipeShoppingItem] de manière idempotente sans altérer ses métadonnées
          * (`id`, `recipeId`, `recipeTitle`, `isBought`, `createdAt`).
          *
@@ -270,6 +289,15 @@ class RecipeShoppingBeautifier(
             ingredient: RecipeIngredient,
             culinaryUnits: List<String> = loadCulinaryUnits(null)
         ): RecipeIngredient {
+            if (ingredient.quantityRequired == null && ingredient.unit.isNullOrBlank()) {
+                val vocab = loadVocabularySafely(null)
+                if (vocab != null && IngredientParser.isIngredientSubHeader(ingredient.ingredientName, vocab)) {
+                    return ingredient.copy(
+                        ingredientName = IngredientParser.normalizeSubHeaderForStorage(ingredient.ingredientName),
+                        supplementalInfo = null
+                    )
+                }
+            }
             val cleaned = beautifyFields(
                 name = ingredient.ingredientName,
                 quantity = ingredient.quantityRequired,
@@ -303,6 +331,16 @@ class RecipeShoppingBeautifier(
             culinaryUnits: List<String> = loadCulinaryUnits(context)
         ): RecipeIngredient {
             val normalizedLine = beautifyWikiText(rawLine)
+            val vocab = loadVocabularySafely(context)
+            if (vocab != null && IngredientParser.isIngredientSubHeader(normalizedLine, vocab)) {
+                return RecipeIngredient(
+                    recipeId = recipeId,
+                    ingredientName = IngredientParser.normalizeSubHeaderForStorage(normalizedLine),
+                    quantityRequired = null,
+                    unit = null,
+                    supplementalInfo = null
+                )
+            }
             val parsed = IngredientParser.parse(normalizedLine, culinaryUnits)
             val cleaned = beautifyFields(
                 name = parsed.name,
@@ -338,6 +376,19 @@ class RecipeShoppingBeautifier(
             context: Context? = null,
             culinaryUnits: List<String> = loadCulinaryUnits(context)
         ): List<RecipeIngredient> {
+            val normalizedLine = beautifyWikiText(rawLine)
+            val vocab = loadVocabularySafely(context)
+            if (vocab != null && IngredientParser.isIngredientSubHeader(normalizedLine, vocab)) {
+                return listOf(
+                    RecipeIngredient(
+                        recipeId = recipeId,
+                        ingredientName = IngredientParser.normalizeSubHeaderForStorage(normalizedLine),
+                        quantityRequired = null,
+                        unit = null,
+                        supplementalInfo = null
+                    )
+                )
+            }
             val segments = splitCompoundIngredientLine(rawLine)
             val result = mutableListOf<RecipeIngredient>()
             for (segment in segments) {

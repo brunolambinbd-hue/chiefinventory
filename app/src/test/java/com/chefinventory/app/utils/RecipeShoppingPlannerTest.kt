@@ -7,6 +7,7 @@ import com.chefinventory.app.model.RecipeIngredient
 import com.chefinventory.app.model.RecipeShoppingItem
 import com.chefinventory.app.model.StockPolicy
 import com.google.common.truth.Truth.assertThat
+import com.parabd.lib.traceability.CoveredRequirement
 import org.junit.Test
 
 class RecipeShoppingPlannerTest {
@@ -471,5 +472,42 @@ class RecipeShoppingPlannerTest {
                 Ingredient(name = "Sel", quantity = 0.0, minThreshold = -1.0, stockPolicy = StockPolicy.PERMANENT)
             )
         ).isTrue()
+    }
+
+    /**
+     * Sous-catégories d'ingrédients (Option 2 — Étape 4) : vérifie que [RecipeShoppingPlanner.buildPlan]
+     * et [RecipeShoppingPlanner.buildItemsToInsert] ignorent systématiquement les sous-titres
+     * (`Pour la pâte`, `La pommade (le pistou) :`, `Génoise :`) afin de ne jamais les ajouter au panier.
+     */
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testBuildPlanAndBuildItemsToInsert_IgnoreIngredientSubHeaders() {
+        val recipe = Recipe(id = 91L, title = "Soupe au pistou")
+        val recipeIngredients = listOf(
+            RecipeIngredient(recipeId = 91L, ingredientName = "Pour la pâte"),
+            RecipeIngredient(recipeId = 91L, ingredientName = "La pommade (le pistou) :"),
+            RecipeIngredient(recipeId = 91L, ingredientName = "basilic", quantityRequired = 3.0, unit = "pieds"),
+            RecipeIngredient(recipeId = 91L, ingredientName = "Génoise :"),
+            RecipeIngredient(recipeId = 91L, ingredientName = "huile d'olive")
+        )
+
+        val plan = RecipeShoppingPlanner.buildPlan(
+            recipe = recipe,
+            recipeIngredients = recipeIngredients,
+            pantryIngredients = emptyList()
+        )
+        assertThat(plan.totalRequired).isEqualTo(2)
+        assertThat(plan.totalInStock).isEqualTo(0)
+        assertThat(plan.candidates.map { it.recipeIngredient.ingredientName })
+            .containsExactly("basilic", "huile d'olive")
+
+        val toInsert = RecipeShoppingPlanner.buildItemsToInsert(
+            recipe = recipe,
+            selectedIngredients = recipeIngredients,
+            existingForRecipe = emptyList(),
+            nowMillis = 1234L
+        )
+        assertThat(toInsert.map { it.ingredientName })
+            .containsExactly("basilic", "huile d'olive")
     }
 }

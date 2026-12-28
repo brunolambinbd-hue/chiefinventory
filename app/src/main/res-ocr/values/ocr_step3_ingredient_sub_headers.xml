@@ -15,4 +15,69 @@
 <item>Pour la farce</item>
 <item>Pour la pâte</item>
     </string-array>
+
+    <!-- Mots-clés noyaux de sous-catégories d'ingrédients reconnus en ligne courte terminée par ':'
+         ou entourée de '=== ... ===' (ex: "La pommade (le pistou) :", "Génoise :", "Pâte à crêpes :").
+         Trié strictement Longest Match First. -->
+    <string-array name="ingredient_sub_header_keywords">
+        <item>ingrédients facultatifs</item>
+        <item>beurre d\'escargot</item>
+        <item>crème mousseline</item>
+        <item>crème pâtissière</item>
+        <item>crème chantilly</item>
+        <item>pâte feuilletée</item>
+        <item>pâte à nouilles</item>
+        <item>accompagnement</item>
+        <item>court-bouillon</item>
+        <item>crème anglaise</item>
+        <item>pâte à crêpes</item>
+        <item>pâte brisée</item>
+        <item>pâte sablée</item>
+        <item>pâte sucrée</item>
+        <item>vinaigrette</item>
+        <item>décoration</item>
+        <item>facultatif</item>
+        <item>mousseline</item>
+        <item>pâte levée</item>
+        <item>chantilly</item>
+        <item>garniture</item>
+        <item>gremolata</item>
+        <item>optionnel</item>
+        <item>appareil</item>
+        <item>bouillon</item>
+        <item>béchamel</item>
+        <item>croutons</item>
+        <item>croûtons</item>
+        <item>dressage</item>
+        <item>finition</item>
+        <item>marinade</item>
+        <item>meringue</item>
+        <item>poissons</item>
+        <item>streusel</item>
+        <item>variante</item>
+        <item>biscuit</item>
+        <item>crumble</item>
+        <item>ganache</item>
+        <item>glaçage</item>
+        <item>génoise</item>
+        <item>légumes</item>
+        <item>montage</item>
+        <item>nappage</item>
+        <item>pommade</item>
+        <item>rouille</item>
+        <item>service</item>
+        <item>fruits</item>
+        <item>pistou</item>
+        <item>viande</item>
+        <item>crème</item>
+        <item>farce</item>
+        <item>glace</item>
+        <item>pesto</item>
+        <item>sauce</item>
+        <item>sirop</item>
+        <item>soupe</item>
+        <item>base</item>
+        <item>farz</item>
+        <item>pâte</item>
+    </string-array>
 </resources>

@@ -411,4 +411,50 @@ class Ocr3Categorizer3_BlockC_ReappearanceTest {
             .that(resSubHeader.updatedSection)
             .isEqualTo(Ocr3Categorizer.SECTION_INGREDIENTS)
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testProcessBlockC_KeywordSubHeadersRecognizedAndActionVerbGuarded() {
+        val ctx = Ocr3Categorizer0_Context.processBlock0_CategorizationContext(vocabulary)
+        val results = RawSections()
+        val seenKeywords = mutableSetOf<String>()
+
+        for (subHeader in listOf("La pommade (le pistou) :", "Génoise :", "Crème mousseline :")) {
+            val res = Ocr3Categorizer3_BlockC_Reappearance.processBlockC_ReappearanceAndHeaders(
+                workingLine = subHeader,
+                currentSection = Ocr3Categorizer.SECTION_NONE,
+                isIngredientListClosed = true,
+                startsWithConnector = false,
+                containsActionRegex = ctx.containsActionRegex,
+                hardQtyRegex = ctx.hardQtyRegex,
+                qtyRegex = ctx.qtyRegex,
+                vocabulary = vocabulary,
+                results = results,
+                seenIngredientKeywords = seenKeywords
+            )
+            assertWithMessage("Le sous-en-tête '$subHeader' doit activer et rouvrir SECTION_INGREDIENTS")
+                .that(res.updatedSection)
+                .isEqualTo(Ocr3Categorizer.SECTION_INGREDIENTS)
+            assertWithMessage("Le sous-en-tête '$subHeader' doit rouvrir la liste d'ingrédients")
+                .that(res.updatedIngredientListClosed)
+                .isFalse()
+        }
+
+        // Garde-fou : une instruction commençant par "Pour " avec verbe d'action reste dans SECTION_INSTRUCTIONS
+        val resInstr = Ocr3Categorizer3_BlockC_Reappearance.processBlockC_ReappearanceAndHeaders(
+            workingLine = "Pour la sauce, mélangez bien.",
+            currentSection = Ocr3Categorizer.SECTION_INSTRUCTIONS,
+            isIngredientListClosed = true,
+            startsWithConnector = false,
+            containsActionRegex = ctx.containsActionRegex,
+            hardQtyRegex = ctx.hardQtyRegex,
+            qtyRegex = ctx.qtyRegex,
+            vocabulary = vocabulary,
+            results = results,
+            seenIngredientKeywords = seenKeywords
+        )
+        assertWithMessage("Une instruction avec verbe d'action ne doit pas rebascule vers SECTION_INGREDIENTS")
+            .that(resInstr.updatedSection)
+            .isEqualTo(Ocr3Categorizer.SECTION_INSTRUCTIONS)
+    }
 }

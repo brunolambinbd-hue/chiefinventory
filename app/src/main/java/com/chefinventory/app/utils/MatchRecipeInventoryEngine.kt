@@ -257,13 +257,33 @@ public object MatchRecipeInventoryEngine {
      *   matching (e.g. `Lasaña integral` ↔ `lasagnes`) and safe parent matching (e.g. `lait entier` → `lait`).
      * @return The list of match results sorted by match percentage descending.
      */
+    /**
+     * Indique si une entrée [RecipeIngredient] représente une sous-catégorie visuelle d'ingrédients
+     * (ex. `"Pour la pâte"`, `"La pommade (le pistou) :"`, `"Génoise :"`) qui ne doit jamais être
+     * comptée dans la faisabilité (*Que cuisiner*) ni proposée dans la liste de courses.
+     *
+     * @param req Ingrédient requis issu de Room.
+     * @param vocab Vocabulaire OCR optionnel.
+     * @return `true` si l'entrée est une sous-catégorie non-ingrédient, `false` sinon.
+     */
+    internal fun isSubHeaderIngredient(
+        req: RecipeIngredient,
+        vocab: OcrVocabulary?
+    ): Boolean {
+        if (vocab == null || req.quantityRequired != null || !req.unit.isNullOrBlank()) {
+            return false
+        }
+        return IngredientParser.isIngredientSubHeader(req.ingredientName, vocab)
+    }
+
     public fun evaluateRecipesFeasibility(
         recipes: List<Recipe>,
         recipeIngredientsMap: Map<Long, List<RecipeIngredient>>,
         pantryIngredients: List<Ingredient>,
         canonicalResolver: CanonicalIngredientResolver? = null
     ): List<RecipeMatchResult> {
-        val unitPattern = resolveUnitPrefixPattern()
+        val vocab = loadVocabSafely()
+        val unitPattern = resolveUnitPrefixPattern(vocab)
         val allPreparedPantry = ArrayList<PreparedMatchText>()
         val nonCanonicalPantry = ArrayList<PreparedMatchText>()
         val pantryCanonicalMatches = ArrayList<CanonicalMatch>()
@@ -300,7 +320,11 @@ public object MatchRecipeInventoryEngine {
 
         val results = recipes.map { recipe ->
             val reqListNull = recipeIngredientsMap[recipe.id]
-            val requiredList = if (reqListNull != null) reqListNull else emptyList()
+            val requiredList = if (reqListNull != null) {
+                reqListNull.filterNot { isSubHeaderIngredient(it, vocab) }
+            } else {
+                emptyList()
+            }
             var countInStock = 0
             val missing = mutableListOf<String>()
             val missingStructured = mutableListOf<RecipeIngredient>()

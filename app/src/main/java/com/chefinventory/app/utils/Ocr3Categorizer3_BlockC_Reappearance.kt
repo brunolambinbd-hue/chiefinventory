@@ -156,8 +156,7 @@ object Ocr3Categorizer3_BlockC_Reappearance {
         val isolatedMod = isIsolatedModifier(lowerLine, vocabulary.ingredientPreparationModifiers)
 
         val hasInstructionTrigger = vocabulary.instructionSwitchKeywords.any { Regex("(?i)\\b${Regex.escape(it)}\\b").containsMatchIn(workingLine) }
-        val cleanSubHeaderLine = workingLine.lowercase().removeSuffix(":").removeSuffix(".").trim()
-        val isSubHeader = vocabulary.ingredientSubHeaders.any { it.trim().equals(cleanSubHeaderLine, ignoreCase = true) }
+        val isSubHeader = !containsAction && IngredientParser.isIngredientSubHeader(workingLine, vocabulary)
 
         val isCommonIngrStart = (vocabulary.commonIngredientsNoQty + vocabulary.titleKeywords).any { lowerLine.startsWith(it.lowercase()) }
         val looksLikeIngredient = (hasQuantity || hasWeight || isolatedMod || isCommonIngrStart) && !hasInstructionTrigger && !isReappearance

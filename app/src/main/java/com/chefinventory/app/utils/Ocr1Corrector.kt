@@ -169,11 +169,18 @@ object Ocr1Corrector {
             "${match.groupValues[1]} ${match.groupValues[2].lowercase()}"
         }
 
-        // 14. Nettoyage de la ponctuation finale parasite (virgules, deux-points, points-virgules) tout en préservant le tiret de césure
+        // 14. Nettoyage de la ponctuation finale parasite (virgules, deux-points, points-virgules) tout en préservant
+        // le tiret de césure ainsi que le ':' final lorsqu'il est nécessaire à l'identification d'une sous-catégorie
+        // (ex. "La pommade (le pistou) :", "Génoise :", mais "Pour la garniture :" -> "Pour la garniture").
+        val trimmedForColonCheck = text.trimEnd()
+        val preserveSubHeaderColon = trimmedForColonCheck.endsWith(":") &&
+            IngredientParser.isIngredientSubHeader(trimmedForColonCheck, vocab) &&
+            !IngredientParser.isIngredientSubHeader(trimmedForColonCheck.removeSuffix(":").trimEnd(), vocab)
         text = text.replace(OcrRegexes.Normalizer.TRAILING_PUNCTUATION, "")
 
         // 15. Effondrement des espaces multiples consécutifs en un espace unique et retrait des espaces de bordure
-        return text.replace(OcrRegexes.Normalizer.MULTIPLE_SPACES, " ").trim()
+        val cleaned = text.replace(OcrRegexes.Normalizer.MULTIPLE_SPACES, " ").trim()
+        return if (preserveSubHeaderColon) "$cleaned :" else cleaned
     }
 
     /**

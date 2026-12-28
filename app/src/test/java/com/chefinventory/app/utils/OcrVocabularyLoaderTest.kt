@@ -199,6 +199,19 @@ class OcrVocabularyLoaderTest {
             .that(vocab.ingredientSubHeaders)
             .isNotEmpty()
 
+        assertWithMessage("Les mots-clés noyaux de sous-catégories d'ingrédients doivent être chargés")
+            .that(vocab.ingredientSubHeaderKeywords)
+            .containsAtLeast("pommade", "pistou", "génoise", "crème mousseline", "pâte à crêpes", "farce", "variante", "facultatif")
+
+        for (i in 0 until vocab.ingredientSubHeaderKeywords.size - 1) {
+            assertWithMessage(
+                "ingredient_sub_header_keywords doit respecter l'ordre Longest Match First : " +
+                    "'${vocab.ingredientSubHeaderKeywords[i]}' avant '${vocab.ingredientSubHeaderKeywords[i + 1]}'"
+            )
+                .that(vocab.ingredientSubHeaderKeywords[i].length)
+                .isAtLeast(vocab.ingredientSubHeaderKeywords[i + 1].length)
+        }
+
         assertWithMessage("Les mots-clés de sources doivent être chargés")
             .that(vocab.sourceKeywords)
             .isNotEmpty()
