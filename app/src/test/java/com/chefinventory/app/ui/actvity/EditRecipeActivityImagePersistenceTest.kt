@@ -161,6 +161,6 @@ class EditRecipeActivityImagePersistenceTest {
             supplementalInfo = "frais..."
         )
         assertThat(EditRecipeActivity.formatIngredientForDisplay(legacyOeuf))
-            .isEqualTo("2.5 Œufs (frais...)")
+            .isEqualTo("2.5 œufs (frais...)")
     }
 }

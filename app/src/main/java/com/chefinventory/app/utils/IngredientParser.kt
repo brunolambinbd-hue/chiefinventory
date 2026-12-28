@@ -239,6 +239,30 @@ object IngredientParser {
     private val CONTEXTUAL_FOOD_UNITS: Set<String> = setOf("noisette", "noisettes", "noix")
 
     /**
+     * Noms d'aliments présents dans `culinary_measurement_units` comme fragments d'unités
+     * composées (`cuillère à café`, `cuillère à soupe`) : ils doivent rester indexés comme
+     * aliments (ex. `"15 cl café très fort"`, `"1 bol de soupe"`) et n'être ignorés qu'en
+     * contexte d'unité (`cuillère à café`, `c. à soupe`, `tasse à café`).
+     */
+    private val SPOON_OR_CUP_FOOD_UNITS: Set<String> = setOf("café", "cafe", "soupe")
+
+    private val HOMONYM_FOOD_UNITS: Set<String> = CONTEXTUAL_FOOD_UNITS + SPOON_OR_CUP_FOOD_UNITS
+
+    /**
+     * Détecte un préfixe d'unité de type cuillère/tasse précédant immédiatement `CAFE` ou `SOUPE`
+     * dans une ligne normalisée en majuscules sans accents (ex. `"CUILLERE A "`, `"CUIL. A "`, `"C. A "`).
+     */
+    private val UNIT_A_PREFIX_REGEX: Regex = Regex("(?:CUILLERE?E?S?|CUILLERS?|CUIL\\.?|TASSES?|C\\.?)\\s+A\\s+$")
+
+    /**
+     * Caractères de ponctuation, puces, parenthèses, guillemets et symboles de marque (`®`, `™`, `©`)
+     * à écarter en bordure de mot lors de l'extraction de spans cliquables.
+     */
+    private val WORD_TRIM_CHARS: CharArray = charArrayOf(
+        '.', ',', ';', ':', '!', '?', '•', '-', '*', '(', ')', '®', '™', '©', '«', '»', '"'
+    )
+
+    /**
      * Compléments botaniques ou culinaires formant un aliment composé figé avec `"noix de ..."`
      * (jamais une unité de mesure : ex. `noix de muscade`, `noix de coco`, `noix de pécan`),
      * stockés en MAJUSCULES sans accents pour correspondre à [OcrLevenshteinUtils.stripAccents].
@@ -457,7 +481,7 @@ object IngredientParser {
         val words = line.split(Regex("\\s+"))
         var searchOffset = nameStartInLine
         words.forEach { word ->
-            var cleanW = word.trim().trim('.', ',', ';', ':', '!', '?', '•', '-', '*')
+            var cleanW = word.trim().trim(*WORD_TRIM_CHARS)
             cleanW = cleanW.replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE, "").trim()
             val cleanWAccent = OcrLevenshteinUtils.stripAccents(cleanW.lowercase())
 
@@ -471,7 +495,7 @@ object IngredientParser {
                 }
                 if (matchesDict) {
                     val start = line.indexOf(cleanW, searchOffset, ignoreCase = true)
-                    if (start >= nameStartInLine) {
+                    if (start >= nameStartInLine && !isSpoonOrCupUnitMatch(cleanWAccent, OcrLevenshteinUtils.stripAccents(line.substring(0, start).lowercase()) + " ", start)) {
                         val end = start + cleanW.length
                         val isOverlapping = isSpanOverlapping(start, end, spans)
                         if (!isOverlapping) {
@@ -490,7 +514,7 @@ object IngredientParser {
                         OcrRegexes.Ingredients.FAT_OR_VOLUME_SPECIFIER.containsMatchIn(w)
                 cleanCw.length >= 3 && cleanCw !in ignoreModifiers && !isSpec
             } ?: name
-            val trimmedTarget = rawFallback.trim().trim('.', ',', ';', ':', '!', '?', '•', '-', '*')
+            val trimmedTarget = rawFallback.trim().trim(*WORD_TRIM_CHARS)
             val cleanTarget = OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE.replaceFirst(trimmedTarget, "").trim()
             val start = line.indexOf(cleanTarget, nameStartInLine, ignoreCase = true)
             if (start >= nameStartInLine) {
@@ -611,7 +635,7 @@ object IngredientParser {
             .toSet()
 
         val nonFoodCulinaryUnits = vocabulary.culinaryMeasurementUnits
-            .filter { it.trim().lowercase() !in CONTEXTUAL_FOOD_UNITS }
+            .filter { it.trim().lowercase() !in HOMONYM_FOOD_UNITS }
 
         val rawModifiers = vocabulary.ingredientPreparationModifiers +
             vocabulary.ingredientPreparationSuffixModifiers +
@@ -935,7 +959,7 @@ object IngredientParser {
         val words = line.split(Regex("\\s+"))
         var searchOffset = nameStartInLine
         words.forEach { word ->
-            var cleanW = word.trim().trim('.', ',', ';', ':', '!', '?', '•', '-', '*', '(', ')')
+            var cleanW = word.trim().trim(*WORD_TRIM_CHARS)
             cleanW = cleanW.replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE, "").trim()
             val cleanWLower = cleanW.lowercase()
             val cleanWAccent = OcrLevenshteinUtils.stripAccents(cleanWLower)
@@ -957,7 +981,7 @@ object IngredientParser {
                 }
                 if (matchesDict) {
                     val start = line.indexOf(cleanW, searchOffset, ignoreCase = true)
-                    if (start >= nameStartInLine) {
+                    if (start >= nameStartInLine && !isSpoonOrCupUnitMatch(cleanWAccent, OcrLevenshteinUtils.stripAccents(line.substring(0, start).lowercase()) + " ", start)) {
                         val end = start + cleanW.length
                         val isOverlapping = isSpanOverlapping(start, end, spans)
                         if (!isOverlapping) {
@@ -971,7 +995,7 @@ object IngredientParser {
 
         if (spans.isEmpty()) {
             val rawFallback = name.split(Regex("\\s+")).firstOrNull { w ->
-                val cleanWord = w.trim().trim('.', ',', ';', ':', '!', '?', '•', '-', '*', '(', ')')
+                val cleanWord = w.trim().trim(*WORD_TRIM_CHARS)
                 val cleanLower = cleanWord.lowercase()
                 val cleanCw = OcrLevenshteinUtils.stripAccents(cleanLower)
                 val isSpec = OcrRegexes.Ingredients.PERCENTAGE_SPECIFIER.containsMatchIn(w) ||
@@ -987,7 +1011,7 @@ object IngredientParser {
             }
             if (rawFallback == null) {
                 val hasExcludedNonIngredient = name.split(Regex("\\s+")).any { w ->
-                    val cleanLower = w.trim().trim('.', ',', ';', ':', '!', '?', '•', '-', '*', '(', ')').lowercase()
+                    val cleanLower = w.trim().trim(*WORD_TRIM_CHARS).lowercase()
                     val cleanUpper = OcrLevenshteinUtils.stripAccents(cleanLower)
                     cleanLower in nonIngredientExclusionsExact || cleanUpper in nonIngredientExclusions
                 }
@@ -995,7 +1019,7 @@ object IngredientParser {
                     return
                 }
             }
-            val trimmedTarget = (rawFallback ?: name).trim().trim('.', ',', ';', ':', '!', '?', '•', '-', '*', '(', ')')
+            val trimmedTarget = (rawFallback ?: name).trim().trim(*WORD_TRIM_CHARS)
             val cleanTarget = OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE.replaceFirst(trimmedTarget, "").trim()
             if (cleanTarget.any { it.isLetter() }) {
                 val start = line.indexOf(cleanTarget, nameStartInLine, ignoreCase = true)
@@ -1074,7 +1098,7 @@ object IngredientParser {
         val lineAccent = OcrLevenshteinUtils.stripAccents(line.lowercase()).replace('’', '\'')
 
         val cleanNameWords = name.split(Regex("\\s+")).filter { word ->
-            val cleanWord = word.trim().trim('.', ',', ';', ':', '!', '?', '•', '-', '*', '(', ')')
+            val cleanWord = word.trim().trim(*WORD_TRIM_CHARS)
             val cleanLower = cleanWord.lowercase()
             val w = OcrLevenshteinUtils.stripAccents(cleanLower)
             val isSpecifier = OcrRegexes.Ingredients.PERCENTAGE_SPECIFIER.containsMatchIn(word) ||
@@ -1135,6 +1159,9 @@ object IngredientParser {
                     continue
                 }
                 val matchedUpper = lineAccent.substring(start, clampedEnd)
+                if (isSpoonOrCupUnitMatch(matchedUpper, lineAccent, start)) {
+                    continue
+                }
                 val remainingAfterBase = lineAccent.substring(clampedEnd)
                 if (isBaseInSet(matchedUpper, entry.upperNoPrefix, index.mandatoryBases)) {
                     end = extendLiquidCompoundEndNormalized(
@@ -1187,6 +1214,20 @@ object IngredientParser {
         )
 
         return spans.sortedBy { it.first }
+    }
+
+    /**
+     * Retourne `true` lorsque le terme correspondant (`CAFE`, `CAFES`, `SOUPE`, `SOUPES`) est
+     * immédiatement précédé d'un préfixe d'unité de type cuillère/tasse (`cuillère à café`,
+     * `c. à soupe`, `tasse à café`), afin d'éviter un faux lien cliquable sur l'unité.
+     */
+    private fun isSpoonOrCupUnitMatch(matchedUpper: String, lineAccent: String, start: Int): Boolean {
+        val singularUpper = matchedUpper.removeSuffix("S")
+        if (singularUpper != "CAFE" && singularUpper != "SOUPE") {
+            return false
+        }
+        val prefix = if (start <= lineAccent.length) lineAccent.substring(0, start) else lineAccent
+        return UNIT_A_PREFIX_REGEX.containsMatchIn(prefix)
     }
 
     /**

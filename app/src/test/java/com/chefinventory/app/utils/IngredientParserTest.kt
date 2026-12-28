@@ -1715,4 +1715,38 @@ class IngredientParserTest {
             IngredientParser.filterParentheticalSpans("(crêpe de froment)", listOf(IntRange(1, 6)))
         ).containsExactly(IntRange(1, 6))
     }
+
+    /**
+     * Vérifie la correction des 3 bugs mis en évidence par l'audit Wikibooks :
+     * 1. `"6 langoustines (belles)"` ne tronque plus le préfixe `la` (`"langoustines"`, jamais `"ngoustines"`),
+     * 2. `"15 cl café très fort"` reconnaît `"café"` directement (et non `"très"`/`"fort"`),
+     * 3. `"100 g Maïzena®"` (et symboles `™`/`©`) exclut le symbole de marque du lien cliquable.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testAuditWikibooks3ParserBugs_LangoustinesCafeAndTrademarkSymbols() {
+        OcrVocabularyLoader.clearCache()
+        IngredientParser.clearCoreSpanIndexCache()
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+
+        fun spansOf(line: String, offDict: List<String> = listOf("café", "soupe", "farine")): List<String> =
+            IngredientParser.findCoreIngredientSpans(line, vocab, offDict)
+                .map { line.substring(it.first, it.last).trim() }
+
+        // Bug 1 : préfixe 'la' non collé dans fallback mot-à-mot et fallback ultime
+        assertThat(spansOf("6 langoustines (belles)")).containsExactly("langoustines")
+        assertThat(spansOf("200 g lardons")).containsExactly("lardons")
+
+        // Bug 2 : 'café' et 'soupe' reconnus en ingrédient malgré leur présence dans culinary_measurement_units
+        assertThat(spansOf("15 cl café très fort")).containsExactly("café")
+        assertThat(spansOf("1 bol de soupe")).containsExactly("soupe")
+        assertThat(spansOf("1 c. à café de farine")).containsExactly("farine")
+        assertThat(spansOf("2 cuillères à soupe de farine")).containsExactly("farine")
+
+        // Bug 3 : symboles ® / ™ / © exclus du lien cliquable (en fallback et via dictionnaire)
+        assertThat(spansOf("100 g Maïzena®")).containsExactly("Maïzena")
+        assertThat(spansOf("100 g Maïzena®", offDict = listOf("maïzena"))).containsExactly("Maïzena")
+        assertThat(spansOf("50 g Nutella™")).containsExactly("Nutella")
+        assertThat(spansOf("20 g Speculoos©")).containsExactly("Speculoos")
+    }
 }

@@ -92,9 +92,9 @@ class Ocr5BeautifierTitleTest {
         val diffWord = Ocr5BeautifierTitle.beautifyTitle("Haricots xzwyq", vocab)
         assertWithMessage("Different word dist > max returns word").that(diffWord).isEqualTo("Haricots xzwyq")
 
-        // 5. Word with prefix where pattern.containsMatchIn(word) is false
-        val prefixNoMatch = Ocr5BeautifierTitle.beautifyTitle("Haricots defprincesses", vocab)
-        assertWithMessage("Prefix no match").that(prefixNoMatch).isEqualTo("Haricots defprincesses")
+        // 5. Elided prefix (d') is stripped for Levenshtein lookup while preserved in output
+        val elidedPrefixRepair = Ocr5BeautifierTitle.beautifyTitle("Haricots d'fprincesses", vocab)
+        assertWithMessage("Elided prefix repair").that(elidedPrefixRepair).isEqualTo("Haricots d'princesses")
     }
 
     @Test

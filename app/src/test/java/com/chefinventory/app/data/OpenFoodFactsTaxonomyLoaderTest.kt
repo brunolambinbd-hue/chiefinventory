@@ -330,7 +330,7 @@ class OpenFoodFactsTaxonomyLoaderTest {
         val overrides = OpenFoodFactsTaxonomyLoader.parseOverridesJson(overridesJson)
 
         assertThat(overrides.version).isAtLeast(1)
-        assertThat(overrides.enrichExisting).hasSize(21)
+        assertThat(overrides.enrichExisting).hasSize(22)
         assertThat(overrides.addEntries).hasSize(21)
 
         val baseCanonicalIds = baseItems.mapNotNull { it.canonicalId?.lowercase() }.toSet()
@@ -614,7 +614,11 @@ class OpenFoodFactsTaxonomyLoaderTest {
                 "50ml d'alcool de fraise" to "alcool de fraise",
                 "1 petite tranche de lard cru" to "lard cru",
                 "Une noisette de curry en pot" to "curry",
-                "10 noisettes toastées" to "noisettes"
+                "10 noisettes toastées" to "noisettes",
+                "colorant alimentaire" to "colorant alimentaire",
+                "colorant alimentaire (rouge ou autre)" to "colorant alimentaire",
+                "un peu de colorant alimentaire vert (facultatif)" to "colorant alimentaire",
+                "colorant alimentaire rouge (facultatif)" to "colorant alimentaire"
             )
             for ((line, expectedSpan) in expectedSingleSpans) {
                 assertWithMessage("Lien cliquable attendu sur '$line'")
@@ -650,11 +654,14 @@ class OpenFoodFactsTaxonomyLoaderTest {
             assertThat(resolver.areEquivalent("jambon blanc", "jambon cuit")).isTrue()
             assertThat(resolver.areEquivalent("prosciutto cotto", "jambon blanc")).isTrue()
             assertThat(resolver.areEquivalent("jambon blanc", "jambon fumé")).isFalse()
+            assertThat(resolver.resolve("colorant alimentaire")?.canonicalId).isEqualTo("en:colour")
+            assertThat(resolver.areEquivalent("colorant alimentaire", "colorant")).isTrue()
             assertThat(offRepo.searchTaxonomy("poudre d'amandes")).isNotEmpty()
             assertThat(offRepo.searchTaxonomy("sucre roux")).isNotEmpty()
             assertThat(offRepo.searchTaxonomy("jambon fumé")).isNotEmpty()
             assertThat(offRepo.searchTaxonomy("haricots secs")).isNotEmpty()
             assertThat(offRepo.searchTaxonomy("prosciutto cotto").first().canonicalId).isEqualTo("en:cooked-ham")
+            assertThat(offRepo.searchTaxonomy("colorant alimentaire").first().canonicalId).isEqualTo("en:colour")
         } finally {
             inMemoryDb.close()
         }

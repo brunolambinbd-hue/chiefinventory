@@ -21,7 +21,7 @@ object OpenFoodFactsTaxonomyLoader {
     internal const val OVERRIDES_ASSET_FILE_NAME = "custom_taxonomy_overrides.json"
     internal const val TAXONOMY_SEED_PREFS_NAME = "off_taxonomy_seed_prefs"
     internal const val KEY_TAXONOMY_SEED_VERSION = "taxonomy_seed_version"
-    internal const val CURRENT_TAXONOMY_SEED_VERSION = 4
+    internal const val CURRENT_TAXONOMY_SEED_VERSION = 5
 
     /**
      * Enrichissement de synonymes à fusionner sur un taxon OFF existant identifié par [canonicalId].

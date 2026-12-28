@@ -210,8 +210,15 @@ object OcrRegexes {
         /** Efface les articles et prépositions de liaison en début de nom d'aliment (ex: "de la farine" -> "farine", "l'huile" -> "huile"). */
         val ARTICLE_PREFIX_FULL: Regex = Regex("(?i)^(?:de\\s+la|de\\s+l['’]|du|de|d['’]|des|la|le|l['’]|un|une)\\s+")
 
-        /** Efface les articles et prépositions de liaison avec espace optionnel en début de mot. */
-        val ARTICLE_PREFIX_OPTIONAL_SPACE: Regex = Regex("(?i)^(?:de\\s+la|de\\s+l['’]|du|de|d['’]|des|la|le|l['’]|un|une)\\s*")
+        /**
+         * Efface les articles et prépositions de liaison en début de mot :
+         * les formes élidées avec apostrophe (`l'`, `d'`, `de l'`) tolèrent un espace optionnel,
+         * tandis que les articles non élidés (`de la`, `du`, `de`, `des`, `la`, `le`, `un`, `une`)
+         * exigent un espace afin de ne jamais tronquer un nom commun (ex. `"langoustines"`, `"lardons"`).
+         */
+        val ARTICLE_PREFIX_OPTIONAL_SPACE: Regex = Regex(
+            "(?i)^(?:(?:de\\s+l|d|l)['’]\\s*|(?:de\\s+la|du|de|des|la|le|un|une)\\s+)"
+        )
 
         /** Détecte les pourcentages de concentration, cacao ou matière grasse (ex: "20%", "15 %", "70%"). */
         val PERCENTAGE_SPECIFIER: Regex = Regex("(?i)\\b\\d+\\s*%")

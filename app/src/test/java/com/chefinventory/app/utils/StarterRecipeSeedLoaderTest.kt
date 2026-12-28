@@ -1033,7 +1033,13 @@ class StarterRecipeSeedLoaderTest {
             }
         }
         val tian = frSeeds.first { it.title == "Tian de courgettes" }
-        assertThat(tian.ingredients).contains("3 Œufs")
+        assertThat(tian.ingredients).contains("3 œufs")
+        val kugel = frSeeds.first { it.title == "Kugel" }
+        assertThat(kugel.ingredients).contains("3 œufs")
+        val fraisier = frSeeds.first { it.title == "Fraisier" }
+        assertThat(fraisier.ingredients).contains("4 œufs")
+        val cantal = frSeeds.first { it.title == "Frites de cantal" }
+        assertThat(cantal.ingredients).contains("Œuf battu")
 
         val offJson = context.assets.open("off_french_taxonomy.json").use { it.readBytes().toString(Charsets.UTF_8) }
         val offCleanNames = com.chefinventory.app.data.OpenFoodFactsTaxonomyLoader.parseTaxonomyJson(offJson)

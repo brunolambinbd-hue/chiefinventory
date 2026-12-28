@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "enrichExisting": [
     {
       "canonicalId": "en:brown-sugar",
@@ -84,6 +84,10 @@
     {
       "canonicalId": "en:cooked-ham",
       "addSynonyms": ["jambon blanc", "jambon de paris", "prosciutto cotto"]
+    },
+    {
+      "canonicalId": "en:colour",
+      "addSynonyms": ["colorant alimentaire", "colorants alimentaires"]
     }
   ],
   "addEntries": [

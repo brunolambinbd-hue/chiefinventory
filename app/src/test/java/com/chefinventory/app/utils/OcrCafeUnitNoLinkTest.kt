@@ -145,4 +145,48 @@ class OcrCafeUnitNoLinkTest {
             .that(clickedCuiller.last())
             .isEqualTo("cannelle en poudre")
     }
+
+    /**
+     * Vérifie que `"15 cl café très fort"` (Tiramisu) crée un unique lien sur `"café"` (et non sur `"très"`/`"fort"`),
+     * tandis qu'une unité composée en milieu de ligne (`"sucre (1 cuillère à café)"`, `"huile (2 cuillères à soupe)"`)
+     * ne crée jamais de faux lien sur `"café"` ni `"soupe"`.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFormatIngredientHyperlinks_CafeWithQualifiersAndMidLineUnits() {
+        val offTaxonomy = listOf("café", "soupe", "sucre", "miel", "huile", "sel", "poivre", "estragon")
+
+        fun spansOf(line: String): List<String> =
+            IngredientParser.findCoreIngredientSpans(line, vocabulary, offTaxonomy)
+                .map { line.substring(it.first, it.last).trim() }
+
+        assertWithMessage("'15 cl café très fort' doit souligner uniquement 'café'")
+            .that(spansOf("15 cl café très fort"))
+            .containsExactly("café")
+        assertWithMessage("'1 tasse de café' doit souligner uniquement 'café'")
+            .that(spansOf("1 tasse de café"))
+            .containsExactly("café")
+        assertWithMessage("'200 ml de soupe' doit souligner uniquement 'soupe'")
+            .that(spansOf("200 ml de soupe"))
+            .containsExactly("soupe")
+        assertWithMessage("Une unité 'cuillère à café' en milieu de ligne ne doit jamais créer de lien sur 'café'")
+            .that(spansOf("1 cuillère à café de sucre ou 1 cuillère à café de miel"))
+            .containsExactly("sucre", "miel")
+            .inOrder()
+        assertWithMessage("Une unité 'cuillères à soupe' en milieu de ligne ne doit jamais créer de lien sur 'soupe'")
+            .that(spansOf("huile (2 cuillères à soupe)"))
+            .containsExactly("huile")
+        assertWithMessage("'1 cuil. à café d'estragon' ne doit jamais créer de lien sur 'café'")
+            .that(spansOf("1 cuil. à café d'estragon"))
+            .containsExactly("estragon")
+        assertWithMessage("'100 ml /3 cuillère à soupe d'eau' ne doit jamais créer de lien sur 'soupe' en fallback")
+            .that(
+                IngredientParser.findCoreIngredientSpans(
+                    "100 ml /3 cuillère à soupe d'eau",
+                    vocabulary,
+                    listOf("eau", "soupe de légumes")
+                ).map { "100 ml /3 cuillère à soupe d'eau".substring(it.first, it.last).trim() }
+            )
+            .containsExactly("eau")
+    }
 }

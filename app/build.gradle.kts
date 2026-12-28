@@ -124,17 +124,21 @@ android {
         animationsDisabled = true
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
-        unitTests.all {
-            it.maxHeapSize = "1536m"
-            it.forkEvery = 40
-            it.maxParallelForks = 1
-            it.jvmArgs(
+        unitTests.all { test ->
+            test.maxHeapSize = "1536m"
+            test.forkEvery = 40
+            test.maxParallelForks = 1
+            test.jvmArgs(
                 "-XX:+EnableDynamicAgentLoading",
                 "-Xshare:off",
                 "-XX:MaxMetaspaceSize=512m",
                 "-XX:CICompilerCount=2",
                 "-XX:+UseG1GC"
             )
+            project.findProperty("wikibooksAuditOutput")?.toString()?.let { outPath ->
+                test.systemProperty("wikibooksAuditOutput", outPath)
+                test.outputs.upToDateWhen { false }
+            }
         }
     }
 }

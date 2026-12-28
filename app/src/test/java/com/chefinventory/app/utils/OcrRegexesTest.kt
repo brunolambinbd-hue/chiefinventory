@@ -556,9 +556,27 @@ class OcrRegexesTest {
         val replacedLe = "le beurre".replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_FULL, "").trim()
         assertWithMessage("ARTICLE_PREFIX_FULL doit supprimer 'le '").that(replacedLe).isEqualTo("beurre")
 
-        // 2. ARTICLE_PREFIX_OPTIONAL_SPACE
+        // 2. ARTICLE_PREFIX_OPTIONAL_SPACE : élisions tolèrent 0 espace, articles entiers exigent un espace
         val replacedNoSpace = "l'huile".replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE, "").trim()
         assertWithMessage("ARTICLE_PREFIX_OPTIONAL_SPACE doit supprimer 'l''").that(replacedNoSpace).isEqualTo("huile")
+
+        val replacedElidedDe = "d'olive".replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE, "").trim()
+        assertWithMessage("ARTICLE_PREFIX_OPTIONAL_SPACE doit supprimer 'd''").that(replacedElidedDe).isEqualTo("olive")
+
+        val replacedArticleWithSpace = "la farine".replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE, "").trim()
+        assertWithMessage("ARTICLE_PREFIX_OPTIONAL_SPACE doit supprimer 'la '").that(replacedArticleWithSpace).isEqualTo("farine")
+
+        val keptLangoustines = "langoustines".replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE, "").trim()
+        assertWithMessage("ARTICLE_PREFIX_OPTIONAL_SPACE ne doit PAS tronquer 'langoustines'")
+            .that(keptLangoustines).isEqualTo("langoustines")
+
+        val keptLardons = "lardons".replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE, "").trim()
+        assertWithMessage("ARTICLE_PREFIX_OPTIONAL_SPACE ne doit PAS tronquer 'lardons'")
+            .that(keptLardons).isEqualTo("lardons")
+
+        val keptLevure = "levure".replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE, "").trim()
+        assertWithMessage("ARTICLE_PREFIX_OPTIONAL_SPACE ne doit PAS tronquer 'levure'")
+            .that(keptLevure).isEqualTo("levure")
     }
 
     @Test
