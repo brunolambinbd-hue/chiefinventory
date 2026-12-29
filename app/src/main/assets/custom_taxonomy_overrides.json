@@ -1,9 +1,9 @@
 {
-  "version": 6,
+  "version": 7,
   "enrichExisting": [
     {
       "canonicalId": "en:brown-sugar",
-      "addSynonyms": ["sucre roux", "cassonade", "sucre roux de canne"]
+      "addSynonyms": ["sucre roux", "cassonade", "sucre cassonade", "cassonade blonde", "cassonade brune", "sucre roux de canne"]
     },
     {
       "canonicalId": "en:whole-cane-sugar",
@@ -228,6 +228,34 @@
     {
       "canonicalId": "en:tamarind",
       "addSynonyms": ["tommy", "tomi"]
+    },
+    {
+      "canonicalId": "en:ginkgo-nuts",
+      "addSynonyms": ["graines de ginkgo", "graine de ginkgo", "noix de ginkgo", "ginkgo"]
+    },
+    {
+      "canonicalId": "en:katsuobushi",
+      "addSynonyms": ["poudre de bonite", "bonite en poudre", "bonite séchée", "copeaux de bonite", "flocons de bonite"]
+    },
+    {
+      "canonicalId": "en:black-cumin",
+      "addSynonyms": ["graines de nigelle", "graine de nigelle", "nigelle"]
+    },
+    {
+      "canonicalId": "en:onion-powder",
+      "addSynonyms": ["poudre d'oignon", "poudre d'oignons"]
+    },
+    {
+      "canonicalId": "en:aniseed",
+      "addSynonyms": ["anis vert", "anis vert en poudre", "anis en poudre", "graines d'anis", "graines d'anis vert"]
+    },
+    {
+      "canonicalId": "en:star-anise",
+      "addSynonyms": ["graines d'anis étoilé", "graine d'anis étoilé", "badiane", "badiane étoilée"]
+    },
+    {
+      "canonicalId": "en:cocoa-powder",
+      "addSynonyms": ["cacao en poudre", "cacao amer en poudre", "cacao non sucré en poudre"]
     }
   ],
   "addEntries": [
@@ -934,6 +962,22 @@
       "synonyms": null,
       "parentsStr": "en:liqueur",
       "canonicalId": "en:limoncello"
+    },
+    {
+      "cleanName": "dashi",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "bouillon dashi, dashi en poudre, hondashi",
+      "parentsStr": "en:broth",
+      "canonicalId": "fr:dashi"
+    },
+    {
+      "cleanName": "poudre à crème anglaise",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "poudre à crème, poudre à crème pâtissière, poudre à pudding, poudre à flan, custard powder",
+      "parentsStr": null,
+      "canonicalId": "fr:poudre-a-creme"
     }
   ]
 }

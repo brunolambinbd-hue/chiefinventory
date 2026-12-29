@@ -2003,4 +2003,99 @@ class IngredientParserTest {
         // Re-appel sur même vocabulaire pour exercer le hit de cache
         assertThat(IngredientParser.isIngredientSubHeader("Garniture", customVocab)).isTrue()
     }
+
+    /**
+     * Vérifie que [IngredientParser.isSpoonOrCupUnitMatch] rejette également les composés
+     * commençant par `café` ou `soupe` à cheval sur une unité (`une cuillère à café en poudre`
+     * dans *Compote d'abricots*, `2 cuillères à soupe de poisson`), tout en préservant les
+     * vrais ingrédients composés (`2 cuillères à soupe de café en poudre`, `1 bol de soupe de tomates`).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_SpoonUnitBlocksCompoundCafeAndSoupeMatches() {
+        OcrVocabularyLoader.clearCache()
+        IngredientParser.clearCoreSpanIndexCache()
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val offDict = listOf(
+            "cannelle", "café", "café en poudre", "soupe", "soupe de poisson",
+            "soupe de tomates", "poisson", "tomates"
+        )
+
+        fun spansOf(line: String): List<String> =
+            IngredientParser.findCoreIngredientSpans(line, vocab, offDict)
+                .map { line.substring(it.first, it.last).trim() }
+
+        // Compote d'abricots : aucun faux lien 'café en poudre' sur l'unité 'cuillère à café'
+        assertThat(spansOf("éventuellement un peu de cannelle : 1 bâton ou une cuillère à café en poudre"))
+            .containsExactly("cannelle")
+        // Unité 'cuillère à soupe' suivie d'un poisson : aucun faux lien 'soupe de poisson'
+        assertThat(spansOf("2 cuillères à soupe de poisson"))
+            .containsExactly("poisson")
+        // Vrais ingrédients composés préservés
+        assertThat(spansOf("2 cuillères à soupe de café en poudre"))
+            .containsExactly("café en poudre")
+        assertThat(spansOf("1 bol de soupe de tomates"))
+            .containsExactly("soupe de tomates")
+    }
+
+    /**
+     * Vérifie que [IngredientParser.parse] et [IngredientParser.extractPositionalParenthetical]
+     * conservent en place les parenthèses multiples (*Loukoum*, *Spritz*) ou médianes (*Carbonade flamande*),
+     * gèrent les parenthèses imbriquées (*Banana split*, *Tarte flambée*) sans jamais casser la phrase,
+     * et continuent d'extraire les parenthèses uniques en début ou en fin de ligne.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testPositionalAndBalancedParenthesesPreservation() {
+        // 1. Multiples parenthèses (Loukoum & Spritz) : ordre d'origine strictement préservé
+        val loukoumLine = "sucre glace pour enrobage (remplaçable par du sucre en poudre, ou de la poudre de noix de coco) (le sucre glace est préféré)"
+        val parsedLoukoum = RecipeShoppingBeautifier.parseToRecipeIngredient(loukoumLine, 1L)
+        assertThat(parsedLoukoum.supplementalInfo).isNull()
+        assertThat(com.chefinventory.app.ui.actvity.EditRecipeActivity.formatIngredientForDisplay(parsedLoukoum))
+            .isEqualTo(loukoumLine)
+
+        val spritzLine = "6 cl vin blanc tranquille (chardonnay) ou effervescent (prosecco, cava, crémant)"
+        val parsedSpritz = RecipeShoppingBeautifier.parseToRecipeIngredient(spritzLine, 1L)
+        assertThat(parsedSpritz.supplementalInfo).isNull()
+        assertThat(com.chefinventory.app.ui.actvity.EditRecipeActivity.formatIngredientForDisplay(parsedSpritz))
+            .isEqualTo("6 cl de vin blanc tranquille (chardonnay) ou effervescent (prosecco, cava, crémant)")
+
+        // 2. Parenthèse médiane (Carbonade flamande) : laissée en place sans glisser à la fin
+        val carboLine = "1 kg de bœuf (typiquement de la joue ou du paleron) ou de porc à braiser"
+        val parsedCarbo = RecipeShoppingBeautifier.parseToRecipeIngredient(carboLine, 1L)
+        assertThat(parsedCarbo.supplementalInfo).isNull()
+        assertThat(com.chefinventory.app.ui.actvity.EditRecipeActivity.formatIngredientForDisplay(parsedCarbo))
+            .isEqualTo(carboLine)
+
+        // 3. Parenthèses imbriquées en fin de ligne (Banana split & Tarte flambée) : extraites en bloc équilibré
+        val bananaLine = "glace (parfum(s) de votre choix)"
+        val parsedBanana = IngredientParser.parse(bananaLine)
+        assertThat(parsedBanana.name).isEqualTo("glace")
+        assertThat(parsedBanana.supplementalInfo).isEqualTo("parfum(s) de votre choix")
+
+        val tarteLine = "1 œuf entier (l'albumine (le blanc d'œuf) fera office de liant)"
+        val parsedTarte = IngredientParser.parse(tarteLine)
+        assertThat(parsedTarte.quantity).isEqualTo(1.0)
+        assertThat(parsedTarte.name).isEqualTo("œuf entier")
+        assertThat(parsedTarte.supplementalInfo).isEqualTo("l'albumine (le blanc d'œuf) fera office de liant")
+
+        // 4. Parenthèse unique en début ou fin de ligne : extraction conservée
+        val leading = IngredientParser.parse("(optionnel) 5 cl d'eau")
+        assertThat(leading.quantity).isEqualTo(5.0)
+        assertThat(leading.unit).isEqualTo("cl")
+        assertThat(leading.name).isEqualTo("eau")
+        assertThat(leading.supplementalInfo).isEqualTo("optionnel")
+
+        val trailing = IngredientParser.parse("250 g de farine (tamisée).")
+        assertThat(trailing.quantity).isEqualTo(250.0)
+        assertThat(trailing.unit).isEqualTo("g")
+        assertThat(trailing.name).isEqualTo("farine")
+        assertThat(trailing.supplementalInfo).isEqualTo("tamisée")
+
+        // 5. Cas limites : parenthèses déséquilibrées, vide ou parenthèse seule
+        assertThat(IngredientParser.findTopLevelParenthesisBlocks("4 cebettes (petits oignons")).isNull()
+        assertThat(IngredientParser.findTopLevelParenthesisBlocks("fermant) seul")).isNull()
+        assertThat(IngredientParser.extractPositionalParenthetical("(bio)")).isEqualTo("" to "bio")
+        assertThat(IngredientParser.extractPositionalParenthetical("farine ()")).isEqualTo("farine" to null)
+    }
 }

@@ -82,12 +82,30 @@ RE_AFTER_QUALIFIER = re.compile(
     re.IGNORECASE,
 )
 RE_BEFORE_COMPOUND_HEAD = re.compile(
-    r"(?:^|\s)(poudre|farine|f[ée]cule|huile|jus|zeste|extrait|essence|cr[èe]me|sauce|bouillon|vinaigre|"
+    r"(?:^|[\s(])(poudre|farine|f[ée]cule|huile|jus|zeste|extrait|essence|cr[èe]me|sauce|bouillon|vinaigre|"
     r"sirop|liqueur|alcool|gel[ée]e|marmelade|confiture|coulis|pur[ée]e|p[âa]te|mousse|flocons?|graines?|"
     r"fleurs?|feuilles?|baies?|gousses?|filets?|tranches?|hachis|poitrine|bicarbonate|levure|sucre|"
-    r"fromage|beurre|lait|pain|vin|pignons?)\s+(?:de\s+la\s+|de\s+l['’]\s*|du\s+|des\s+|de\s+|d['’]\s*)?$",
+    r"fromage|beurre|lait|pain|vin|pignons?)\s+(?:de\s+la\s+|de\s+l['’]\s*|du\s+|des\s+|de\s+|d['’]\s*|à\s+)?$",
     re.IGNORECASE,
 )
+RE_POWDER_WORD = re.compile(r"\bpoudres?\b", re.IGNORECASE)
+RE_SEED_WORD = re.compile(r"\bgraines?\b", re.IGNORECASE)
+RE_SPOON_CAFE_EN_POUDRE = re.compile(
+    r"(?:cuill[èe]re?s?|cuiller[ée]e?s?|c\.)\s+[àa]\s+caf[ée]\s+en\s+poudre\b",
+    re.IGNORECASE,
+)
+RE_NON_SUCRE_EN_POUDRE = re.compile(r"\bnon\s+sucr[ée]e?s?\s+en\s+poudre\b", re.IGNORECASE)
+# Taxons bruts qui possèdent un taxon poudre dédié distinct dans OFF (ex. cacao en poudre -> en:cocoa-powder)
+POWDER_DEDICATED_CANONICAL_HINTS = {
+    "en:cocoa": "en:cocoa-powder",
+    "en:cinnamon": "en:cinnamon-powder",
+    "en:garlic": "en:garlic-powder",
+    "en:onion": "en:onion-powder",
+    "en:almond": "en:powdered-almonds",
+    "en:vanilla": "en:vanilla-powder",
+    "en:milk": "en:milk-powder",
+    "en:whole-milk": "en:whole-milk-powder",
+}
 # Prépositions suivies de mots non alimentaires fréquents (évite les faux positifs de troncature)
 NON_FOOD_DE_COMPLEMENTS = {
     "qualite", "preference", "saison", "cuisine", "table", "campagne", "mer", "source",
@@ -98,13 +116,15 @@ NON_FOOD_DE_COMPLEMENTS = {
     "fleur", "bouquet", "temps", "minutes", "heures",
 }
 # Noms de tête qui ne signalent pas une troncature avant un ingrédient (ex. "gousses d'ail", "tranches de jambon")
-UNIT_LIKE_HEADS = {"gousses", "gousse", "tranches", "tranche", "feuilles", "feuille", "filets", "filet", "graines", "graine"}
+UNIT_LIKE_HEADS = {"gousses", "gousse", "tranches", "tranche", "feuilles", "feuille", "filets", "filet"}
 
 ANOMALY_LABELS = {
     "NO_SPAN_UNEXPECTED": ("Sans lien (inattendu)", "danger"),
     "UNRESOLVED_CANONICAL": ("Non résolu canonique", "danger"),
+    "POWDER_SEED_ISSUE": ("Poudres & Graines (à vérifier)", "warning"),
     "POSSIBLE_TRUNCATION_AFTER": ("Tronqué possible (après)", "warning"),
     "POSSIBLE_TRUNCATION_BEFORE": ("Tronqué possible (avant)", "warning"),
+    "POWDER_OR_SEED": ("Poudres & Graines (toutes)", "info"),
     "MULTI_SPAN": ("Multi-spans", "info"),
     "PAREN_SPAN": ("Lien dans parenthèses", "purple"),
     "TEXT_QUALITY": ("Qualité texte", "warning"),
@@ -114,6 +134,7 @@ ANOMALY_LABELS = {
 ACTIONABLE_ANOMALIES = {
     "NO_SPAN_UNEXPECTED",
     "UNRESOLVED_CANONICAL",
+    "POWDER_SEED_ISSUE",
     "POSSIBLE_TRUNCATION_AFTER",
     "POSSIBLE_TRUNCATION_BEFORE",
     "TEXT_QUALITY",
@@ -250,6 +271,45 @@ def analyze_audit_data(data: dict[str, Any]) -> dict[str, Any]:
             if paren_texts:
                 flags.append("PAREN_SPAN")
                 notes.append("Dans parenthèses : " + ", ".join(paren_texts))
+
+            # 2bis. Audit dédié Poudres & Graines
+            has_powder = bool(RE_POWDER_WORD.search(display))
+            has_seed = bool(RE_SEED_WORD.search(display))
+            if (has_powder or has_seed) and "NO_SPAN_EXCLUDED" not in flags:
+                flags.append("POWDER_OR_SEED")
+                ps_notes: list[str] = []
+                span_texts_norm = [strip_accents(s.get("text", "")) for s in spans]
+                span_cids = [s.get("canonicalId") for s in spans]
+
+                if has_powder:
+                    if RE_SPOON_CAFE_EN_POUDRE.search(display) and "en:coffee-powder" in span_cids:
+                        ps_notes.append("Faux positif unité 'cuillère à café en poudre' -> en:coffee-powder")
+                    if RE_NON_SUCRE_EN_POUDRE.search(display) and "en:sugar" in span_cids:
+                        ps_notes.append("Faux positif 'non sucré en poudre' -> en:sugar")
+                    powder_in_line = len(RE_POWDER_WORD.findall(display))
+                    powder_in_spans = sum(len(RE_POWDER_WORD.findall(t)) for t in span_texts_norm)
+                    if powder_in_spans < powder_in_line:
+                        ps_notes.append("Mention 'poudre' non capturée par un lien")
+                    for s, t_norm in zip(spans, span_texts_norm):
+                        cid = s.get("canonicalId")
+                        if t_norm in {"poudre", "poudres"}:
+                            ps_notes.append(f"Lien poudre trop générique : '{s.get('text')}' ({cid or 'NULL'})")
+                        elif RE_POWDER_WORD.search(t_norm) and cid in POWDER_DEDICATED_CANONICAL_HINTS:
+                            ps_notes.append(
+                                f"'{s.get('text')}' résout vers '{cid}' au lieu du taxon poudre '{POWDER_DEDICATED_CANONICAL_HINTS[cid]}'"
+                            )
+
+                if has_seed:
+                    if not any(RE_SEED_WORD.search(t) for t in span_texts_norm):
+                        ps_notes.append("Mention 'graine(s)' absente des liens détectés")
+                    for s, t_norm in zip(spans, span_texts_norm):
+                        cid = s.get("canonicalId")
+                        if cid == "en:seed" or t_norm in {"graine", "graines"}:
+                            ps_notes.append(f"Lien graine trop générique : '{s.get('text')}' ({cid or 'NULL'})")
+
+                if ps_notes:
+                    flags.append("POWDER_SEED_ISSUE")
+                    notes.extend(ps_notes)
 
             # 3. Qualité texte résiduelle
             tq_notes = []
@@ -600,6 +660,7 @@ def write_markdown_summary(analyzed: dict[str, Any], out_md: Path) -> None:
     for code in [
         "NO_SPAN_UNEXPECTED",
         "UNRESOLVED_CANONICAL",
+        "POWDER_SEED_ISSUE",
         "POSSIBLE_TRUNCATION_AFTER",
         "POSSIBLE_TRUNCATION_BEFORE",
         "TEXT_QUALITY",
@@ -623,6 +684,33 @@ def write_markdown_summary(analyzed: dict[str, Any], out_md: Path) -> None:
             lines.append(
                 f"| {title.replace('|', '/')} | {disp.replace('|', '/')} | {spans_str.replace('|', '/')} | {note.replace('|', '/')} |"
             )
+
+    # Synthèse dédiée des mappings Poudres & Graines (toutes les lignes)
+    powder_lines = 0
+    seed_lines = 0
+    mapping_counts: collections.Counter[tuple[str, str, str]] = collections.Counter()
+    for rec in analyzed["recipes"]:
+        for ln in rec["lines"]:
+            if "POWDER_OR_SEED" not in ln["flags"]:
+                continue
+            disp = ln["displayLine"]
+            kind = "Graine" if RE_SEED_WORD.search(disp) else "Poudre"
+            if RE_POWDER_WORD.search(disp):
+                powder_lines += 1
+            if RE_SEED_WORD.search(disp):
+                seed_lines += 1
+            for s in ln["spans"]:
+                mapping_counts[(kind, s.get("text", "").lower(), str(s.get("canonicalId") or "NULL"))] += 1
+
+    lines.extend([
+        "",
+        f"## Synthèse complète Poudres & Graines ({powder_lines} poudres, {seed_lines} graines)",
+        "",
+        "| Type | Lien détecté | canonicalId | Occurrences |",
+        "|---|---|---|---:|",
+    ])
+    for (kind, txt, cid), cnt in sorted(mapping_counts.items(), key=lambda kv: (kv[0][0], -kv[1], kv[0][1])):
+        lines.append(f"| {kind} | `{txt.replace('|', '/')}` | `{cid}` | {cnt} |")
 
     out_md.parent.mkdir(parents=True, exist_ok=True)
     out_md.write_text("\n".join(lines) + "\n", encoding="utf-8")

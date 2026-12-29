@@ -78,12 +78,12 @@ class RecipeShoppingPlannerTest {
         val laitCandidate = plan.candidates.first { it.recipeIngredient.ingredientName == "Lait" }
         assertThat(laitCandidate.alreadyInStockShoppingList).isTrue()
         assertThat(laitCandidate.preselected).isFalse()
-        assertThat(laitCandidate.displayLabel).isEqualTo("50 cl Lait")
+        assertThat(laitCandidate.displayLabel).isEqualTo("50 cl de Lait")
 
         val ricottaCandidate = plan.candidates.first { it.recipeIngredient.ingredientName == "Ricotta" }
         assertThat(ricottaCandidate.alreadyInStockShoppingList).isFalse()
         assertThat(ricottaCandidate.preselected).isTrue()
-        assertThat(ricottaCandidate.displayLabel).isEqualTo("250 g Ricotta (fraîche)")
+        assertThat(ricottaCandidate.displayLabel).isEqualTo("250 g de Ricotta (fraîche)")
 
         val basilicCandidate = plan.candidates.first { it.recipeIngredient.ingredientName == "Basilic" }
         assertThat(basilicCandidate.alreadyInStockShoppingList).isFalse()
@@ -180,7 +180,7 @@ class RecipeShoppingPlannerTest {
             pantryIngredients = emptyList()
         )
         assertThat(plan.candidates).hasSize(1)
-        assertThat(plan.candidates[0].displayLabel).isEqualTo("1 boule mozzarella")
+        assertThat(plan.candidates[0].displayLabel).isEqualTo("1 boule de mozzarella")
         assertThat(plan.candidates[0].recipeIngredient.quantityRequired).isEqualTo(1.0)
         assertThat(plan.candidates[0].recipeIngredient.unit).isEqualTo("boule")
         assertThat(plan.candidates[0].recipeIngredient.ingredientName).isEqualTo("mozzarella")

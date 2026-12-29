@@ -330,8 +330,8 @@ class OpenFoodFactsTaxonomyLoaderTest {
         val overrides = OpenFoodFactsTaxonomyLoader.parseOverridesJson(overridesJson)
 
         assertThat(overrides.version).isAtLeast(1)
-        assertThat(overrides.enrichExisting).hasSize(57)
-        assertThat(overrides.addEntries).hasSize(88)
+        assertThat(overrides.enrichExisting).hasSize(64)
+        assertThat(overrides.addEntries).hasSize(90)
 
         val baseCanonicalIds = baseItems.mapNotNull { it.canonicalId?.lowercase() }.toSet()
         val baseCleanNames = baseItems.map { it.cleanName.lowercase() }.toSet()
@@ -949,6 +949,80 @@ class OpenFoodFactsTaxonomyLoaderTest {
             assertThat(resolver.areEquivalent("tommy", "tamarin")).isTrue()
             assertThat(spansOf("4 bonnes poignées de tommy")).containsExactly("tommy")
             assertThat(offRepo.searchTaxonomy("tommy").first().canonicalId).isEqualTo("en:tamarind")
+
+            // 12. Chawanmushi / graines & poudres (ginkgo, poudre de bonite/katsuobushi, dashi, nigelle, poudre d'oignon)
+            val expectedSeedsPowdersCanonical = mapOf(
+                "graines de ginkgo" to "en:ginkgo-nuts",
+                "noix de ginkgo" to "en:ginkgo-nuts",
+                "poudre de bonite" to "en:katsuobushi",
+                "bonite séchée" to "en:katsuobushi",
+                "dashi" to "fr:dashi",
+                "bouillon dashi" to "fr:dashi",
+                "graines de nigelle" to "en:black-cumin",
+                "poudre d'oignon" to "en:onion-powder"
+            )
+            for ((term, expectedId) in expectedSeedsPowdersCanonical) {
+                assertWithMessage("Résolution canonique attendue pour '$term'")
+                    .that(resolver.resolve(term)?.canonicalId)
+                    .isEqualTo(expectedId)
+            }
+            assertThat(spansOf("graines de ginkgo (peut être omis)")).containsExactly("graines de ginkgo")
+            assertThat(spansOf("4 g dashi (poudre de bonite)")).containsExactly("dashi", "poudre de bonite").inOrder()
+            assertThat(spansOf("2 cuillerées à thé graines de nigelle")).containsExactly("graines de nigelle")
+            assertThat(spansOf("6 g poudre d'oignon")).containsExactly("poudre d'oignon")
+            assertThat(resolver.areEquivalent("dashi", "bouillon")).isTrue()
+            assertThat(resolver.areEquivalent("poudre de bonite", "katsuobushi")).isTrue()
+            assertThat(resolver.areEquivalent("graines de ginkgo", "graines de nigelle")).isFalse()
+            assertThat(offRepo.searchTaxonomy("graines de ginkgo").first().canonicalId).isEqualTo("en:ginkgo-nuts")
+            assertThat(offRepo.searchTaxonomy("poudre de bonite").first().canonicalId).isEqualTo("en:katsuobushi")
+            assertThat(offRepo.searchTaxonomy("dashi").first().canonicalId).isEqualTo("fr:dashi")
+
+            // 13. Anis vert & anis étoilé (en:aniseed vs en:star-anise, aucune collision sur graines d'anis étoilé)
+            assertThat(resolver.resolve("anis vert")?.canonicalId).isEqualTo("en:aniseed")
+            assertThat(resolver.resolve("anis vert en poudre")?.canonicalId).isEqualTo("en:aniseed")
+            assertThat(resolver.resolve("graines d'anis vert")?.canonicalId).isEqualTo("en:aniseed")
+            assertThat(resolver.resolve("graines d'anis étoilé")?.canonicalId).isEqualTo("en:star-anise")
+            assertThat(resolver.resolve("badiane")?.canonicalId).isEqualTo("en:star-anise")
+            assertThat(spansOf("1 cuillère à café d'anis vert en poudre")).containsExactly("anis vert en poudre")
+            assertThat(spansOf("10 graines d'anis étoilé")).containsExactly("graines d'anis étoilé")
+            assertThat(resolver.areEquivalent("anis vert en poudre", "anis")).isTrue()
+            assertThat(resolver.areEquivalent("anis vert", "anis étoilé")).isFalse()
+            assertThat(resolver.areEquivalent("graines d'anis étoilé", "graines d'anis vert")).isFalse()
+            assertThat(offRepo.searchTaxonomy("anis vert").first().canonicalId).isEqualTo("en:aniseed")
+            assertThat(offRepo.searchTaxonomy("badiane").first().canonicalId).isEqualTo("en:star-anise")
+
+            // 14. Poudre à crème anglaise / poudre à pudding (distincte de la crème anglaise liquide et de la Maïzena)
+            assertThat(resolver.resolve("poudre à crème anglaise")?.canonicalId).isEqualTo("fr:poudre-a-creme")
+            assertThat(resolver.resolve("poudre à pudding")?.canonicalId).isEqualTo("fr:poudre-a-creme")
+            assertThat(resolver.resolve("poudre à flan")?.canonicalId).isEqualTo("fr:poudre-a-creme")
+            assertThat(spansOf("1 sachet de poudre à crème anglaise")).containsExactly("poudre à crème anglaise")
+            assertThat(resolver.areEquivalent("poudre à crème anglaise", "crème anglaise")).isFalse()
+            assertThat(resolver.areEquivalent("poudre à crème anglaise", "fécule de maïs")).isFalse()
+            assertThat(offRepo.searchTaxonomy("poudre à pudding").first().canonicalId).isEqualTo("fr:poudre-a-creme")
+
+            // 15. Sucre cassonade & variantes blonde/brune (en:brown-sugar, 1 seul lien au lieu de sucre + cassonade)
+            assertThat(resolver.resolve("sucre cassonade")?.canonicalId).isEqualTo("en:brown-sugar")
+            assertThat(resolver.resolve("cassonade blonde")?.canonicalId).isEqualTo("en:brown-sugar")
+            assertThat(resolver.resolve("cassonade brune")?.canonicalId).isEqualTo("en:brown-sugar")
+            assertThat(spansOf("4 cuillères à soupe de sucre cassonade")).containsExactly("sucre cassonade")
+            assertThat(spansOf("100 g de cassonade blonde")).containsExactly("cassonade blonde")
+            assertThat(spansOf("100 g de cassonade brune")).containsExactly("cassonade brune")
+            assertThat(resolver.areEquivalent("sucre cassonade", "cassonade")).isTrue()
+            assertThat(resolver.areEquivalent("sucre cassonade", "sucre roux")).isTrue()
+            assertThat(resolver.areEquivalent("cassonade blonde", "cassonade brune")).isTrue()
+            assertThat(resolver.resolve("sucre cassonade")?.parentIds).contains("en:sugar")
+            assertThat(resolver.areEquivalent("sucre cassonade", "sucre blanc")).isFalse()
+            assertThat(offRepo.searchTaxonomy("sucre cassonade").first().canonicalId).isEqualTo("en:brown-sugar")
+
+            // 16. Cacao en poudre (en:cocoa-powder, évite la retombée vers le parent générique en:cocoa)
+            assertThat(resolver.resolve("cacao en poudre")?.canonicalId).isEqualTo("en:cocoa-powder")
+            assertThat(resolver.resolve("cacao amer en poudre")?.canonicalId).isEqualTo("en:cocoa-powder")
+            assertThat(resolver.resolve("cacao non sucré en poudre")?.canonicalId).isEqualTo("en:cocoa-powder")
+            assertThat(spansOf("2 cuillerées de cacao en poudre")).containsExactly("cacao en poudre")
+            assertThat(resolver.areEquivalent("cacao en poudre", "poudre de cacao")).isTrue()
+            assertThat(resolver.areEquivalent("poudre de cacao", "cacao en poudre")).isTrue()
+            assertThat(resolver.areEquivalent("beurre de cacao", "cacao en poudre")).isFalse()
+            assertThat(offRepo.searchTaxonomy("cacao en poudre").first().canonicalId).isEqualTo("en:cocoa-powder")
         } finally {
             inMemoryDb.close()
         }

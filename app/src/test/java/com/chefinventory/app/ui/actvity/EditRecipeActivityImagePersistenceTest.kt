@@ -151,7 +151,27 @@ class EditRecipeActivityImagePersistenceTest {
             supplementalInfo = null
         )
         assertThat(EditRecipeActivity.formatIngredientForDisplay(legacyIng))
-            .isEqualTo("4 cuillères à café sirop d'orgeat")
+            .isEqualTo("4 cuillères à café de sirop d'orgeat")
+
+        val anisIng = com.chefinventory.app.model.RecipeIngredient(
+            recipeId = 1L,
+            ingredientName = "anis vert en poudre",
+            quantityRequired = 1.0,
+            unit = "cuillère à café",
+            supplementalInfo = null
+        )
+        assertThat(EditRecipeActivity.formatIngredientForDisplay(anisIng))
+            .isEqualTo("1 cuillère à café d'anis vert en poudre")
+
+        val haricotsIng = com.chefinventory.app.model.RecipeIngredient(
+            recipeId = 1L,
+            ingredientName = "haricots verts",
+            quantityRequired = 200.0,
+            unit = "g",
+            supplementalInfo = null
+        )
+        assertThat(EditRecipeActivity.formatIngredientForDisplay(haricotsIng))
+            .isEqualTo("200 g de haricots verts")
 
         val legacyOeuf = com.chefinventory.app.model.RecipeIngredient(
             recipeId = 1L,

@@ -49,7 +49,8 @@ object Ocr5BeautifierIngredient {
             vocab.ingredientFillers + 
             containerAndMeasurementUnits + 
             articlesAndDeterminers + 
-            vocab.ingredientFruitParts
+            vocab.ingredientFruitParts +
+            vocab.nonIngredientSpanExclusions
         ).map { OcrLevenshteinUtils.stripAccents(it.trim()).uppercase() }.toSet()
 
         val mergedVarieties = Ocr5BeautifierIngredientVarietyMerger.beautifyIngredientVarieties(ingredients, baseIngredients, varietyQualifiers)
@@ -154,7 +155,7 @@ object Ocr5BeautifierIngredient {
         standaloneTrashWords: Set<String>,
         allAdjectivesAndModifiers: Set<String>
     ): String {
-        val cleanWord = word.trim().trim('.', ',', ';', ':', '!', '?', '•', '-', '*')
+        val cleanWord = word.trim().trim('.', ',', ';', ':', '!', '?', '•', '-', '*', '(', ')', '«', '»', '"')
         val cleanWordAccent = OcrLevenshteinUtils.stripAccents(cleanWord)
         val cleanWordSingular = cleanWordAccent.lowercase().removeSuffix("s").removeSuffix("x")
         val isAlreadyInDict = dictHashSet.contains(cleanWordAccent) || dictHashSet.contains(cleanWordSingular)
@@ -248,7 +249,7 @@ object Ocr5BeautifierIngredient {
         val parsed = IngredientParser.parse(cleaned, vocab.culinaryMeasurementUnits)
         val name = parsed.name.trim()
         if (name.isNotEmpty()) {
-            val nameWords = name.split(Regex("\\s+"))
+            val nameWords = name.replace(OcrRegexes.Ingredients.PARENTHESES, " ").trim().split(Regex("\\s+"))
             nameWords.forEach { word ->
                 cleaned = correctWordWithLevenshtein(
                     cleaned, word, fullDictionary, dictHashSet, standaloneTrashWords, allAdjectivesAndModifiers

@@ -111,17 +111,6 @@ public object MatchRecipeInventoryEngine {
     }
 
     /**
-     * Formats a culinary unit string with trailing space if present.
-     *
-     * @param unit The unit string, or null if unspecified.
-     * @return The formatted unit string.
-     */
-    private fun formatUnit(unit: String?): String {
-        if (unit.isNullOrBlank()) return ""
-        return "$unit "
-    }
-
-    /**
      * Formats supplemental info in parentheses if present.
      *
      * @param info The supplemental info string, or null if unspecified.
@@ -140,9 +129,9 @@ public object MatchRecipeInventoryEngine {
      */
     internal fun formatMissingIngredient(req: RecipeIngredient): String {
         val formattedQty = formatQuantity(req.quantityRequired)
-        val unitStr = formatUnit(req.unit)
+        val unitAndName = RecipeShoppingBeautifier.formatUnitAndIngredient(req.unit, req.ingredientName)
         val infoStr = formatSupplementalInfo(req.supplementalInfo)
-        val fullFormatted = "$formattedQty $unitStr${req.ingredientName}$infoStr"
+        val fullFormatted = "$formattedQty $unitAndName$infoStr"
             .replace(OcrRegexes.Ingredients.MULTI_SPACES, " ")
             .trim()
         return if (fullFormatted.isNotBlank()) fullFormatted else req.ingredientName

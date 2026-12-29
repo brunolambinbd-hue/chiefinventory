@@ -81,14 +81,10 @@ object IngredientParser {
             return ParsedIngredient("")
         }
 
-        // 1. Isoler et extraire les informations complémentaires entre parenthèses
-        var workingText = text
-        var supplementalInfo: String? = null
-        val parentheticalMatch = OcrRegexes.Ingredients.PARENTHESES.find(workingText)
-        if (parentheticalMatch != null) {
-            supplementalInfo = parentheticalMatch.groupValues[1].trim()
-            workingText = workingText.replace(parentheticalMatch.value, " ").trim()
-        }
+        // 1. Isoler les informations complémentaires entre parenthèses uniquement en début ou fin
+        // de ligne (bloc équilibré unique) afin de préserver la position exacte des parenthèses
+        // multiples ou médianes (ex. Loukoum, Spritz, Carbonade flamande) et imbriquées (Banana split).
+        val (workingText, supplementalInfo) = extractPositionalParenthetical(text)
 
         // 2. Traiter le cas spécial des fractions pures (ex: "1/2 verre d'eau", "3/4 l", "le jus de 1/2 citron")
         val fractionMatch = OcrRegexes.Quantities.FRACTION.find(workingText)
@@ -946,10 +942,9 @@ object IngredientParser {
         if (spans.isEmpty() || !line.contains('(')) {
             return spans
         }
-        val parenBlocks = OcrRegexes.Ingredients.PARENTHESES.findAll(line).map { match ->
-            val openIdx = line.indexOf('(', match.range.first)
-            Triple(openIdx, match.range.last, match.groupValues[1].trim())
-        }.toList()
+        val parenBlocks = findTopLevelParenthesisBlocks(line).orEmpty().map { range ->
+            Triple(range.first, range.last, line.substring(range.first + 1, range.last).trim())
+        }
         if (parenBlocks.isEmpty()) {
             return spans
         }
@@ -1269,17 +1264,74 @@ object IngredientParser {
     }
 
     /**
-     * Retourne `true` lorsque le terme correspondant (`CAFE`, `CAFES`, `SOUPE`, `SOUPES`) est
+     * Retourne `true` lorsque le terme correspondant (mot simple ou composé débutant par
+     * `CAFE`, `CAFES`, `SOUPE`, `SOUPES`, ex. `CAFE EN POUDRE`, `SOUPE DE POISSON`) est
      * immédiatement précédé d'un préfixe d'unité de type cuillère/tasse (`cuillère à café`,
      * `c. à soupe`, `tasse à café`), afin d'éviter un faux lien cliquable sur l'unité.
      */
     private fun isSpoonOrCupUnitMatch(matchedUpper: String, lineAccent: String, start: Int): Boolean {
-        val singularUpper = matchedUpper.removeSuffix("S")
-        if (singularUpper != "CAFE" && singularUpper != "SOUPE") {
+        val firstWord = matchedUpper.split(NON_ALNUM_UPPER_SPLIT_REGEX).firstOrNull()?.removeSuffix("S")
+        if (firstWord != "CAFE" && firstWord != "SOUPE") {
             return false
         }
         val prefix = if (start <= lineAccent.length) lineAccent.substring(0, start) else lineAccent
         return UNIT_A_PREFIX_REGEX.containsMatchIn(prefix)
+    }
+
+    /**
+     * Localise les blocs parenthésés équilibrés de plus haut niveau `(start..endInclusive)` dans
+     * [text], en gérant correctement les parenthèses imbriquées (ex. `"(parfum(s) de votre choix)"`).
+     * Retourne `null` si les parenthèses sont déséquilibrées.
+     */
+    internal fun findTopLevelParenthesisBlocks(text: String): List<IntRange>? {
+        if (!text.contains('(') && !text.contains(')')) {
+            return emptyList()
+        }
+        val blocks = mutableListOf<IntRange>()
+        var depth = 0
+        var openStart = -1
+        for (i in text.indices) {
+            when (text[i]) {
+                '(' -> {
+                    if (depth == 0) openStart = i
+                    depth++
+                }
+                ')' -> {
+                    if (depth == 0) return null
+                    depth--
+                    if (depth == 0) {
+                        blocks.add(openStart..i)
+                        openStart = -1
+                    }
+                }
+            }
+        }
+        return if (depth == 0) blocks else null
+    }
+
+    /**
+     * Extrait un bloc parenthésé équilibré **unique** situé en fin de ligne (`"250 g de farine (tamisée)"`,
+     * `"glace (parfum(s) de votre choix)"`) ou en tout début de ligne (`"(optionnel) 5 cl d'eau"`).
+     * Préserve en revanche les parenthèses à leur place exacte lorsqu'il existe plusieurs blocs
+     * (`Loukoum`, `Spritz`), un bloc médian (`Carbonade flamande`, `Americano`) ou des parenthèses
+     * déséquilibrées.
+     */
+    internal fun extractPositionalParenthetical(text: String): Pair<String, String?> {
+        val blocks = findTopLevelParenthesisBlocks(text) ?: return text to null
+        if (blocks.size != 1) {
+            return text to null
+        }
+        val block = blocks[0]
+        val before = text.substring(0, block.first)
+        val afterTrimmed = text.substring(block.last + 1).trim()
+        val isTrailing = afterTrimmed.isEmpty() || afterTrimmed.all { it == '.' || it == ',' || it == ';' }
+        val isLeading = before.isBlank() && afterTrimmed.isNotEmpty()
+        if (!isTrailing && !isLeading) {
+            return text to null
+        }
+        val inner = text.substring(block.first + 1, block.last).trim()
+        val remaining = if (isLeading) afterTrimmed else before.trim()
+        return remaining to inner.takeIf { it.isNotEmpty() }
     }
 
     /**

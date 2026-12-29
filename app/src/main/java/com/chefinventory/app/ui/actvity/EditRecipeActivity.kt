@@ -540,9 +540,9 @@ class EditRecipeActivity : AppCompatActivity() {
             val qty = ingredient.quantityRequired?.let { q ->
                 if (q % 1.0 == 0.0) q.toInt().toString() else q.toString()
             } ?: ""
-            val unitStr = if (!ingredient.unit.isNullOrBlank()) "${ingredient.unit} " else ""
+            val unitAndName = RecipeShoppingBeautifier.formatUnitAndIngredient(ingredient.unit, ingredient.ingredientName)
             val info = ingredient.supplementalInfo?.takeIf { i -> i.isNotBlank() }?.let { i -> " ($i)" } ?: ""
-            val rawLine = "$qty $unitStr${ingredient.ingredientName}$info".replace(Regex("\\s+"), " ").trim()
+            val rawLine = "$qty $unitAndName$info".replace(Regex("\\s+"), " ").trim()
             return RecipeShoppingBeautifier.beautifyWikiText(rawLine)
         }
 

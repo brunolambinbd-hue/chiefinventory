@@ -65,7 +65,7 @@ class MatchRecipeInventoryEngineTypeBTest {
 
         val matches4 = MatchRecipeInventoryEngine.evaluateRecipesFeasibility(listOf(recipe4), mapOf(91L to recipeIngr4), pantry4)
         assertThat(matches4.first().totalInStock).isEqualTo(0)
-        assertThat(matches4.first().missingIngredients.first()).contains("1 g Poivre noir")
+        assertThat(matches4.first().missingIngredients.first()).contains("1 g de Poivre noir")
     }
 
     @Test
@@ -229,7 +229,7 @@ class MatchRecipeInventoryEngineTypeBTest {
 
         val result = matches.first()
         assertThat(result.totalInStock).isEqualTo(0)
-        assertThat(result.missingIngredients.first()).contains("2.5 g fines herbes (hachées)")
+        assertThat(result.missingIngredients.first()).contains("2.5 g de fines herbes (hachées)")
     }
 
     @Test

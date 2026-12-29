@@ -88,6 +88,10 @@ class RecipeShoppingBeautifier(
         private val CUILLER_WORD_REGEX = Regex("(?<!\\p{L})([Cc])uiller(s?)(?!\\p{L})")
         private val OEUF_WORD_REGEX = Regex("(?<!\\p{L})(?:[Oo]e|[Œœ])uf(s?)(?!\\p{L})")
         private val TRAILING_ELLIPSIS_REGEX = Regex("(?:\\s*(?:\\.{2,}|…))+$")
+        private val TRAILING_REDUCED_TO_POWDER_REGEX = Regex(
+            "(?:,\\s*|\\s+et\\s+|\\s+)(r[eé]duite?s?\\s+en\\s+poudre)$",
+            RegexOption.IGNORE_CASE
+        )
         private val LEADING_CONJUNCTION_ET_REGEX = Regex("^et\\s+", RegexOption.IGNORE_CASE)
         private val ALTERNATIVE_OU_REGEX = Regex("\\b(?:et/ou|ou)\\b", RegexOption.IGNORE_CASE)
         private val QUANTIFIED_SEGMENT_START_REGEX = Regex(
@@ -110,6 +114,31 @@ class RecipeShoppingBeautifier(
         private val LEADING_PREPOSITION_REGEX = Regex(
             "^(?:de\\s+la\\s+|de\\s+l['’]\\s*|du\\s+|des\\s+|de\\s+|d['’]\\s*)",
             RegexOption.IGNORE_CASE
+        )
+        private val EXISTING_UNIT_PREPOSITION_REGEX = Regex(
+            "^(?:de\\s+|d['’]|du\\s+|des\\s+|à\\s+|a\\s+|ou\\s+|[(\"«])",
+            RegexOption.IGNORE_CASE
+        )
+        private val ASPIRATED_H_CULINARY_PREFIXES = listOf(
+            "haricot",
+            "hachis",
+            "hareng",
+            "homard",
+            "hollande",
+            "houblon",
+            "houmous",
+            "hummus",
+            "haddock",
+            "halloumi",
+            "harissa",
+            "hure",
+            "hérisson",
+            "herisson"
+        )
+        private val ELISION_VOWEL_CHARS = setOf(
+            'a', 'e', 'i', 'o', 'u',
+            'à', 'â', 'ä', 'é', 'è', 'ê', 'ë', 'î', 'ï', 'ô', 'ö', 'ù', 'û', 'ü',
+            'œ', 'æ'
         )
 
         private val SINGULAR_ARTICLES = setOf("un", "une")
@@ -234,6 +263,41 @@ class RecipeShoppingBeautifier(
                 }
             } catch (_: Exception) {
                 null
+            }
+        }
+
+        /**
+         * Combine une unité culinaire et un nom d'ingrédient en français naturel à l'affichage en
+         * ré-insérant la préposition `"de "` ou `"d'"` (avec gestion des `h` aspirés culinaires
+         * comme `"haricots"`, `"hachis"`, `"homard"` et de la semi-voyelle `y` comme `"yaourt"`).
+         *
+         * @param unit Unité culinaire éventuelle (ex. `"cuillère à café"`, `"g"`, `null`).
+         * @param ingredientName Nom de l'ingrédient nettoyé en base (ex. `"anis vert en poudre"`).
+         * @return Chaîne combinée prête à être affichée (ex. `"cuillère à café d'anis vert en poudre"`).
+         */
+        @SatisfiesRequirement("4.5.1.2")
+        fun formatUnitAndIngredient(unit: String?, ingredientName: String): String {
+            val trimmedUnit = unit?.trim().orEmpty()
+            val trimmedName = ingredientName.trim()
+            if (trimmedUnit.isEmpty()) return trimmedName
+            if (trimmedName.isEmpty()) return trimmedUnit
+
+            val lowerUnit = trimmedUnit.lowercase(Locale.FRENCH)
+            if (lowerUnit.endsWith(" de") || lowerUnit.endsWith(" d'") || lowerUnit.endsWith(" d’") ||
+                EXISTING_UNIT_PREPOSITION_REGEX.containsMatchIn(trimmedName)
+            ) {
+                return "$trimmedUnit $trimmedName"
+            }
+
+            val lowerName = trimmedName.lowercase(Locale.FRENCH)
+            val firstChar = lowerName.first()
+            val useElision = firstChar in ELISION_VOWEL_CHARS ||
+                (firstChar == 'h' && ASPIRATED_H_CULINARY_PREFIXES.none { lowerName.startsWith(it) })
+
+            return if (useElision) {
+                "$trimmedUnit d'$trimmedName"
+            } else {
+                "$trimmedUnit de $trimmedName"
             }
         }
 
@@ -661,6 +725,13 @@ class RecipeShoppingBeautifier(
                 }
             }
 
+            // Règle 6 : Extraction d'une clause finale de transformation "et réduite en poudre" -> supplementalInfo
+            if (cleanName.isNotEmpty()) {
+                val reduced = extractTrailingReducedToPowder(cleanName, cleanInfo)
+                cleanName = reduced.first
+                cleanInfo = reduced.second
+            }
+
             return BeautifiedIngredientFields(
                 ingredientName = cleanName,
                 quantity = cleanQty,
@@ -893,6 +964,34 @@ class RecipeShoppingBeautifier(
                 }
             }
             return null
+        }
+
+        /**
+         * Déplace une clause finale explicite de transformation `"et réduite en poudre"` /
+         * `"réduit(e)(s) en poudre"` vers `supplementalInfo` afin de conserver un nom d'ingrédient
+         * propre (ex. `"menthe verte séchée et réduite en poudre"` → `"menthe verte séchée"` +
+         * `supplementalInfo = "réduite en poudre"`).
+         *
+         * @param name Nom d'ingrédient déjà nettoyé.
+         * @param currentInfo Information complémentaire existante ou `null`.
+         * @return Paire `(nomNettoyé, infoFusionnée)`.
+         */
+        private fun extractTrailingReducedToPowder(
+            name: String,
+            currentInfo: String?
+        ): Pair<String, String?> {
+            val match = TRAILING_REDUCED_TO_POWDER_REGEX.find(name) ?: return name to currentInfo
+            val baseName = name.substring(0, match.range.first).trimEnd(',', ' ').trim()
+            if (baseName.isEmpty()) {
+                return name to currentInfo
+            }
+            val prepClause = match.groupValues[1].trim()
+            val mergedInfo = when {
+                currentInfo == null -> prepClause
+                currentInfo.contains(prepClause, ignoreCase = true) -> currentInfo
+                else -> "$currentInfo, $prepClause"
+            }
+            return baseName to mergedInfo
         }
     }
 }

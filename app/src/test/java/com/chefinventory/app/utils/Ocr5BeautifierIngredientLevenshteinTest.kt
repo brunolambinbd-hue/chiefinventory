@@ -122,4 +122,48 @@ class Ocr5BeautifierIngredientLevenshteinTest {
             .that(result)
             .isEqualTo(line)
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testBeautifyIngredients_PreservesMidLineParentheticalCommentaryWithoutLevenshteinCorruption() {
+        val input = listOf("120 g de surimi (poisson au goût de crabe) ou de véritable crabe")
+        val offTaxonomy = listOf("surimi", "poisson", "moût", "crabe", "crabes")
+
+        val result = Ocr5BeautifierIngredient.beautifyIngredients(input, offTaxonomyList = offTaxonomy)
+
+        assertWithMessage("Le commentaire médian entre parenthèses doit rester intact (sans perte de parenthèses ni mutation goût -> moût)")
+            .that(result)
+            .containsExactly("120 g de surimi (poisson au goût de crabe) ou de véritable crabe")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testBeautifyIngredients_ProtectsNonIngredientExclusionGoutFromMoutSubstitution() {
+        val input = listOf("100 g de poisson au goût fumé")
+        val offTaxonomy = listOf("poisson", "moût")
+
+        val result = Ocr5BeautifierIngredient.beautifyIngredients(input, offTaxonomyList = offTaxonomy)
+
+        assertWithMessage("Le mot 'goût' (non-ingrédient) ne doit pas être corrompu en 'moût' hors parenthèses")
+            .that(result)
+            .containsExactly("100 g de poisson au goût fumé")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testCorrectWordWithLevenshtein_TrimsUnbalancedParenthesisBeforeDictionaryLookup() {
+        val line = "120 g de (poisson frais"
+        val result = Ocr5BeautifierIngredient.correctWordWithLevenshtein(
+            cleanedLine = line,
+            word = "(poisson",
+            fullDictionary = listOf("poisson"),
+            dictHashSet = setOf("POISSON"),
+            standaloneTrashWords = emptySet(),
+            allAdjectivesAndModifiers = emptySet()
+        )
+
+        assertWithMessage("Une parenthèse collée à un mot déjà connu du dictionnaire ne doit pas être mangée par Levenshtein")
+            .that(result)
+            .isEqualTo(line)
+    }
 }

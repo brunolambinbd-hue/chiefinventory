@@ -760,4 +760,122 @@ class RecipeShoppingBeautifierTest {
         assertThat(realIngr).hasSize(1)
         assertThat(realIngr[0].supplementalInfo).isEqualTo("germe ôté")
     }
+
+    /**
+     * Vérifie le formatage français de liaison `"de "` / `"d'"` dans
+     * [RecipeShoppingBeautifier.formatUnitAndIngredient] (voyelles, `h` muet vs `h` aspiré,
+     * semi-voyelle `y` `yaourt`, prépositions déjà présentes, unité/nom vides et idempotence
+     * aller-retour `parseToRecipeIngredient` -> `formatUnitAndIngredient`).
+     */
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testFormatUnitAndIngredient_FrenchPrepositionElisionAndRoundTrip() {
+        // 1. Voyelles & h muet -> d'
+        assertThat(RecipeShoppingBeautifier.formatUnitAndIngredient("cuillère à café", "anis vert en poudre"))
+            .isEqualTo("cuillère à café d'anis vert en poudre")
+        assertThat(RecipeShoppingBeautifier.formatUnitAndIngredient("cuillères à soupe", "huile d'olive"))
+            .isEqualTo("cuillères à soupe d'huile d'olive")
+        assertThat(RecipeShoppingBeautifier.formatUnitAndIngredient("gousses", "ail"))
+            .isEqualTo("gousses d'ail")
+        assertThat(RecipeShoppingBeautifier.formatUnitAndIngredient("pincée", "herbes de Provence"))
+            .isEqualTo("pincée d'herbes de Provence")
+        assertThat(RecipeShoppingBeautifier.formatUnitAndIngredient("cl", "eau"))
+            .isEqualTo("cl d'eau")
+        assertThat(RecipeShoppingBeautifier.formatUnitAndIngredient("cuillère à soupe", "œufs battus"))
+            .isEqualTo("cuillère à soupe d'œufs battus")
+
+        // 2. Consonnes, h aspiré culinaire et semi-voyelle y -> de
+        assertThat(RecipeShoppingBeautifier.formatUnitAndIngredient("g", "farine"))
+            .isEqualTo("g de farine")
+        assertThat(RecipeShoppingBeautifier.formatUnitAndIngredient("noix", "beurre"))
+            .isEqualTo("noix de beurre")
+        assertThat(RecipeShoppingBeautifier.formatUnitAndIngredient("g", "haricots verts"))
+            .isEqualTo("g de haricots verts")
+        assertThat(RecipeShoppingBeautifier.formatUnitAndIngredient("g", "hachis de porc"))
+            .isEqualTo("g de hachis de porc")
+        assertThat(RecipeShoppingBeautifier.formatUnitAndIngredient("pot", "yaourt"))
+            .isEqualTo("pot de yaourt")
+
+        // 3. Aucun doublon lorsque préposition déjà présente ou unité/nom vide
+        assertThat(RecipeShoppingBeautifier.formatUnitAndIngredient(null, "3 œufs"))
+            .isEqualTo("3 œufs")
+        assertThat(RecipeShoppingBeautifier.formatUnitAndIngredient("   ", "sel"))
+            .isEqualTo("sel")
+        assertThat(RecipeShoppingBeautifier.formatUnitAndIngredient("verre", "  "))
+            .isEqualTo("verre")
+        assertThat(RecipeShoppingBeautifier.formatUnitAndIngredient("paquets", "de jambon de Parme"))
+            .isEqualTo("paquets de jambon de Parme")
+        assertThat(RecipeShoppingBeautifier.formatUnitAndIngredient("verre", "à liqueur de cognac"))
+            .isEqualTo("verre à liqueur de cognac")
+        assertThat(RecipeShoppingBeautifier.formatUnitAndIngredient("un peu de", "beurre"))
+            .isEqualTo("un peu de beurre")
+        assertThat(RecipeShoppingBeautifier.formatUnitAndIngredient("un peu d'", "huile"))
+            .isEqualTo("un peu d' huile")
+        assertThat(RecipeShoppingBeautifier.formatUnitAndIngredient("un peu d’", "eau"))
+            .isEqualTo("un peu d’ eau")
+
+        // 4. Aller-retour idempotent (parse -> display -> parse)
+        val parsedAnis = RecipeShoppingBeautifier.parseToRecipeIngredient("1 cuillère à café d'anis vert en poudre", 1L)
+        val displayedAnis = com.chefinventory.app.ui.actvity.EditRecipeActivity.formatIngredientForDisplay(parsedAnis)
+        assertThat(displayedAnis).isEqualTo("1 cuillère à café d'anis vert en poudre")
+        val reparsedAnis = RecipeShoppingBeautifier.parseToRecipeIngredient(displayedAnis, 1L)
+        assertThat(reparsedAnis).isEqualTo(parsedAnis)
+
+        val parsedNoix = RecipeShoppingBeautifier.parseToRecipeIngredient("1 noix de beurre", 1L)
+        val displayedNoix = com.chefinventory.app.ui.actvity.EditRecipeActivity.formatIngredientForDisplay(parsedNoix)
+        assertThat(displayedNoix).isEqualTo("1 noix de beurre")
+    }
+
+    /**
+     * Option B : vérifie l'extraction ciblée de la clause finale `"et réduite en poudre"` /
+     * `"réduit(e)(s) en poudre"` vers `supplementalInfo` (idempotence, affichage, fusion sans
+     * doublon avec un `supplementalInfo` existant et garde-fou lorsque le nom de base est vide).
+     */
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testExtractTrailingReducedToPowder_MovesClauseToSupplementalInfo() {
+        // 1. Cas réel Boissons/Doré + aller-retour affichage / re-parsing idempotent
+        val parsed = RecipeShoppingBeautifier.parseToRecipeIngredient(
+            "1 cuillère à café de menthe verte séchée et réduite en poudre",
+            1L
+        )
+        assertThat(parsed.quantityRequired).isEqualTo(1.0)
+        assertThat(parsed.unit).isEqualTo("cuillère à café")
+        assertThat(parsed.ingredientName).isEqualTo("menthe verte séchée")
+        assertThat(parsed.supplementalInfo).isEqualTo("réduite en poudre")
+
+        val displayed = com.chefinventory.app.ui.actvity.EditRecipeActivity.formatIngredientForDisplay(parsed)
+        assertThat(displayed).isEqualTo("1 cuillère à café de menthe verte séchée (réduite en poudre)")
+        val reparsed = RecipeShoppingBeautifier.parseToRecipeIngredient(displayed, 1L)
+        assertThat(reparsed).isEqualTo(parsed)
+
+        // 2. Variantes virgule / espace et fusion avec supplementalInfo existant (sans doublon)
+        val withExistingInfo = RecipeShoppingBeautifier.beautifyFields(
+            name = "gingembre séché, réduit en poudre",
+            quantity = 1.0,
+            unit = "pincée",
+            supplementalInfo = "bio"
+        )
+        assertThat(withExistingInfo.ingredientName).isEqualTo("gingembre séché")
+        assertThat(withExistingInfo.supplementalInfo).isEqualTo("bio, réduit en poudre")
+
+        val duplicateInfo = RecipeShoppingBeautifier.beautifyFields(
+            name = "biscuits réduits en poudre",
+            quantity = 100.0,
+            unit = "g",
+            supplementalInfo = "réduits en poudre"
+        )
+        assertThat(duplicateInfo.ingredientName).isEqualTo("biscuits")
+        assertThat(duplicateInfo.supplementalInfo).isEqualTo("réduits en poudre")
+
+        // 3. Garde-fou : base vide avant le séparateur -> inchangé
+        val emptyBase = RecipeShoppingBeautifier.beautifyFields(
+            name = ", réduite en poudre",
+            quantity = null,
+            unit = null,
+            supplementalInfo = null
+        )
+        assertThat(emptyBase.ingredientName).isEqualTo(", réduite en poudre")
+        assertThat(emptyBase.supplementalInfo).isNull()
+    }
 }
