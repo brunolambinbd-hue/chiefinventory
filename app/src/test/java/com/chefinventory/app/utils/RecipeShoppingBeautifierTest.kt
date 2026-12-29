@@ -878,4 +878,52 @@ class RecipeShoppingBeautifierTest {
         assertThat(emptyBase.ingredientName).isEqualTo(", réduite en poudre")
         assertThat(emptyBase.supplementalInfo).isNull()
     }
+
+    /**
+     * Vérifie que les lignes constituées uniquement d'une quantité et d'une unité (ex. `"3 feuilles"`)
+     * ne dupliquent plus l'unité dans l'affichage (`"3 feuilles de feuilles"` -> `"3 feuilles"`),
+     * aussi bien au parsing qu'en lecture de données legacy Room.
+     */
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testUnitOnlyLine_DoesNotDuplicateUnitInDisplayOrStorage() {
+        val parsed = RecipeShoppingBeautifier.parseToRecipeIngredient("3 feuilles", 1L)
+        assertThat(parsed.quantityRequired).isEqualTo(3.0)
+        assertThat(parsed.unit).isNull()
+        assertThat(parsed.ingredientName).isEqualTo("feuilles")
+        assertThat(com.chefinventory.app.ui.actvity.EditRecipeActivity.formatIngredientForDisplay(parsed))
+            .isEqualTo("3 feuilles")
+
+        // Défense en profondeur pour une ligne legacy déjà en Room avec unit == ingredientName
+        assertThat(RecipeShoppingBeautifier.formatUnitAndIngredient("feuilles", "feuilles"))
+            .isEqualTo("feuilles")
+        assertThat(RecipeShoppingBeautifier.formatUnitAndIngredient("Feuilles", "feuilles"))
+            .isEqualTo("Feuilles")
+    }
+
+    /**
+     * Vérifie que [RecipeShoppingBeautifier.splitCompoundIngredientLine] préserve sur une seule ligne
+     * les qualificatifs de préparation (`écaillée`, `épaisse`), les fourchettes numériques
+     * (`entre 0,5 et 6 piments`) et les notes contextuelles (`Suivant ...`, `, seulement ...`).
+     */
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testSplitCompoundIngredientLine_PreservesFishModifiersNumericRangesAndNotes() {
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("1 belle carpe de 1,2 kg, écaillée"))
+            .containsExactly("1 belle carpe de 1,2 kg, écaillée")
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("1 kg de morue séchée, épaisse"))
+            .containsExactly("1 kg de morue séchée, épaisse")
+        assertThat(RecipeShoppingBeautifier.splitCompoundIngredientLine("entre 0,5 et 6 piments"))
+            .containsExactly("entre 0,5 et 6 piments")
+        assertThat(
+            RecipeShoppingBeautifier.splitCompoundIngredientLine(
+                "Suivant les habitudes de chacun, les proportions peuvent changer."
+            )
+        ).containsExactly("Suivant les habitudes de chacun, les proportions peuvent changer")
+        assertThat(
+            RecipeShoppingBeautifier.splitCompoundIngredientLine(
+                "Il n'y a pas de lard dans la véritable tarte à l'oignon alsacienne, seulement de l'oignon."
+            )
+        ).containsExactly("Il n'y a pas de lard dans la véritable tarte à l'oignon alsacienne, seulement de l'oignon")
+    }
 }

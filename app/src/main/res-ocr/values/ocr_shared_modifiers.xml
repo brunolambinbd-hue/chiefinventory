@@ -201,6 +201,15 @@
 <item>fondants</item>
 <item>fondant</item>
 <item>campagne</item>
+<item>écaillées</item>
+<item>écaillée</item>
+<item>écaillés</item>
+<item>écaillé</item>
+<item>épaisses</item>
+<item>épaisse</item>
+<item>épais</item>
+<item>liquides</item>
+<item>liquide</item>
     </string-array>
 
     <!-- Modificateurs de préparation de fin d'élément (Étape 4 Splitter - Longest Match First) -->

@@ -2098,4 +2098,128 @@ class IngredientParserTest {
         assertThat(IngredientParser.extractPositionalParenthetical("(bio)")).isEqualTo("" to "bio")
         assertThat(IngredientParser.extractPositionalParenthetical("farine ()")).isEqualTo("farine" to null)
     }
+
+    /**
+     * Vérifie le filtrage ciblé de la Passe 3 dans [IngredientParser.findCoreIngredientSpans] :
+     * - 0 lien cliquable sur les 11 lignes non-ingrédients (instructions avec verbes d'action,
+     *   adjectifs/participes orphelins, unités seules, mots grammaticaux et noms de région isolés),
+     * - préservation totale des composés légitimes (`blanc d'Alsace`, `crème liquide`,
+     *   `crème fraîche épaisse`, `tomates à couper`),
+     * - préservation de la Passe 3 pour les aliments rares absents de la taxonomie (`kalamansi`, `os`).
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_FilteredPass3_RejectsNonIngredientsAndPreservesRealFoods() {
+        OcrVocabularyLoader.clearCache()
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val sampleOff = listOf(
+            "blanc d'alsace",
+            "vin blanc d'alsace",
+            "crème liquide",
+            "crème fraîche épaisse",
+            "tomates",
+            "carpe",
+            "morue",
+            "fondant"
+        )
+
+        fun spansOf(line: String): List<String> =
+            IngredientParser.findCoreIngredientSpans(line, vocab, sampleOff)
+                .map { line.substring(it.first, it.last) }
+
+        // 1. Les 11 lignes non-ingrédients doivent retourner 0 lien cliquable
+        val nonIngredientLines = listOf(
+            "entre 0,5",
+            "Suivant les habitudes de chacun",
+            "proportions peuvent changer",
+            "écaillée",
+            "couper en darnes de 2cm d'épaisseur",
+            "1 recette traditionnelle venant d'Alsace",
+            "épaisse",
+            "25 cl de liquide",
+            "3 feuilles",
+            "Il est préférable de le servir frais",
+            "passer le tout au mixeur"
+        )
+        for (line in nonIngredientLines) {
+            assertWithMessage("Aucun lien cliquable attendu sur la ligne non-ingrédient '$line'")
+                .that(spansOf(line))
+                .isEmpty()
+        }
+
+        // 2. Garde-fous positifs : composés légitimes, homonymes exacts taxonomie (`fondant`) & verbe d'action
+        assertThat(spansOf("20 cl de blanc d'Alsace")).containsExactly("blanc d'Alsace")
+        assertThat(spansOf("20 cl de vin blanc d'Alsace")).containsExactly("vin blanc d'Alsace")
+        assertThat(spansOf("25 cl de crème liquide")).containsExactly("crème liquide")
+        assertThat(spansOf("20 cl de crème fraîche épaisse")).containsExactly("crème fraîche épaisse")
+        assertThat(spansOf("200 g de tomates à couper")).containsExactly("tomates")
+        assertThat(spansOf("250 g de fondant")).containsExactly("fondant")
+        assertThat(spansOf("350 g de petit salé cuit sans os")).doesNotContain("os")
+
+        // 3. Passe 3 préservée pour un aliment rare absent d'OFF et un aliment court non exclu
+        assertThat(spansOf("200 g de kalamansi")).containsExactly("kalamansi")
+        assertThat(spansOf("2 os")).containsExactly("os")
+    }
+
+    /**
+     * Levier 2 : vérifie que la règle générique `NOMINALIZED_DE_COMPOUND` (`jus` / `coulis`)
+     * capture tout composé `jus de <aliment>` / `coulis de <aliment>` absent d'OFF (OCR / saisie),
+     * sans créer de faux positif sur `le jus de 1/2 citron`, `le jus d'un citron`,
+     * `le jus de deux citrons` ni `jus de cuisson`.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_GenericJusAndCoulisDeCompounds_AndGuardrails() {
+        OcrVocabularyLoader.clearCache()
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val sampleOff = listOf("goyave", "mangue", "citron", "citrons", "jus de citron vert", "coulis de fruits rouges")
+
+        fun spansOf(line: String): List<String> =
+            IngredientParser.findCoreIngredientSpans(line, vocab, sampleOff)
+                .map { line.substring(it.first, it.last) }
+
+        // 1. Composés jus de / coulis de absents d'OFF -> lien complet
+        assertThat(spansOf("20 cl de jus de goyave")).containsExactly("jus de goyave")
+        assertThat(spansOf("3 cuillères à soupe de coulis de mangue")).containsExactly("coulis de mangue")
+
+        // 2. Garde-fous : quantités/articles/contextes après jus de -> seul le vrai aliment reste cliquable
+        assertThat(spansOf("le jus de 1/2 citron")).containsExactly("citron")
+        assertThat(spansOf("le jus d'un citron")).containsExactly("citron")
+        assertThat(spansOf("le jus de deux citrons")).containsExactly("citrons")
+        assertThat(spansOf("jus de cuisson")).doesNotContain("jus de cuisson")
+
+        // 3. Priorité Longest Match First : composés OFF plus longs préservés
+        assertThat(spansOf("2 cl de jus de citron vert")).containsExactly("jus de citron vert")
+        assertThat(spansOf("50 g de coulis de fruits rouges")).containsExactly("coulis de fruits rouges")
+    }
+
+    /**
+     * Priorité 1 : vérifie le rejet des faux positifs négatifs/accentués (`non sucré en poudre`),
+     * l'extension `GLACE` dans `AU_COMPOUND_BASES` (`glace au caramel`, `glace à la fraise`),
+     * et l'exclusion des mentions allergènes après `Attention :`.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFindCoreIngredientSpans_NegationAccentedSucreGlaceAuAndAttentionDisclaimer() {
+        OcrVocabularyLoader.clearCache()
+        val vocab = OcrVocabularyLoader.loadFromProjectResources()
+        val sampleOff = listOf("cacao", "sucre en poudre", "glace", "chocolat noir", "gluten", "fraise", "caramel")
+
+        fun spansOf(line: String): List<String> =
+            IngredientParser.findCoreIngredientSpans(line, vocab, sampleOff)
+                .map { line.substring(it.first, it.last) }
+
+        // 1. "non sucré en poudre" et "non sucre en poudre" ne génèrent jamais "sucre en poudre"
+        assertThat(spansOf("40 g de cacao noir, non sucré en poudre")).containsExactly("cacao")
+        assertThat(spansOf("40 g de cacao noir, non sucre en poudre")).containsExactly("cacao")
+        assertThat(spansOf("100 g de sucre en poudre")).containsExactly("sucre en poudre")
+
+        // 2. "glace au ..." / "glace à la ..." capturé en un seul lien via AU_COMPOUND_BASES
+        assertThat(spansOf("2 boules de glace au caramel")).containsExactly("glace au caramel")
+        assertThat(spansOf("2 boules de glace à la fraise")).containsExactly("glace à la fraise")
+
+        // 3. Mention allergène "Attention : peut contenir du gluten !" jamais cliquable
+        assertThat(spansOf("Glace au caramel Attention: peut contenir du gluten !")).containsExactly("Glace au caramel")
+        assertThat(spansOf("150 g de chocolat noir à 70% Attention : peut contenir du gluten !")).containsExactly("chocolat noir")
+    }
 }

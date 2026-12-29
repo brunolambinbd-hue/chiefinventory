@@ -597,6 +597,7 @@ object IngredientParser {
         val ignoreModifiersExact: Set<String>,
         val nonIngredientExclusions: Set<String>,
         val nonIngredientExclusionsExact: Set<String>,
+        val actionVerbs: Set<String>,
         val exactFoodWordsLower: Set<String>,
         val mandatoryBases: Set<String>,
         val alcoholicBases: Set<String>,
@@ -745,6 +746,11 @@ object IngredientParser {
             }
         }
 
+        val actionVerbs = vocabulary.stepActionKeywords
+            .map { OcrLevenshteinUtils.stripAccents(it.trim()).uppercase() }
+            .filter { it.length >= 3 && ' ' !in it }
+            .toSet()
+
         val built = CoreSpanDictionaryIndex(
             vocabulary = vocabulary,
             normalizedDictItems = normalizedDictItems,
@@ -754,6 +760,7 @@ object IngredientParser {
             ignoreModifiersExact = ignoreModifiersExact,
             nonIngredientExclusions = nonIngredientExclusions,
             nonIngredientExclusionsExact = nonIngredientExclusionsExact,
+            actionVerbs = actionVerbs,
             exactFoodWordsLower = exactFoodWordsLower,
             mandatoryBases = mandatoryBases,
             alcoholicBases = alcoholicBases,
@@ -783,7 +790,8 @@ object IngredientParser {
     private val NON_COMPLEMENT_CONTEXT_WORDS: Set<String> = setOf(
         "CUISSON", "QUALITE", "CHOIX", "FRITURE", "TABLE", "SOURCE",
         "POUR", "AVEC", "SANS", "DANS", "SUR",
-        "FOUR", "POELE", "GRILL", "BARBECUE", "BAIN", "FEU", "MICRO"
+        "FOUR", "POELE", "GRILL", "BARBECUE", "BAIN", "FEU", "MICRO",
+        "DEMI", "DEUX", "TROIS", "QUATRE", "CINQ", "QUELQUES"
     )
 
     /**
@@ -794,8 +802,11 @@ object IngredientParser {
     private val AU_COMPOUND_BASES: Set<String> = setOf(
         "GELEE", "SAUCE", "MOUSSE", "MOUTARDE", "SIROP", "CREME",
         "BEURRE", "BOUILLON", "VINAIGRE", "HUILE", "LIQUEUR",
-        "INFUSION", "TISANE"
+        "INFUSION", "TISANE", "GLACE"
     )
+
+    private val NON_NEGATION_PREFIX_REGEX: Regex = Regex("(?i)(?:^|\\s)non\\s+$")
+    private val ATTENTION_DISCLAIMER_REGEX: Regex = Regex("(?i)\\battention\\s*:")
 
     /**
      * Vérifie qu'un mot complément normalisé en majuscules sans accents est un nom alimentaire
@@ -1001,7 +1012,8 @@ object IngredientParser {
         ignoreModifiersExact: Set<String> = emptySet(),
         exactFoodWordsLower: Set<String> = emptySet(),
         nonIngredientExclusions: Set<String> = emptySet(),
-        nonIngredientExclusionsExact: Set<String> = emptySet()
+        nonIngredientExclusionsExact: Set<String> = emptySet(),
+        actionVerbs: Set<String> = emptySet()
     ) {
         val words = line.split(Regex("\\s+"))
         var searchOffset = nameStartInLine
@@ -1041,12 +1053,24 @@ object IngredientParser {
         }
 
         if (spans.isEmpty()) {
-            val rawFallback = name.split(Regex("\\s+")).firstOrNull { w ->
-                val cleanWord = w.trim().trim(*WORD_TRIM_CHARS)
+            val nameTokens = name.split(Regex("\\s+")).map { w ->
+                val trimmed = w.trim().trim(*WORD_TRIM_CHARS)
+                OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE.replaceFirst(trimmed, "").trim()
+            }
+            val hasActionVerb = actionVerbs.isNotEmpty() && nameTokens.any { token ->
+                val cleanCw = OcrLevenshteinUtils.stripAccents(token.lowercase())
+                cleanCw in actionVerbs
+            }
+            if (hasActionVerb) {
+                return
+            }
+
+            val nonIgnoredTokens = nameTokens.filterIndexed { index, cleanWord ->
                 val cleanLower = cleanWord.lowercase()
                 val cleanCw = OcrLevenshteinUtils.stripAccents(cleanLower)
-                val isSpec = OcrRegexes.Ingredients.PERCENTAGE_SPECIFIER.containsMatchIn(w) ||
-                    OcrRegexes.Ingredients.FAT_OR_VOLUME_SPECIFIER.containsMatchIn(w)
+                val isAfterSans = index > 0 && nameTokens[index - 1].equals("sans", ignoreCase = true)
+                val isSpec = OcrRegexes.Ingredients.PERCENTAGE_SPECIFIER.containsMatchIn(cleanWord) ||
+                    OcrRegexes.Ingredients.FAT_OR_VOLUME_SPECIFIER.containsMatchIn(cleanWord)
                 val isIgnored = isIgnoredModifierWord(
                     cleanLower,
                     cleanCw,
@@ -1054,25 +1078,32 @@ object IngredientParser {
                     ignoreModifiersExact,
                     exactFoodWordsLower
                 )
-                cleanWord.any { it.isLetter() } && cleanCw.length >= 3 && !isIgnored && !isSpec
+                val isExcluded = cleanLower in nonIngredientExclusionsExact ||
+                    cleanCw in nonIngredientExclusions
+                cleanWord.any { it.isLetter() } && !isAfterSans && !isIgnored && !isSpec && !isExcluded
             }
-            if (rawFallback == null) {
-                val hasExcludedNonIngredient = name.split(Regex("\\s+")).any { w ->
-                    val cleanLower = w.trim().trim(*WORD_TRIM_CHARS).lowercase()
-                    val cleanUpper = OcrLevenshteinUtils.stripAccents(cleanLower)
-                    cleanLower in nonIngredientExclusionsExact || cleanUpper in nonIngredientExclusions
-                }
-                if (hasExcludedNonIngredient) {
+            if (nonIgnoredTokens.isEmpty()) {
+                val cleanNameLower = name.trim().trim(*WORD_TRIM_CHARS).lowercase()
+                val cleanNameUpper = OcrLevenshteinUtils.stripAccents(cleanNameLower)
+                val isExactFoodEntry = cleanNameUpper.length >= 3 &&
+                    cleanNameLower !in nonIngredientExclusionsExact &&
+                    cleanNameUpper !in nonIngredientExclusions &&
+                    normalizedDictItems.any { it == cleanNameUpper }
+                if (!isExactFoodEntry) {
                     return
                 }
-            }
-            val trimmedTarget = (rawFallback ?: name).trim().trim(*WORD_TRIM_CHARS)
-            val cleanTarget = OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE.replaceFirst(trimmedTarget, "").trim()
-            if (cleanTarget.any { it.isLetter() }) {
-                val start = line.indexOf(cleanTarget, nameStartInLine, ignoreCase = true)
+                val start = line.indexOf(name.trim(), nameStartInLine, ignoreCase = true)
                 if (start >= nameStartInLine) {
-                    spans.add(IntRange(start, start + cleanTarget.length))
+                    spans.add(IntRange(start, start + name.trim().length))
                 }
+                return
+            }
+            val cleanTarget = nonIgnoredTokens.firstOrNull { token ->
+                OcrLevenshteinUtils.stripAccents(token.lowercase()).length >= 3
+            } ?: nonIgnoredTokens.first()
+            val start = line.indexOf(cleanTarget, nameStartInLine, ignoreCase = true)
+            if (start >= nameStartInLine) {
+                spans.add(IntRange(start, start + cleanTarget.length))
             }
         }
     }
@@ -1169,8 +1200,12 @@ object IngredientParser {
         }
         val dictSearchStart = if (parsedNameIdx >= 0) parsedNameIdx else nameStartInLine
 
+        val disclaimerStart = ATTENTION_DISCLAIMER_REGEX.find(line)?.range?.first ?: line.length
+        val effectiveLine = if (disclaimerStart < line.length) line.substring(0, disclaimerStart) else line
+        val effectiveLineAccent = if (disclaimerStart < lineAccent.length) lineAccent.substring(0, disclaimerStart) else lineAccent
+
         // 1. Pré-filtrage O(tokens) via l'index inversé : seules les entrées dont le 1er mot figure dans la ligne sont évaluées
-        val lineTokenRoots = extractNormalizedTokenRoots(lineAccent)
+        val lineTokenRoots = extractNormalizedTokenRoots(effectiveLineAccent)
         val candidates = mutableListOf<PreparedDictEntry>()
         for (root in lineTokenRoots) {
             index.entriesByFirstToken[root]?.let { candidates.addAll(it) }
@@ -1183,12 +1218,12 @@ object IngredientParser {
         for (entry in candidates) {
             val cleanItemNoPrefix = entry.cleanItemNoPrefix
             val pattern = OcrRegexesDynamicHelpers.getSpellingRepairPattern(cleanItemNoPrefix)
-            val match = pattern.find(lineAccent, dictSearchStart)
+            val match = pattern.find(effectiveLineAccent, dictSearchStart)
             var start = if (match != null) match.range.first else -1
             var end = if (start >= 0) start + cleanItemNoPrefix.length else -1
 
             if (start < 0) {
-                val pluralSpan = findPluralTolerantSpan(lineAccent, cleanItemNoPrefix)
+                val pluralSpan = findPluralTolerantSpan(effectiveLineAccent, cleanItemNoPrefix)
                 if (pluralSpan != null) {
                     start = pluralSpan.first
                     end = pluralSpan.last
@@ -1196,20 +1231,23 @@ object IngredientParser {
             }
 
             if (start >= dictSearchStart) {
-                val clampedEnd = minOf(end, lineAccent.length)
-                val rawMatchedLower = if (start < line.length) {
-                    line.substring(start, minOf(clampedEnd, line.length)).lowercase()
+                val clampedEnd = minOf(end, effectiveLineAccent.length)
+                val rawMatchedLower = if (start < effectiveLine.length) {
+                    effectiveLine.substring(start, minOf(clampedEnd, effectiveLine.length)).lowercase()
                 } else {
                     ""
                 }
                 if (rawMatchedLower in index.ignoreModifiersExact) {
                     continue
                 }
-                val matchedUpper = lineAccent.substring(start, clampedEnd)
-                if (isSpoonOrCupUnitMatch(matchedUpper, lineAccent, start)) {
+                if (isNegatedOrAccentedAdjectiveMatch(rawMatchedLower, effectiveLineAccent, start)) {
                     continue
                 }
-                val remainingAfterBase = lineAccent.substring(clampedEnd)
+                val matchedUpper = effectiveLineAccent.substring(start, clampedEnd)
+                if (isSpoonOrCupUnitMatch(matchedUpper, effectiveLineAccent, start)) {
+                    continue
+                }
+                val remainingAfterBase = effectiveLineAccent.substring(clampedEnd)
                 if (isBaseInSet(matchedUpper, entry.upperNoPrefix, index.mandatoryBases)) {
                     end = extendLiquidCompoundEndNormalized(
                         remainingAfterBase,
@@ -1227,12 +1265,12 @@ object IngredientParser {
                     )
                 }
 
-                candidateSpans.add(IntRange(start, minOf(end, line.length)))
+                candidateSpans.add(IntRange(start, minOf(end, effectiveLine.length)))
             }
         }
 
         candidateSpans.addAll(
-            findNominalizedDeCompoundSpans(lineAccent, dictSearchStart, ignoreModifiers, line.length)
+            findNominalizedDeCompoundSpans(effectiveLineAccent, dictSearchStart, ignoreModifiers, effectiveLine.length)
         )
 
         if (candidateSpans.isNotEmpty()) {
@@ -1257,10 +1295,28 @@ object IngredientParser {
             index.ignoreModifiersExact,
             index.exactFoodWordsLower,
             index.nonIngredientExclusions,
-            index.nonIngredientExclusionsExact
+            index.nonIngredientExclusionsExact,
+            index.actionVerbs
         )
 
         return spans.sortedBy { it.first }
+    }
+
+    /**
+     * Retourne `true` lorsqu'un match en Passe 1 est précédé de la négation `"non "` (ex.
+     * `"non sucré en poudre"`, `"non salé"`) ou débute par l'adjectif accentué `"sucré"`
+     * (jamais le nom `"sucre"`), évitant ainsi un faux lien vers `en:sugar` ou `en:salt`.
+     */
+    private fun isNegatedOrAccentedAdjectiveMatch(
+        rawMatchedLower: String,
+        lineAccent: String,
+        start: Int
+    ): Boolean {
+        if (rawMatchedLower.startsWith("sucré")) {
+            return true
+        }
+        val prefix = if (start <= lineAccent.length) lineAccent.substring(0, start) else lineAccent
+        return NON_NEGATION_PREFIX_REGEX.containsMatchIn(prefix)
     }
 
     /**

@@ -71,14 +71,18 @@ RE_ONLY_NUMBER_OR_PUNCT = re.compile(r"^[\d\s/.,;:()\-+¼½¾⅓⅔]+$")
 RE_PLAIN_CUILLER = re.compile(r"(?<!\w)cuillers?(?!\w)", re.IGNORECASE)
 RE_PLAIN_OEUF = re.compile(r"(?<!\w)oeufs?(?!\w)", re.IGNORECASE)
 RE_TRAILING_ELLIPSIS = re.compile(r"(?:\.{2,}|…)\s*$")
+RE_ACTION_VERB_LINE = re.compile(
+    r"^(?:couper|d[ée]couper|passer|servir|m[ée]langer|ajouter|verser|mettre|cuire|faire)\b",
+    re.IGNORECASE,
+)
 RE_AFTER_DE_WORD = re.compile(
     r"^\s*(?:de\s+la|de\s+l['’]|du|des|de|d['’]|au|aux)\s+([a-zà-öø-ÿœæA-ZÀ-ÖØ-ÞŒÆ][a-zà-öø-ÿœæ'-]{2,})",
     re.IGNORECASE,
 )
 RE_AFTER_QUALIFIER = re.compile(
-    r"^\s+(paill[ée]e?s?|alimentaires?|r[âa]p[ée]e?s?|s[ée]ch[ée]e?s?|secs?|s[èe]ches?|complets?|compl[èe]tes?|"
+    r"^\s+(paill[ée]e?s?|alimentaires?|s[ée]ch[ée]e?s?|secs?|s[èe]ches?|complets?|compl[èe]tes?|"
     r"roux|cristallis[ée]e?s?|g[ée]lifiants?|boulang[èe]res?|fum[ée]e?s?|crus?|crues?|"
-    r"en\s+poudre|en\s+grains?|en\s+morceaux?|liquoreux|moelleux|jaunes?|blanches?|blancs?|noirs?|noires?|verts?|vertes?|rouges?)\b",
+    r"en\s+poudre|en\s+grains?|liquoreux|moelleux|jaunes?|blanches?|blancs?|noirs?|noires?|verts?|vertes?|rouges?)\b",
     re.IGNORECASE,
 )
 RE_BEFORE_COMPOUND_HEAD = re.compile(
@@ -95,6 +99,8 @@ RE_SPOON_CAFE_EN_POUDRE = re.compile(
     re.IGNORECASE,
 )
 RE_NON_SUCRE_EN_POUDRE = re.compile(r"\bnon\s+sucr[ée]e?s?\s+en\s+poudre\b", re.IGNORECASE)
+RE_PAREN_REDUCED_POWDER = re.compile(r"\([^)]*r[ée]duite?s?\s+en\s+poudre[^)]*\)", re.IGNORECASE)
+RE_FARINE_EN_POUDRE = re.compile(r"\bfarine\s+en\s+poudre\b", re.IGNORECASE)
 # Taxons bruts qui possèdent un taxon poudre dédié distinct dans OFF (ex. cacao en poudre -> en:cocoa-powder)
 POWDER_DEDICATED_CANONICAL_HINTS = {
     "en:cocoa": "en:cocoa-powder",
@@ -114,6 +120,17 @@ NON_FOOD_DE_COMPLEMENTS = {
     "premier", "premiere", "tres", "env", "environ", "plus", "moins", "tout", "tous",
     "four", "poele", "grill", "barbecue", "feu", "froid", "chaud", "glace", "frais",
     "fleur", "bouquet", "temps", "minutes", "heures",
+    "moulin", "pays", "potager", "bouillabaisse",
+}
+# États de conservation/cuisson qui ne désignent pas un autre produit pour ces taxons précis
+BENIGN_QUALIFIER_BY_CANONICAL = {
+    "en:colour": {"rouge", "rouges", "vert", "verts", "verte", "vertes", "jaune", "jaunes", "bleu", "bleue", "noir", "blanc"},
+    "en:prune": {"seche", "seches", "sechee", "sechees", "sec", "secs"},
+    "en:flour": {"en poudre"},
+    "en:bread": {"sec", "secs", "seche", "seches"},
+    "en:lasagne": {"sec", "secs", "seche", "seches"},
+    "en:fennel": {"sec", "secs", "seche", "seches"},
+    "fr:fromage-de-hollande": {"sec", "secs", "seche", "seches"},
 }
 # Noms de tête qui ne signalent pas une troncature avant un ingrédient (ex. "gousses d'ail", "tranches de jambon")
 UNIT_LIKE_HEADS = {"gousses", "gousse", "tranches", "tranche", "feuilles", "feuille", "filets", "filet"}
@@ -204,9 +221,10 @@ def analyze_audit_data(data: dict[str, Any]) -> dict[str, Any]:
                 )
                 is_subheader = bool(line.get("isSubHeader")) or bool(RE_SUBHEADER.match(display.strip()))
                 is_time_meta = bool(RE_TIME_METADATA.search(display.strip()))
-                if is_excluded or is_subheader or is_time_meta:
+                is_action_line = bool(RE_ACTION_VERB_LINE.match(display.strip()))
+                if is_excluded or is_subheader or is_time_meta or is_action_line:
                     flags.append("NO_SPAN_EXCLUDED")
-                    notes.append("Sous-titre, durée ou exclusion non-ingrédient connue")
+                    notes.append("Sous-titre, durée, instruction ou exclusion non-ingrédient connue")
                 else:
                     flags.append("NO_SPAN_UNEXPECTED")
                     if RE_ONLY_NUMBER_OR_PUNCT.match(display.strip()):
@@ -243,9 +261,18 @@ def analyze_audit_data(data: dict[str, Any]) -> dict[str, Any]:
                     else:
                         m_qual = RE_AFTER_QUALIFIER.match(after)
                         if m_qual:
-                            if "POSSIBLE_TRUNCATION_AFTER" not in flags:
-                                flags.append("POSSIBLE_TRUNCATION_AFTER")
-                            notes.append(f"'{sp_text}' suivi du qualificatif '{m_qual.group(1)}'")
+                            qual_norm = strip_accents(m_qual.group(1))
+                            cid = sp.get("canonicalId")
+                            tail_after_qual = after[m_qual.end():].lstrip()
+                            is_choice_modifier = (
+                                qual_norm in {"cru", "crue", "crus", "crues", "fume", "fumee", "fumes", "fumees"}
+                                and (tail_after_qual.startswith(",") or tail_after_qual.lower().startswith("ou "))
+                            )
+                            is_benign_for_cid = cid in BENIGN_QUALIFIER_BY_CANONICAL and qual_norm in BENIGN_QUALIFIER_BY_CANONICAL[cid]
+                            if not is_choice_modifier and not is_benign_for_cid:
+                                if "POSSIBLE_TRUNCATION_AFTER" not in flags:
+                                    flags.append("POSSIBLE_TRUNCATION_AFTER")
+                                notes.append(f"'{sp_text}' suivi du qualificatif '{m_qual.group(1)}'")
 
                 # Vérifie mot-clé culinaire immédiatement avant le span (non inclus dans le span)
                 before = display[:start]
@@ -286,7 +313,10 @@ def analyze_audit_data(data: dict[str, Any]) -> dict[str, Any]:
                         ps_notes.append("Faux positif unité 'cuillère à café en poudre' -> en:coffee-powder")
                     if RE_NON_SUCRE_EN_POUDRE.search(display) and "en:sugar" in span_cids:
                         ps_notes.append("Faux positif 'non sucré en poudre' -> en:sugar")
-                    powder_in_line = len(RE_POWDER_WORD.findall(display))
+                    cleaned_for_powder = RE_PAREN_REDUCED_POWDER.sub("", display)
+                    cleaned_for_powder = RE_SPOON_CAFE_EN_POUDRE.sub("", cleaned_for_powder)
+                    cleaned_for_powder = RE_FARINE_EN_POUDRE.sub("", cleaned_for_powder)
+                    powder_in_line = len(RE_POWDER_WORD.findall(cleaned_for_powder))
                     powder_in_spans = sum(len(RE_POWDER_WORD.findall(t)) for t in span_texts_norm)
                     if powder_in_spans < powder_in_line:
                         ps_notes.append("Mention 'poudre' non capturée par un lien")

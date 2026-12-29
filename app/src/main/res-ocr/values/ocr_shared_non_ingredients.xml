@@ -5,7 +5,9 @@
     <string-array name="non_ingredient_span_exclusions">
         <item>assaisonnement</item>
         <item>piques en bois</item>
+        <item>traditionnelle</item>
         <item>autocuiseur</item>
+        <item>proportions</item>
         <item>thermomètre</item>
         <item>dame-jeanne</item>
         <item>bouteilles</item>
@@ -13,17 +15,25 @@
         <item>bouteille</item>
         <item>casserole</item>
         <item>couvercle</item>
+        <item>habitudes</item>
         <item>passoire</item>
         <item>saladier</item>
         <item>sauteuse</item>
+        <item>changer</item>
         <item>parfums</item>
+        <item>peuvent</item>
+        <item>recette</item>
         <item>suivant</item>
         <item>torchon</item>
+        <item>alsace</item>
+        <item>chacun</item>
         <item>doseur</item>
         <item>mixeur</item>
         <item>parfum</item>
         <item>piques</item>
         <item>propre</item>
+        <item>venant</item>
+        <item>entre</item>
         <item>goûts</item>
         <item>gouts</item>
         <item>jatte</item>
@@ -39,5 +49,7 @@
         <item>gout</item>
         <item>grès</item>
         <item>gres</item>
+        <item>tout</item>
+        <item>est</item>
     </string-array>
 </resources>

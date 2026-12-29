@@ -1671,11 +1671,10 @@
       "10 noisettes toastées",
       "2 oignons",
       "4 gousses d'ail",
-      "entre 0,5",
-      "6 piments",
+      "entre 0,5 et 6 piments",
       "300 g de tomates (ou 2 fruits)",
       "200 g de poivrons",
-      "3 nöres ou 3 cuillères à soupe de poulpe de nöra",
+      "3 piments ñora ou 3 cuillères à soupe de pulpe de ñora",
       "25 cl d'huile d'olive (ou 8 cuillères à soupe)",
       "25 cl de vinaigre (ou 2 cuillères à soupe)",
       "sel",
@@ -2646,8 +2645,7 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/tapenade.jpg",
     "ingredients": [
-      "Suivant les habitudes de chacun",
-      "les proportions peuvent changer",
+      "Suivant les habitudes de chacun, les proportions peuvent changer",
       "200 g d'olives noires",
       "6 filet d'anchois",
       "2 cuillères à café de câpres",
@@ -2939,8 +2937,7 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/carpe_frite.jpg",
     "ingredients": [
-      "1 belle carpe de 1,2 kg",
-      "écaillée",
+      "1 belle carpe de 1,2 kg, écaillée",
       "la couper en darnes de 2cm d'épaisseur",
       "1 œuf entier + 1 jaune",
       "125 g de semoule de blé fine",
@@ -3230,8 +3227,7 @@
       "sel",
       "poivre",
       "Une recette traditionnelle venant d'Alsace",
-      "Il n'y a pas de lard dans la véritable tarte à l'oignon alsacienne",
-      "seulement de l'oignon"
+      "Il n'y a pas de lard dans la véritable tarte à l'oignon alsacienne, seulement de l'oignon"
     ],
     "instructions": [
       "Recette tarte à l'oignon (pour 6 personnes)",
@@ -3566,16 +3562,16 @@
     "servings": 4,
     "imageUrl": null,
     "ingredients": [
-      "1/2 camembert de Normandie|camembert",
-      "1/2 pont-l'évêque|pont-l’évêque",
-      "1/2 Livarot (fromage)|livarot",
+      "1/2 camembert",
+      "1/2 pont-l’évêque",
+      "1/2 livarot",
       "300 g de pain découpés en cubes",
       "1/4 de cuillère à café de fécule",
-      "50 g de crème fraîche|crème",
+      "50 g de crème fraîche",
       "10 cl de lait",
-      "2 cl de calvados (alcool)|calvados",
+      "2 cl de calvados",
       "1 échalote",
-      "Sel alimentaire|sel",
+      "sel",
       "poivre",
       "muscade"
     ],
@@ -4277,8 +4273,7 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/salade_de_morue.jpg",
     "ingredients": [
-      "1 kg de morue séchée",
-      "épaisse",
+      "1 kg de morue séchée, épaisse",
       "2 citrons",
       "2 cuillères à soupe de vinaigre de xérès",
       "1 kg de tomates",
@@ -4527,7 +4522,7 @@
     "ingredients": [
       "1 banane",
       "glace (parfum(s) de votre choix)",
-      "nappage de votre choix (caramel liquide}, coulis de fraise, sauce chocolat...)",
+      "nappage de votre choix (caramel liquide, coulis de fraise, sauce chocolat)",
       "fruits rouges et/ou amandes effilées et grillées et/ou vermicelles et/ou copeaux de chocolats",
       "crème chantilly"
     ],
@@ -4912,7 +4907,7 @@
     "imageUrl": "file:///android_asset/recipe_images/b_che_aux_marrons_et_au_chocolat.jpg",
     "ingredients": [
       "1 kg de marrons",
-      "2 grosses cuillerées à soupe de sucre en poudre de sucre",
+      "2 grosses cuillerées à soupe de sucre en poudre",
       "3/4 de litre de lait",
       "1 paquet de sucre vanillé",
       "1 pincée de sel",
@@ -5250,7 +5245,7 @@
       "½ cuillère à café d’extrait de vanille",
       "5 cuillerées à soupe d'eau",
       "200 g de mousse au chocolat",
-      "2 boites de Livre de cuisine/Biscuit|biscuits à la cuiller",
+      "2 boîtes de biscuits à la cuillère",
       "Jus d'orange"
     ],
     "instructions": [
@@ -5993,7 +5988,7 @@
     "imageUrl": null,
     "ingredients": [
       "75 cl de lait",
-      "25 cl de liquide",
+      "25 cl de crème liquide",
       "6 œufs",
       "100 g de Maïzena®",
       "150 g de sucre",
@@ -6283,7 +6278,7 @@
       "4 jaunes d'œuf",
       "100g de sucre semoule",
       "65g de farine",
-      "3 feuilles",
+      "3 feuilles de gélatine",
       "250g de beurre",
       "50ml de Kirsch",
       "Sirop :",
@@ -8246,7 +8241,7 @@
       "150 g de pommes de terre",
       "20 cl de lait",
       "10 g de beurre",
-      "20 g de crème de fraîche",
+      "20 g de crème fraîche",
       "sel"
     ],
     "instructions": [
@@ -8270,7 +8265,7 @@
       "200 g de pommes de terre",
       "20 cl de lait",
       "10 g de beurre",
-      "20 g de crème de fraîche",
+      "20 g de crème fraîche",
       "10 cl de jus de citron",
       "sel"
     ],
@@ -8296,7 +8291,7 @@
       "200 g de navets",
       "20 cl de lait",
       "10 g de beurre",
-      "20 g de crème de fraîche",
+      "20 g de crème fraîche",
       "sel"
     ],
     "instructions": [

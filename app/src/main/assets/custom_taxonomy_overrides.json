@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 8,
   "enrichExisting": [
     {
       "canonicalId": "en:brown-sugar",
@@ -256,6 +256,30 @@
     {
       "canonicalId": "en:cocoa-powder",
       "addSynonyms": ["cacao en poudre", "cacao amer en poudre", "cacao non sucré en poudre"]
+    },
+    {
+      "canonicalId": "en:chocolate-sauce",
+      "addSynonyms": ["sauce chocolat"]
+    },
+    {
+      "canonicalId": "en:dried-fruit",
+      "addSynonyms": ["fruits secs", "fruit sec"]
+    },
+    {
+      "canonicalId": "en:piquillo-pepper",
+      "addSynonyms": ["poivrons de piquillo", "poivron de piquillo", "pimiento del piquillo", "pimiento de piquillo"]
+    },
+    {
+      "canonicalId": "en:corinthian-raisins",
+      "addSynonyms": ["raisins secs de corinthe", "raisin sec de corinthe", "raisins de corinthe"]
+    },
+    {
+      "canonicalId": "en:fresh-yeast",
+      "addSynonyms": ["levure fraîche de boulanger", "levure fraiche de boulanger"]
+    },
+    {
+      "canonicalId": "en:raw-ham",
+      "addSynonyms": ["jambon de pays", "jambon cru de pays"]
     }
   ],
   "addEntries": [
@@ -399,7 +423,7 @@
       "cleanName": "noix de coco râpée",
       "category": "Épicerie & Divers",
       "categoryCode": 10,
-      "synonyms": "noix de coco râpé, noix de coco rapee, coco râpé, coco rape",
+      "synonyms": "noix de coco râpé, noix de coco rapee, coco râpé, coco rape, poudre de noix de coco, noix de coco en poudre",
       "parentsStr": "en:coconut",
       "canonicalId": "fr:noix-de-coco-rapee"
     },
@@ -543,7 +567,7 @@
       "cleanName": "pépites de chocolat",
       "category": "Épicerie & Divers",
       "categoryCode": 10,
-      "synonyms": "pépites, pepites, pepites de chocolat",
+      "synonyms": "pépites, pepites, pepites de chocolat, pépites de chocolat noir, pepites de chocolat noir, pépites de chocolat au lait, pépites de chocolat blanc",
       "parentsStr": "en:chocolate",
       "canonicalId": "fr:pepites-de-chocolat"
     },
@@ -978,6 +1002,214 @@
       "synonyms": "poudre à crème, poudre à crème pâtissière, poudre à pudding, poudre à flan, custard powder",
       "parentsStr": null,
       "canonicalId": "fr:poudre-a-creme"
+    },
+    {
+      "cleanName": "petit salé",
+      "category": "Viandes Rouges",
+      "categoryCode": 4,
+      "synonyms": "petit sale, porc demi-sel, poitrine demi-sel",
+      "parentsStr": "en:pork-meat",
+      "canonicalId": "fr:petit-sale"
+    },
+    {
+      "cleanName": "jus de viande",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "fond de viande, jus de rôti, jus de roti",
+      "parentsStr": "en:broth",
+      "canonicalId": "fr:jus-de-viande"
+    },
+    {
+      "cleanName": "jus de prune",
+      "category": "Boissons",
+      "categoryCode": 9,
+      "synonyms": "jus de prunes, jus de pruneaux, jus de pruneau",
+      "parentsStr": "en:fruit-juice",
+      "canonicalId": "fr:jus-de-prune"
+    },
+    {
+      "cleanName": "jus de papaye",
+      "category": "Boissons",
+      "categoryCode": 9,
+      "synonyms": "jus de papayes",
+      "parentsStr": "en:fruit-juice",
+      "canonicalId": "fr:jus-de-papaye"
+    },
+    {
+      "cleanName": "coulis de fraise",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "coulis de fraises",
+      "parentsStr": "en:sauce",
+      "canonicalId": "fr:coulis-de-fraise"
+    },
+    {
+      "cleanName": "vin jaune",
+      "category": "Boissons",
+      "categoryCode": 9,
+      "synonyms": "vin jaune du jura",
+      "parentsStr": "en:white-wine",
+      "canonicalId": "fr:vin-jaune"
+    },
+    {
+      "cleanName": "glace au caramel",
+      "category": "Produits Laitiers & Crémerie",
+      "categoryCode": 2,
+      "synonyms": "crème glacée au caramel, glace au caramel beurre salé",
+      "parentsStr": "en:ice-cream",
+      "canonicalId": "fr:glace-au-caramel"
+    },
+    {
+      "cleanName": "zeste de citron vert",
+      "category": "Fruits & Légumes",
+      "categoryCode": 1,
+      "synonyms": "zestes de citron vert",
+      "parentsStr": "en:lime",
+      "canonicalId": "fr:zeste-de-citron-vert"
+    },
+    {
+      "cleanName": "mesclun",
+      "category": "Fruits & Légumes",
+      "categoryCode": 1,
+      "synonyms": null,
+      "parentsStr": "en:salad-mix",
+      "canonicalId": "fr:mesclun"
+    },
+    {
+      "cleanName": "camembert",
+      "category": "Produits Laitiers & Crémerie",
+      "categoryCode": 2,
+      "synonyms": "camemberts, camembert de normandie",
+      "parentsStr": "en:cheese",
+      "canonicalId": "fr:camembert"
+    },
+    {
+      "cleanName": "tofu fumé",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "tofu fume",
+      "parentsStr": "en:tofu",
+      "canonicalId": "fr:tofu-fume"
+    },
+    {
+      "cleanName": "figue sèche",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "figues sèches, figue seche, figues seches, figue séchée, figues séchées, figue sechee, figues sechees",
+      "parentsStr": "en:dried-fruit",
+      "canonicalId": "fr:figue-seche"
+    },
+    {
+      "cleanName": "poires séchées",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "poire séchée, poires sechees, poire sechee, poires sèches, poire sèche",
+      "parentsStr": "en:dried-fruit",
+      "canonicalId": "fr:poires-sechees"
+    },
+    {
+      "cleanName": "dattes séchées",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "datte séchée, dattes sechees, datte sechee, dattes sèches, datte sèche",
+      "parentsStr": "en:dried-fruit",
+      "canonicalId": "fr:dattes-sechees"
+    },
+    {
+      "cleanName": "raisins noirs séchés",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "raisin noir séché, raisins noirs seches, raisins noirs secs",
+      "parentsStr": "en:dried-fruit",
+      "canonicalId": "fr:raisins-noirs-seches"
+    },
+    {
+      "cleanName": "piment sec",
+      "category": "Épices & Condiments",
+      "categoryCode": 7,
+      "synonyms": "piments secs, piment séché, piments séchés, piment seche, piments seches",
+      "parentsStr": "en:chili-pepper",
+      "canonicalId": "fr:piment-sec"
+    },
+    {
+      "cleanName": "lait cru",
+      "category": "Produits Laitiers & Crémerie",
+      "categoryCode": 2,
+      "synonyms": "lait cru entier, lait entier cru",
+      "parentsStr": "en:whole-milk",
+      "canonicalId": "fr:lait-cru"
+    },
+    {
+      "cleanName": "salade verte",
+      "category": "Fruits & Légumes",
+      "categoryCode": 1,
+      "synonyms": "salades vertes",
+      "parentsStr": "en:salad",
+      "canonicalId": "fr:salade-verte"
+    },
+    {
+      "cleanName": "biscuit de Savoie",
+      "category": "Épicerie & Divers",
+      "categoryCode": 10,
+      "synonyms": "biscuits de savoie",
+      "parentsStr": "en:biscuit",
+      "canonicalId": "fr:biscuit-de-savoie"
+    },
+    {
+      "cleanName": "échalote verte",
+      "category": "Fruits & Légumes",
+      "categoryCode": 1,
+      "synonyms": "échalotes vertes, echalote verte, echalotes vertes",
+      "parentsStr": "en:spring-onion",
+      "canonicalId": "fr:echalote-verte"
+    },
+    {
+      "cleanName": "poulet de Janzé",
+      "category": "Volailles",
+      "categoryCode": 5,
+      "synonyms": "poulet de janze",
+      "parentsStr": "en:chicken",
+      "canonicalId": "fr:poulet-de-janze"
+    },
+    {
+      "cleanName": "escargot de Bourgogne",
+      "category": "Poissons & Crustacés",
+      "categoryCode": 6,
+      "synonyms": "escargots de bourgogne",
+      "parentsStr": "en:snail",
+      "canonicalId": "fr:escargot-de-bourgogne"
+    },
+    {
+      "cleanName": "viande de taureau de Camargue",
+      "category": "Viandes Rouges",
+      "categoryCode": 4,
+      "synonyms": "taureau de camargue",
+      "parentsStr": "en:bull-meat",
+      "canonicalId": "fr:taureau-de-camargue"
+    },
+    {
+      "cleanName": "olives de Nice",
+      "category": "Fruits & Légumes",
+      "categoryCode": 1,
+      "synonyms": "olive de nice, olives noires de nice, olive noire de nice",
+      "parentsStr": "en:black-olive",
+      "canonicalId": "fr:olives-de-nice"
+    },
+    {
+      "cleanName": "eau de vie de myrte",
+      "category": "Boissons",
+      "categoryCode": 9,
+      "synonyms": "eau-de-vie de myrte, liqueur de myrte",
+      "parentsStr": "en:eau-de-vie",
+      "canonicalId": "fr:eau-de-vie-de-myrte"
+    },
+    {
+      "cleanName": "morue séchée",
+      "category": "Poissons & Crustacés",
+      "categoryCode": 6,
+      "synonyms": "morue sechee, morue salée, morue salee",
+      "parentsStr": "en:cod",
+      "canonicalId": "fr:morue-sechee"
     }
   ]
 }

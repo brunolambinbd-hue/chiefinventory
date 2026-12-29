@@ -103,11 +103,15 @@ class RecipeShoppingBeautifier(
             RegexOption.IGNORE_CASE
         )
         private val MODIFIER_SEGMENT_PREFIX_REGEX = Regex(
-            "^(?:(?:sans|avec|non|bien|très|tres|plus|puis|soit|dont|comme|surtout|idéalement|idealement|préférablement|preferablement|selon|pour|en|de(?!\\s+(?:la\\b|l['’])))\\s+|d['’])",
+            "^(?:(?:sans|avec|non|bien|très|tres|plus|puis|soit|dont|comme|surtout|seulement|idéalement|idealement|préférablement|preferablement|selon|pour|en|de(?!\\s+(?:la\\b|l['’])))\\s+|d['’])",
             RegexOption.IGNORE_CASE
         )
         private val PREPARATION_PARTICIPLE_REGEX = Regex(
-            "^(?:épluché|epluche|pelé|pele|coupé|coupe|haché|hache|lavé|lave|égoutté|egoutte|dénoyauté|denoyaute|ébouillanté|ebouillante|râpé|rape|mixé|mixe|battu|fondu|grillé|grille|émincé|emince|écrasé|ecrase|dessalé|dessale|moulu|concassé|concasse|grossièrement|grossierement|finement|légèrement|legerement|frais|fraîche|fraiche|fraîches|fraiches|sec|sèche|seche|secs|sèches|seches)[es]*(?=$|[\\s,;.)])",
+            "^(?:épluché|epluche|pelé|pele|coupé|coupe|haché|hache|lavé|lave|égoutté|egoutte|dénoyauté|denoyaute|ébouillanté|ebouillante|écaillé|ecaille|vidé|vide|désossé|desosse|râpé|rape|mixé|mixe|battu|fondu|grillé|grille|émincé|emince|écrasé|ecrase|dessalé|dessale|moulu|concassé|concasse|grossièrement|grossierement|finement|légèrement|legerement|frais|fraîche|fraiche|fraîches|fraiches|sec|sèche|seche|secs|sèches|seches|épais|epais|épaisse|epaisse)[es]*(?=$|[\\s,;.)])",
+            RegexOption.IGNORE_CASE
+        )
+        private val NON_SPLITTABLE_RANGE_OR_NOTE_REGEX = Regex(
+            "^(?:entre\\s+\\d|(?:suivant|selon)\\s+)",
             RegexOption.IGNORE_CASE
         )
         private val PARENTHESES_BLOCK_REGEX = Regex("\\([^)]*\\)")
@@ -281,6 +285,7 @@ class RecipeShoppingBeautifier(
             val trimmedName = ingredientName.trim()
             if (trimmedUnit.isEmpty()) return trimmedName
             if (trimmedName.isEmpty()) return trimmedUnit
+            if (trimmedUnit.equals(trimmedName, ignoreCase = true)) return trimmedUnit
 
             val lowerUnit = trimmedUnit.lowercase(Locale.FRENCH)
             if (lowerUnit.endsWith(" de") || lowerUnit.endsWith(" d'") || lowerUnit.endsWith(" d’") ||
@@ -520,7 +525,7 @@ class RecipeShoppingBeautifier(
             if (line.length > MAX_COMPOUND_LINE_LENGTH) {
                 return true
             }
-            if (line.contains(": ") || line.contains(". ")) {
+            if (line.contains(": ") || line.contains(". ") || NON_SPLITTABLE_RANGE_OR_NOTE_REGEX.containsMatchIn(line)) {
                 return true
             }
             val topLevelOnly = PARENTHESES_BLOCK_REGEX.replace(line, " ")
@@ -723,6 +728,11 @@ class RecipeShoppingBeautifier(
                     cleanUnit = extracted.first
                     cleanName = extracted.second
                 }
+            }
+
+            // Règle 4bis : Évite la duplication unité == nom ("3 feuilles" -> unit=null, name="feuilles" au lieu de "3 feuilles de feuilles")
+            if (cleanUnit != null && cleanName.equals(cleanUnit, ignoreCase = true)) {
+                cleanUnit = null
             }
 
             // Règle 6 : Extraction d'une clause finale de transformation "et réduite en poudre" -> supplementalInfo

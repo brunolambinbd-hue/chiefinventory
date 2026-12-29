@@ -201,8 +201,8 @@ object OcrRegexes {
         /** Extrait le complément d'une base culinaire avec préposition `au`/`aux`/`à la`/`à l'` (ex: "au madère", "aux herbes", "à la camomille", "à l'anis"). */
         val COMPOUND_AU_CONNECTOR: Regex = Regex("(?i)^\\s+(?:(?:au|aux|[aà]\\s+la)\\s+|[aà]\\s+l['’]\\s*)([\\p{L}]+)")
 
-        /** Détecte un participe nominalisé en tête suivi de `de`/`d'` + aliment (ex: "concassé de tomates"). */
-        val NOMINALIZED_DE_COMPOUND: Regex = Regex("(?i)\\b(concasse)\\s+(?:(?:de|du|des)\\s+|d['’]\\s*)([\\p{L}]+)")
+        /** Détecte un composé de tête suivi de `de`/`d'` + aliment (ex: "concassé de tomates", "jus de goyave", "coulis de mangue"). */
+        val NOMINALIZED_DE_COMPOUND: Regex = Regex("(?i)\\b(concasse|jus|coulis)\\s+(?:(?:de|du|des)\\s+|d['’]\\s*)([\\p{L}]+)")
 
         /** Extrait le complément d'appellation d'un vin ou alcool avec préposition optionnelle (ex: "de Bordeaux", "Bordeaux"). */
         val WINE_APPELLATION_CONNECTOR: Regex = Regex("(?i)^\\s+(?:de|du|d'|des)?\\s+([\\p{L}\\-\\s]+)")
