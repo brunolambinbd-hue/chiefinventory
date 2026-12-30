@@ -20,6 +20,7 @@ import com.chefinventory.app.ui.adapter.IngredientAdapter
 import com.chefinventory.app.ui.viewmodel.IngredientViewModel
 import com.chefinventory.app.ui.viewmodel.LocationViewModel
 import com.chefinventory.app.ui.viewmodel.ViewModelFactory
+import com.chefinventory.app.utils.TextNormalizer
 import com.google.android.material.chip.Chip
 import com.google.android.material.tabs.TabLayout
 import kotlinx.coroutines.Dispatchers
@@ -371,13 +372,8 @@ class IngredientListActivity : AppCompatActivity() {
         const val FILTER_SURGELE: String = "Surgélateur"
         const val FILTER_CAVE: String = "Cave"
 
-        fun stripAccents(text: String?): String {
-            if (text.isNullOrBlank()) return ""
-            val lower = text.lowercase().replace("œ", "oe").replace("æ", "ae")
-            return java.text.Normalizer.normalize(lower, java.text.Normalizer.Form.NFD)
-                .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
-                .trim()
-        }
+        fun stripAccents(text: String?): String =
+            TextNormalizer.stripAccents(text)
 
         /**
          * Construit une map `locationId -> chemin hiérarchique complet`

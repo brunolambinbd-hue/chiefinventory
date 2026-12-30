@@ -19,7 +19,7 @@ import com.chefinventory.app.databinding.ActivitySearchRecipeBinding
 import com.chefinventory.app.ui.adapter.RecipeAdapter
 import com.chefinventory.app.ui.viewmodel.SearchRecipeViewModel
 import com.chefinventory.app.ui.viewmodel.ViewModelFactory
-import java.text.Normalizer
+import com.chefinventory.app.utils.TextNormalizer
 
 /**
  * Activity allowing instant search across recipes by title or ingredient name,
@@ -105,31 +105,20 @@ class SearchRecipeActivity : AppCompatActivity() {
     }
 
     /**
-     * Normalizes text by removing accents and ligatures for accent-insensitive search.
-     *
-     * @param text Input string to normalize.
-     * @return Lowercase ASCII-normalized string.
-     */
-    private fun stripAccents(text: String): String {
-        val lower = text.lowercase().replace("œ", "oe").replace("æ", "ae")
-        return Normalizer.normalize(lower, Normalizer.Form.NFD)
-            .replace(Regex("\\p{M}"), "")
-            .trim()
-    }
-
-    /**
      * Filters [allRecipesList] by title or ingredient name and updates the list and empty state.
      *
      * @param query Raw user query string.
      */
     private fun filterRecipes(query: String) {
-        val cleanQuery = stripAccents(query)
+        val cleanQuery = TextNormalizer.stripAccents(query)
         val filtered = if (cleanQuery.isBlank()) {
             emptyList()
         } else {
             allRecipesList.filter { item ->
-                val titleMatch = stripAccents(item.recipe.title).contains(cleanQuery)
-                val ingrMatch = item.ingredients.any { stripAccents(it.ingredientName).contains(cleanQuery) }
+                val titleMatch = TextNormalizer.stripAccents(item.recipe.title).contains(cleanQuery)
+                val ingrMatch = item.ingredients.any {
+                    TextNormalizer.stripAccents(it.ingredientName).contains(cleanQuery)
+                }
                 titleMatch || ingrMatch
             }.map { it.recipe }
         }

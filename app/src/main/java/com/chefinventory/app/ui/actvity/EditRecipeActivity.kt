@@ -27,7 +27,6 @@ import com.chefinventory.app.utils.ResourceHealthChecker
 import com.chefinventory.app.model.RecipeIngredient
 import com.chefinventory.app.ui.viewmodel.EditRecipeViewModel
 import com.chefinventory.app.ui.viewmodel.ViewModelFactory
-import com.chefinventory.app.repository.OpenFoodFactsRepository
 import com.chefinventory.app.utils.BitmapUtils
 import com.chefinventory.app.utils.ImageCaptureUtil
 import com.chefinventory.app.utils.OcrIngredientSpannableFormatter
@@ -253,15 +252,9 @@ class EditRecipeActivity : AppCompatActivity() {
                     BitmapUtils.scaleBitmapToMaxDimension(bitmap, 2048)
                 }
                 val visionText = textRecognitionHelper.recognizeVisionText(ocrBitmap) ?: return@launch
-                val database = (application as ChefInventoryApplication).database
-                val offRepository = OpenFoodFactsRepository(database.openFoodFactsDao())
+                val app = application as ChefInventoryApplication
                 val offTaxonomyNames = withContext(Dispatchers.IO) {
-                    try {
-                        com.chefinventory.app.data.OpenFoodFactsTaxonomyLoader.seedTaxonomyIfEmpty(this@EditRecipeActivity, database)
-                        offRepository.getAllCleanNames()
-                    } catch (_: Exception) {
-                        emptyList()
-                    }
+                    app.getOrLoadTaxonomyCleanNames()
                 }
                 val visionTextLines2D = mutableListOf<OcrTextLine>()
                 visionText.textBlocks.forEach { block ->
@@ -400,15 +393,9 @@ class EditRecipeActivity : AppCompatActivity() {
                 if (text.isBlank()) return@observe
 
                 lifecycleScope.launch {
-                    val database = (application as ChefInventoryApplication).database
-                    val offRepository = OpenFoodFactsRepository(database.openFoodFactsDao())
+                    val app = application as ChefInventoryApplication
                     val offTaxonomyNames = withContext(Dispatchers.IO) {
-                        try {
-                            com.chefinventory.app.data.OpenFoodFactsTaxonomyLoader.seedTaxonomyIfEmpty(this@EditRecipeActivity, database)
-                            offRepository.getAllCleanNames()
-                        } catch (_: Exception) {
-                            emptyList()
-                        }
+                        app.getOrLoadTaxonomyCleanNames()
                     }
                     val formattedSpannable = withContext(Dispatchers.Default) {
                         OcrIngredientSpannableFormatter.formatIngredientHyperlinks(

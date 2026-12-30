@@ -197,9 +197,9 @@ object RecipeShoppingPlanner {
         }
 
         // Passe 1b : correspondance stricte après réduction des lettres doublées ("Mozarella" <-> "mozzarella")
-        val foldedTargetKey = CanonicalIngredientResolver.foldDoubleLetters(targetStrictKey)
+        val foldedTargetKey = TextNormalizer.foldDoubleLetters(targetStrictKey)
         for (candidate in candidates) {
-            val foldedCandidateKey = CanonicalIngredientResolver.foldDoubleLetters(normalizeStrictKey(candidate.name))
+            val foldedCandidateKey = TextNormalizer.foldDoubleLetters(normalizeStrictKey(candidate.name))
             if (foldedCandidateKey == foldedTargetKey) {
                 return candidate
             }
@@ -340,7 +340,7 @@ object RecipeShoppingPlanner {
      * @return Clé normalisée stricte.
      */
     internal fun normalizeStrictKey(text: String): String {
-        val normalized = CanonicalIngredientResolver.normalize(text)
+        val normalized = TextNormalizer.normalize(text)
         if (normalized.isEmpty()) {
             return ""
         }

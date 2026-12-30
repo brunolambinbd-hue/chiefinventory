@@ -190,7 +190,7 @@ object Ocr2Cleaner {
             if (isFullAdLine) continue
 
             // 3. PASSE 3 : Filtrage des mots-clés d'exclusion stricte (ex : PAGE, SAVEUR), sauf les en-têtes de section
-            val isProtectedHeader = OcrRegexes.Normalizer.PROTECTED_KEYWORDS.containsMatchIn(trimmed) || 
+            val isProtectedHeader = OcrRegexes.Corrector.PROTECTED_KEYWORDS.containsMatchIn(trimmed) || 
                     protectedHeaders.any { it.equals(trimmed, ignoreCase = true) }
 
             val isExcluded = !isProtectedHeader && vocabulary.excludedOcrKeywords.any { it.equals(trimmed, ignoreCase = true) }

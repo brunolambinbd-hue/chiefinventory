@@ -468,6 +468,8 @@ class MatchRecipeInventoryEngineTypeBTest {
         assertThat(fullMatch.matchPercentage).isEqualTo(100.0)
         assertThat(fullMatch.missingIngredients).isEmpty()
         assertThat(fullMatch.missingRecipeIngredients).isEmpty()
+        assertThat(fullMatch.allIngredients)
+            .containsExactly("courgettes", "tomates", "basilic", "huile d'olive")
 
         // Stock partiel : seuls les vrais ingrédients manquants remontent, jamais les sous-titres
         val partialMatch = MatchRecipeInventoryEngine.evaluateRecipesFeasibility(
@@ -482,6 +484,8 @@ class MatchRecipeInventoryEngineTypeBTest {
         assertThat(partialMatch.missingIngredients).hasSize(2)
         assertThat(partialMatch.missingRecipeIngredients.map { it.ingredientName })
             .containsExactly("basilic", "huile d'olive")
+        assertThat(partialMatch.allIngredients)
+            .containsExactly("courgettes", "tomates", "basilic", "huile d'olive")
 
         // Couverture des branches de isSubHeaderIngredient
         val vocab = MatchRecipeInventoryEngine.loadVocabSafely()

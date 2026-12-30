@@ -321,6 +321,10 @@ class OcrVocabularyTest {
         whenever(mockRes.getStringArray(R.array.narrative_stop_words)).thenReturn(sampleArray)
         whenever(mockRes.getStringArray(R.array.duration_units)).thenReturn(sampleArray)
         whenever(mockRes.getStringArray(R.array.compound_ingredient_de_bases)).thenReturn(sampleArray)
+        whenever(mockRes.getStringArray(R.array.canonical_prepared_head_words)).thenReturn(sampleArray)
+        whenever(mockRes.getStringArray(R.array.canonical_stripped_noise_tokens)).thenReturn(sampleArray)
+        whenever(mockRes.getStringArray(R.array.canonical_ignored_single_extra_tokens)).thenReturn(sampleArray)
+        whenever(mockRes.getStringArray(R.array.canonical_broad_non_substitutable_parents)).thenReturn(sampleArray)
         whenever(mockRes.getString(R.string.ocr1_canonical_ingredients_header)).thenReturn("ingrédients")
         whenever(mockRes.getString(R.string.ocr1_canonical_instructions_header)).thenReturn("instructions")
         whenever(mockRes.getString(R.string.ocr1_ingredients_suffix_prefix)).thenReturn("ng")
@@ -426,6 +430,15 @@ class OcrVocabularyTest {
         assertWithMessage("Le message d'erreur de chargement diacritique doit correspondre")
             .that(vocab.logErrDiacriticRepairs)
             .isEqualTo("Échec du chargement des réparations diacritiques par défaut")
+
+        assertWithMessage("Les règles externalisées du résolveur canonique doivent être chargées")
+            .that(vocab.canonicalPreparedHeadWords).isEqualTo(listOf("val1", "val2"))
+        assertWithMessage("Les tokens de bruit du résolveur canonique doivent être chargés")
+            .that(vocab.canonicalStrippedNoiseTokens).isEqualTo(listOf("val1", "val2"))
+        assertWithMessage("Les tokens simples ignorés du résolveur canonique doivent être chargés")
+            .that(vocab.canonicalIgnoredSingleExtraTokens).isEqualTo(listOf("val1", "val2"))
+        assertWithMessage("Les parents non substituables du résolveur canonique doivent être chargés")
+            .that(vocab.canonicalBroadNonSubstitutableParents).isEqualTo(listOf("val1", "val2"))
 
         OcrVocabularyLoader.clearCache()
     }

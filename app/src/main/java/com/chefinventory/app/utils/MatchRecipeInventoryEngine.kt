@@ -12,6 +12,8 @@ import com.chefinventory.app.model.RecipeIngredient
  * @property totalInStock The number of required ingredients currently available in stock.
  * @property missingIngredients The list of missing ingredient lines formatted for display.
  * @property matchPercentage The feasibility percentage (0.0 to 100.0).
+ * @property missingRecipeIngredients The structured list of missing recipe ingredients.
+ * @property allIngredients The list of required ingredient names (excluding sub-headers) for text search.
  */
 @Suppress("RedundantVisibilityModifier")
 public data class RecipeMatchResult(
@@ -20,7 +22,8 @@ public data class RecipeMatchResult(
     public val totalInStock: Int,
     public val missingIngredients: List<String>,
     public val matchPercentage: Double,
-    public val missingRecipeIngredients: List<RecipeIngredient> = emptyList()
+    public val missingRecipeIngredients: List<RecipeIngredient> = emptyList(),
+    public val allIngredients: List<String> = emptyList()
 )
 
 /**
@@ -160,12 +163,16 @@ public object MatchRecipeInventoryEngine {
      * @param cleanName Already unit-stripped lowercase ingredient name.
      * @return Pre-computed [PreparedMatchText] ready for fast comparisons.
      */
-    private fun prepareMatchText(cleanName: String): PreparedMatchText {
-        val normalized = CanonicalIngredientResolver.normalize(cleanName)
+    private fun prepareMatchText(
+        cleanName: String,
+        preparedHeadWords: Set<String>
+    ): PreparedMatchText {
+        val normalized = TextNormalizer.normalize(cleanName)
         val tokens = normalized.split(" ")
         val headToken = tokens[0]
-        val headStem = if (headToken in CanonicalIngredientResolver.PREPARED_OR_DERIVED_HEAD_WORDS) {
-            CanonicalIngredientResolver.preparedHeadStem(headToken)
+        val headStemCandidate = CanonicalIngredientResolver.preparedHeadStem(headToken)
+        val headStem = if (headToken in preparedHeadWords || headStemCandidate in preparedHeadWords) {
+            headStemCandidate
         } else {
             null
         }
@@ -175,7 +182,7 @@ public object MatchRecipeInventoryEngine {
         }
         return PreparedMatchText(
             cleanName = cleanName,
-            foldedName = CanonicalIngredientResolver.foldDoubleLetters(cleanName),
+            foldedName = TextNormalizer.foldDoubleLetters(cleanName),
             preparedHeadStem = headStem,
             tokenStems = stems
         )
@@ -215,7 +222,11 @@ public object MatchRecipeInventoryEngine {
         recipeIngredientName: String,
         canonicalResolver: CanonicalIngredientResolver? = null
     ): Boolean {
-        val unitPattern = resolveUnitPrefixPattern()
+        val vocab = loadVocabSafely()
+        val unitPattern = resolveUnitPrefixPattern(vocab)
+        val preparedHeadWords = CanonicalIngredientResolver.buildPreparedHeadStemSet(
+            vocab?.canonicalPreparedHeadWords.orEmpty()
+        )
         val cleanReq = cleanNameForMatching(recipeIngredientName, unitPattern)
         val cleanPantry = cleanNameForMatching(pantryName, unitPattern)
         if (cleanReq.isBlank() || cleanPantry.isBlank()) {
@@ -232,7 +243,10 @@ public object MatchRecipeInventoryEngine {
                 return canonicalResolver.areMatchesEquivalent(pantryCanonical, reqCanonical)
             }
         }
-        return matchesPreparedText(prepareMatchText(cleanPantry), prepareMatchText(cleanReq))
+        return matchesPreparedText(
+            prepareMatchText(cleanPantry, preparedHeadWords),
+            prepareMatchText(cleanReq, preparedHeadWords)
+        )
     }
 
     /**
@@ -274,6 +288,9 @@ public object MatchRecipeInventoryEngine {
     ): List<RecipeMatchResult> {
         val vocab = loadVocabSafely()
         val unitPattern = resolveUnitPrefixPattern(vocab)
+        val preparedHeadWords = CanonicalIngredientResolver.buildPreparedHeadStemSet(
+            vocab?.canonicalPreparedHeadWords.orEmpty()
+        )
         val allPreparedPantry = ArrayList<PreparedMatchText>()
         val nonCanonicalPantry = ArrayList<PreparedMatchText>()
         val pantryCanonicalMatches = ArrayList<CanonicalMatch>()
@@ -289,7 +306,7 @@ public object MatchRecipeInventoryEngine {
             if (cleanPantry.contains("sel") || cleanPantry.contains("poivre")) {
                 hasSeasoningInPantry = true
             }
-            val preparedPantry = prepareMatchText(cleanPantry)
+            val preparedPantry = prepareMatchText(cleanPantry, preparedHeadWords)
             allPreparedPantry.add(preparedPantry)
             if (canonicalResolver != null) {
                 val pantryCanonical = canonicalResolver.resolve(item.name)
@@ -327,6 +344,7 @@ public object MatchRecipeInventoryEngine {
                     val computed = evaluateSingleIngredientPresence(
                         rawIngredientName = req.ingredientName,
                         unitPattern = unitPattern,
+                        preparedHeadWords = preparedHeadWords,
                         hasSeasoningInPantry = hasSeasoningInPantry,
                         canonicalResolver = canonicalResolver,
                         canonicalIndex = canonicalIndex,
@@ -354,7 +372,8 @@ public object MatchRecipeInventoryEngine {
                 totalInStock = countInStock,
                 missingIngredients = missing,
                 matchPercentage = percentage,
-                missingRecipeIngredients = missingStructured
+                missingRecipeIngredients = missingStructured,
+                allIngredients = requiredList.map { it.ingredientName }
             )
         }
 
@@ -376,6 +395,7 @@ public object MatchRecipeInventoryEngine {
     private fun evaluateSingleIngredientPresence(
         rawIngredientName: String,
         unitPattern: Regex,
+        preparedHeadWords: Set<String>,
         hasSeasoningInPantry: Boolean,
         canonicalResolver: CanonicalIngredientResolver?,
         canonicalIndex: CanonicalIngredientResolver.PantryCanonicalIndex?,
@@ -398,10 +418,10 @@ public object MatchRecipeInventoryEngine {
             if (nonCanonicalPantry.isEmpty()) {
                 return false
             }
-            val preparedReq = prepareMatchText(cleanReq)
+            val preparedReq = prepareMatchText(cleanReq, preparedHeadWords)
             return nonCanonicalPantry.any { matchesPreparedText(it, preparedReq) }
         }
-        val preparedReq = prepareMatchText(cleanReq)
+        val preparedReq = prepareMatchText(cleanReq, preparedHeadWords)
         return allPreparedPantry.any { matchesPreparedText(it, preparedReq) }
     }
 }

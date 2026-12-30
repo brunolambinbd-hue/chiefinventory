@@ -10,16 +10,16 @@ import java.util.regex.Matcher
  * Ordre d'Exécution des Traitements :
  * 1. Garde-fou d'entrée et Early-Exit si la ligne est vide.
  * 2. Réparations orthographiques de mots entiers et élisions (`ocr_step1_spelling_repairs.xml`, `getSpellingRepairPattern`).
- * 3. Protection des mots-clés d'en-tête contre la confusion 'I'->'1' ([OcrRegexes.Normalizer.PROTECTED_KEYWORDS]).
- * 4. Nettoyage des préfixes parasites et puces devant un chiffre ([OcrRegexes.Normalizer.PREFIX_T_BEFORE_DIGIT]).
- * 5. Suppression des bruits de dates, devises et prix ([OcrRegexes.Normalizer.NOISE_REMOVAL]).
- * 6. Correction du chiffre '1' mal lu ([OcrRegexes.Normalizer.OCR_ONE_CORRECTION]).
+ * 3. Protection des mots-clés d'en-tête contre la confusion 'I'->'1' ([OcrRegexes.Corrector.PROTECTED_KEYWORDS]).
+ * 4. Nettoyage des préfixes parasites et puces devant un chiffre ([OcrRegexes.Corrector.PREFIX_T_BEFORE_DIGIT]).
+ * 5. Suppression des bruits de dates, devises et prix ([OcrRegexes.Corrector.NOISE_REMOVAL]).
+ * 6. Correction du chiffre '1' mal lu ([OcrRegexes.Corrector.OCR_ONE_CORRECTION]).
  * 7. Conversions de fractions et nombres si présence de chiffre ([OcrRegexes.Quantities.FRACTION_RULES], `isDigit()`).
  * 8. Conversion des diacritiques et accents parasites Unicode (`ocr_step1_diacritic_repairs.xml`).
- * 9. Normalisation des cuillères si la ligne contient 'c' ([OcrRegexes.Normalizer.SPOON_NORMALIZATION], `contains('c')`).
- * 10. Séparation Chiffre / Unité ([OcrRegexes.Normalizer.NUMBER_UNIT_SEPARATION]).
- * 11. Nettoyage de la ponctuation finale parasite ([OcrRegexes.Normalizer.TRAILING_PUNCTUATION]).
- * 12. Effondrement des espaces multiples et retrait des espaces de bordure ([OcrRegexes.Normalizer.MULTIPLE_SPACES]).
+ * 9. Normalisation des cuillères si la ligne contient 'c' ([OcrRegexes.Corrector.SPOON_NORMALIZATION], `contains('c')`).
+ * 10. Séparation Chiffre / Unité ([OcrRegexes.Corrector.NUMBER_UNIT_SEPARATION]).
+ * 11. Nettoyage de la ponctuation finale parasite ([OcrRegexes.Corrector.TRAILING_PUNCTUATION]).
+ * 12. Effondrement des espaces multiples et retrait des espaces de bordure ([OcrRegexes.Corrector.MULTIPLE_SPACES]).
  */
 @Suppress("FoldInitializerAndIfNull", "kotlin:S6529")
 object Ocr1Corrector {
@@ -95,7 +95,7 @@ object Ocr1Corrector {
         val suffixPrefix = vocab.ocr1IngredientsSuffixPrefix
 
         // 4. Protection des mots-clés d'en-tête de section ("INGRÉDIENTS", "INSTRUCTIONS") contre la confusion 'I' -> '1'
-        text = text.replace(OcrRegexes.Normalizer.PROTECTED_KEYWORDS) { match ->
+        text = text.replace(OcrRegexes.Corrector.PROTECTED_KEYWORDS) { match ->
             val rawMatch = match.value
             val suffix = match.groupValues[1]
 
@@ -113,21 +113,21 @@ object Ocr1Corrector {
         }
 
         // 5. Suppression du préfixe 't' parasite devant un chiffre (ex: "t 10 min" -> "10 min")
-        text = text.replace(OcrRegexes.Normalizer.PREFIX_T_BEFORE_DIGIT, "")
+        text = text.replace(OcrRegexes.Corrector.PREFIX_T_BEFORE_DIGIT, "")
 
         // 6. Suppression des symboles de tolérance (±, +/-, +) et des puces parasites devant un chiffre (ex: "! 100 g" -> "100 g")
         text = text.replace("±", "").replace("+/-", "").replace("+-", "")
-            .replace(OcrRegexes.Normalizer.ENVIRON_WORD, "")
-            .replace(OcrRegexes.Normalizer.PLUS_TOLERANCE_SYMBOL, "")
-            .replace(OcrRegexes.Normalizer.SYMBOL_BEFORE_DIGIT, "")
+            .replace(OcrRegexes.Corrector.ENVIRON_WORD, "")
+            .replace(OcrRegexes.Corrector.PLUS_TOLERANCE_SYMBOL, "")
+            .replace(OcrRegexes.Corrector.SYMBOL_BEFORE_DIGIT, "")
 
         // 7. Suppression du bruit de dates, devises et prix (ex: "14/12/94", "15.50 EUR", "20 €")
-        OcrRegexes.Normalizer.NOISE_REMOVAL.forEach { (regex, replacement) -> text = text.replace(regex, replacement) }
+        OcrRegexes.Corrector.NOISE_REMOVAL.forEach { (regex, replacement) -> text = text.replace(regex, replacement) }
 
         // 8. Correction de la confusion du chiffre '1' lu comme '|', '!', 'i' ou 'l' ou 'I' ou 'L' devant un mot (non précédé d'un chiffre et non suivi d'un litre)
         text = text.replace(Regex("(?<!\\d)(^|•\\s*|[\\-*]\\s*|\\()([|!](?=[\\s\\p{L}])|[IiLl](?=\\s+(?!(?:d'|de\\b|du\\b|des\\b))\\p{L}))")) { match -> match.groupValues[1] + "1 " }
         text = text.replace(Regex("(?i)\\b(de|du|d'|avec|pour)\\s+[lLIi!|](?=\\s+\\p{L})")) { match -> "${match.groupValues[1]} 1" }
-        text = text.replace(OcrRegexes.Normalizer.OCR_ONE_BEFORE_DIGITS, "1")
+        text = text.replace(OcrRegexes.Corrector.OCR_ONE_BEFORE_DIGITS, "1")
 
         // 9. Garde-fou de performance Chiffres : ne déclencher FRACTION_RULES et NUMBER_CORRECTIONS que si la ligne contient au moins un chiffre
         if (text.any { it.isDigit() }) {
@@ -139,8 +139,8 @@ object Ocr1Corrector {
         text = applyDiacriticRepairs(text, activeDiacritics)
 
         // 11. Corrections des articles ("1 e" -> "le") et liaisons linguistiques ("d' orange" -> "d'orange")
-        OcrRegexes.Normalizer.ARTICLE_CORRECTIONS.forEach { (regex, replacement) -> text = text.replace(regex, replacement) }
-        OcrRegexes.Normalizer.LINGUISTIC_CORRECTIONS.forEach { (regex, replacement) -> text = text.replace(regex, replacement) }
+        OcrRegexes.Corrector.ARTICLE_CORRECTIONS.forEach { (regex, replacement) -> text = text.replace(regex, replacement) }
+        OcrRegexes.Corrector.LINGUISTIC_CORRECTIONS.forEach { (regex, replacement) -> text = text.replace(regex, replacement) }
 
         // 11.4 Correction dynamique basée sur les verbes d'action XML ("verbe + l heure", fractions 'A'/'Ys')
         text = applyDynamicActionVerbRules(text, vocab.stepActionKeywords)
@@ -161,11 +161,11 @@ object Ocr1Corrector {
         if (text.contains('c', ignoreCase = true)) {
             text = text.replace(Regex("(?i)\\b(\\d+)(c\\.)"), "$1 $2")
                 .replace(Regex("(?i)\\bc\\.\\s*à"), "c. à")
-            OcrRegexes.Normalizer.SPOON_NORMALIZATION.forEach { (regex, replacement) -> text = text.replace(regex, replacement) }
+            OcrRegexes.Corrector.SPOON_NORMALIZATION.forEach { (regex, replacement) -> text = text.replace(regex, replacement) }
         }
 
         // 13. Séparation d'un nombre collé à son unité (ex: "500g" -> "500 g", "1l" -> "1 l")
-        text = text.replace(OcrRegexes.Normalizer.NUMBER_UNIT_SEPARATION) { match ->
+        text = text.replace(OcrRegexes.Corrector.NUMBER_UNIT_SEPARATION) { match ->
             "${match.groupValues[1]} ${match.groupValues[2].lowercase()}"
         }
 
@@ -176,10 +176,10 @@ object Ocr1Corrector {
         val preserveSubHeaderColon = trimmedForColonCheck.endsWith(":") &&
             IngredientParser.isIngredientSubHeader(trimmedForColonCheck, vocab) &&
             !IngredientParser.isIngredientSubHeader(trimmedForColonCheck.removeSuffix(":").trimEnd(), vocab)
-        text = text.replace(OcrRegexes.Normalizer.TRAILING_PUNCTUATION, "")
+        text = text.replace(OcrRegexes.Corrector.TRAILING_PUNCTUATION, "")
 
         // 15. Effondrement des espaces multiples consécutifs en un espace unique et retrait des espaces de bordure
-        val cleaned = text.replace(OcrRegexes.Normalizer.MULTIPLE_SPACES, " ").trim()
+        val cleaned = text.replace(OcrRegexes.Corrector.MULTIPLE_SPACES, " ").trim()
         return if (preserveSubHeaderColon) "$cleaned :" else cleaned
     }
 

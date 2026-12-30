@@ -1,7 +1,6 @@
 package com.chefinventory.app.utils
 
 import com.chefinventory.app.model.OpenFoodFactsTaxonomy
-import java.text.Normalizer
 import java.util.Locale
 
 /**
@@ -22,8 +21,23 @@ data class CanonicalMatch(
  * variantes d'emballage ou pluriels) à son identifiant canonique Open Food Facts (`canonicalId`).
  */
 class CanonicalIngredientResolver(
-    taxonomies: List<OpenFoodFactsTaxonomy>
+    taxonomies: List<OpenFoodFactsTaxonomy>,
+    vocabulary: OcrVocabulary = OcrVocabularyLoader.loadFromProjectResources()
 ) {
+    private val preparedHeadWords: Set<String> = buildPreparedHeadStemSet(vocabulary.canonicalPreparedHeadWords)
+    private val strippedNoiseTokens: Set<String> = vocabulary.canonicalStrippedNoiseTokens
+        .map { TextNormalizer.normalize(it) }
+        .filter { it.isNotEmpty() }
+        .toSet()
+    private val ignoredSingleTokens: Set<String> = strippedNoiseTokens +
+        vocabulary.canonicalIgnoredSingleExtraTokens
+            .map { TextNormalizer.normalize(it) }
+            .filter { it.isNotEmpty() }
+    private val broadNonSubstitutableParents: Set<String> = vocabulary.canonicalBroadNonSubstitutableParents
+        .map { it.trim().lowercase(Locale.ROOT) }
+        .filter { it.isNotEmpty() }
+        .toSet()
+
     private val exactIndex = HashMap<String, CanonicalMatch>()
     private val foldedExactIndex = HashMap<String, CanonicalMatch>()
     private val foreignOnlyIndex = HashMap<String, CanonicalMatch>()
@@ -33,7 +47,7 @@ class CanonicalIngredientResolver(
         val entries = taxonomies.mapNotNull { item ->
             val clean = item.cleanName.trim()
             if (clean.isBlank()) return@mapNotNull null
-            val normClean = normalize(clean)
+            val normClean = TextNormalizer.normalize(clean)
             if (normClean.isBlank()) return@mapNotNull null
 
             val canonicalId = item.canonicalId?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotBlank() }
@@ -66,8 +80,8 @@ class CanonicalIngredientResolver(
             for (rawName in rawMulti.split(",")) {
                 val name = rawName.trim()
                 if (name.length !in 3..60 || name.contains(":")) continue
-                val normName = normalize(name)
-                if (normName.length >= 3 && normName !in IGNORED_SINGLE_TOKENS) {
+                val normName = TextNormalizer.normalize(name)
+                if (normName.length >= 3 && normName !in ignoredSingleTokens) {
                     exactIndex.putIfAbsent(normName, match)
                     val singularName = singularizePhrase(normName)
                     if (normName !in frenchCanonicalSet && singularName !in frenchCanonicalSet) {
@@ -86,8 +100,8 @@ class CanonicalIngredientResolver(
             for (rawSyn in rawSyns.split(",")) {
                 val syn = rawSyn.trim()
                 if (syn.length < 3 || syn.length > 60 || syn.contains(":")) continue
-                val normSyn = normalize(syn)
-                if (normSyn.length >= 3 && normSyn !in IGNORED_SINGLE_TOKENS) {
+                val normSyn = TextNormalizer.normalize(syn)
+                if (normSyn.length >= 3 && normSyn !in ignoredSingleTokens) {
                     exactIndex.putIfAbsent(normSyn, match)
                 }
             }
@@ -107,7 +121,7 @@ class CanonicalIngredientResolver(
 
         // Passe 4 : index secondaire à lettres doublées réduites (repli orthographique ex. "mozarella" -> "mozzarella")
         for ((key, match) in exactIndex) {
-            val folded = foldDoubleLetters(key)
+            val folded = TextNormalizer.foldDoubleLetters(key)
             if (folded != key) {
                 foldedExactIndex.putIfAbsent(folded, match)
             }
@@ -121,7 +135,7 @@ class CanonicalIngredientResolver(
      */
     fun resolve(rawText: String?): CanonicalMatch? {
         if (rawText.isNullOrBlank()) return null
-        val norm = normalize(rawText)
+        val norm = TextNormalizer.normalize(rawText)
         if (norm.isBlank()) return null
 
         // 1. Correspondance directe exacte ou singularisée
@@ -140,7 +154,7 @@ class CanonicalIngredientResolver(
         val rawTokens = norm.split(" ")
         val requireRawHead = startsWithPreparedHead(rawTokens)
         val rawBest = findLongestNgramMatch(rawTokens, requireRawHead)
-        val strippedTokens = rawTokens.filter { it !in STRIPPED_NOISE_TOKENS }
+        val strippedTokens = rawTokens.filter { it !in strippedNoiseTokens }
         val strippedBest = if (strippedTokens.isNotEmpty() && strippedTokens != rawTokens) {
             findLongestNgramMatch(strippedTokens, startsWithPreparedHead(strippedTokens))
         } else {
@@ -169,17 +183,17 @@ class CanonicalIngredientResolver(
      * @param strippedTokens Tokens filtrés des mots de bruit.
      * @return Le [CanonicalMatch] trouvé ou `null`.
      */
-    private fun resolveFoldedFallback(
+    internal fun resolveFoldedFallback(
         norm: String,
         singularNorm: String,
         strippedTokens: List<String>
     ): CanonicalMatch? {
-        val foldedNorm = foldDoubleLetters(norm)
+        val foldedNorm = TextNormalizer.foldDoubleLetters(norm)
         val directMatch = foldedExactIndex[foldedNorm]
         if (directMatch != null) {
             return directMatch
         }
-        val foldedSingular = foldDoubleLetters(singularNorm)
+        val foldedSingular = TextNormalizer.foldDoubleLetters(singularNorm)
         if (foldedSingular != foldedNorm) {
             val singularMatch = foldedExactIndex[foldedSingular]
             if (singularMatch != null) {
@@ -189,7 +203,7 @@ class CanonicalIngredientResolver(
         if (strippedTokens.isNotEmpty()) {
             val strippedPhrase = strippedTokens.joinToString(" ")
             if (strippedPhrase != norm) {
-                val foldedStripped = foldDoubleLetters(singularizePhrase(strippedPhrase))
+                val foldedStripped = TextNormalizer.foldDoubleLetters(singularizePhrase(strippedPhrase))
                 return foldedExactIndex[foldedStripped]
             }
         }
@@ -206,7 +220,7 @@ class CanonicalIngredientResolver(
      */
     fun resolveForeignNameToFrench(rawName: String?): CanonicalMatch? {
         if (rawName.isNullOrBlank()) return null
-        val norm = normalize(rawName)
+        val norm = TextNormalizer.normalize(rawName)
         if (norm.isBlank()) return null
 
         foreignOnlyIndex[norm]?.let { return it }
@@ -235,7 +249,8 @@ class CanonicalIngredientResolver(
      */
     class PantryCanonicalIndex(
         private val exactIds: Set<String>,
-        private val ancestorIds: Set<String>
+        private val ancestorIds: Set<String>,
+        private val broadNonSubstitutableParents: Set<String>
     ) {
         /**
          * Indique en $O(1)$ si au moins un article canonique du garde-manger satisfait [recipeMatch].
@@ -248,7 +263,7 @@ class CanonicalIngredientResolver(
             if (exactIds.contains(targetId)) {
                 return true
             }
-            if (targetId in BROAD_NON_SUBSTITUTABLE_PARENTS) {
+            if (targetId in broadNonSubstitutableParents) {
                 return false
             }
             return ancestorIds.contains(targetId)
@@ -269,7 +284,7 @@ class CanonicalIngredientResolver(
                 ancestorIds.addAll(collectAncestors(match.canonicalId))
             }
         }
-        return PantryCanonicalIndex(exactIds, ancestorIds)
+        return PantryCanonicalIndex(exactIds, ancestorIds, broadNonSubstitutableParents)
     }
 
     /**
@@ -285,7 +300,7 @@ class CanonicalIngredientResolver(
             return true
         }
         val targetId = recipeMatch.canonicalId
-        if (targetId in BROAD_NON_SUBSTITUTABLE_PARENTS) {
+        if (targetId in broadNonSubstitutableParents) {
             return false
         }
         return collectAncestors(pantryMatch.canonicalId).contains(targetId)
@@ -320,7 +335,7 @@ class CanonicalIngredientResolver(
             val maxStart = if (requireHeadAnchor) 0 else tokens.size - window
             for (start in 0..maxStart) {
                 val slice = tokens.subList(start, start + window)
-                if (window == 1 && slice[0] in IGNORED_SINGLE_TOKENS) continue
+                if (window == 1 && slice[0] in ignoredSingleTokens) continue
                 val phrase = slice.joinToString(" ")
                 exactIndex[phrase]?.let { return window to it }
                 val singular = singularizePhrase(phrase)
@@ -334,23 +349,26 @@ class CanonicalIngredientResolver(
 
     /**
      * Indique si [tokens] commence par un mot-tête de plat préparé ou produit transformé
-     * (`soupe`, `confiture`, `tarte`, `sauce`, `huile`, `jus`…).
+     * (`soupe`, `confiture`, `tarte`, `sauce`, `huile`, `jus`…), configuré dans
+     * `canonical_resolver_rules.xml`.
      *
      * @param tokens Tokens normalisés.
-     * @return `true` si le premier token appartient à [PREPARED_OR_DERIVED_HEAD_WORDS].
+     * @return `true` si le premier token (ou son radical singulier) appartient à [preparedHeadWords].
      */
-    private fun startsWithPreparedHead(tokens: List<String>): Boolean {
-        return tokens[0] in PREPARED_OR_DERIVED_HEAD_WORDS
+    internal fun startsWithPreparedHead(tokens: List<String>): Boolean {
+        if (tokens.isEmpty()) return false
+        val head = tokens[0]
+        return head in preparedHeadWords || preparedHeadStem(head) in preparedHeadWords
     }
 
-    private fun collectAncestors(canonicalId: String): Set<String> {
+    internal fun collectAncestors(canonicalId: String): Set<String> {
         val visited = HashSet<String>()
         var frontier = parentsByCanonicalId[canonicalId].orEmpty()
         var depth = 0
         while (frontier.isNotEmpty() && depth < MAX_ANCESTOR_DEPTH) {
             val next = HashSet<String>()
             for (parent in frontier) {
-                if (visited.add(parent) && parent !in BROAD_NON_SUBSTITUTABLE_PARENTS) {
+                if (visited.add(parent) && parent !in broadNonSubstitutableParents) {
                     parentsByCanonicalId[parent]?.let { next.addAll(it) }
                 }
             }
@@ -362,44 +380,8 @@ class CanonicalIngredientResolver(
 
     companion object {
         private const val MAX_ANCESTOR_DEPTH = 2
-        private val DOUBLE_LETTER_REGEX = Regex("([a-z])\\1+")
-        private val DIACRITICS_REGEX = Regex("\\p{M}")
-        private val NON_ALNUM_SPACE_REGEX = Regex("[^a-z0-9\\s]")
-        private val MULTI_SPACE_REGEX = Regex("\\s+")
 
-        /**
-         * Normalise un libellé : minuscules, ligatures, suppression des accents (`ñ → n`, `é → e`),
-         * remplacement de la ponctuation par des espaces.
-         */
-        fun normalize(text: String): String {
-            val lower = text.lowercase(Locale.ROOT)
-                .replace("œ", "oe")
-                .replace("æ", "ae")
-            val nfd = Normalizer.normalize(lower, Normalizer.Form.NFD)
-            return nfd
-                .replace(DIACRITICS_REGEX, "")
-                .replace(NON_ALNUM_SPACE_REGEX, " ")
-                .replace(MULTI_SPACE_REGEX, " ")
-                .trim()
-        }
-
-        /**
-         * Normalise un libellé puis réduit les lettres consécutives identiques (`zz → z`, `ll → l`, `nn → n`…)
-         * afin de tolérer les variations de consonnes doublées en passe de repli
-         * (ex. `"Mozarella"` ↔ `"mozzarella"`, `"canelle"` ↔ `"cannelle"`, `"courgete"` ↔ `"courgette"`).
-         *
-         * @param text Libellé brut ou déjà normalisé.
-         * @return Chaîne normalisée sans lettres consécutives doublées.
-         */
-        fun foldDoubleLetters(text: String): String {
-            val normalized = normalize(text)
-            if (normalized.isEmpty()) {
-                return ""
-            }
-            return DOUBLE_LETTER_REGEX.replace(normalized, "$1")
-        }
-
-        private fun singularizePhrase(phrase: String): String {
+        internal fun singularizePhrase(phrase: String): String {
             return phrase.split(" ").joinToString(" ") { token ->
                 when {
                     token.length > 4 && token.endsWith("x") -> token.dropLast(1)
@@ -410,36 +392,24 @@ class CanonicalIngredientResolver(
         }
 
         /**
-         * Mots-têtes de plats préparés ou produits transformés dont le complément ne doit jamais
-         * être extrait comme identité autonome (ex. `"Soupe d'oignons maison"` ≠ `"oignon"`,
-         * `"Confiture de fraises"` ≠ `"fraise"`, `"Huile d'olive"` ≠ `"olive"`).
+         * Construit l'ensemble normalisé des radicaux de mots-têtes préparés/dérivés à partir
+         * des entrées XML (`canonical_prepared_head_words`), en conservant à la fois la forme
+         * normalisée et son radical [preparedHeadStem] (pour les invariables en `-s` comme `coulis`).
+         *
+         * @param rawWords Liste issue de [OcrVocabulary.canonicalPreparedHeadWords].
+         * @return Ensemble prêt pour des recherches O(1).
          */
-        internal val PREPARED_OR_DERIVED_HEAD_WORDS: Set<String> = setOf(
-            "soupe", "soupes",
-            "veloute", "veloutes",
-            "potage", "potages",
-            "bouillon", "bouillons",
-            "puree", "purees",
-            "compote", "compotes",
-            "confiture", "confitures",
-            "gelee", "gelees",
-            "sauce", "sauces",
-            "coulis",
-            "pesto",
-            "tarte", "tartes",
-            "gateau", "gateaux",
-            "cake", "cakes",
-            "quiche", "quiches",
-            "gratin", "gratins",
-            "salade", "salades",
-            "jus",
-            "sirop", "sirops",
-            "huile", "huiles",
-            "vinaigre", "vinaigres",
-            "liqueur", "liqueurs",
-            "creme", "cremes",
-            "mousse", "mousses"
-        )
+        internal fun buildPreparedHeadStemSet(rawWords: Collection<String>): Set<String> {
+            val result = HashSet<String>(rawWords.size * 2)
+            for (raw in rawWords) {
+                val norm = TextNormalizer.normalize(raw)
+                if (norm.isNotEmpty()) {
+                    result.add(norm)
+                    result.add(preparedHeadStem(norm))
+                }
+            }
+            return result
+        }
 
         /**
          * Retourne la forme singulière de base d'un mot-tête préparé/dérivé pour comparer
@@ -454,36 +424,5 @@ class CanonicalIngredientResolver(
             }
             return token
         }
-
-        private val STRIPPED_NOISE_TOKENS = setOf(
-            "de", "du", "des", "d", "la", "le", "les", "l", "au", "aux", "a", "en", "pour", "avec", "sans",
-            "di", "da", "del", "della", "van", "met", "of", "the", "and",
-            "bio", "biologique", "organic", "eco", "frais", "fraiche", "fraiches", "surgele", "surgeles",
-            "feuille", "feuilles", "plaque", "plaques", "tranche", "tranches",
-            "boite", "boites", "paquet", "paquets", "sachet", "sachets",
-            "bouteille", "bouteilles", "bocal", "bocaux", "pot", "pots", "pack", "lot", "bidon", "brique",
-            "integral", "integrale", "integrales", "complet", "complete", "completes", "entier", "entiere"
-        )
-
-        private val IGNORED_SINGLE_TOKENS = STRIPPED_NOISE_TOKENS + setOf(
-            "huile", "eau", "pate", "pates", "sauce", "creme", "farine", "jus", "poudre", "extrait",
-            "conserve", "passata", "puree", "virgen", "extra", "superieure", "qualite"
-        )
-
-        /**
-         * Catégories parentes trop génériques pour autoriser une substitution automatique
-         * (ex. `en:pasta` ne doit pas permettre à `spaghetti` de remplacer `lasagnes`,
-         * ni `en:vegetable-oil` permettre à `tournesol` de remplacer `olive`).
-         */
-        private val BROAD_NON_SUBSTITUTABLE_PARENTS = setOf(
-            "en:food", "en:plant-based-foods", "en:plant-based-foods-and-beverages",
-            "en:dairy", "en:vegetable", "en:vegetables", "en:fruit", "en:fruits",
-            "en:fruit-vegetable", "en:root-vegetable", "en:leaf-vegetable", "en:squash",
-            "en:pasta", "en:pastas", "en:cereal", "en:cereals", "en:cereal-flour", "en:flour",
-            "en:oil", "en:vegetable-oil", "en:fat", "en:fats",
-            "en:meat", "en:poultry", "en:fish", "en:seafood", "en:cheese", "en:cheeses",
-            "en:spice", "en:spices", "en:herb", "en:herbs", "en:condiment", "en:sauce",
-            "en:beverage", "en:drink", "en:plant-milk", "en:nut", "en:seed", "en:sugar", "en:sweetener"
-        )
     }
 }

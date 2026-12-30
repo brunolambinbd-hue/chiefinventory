@@ -7,6 +7,7 @@ import com.chefinventory.app.dao.RecipeDao
 import com.chefinventory.app.dao.RecipeWithIngredients
 import com.chefinventory.app.model.Recipe
 import com.chefinventory.app.model.RecipeIngredient
+import com.chefinventory.app.utils.TextNormalizer
 import java.text.Normalizer
 
 class RecipeRepository(
@@ -65,7 +66,7 @@ class RecipeRepository(
     companion object {
         fun normalize(input: String): String {
             val temp = Normalizer.normalize(input.lowercase(), Normalizer.Form.NFD)
-            return temp.replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+            return temp.replace(TextNormalizer.DIACRITICS, "")
                        .replace(" ", "")
                        .replace("-", "")
         }

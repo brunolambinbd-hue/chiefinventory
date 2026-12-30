@@ -286,9 +286,9 @@ class CanonicalIngredientResolverTest {
         )
         val resolver = CanonicalIngredientResolver(taxonomy)
 
-        assertThat(CanonicalIngredientResolver.foldDoubleLetters("   ")).isEmpty()
-        assertThat(CanonicalIngredientResolver.foldDoubleLetters("Mozarella")).isEqualTo("mozarela")
-        assertThat(CanonicalIngredientResolver.foldDoubleLetters("mozzarella")).isEqualTo("mozarela")
+        assertThat(TextNormalizer.foldDoubleLetters("   ")).isEmpty()
+        assertThat(TextNormalizer.foldDoubleLetters("Mozarella")).isEqualTo("mozarela")
+        assertThat(TextNormalizer.foldDoubleLetters("mozzarella")).isEqualTo("mozarela")
 
         // Correspondance directe, plurielle et avec mot de bruit ("bio")
         assertThat(resolver.resolve("Mozarella")?.canonicalId).isEqualTo("en:mozzarella")
@@ -499,5 +499,122 @@ class CanonicalIngredientResolverTest {
         assertThat(resolver.resolve("Poudre de noisettes")?.canonicalId).isEqualTo("fr:poudre-de-noisettes")
         assertThat(resolver.areEquivalent("Poudre de noisettes", "Noisettes en poudre")).isTrue()
         assertThat(resolver.areEquivalent("Noisettes", "Poudre de noisettes")).isFalse()
+    }
+
+    @Test
+    fun testExternalizedXmlRules_ProtectPluralsAndRespectInjectedVocabulary() {
+        val taxonomy = listOf(
+            OpenFoodFactsTaxonomy(cleanName = "oignon", canonicalId = "en:onion"),
+            OpenFoodFactsTaxonomy(cleanName = "fraise", canonicalId = "en:strawberry"),
+            OpenFoodFactsTaxonomy(cleanName = "framboise", canonicalId = "en:raspberry"),
+            OpenFoodFactsTaxonomy(cleanName = "terrine", canonicalId = "en:terrine")
+        )
+
+        // 1. Vocabulaire XML par défaut : radicaux singuliers dans canonical_resolver_rules.xml
+        // protègent aussi les pluriels ("Soupes", "Gâteaux") et les invariables en -s ("Coulis")
+        val xmlResolver = CanonicalIngredientResolver(taxonomy)
+        assertThat(xmlResolver.resolve("Soupes d'oignons maison")).isNull()
+        assertThat(xmlResolver.resolve("Gâteaux aux fraises")).isNull()
+        assertThat(xmlResolver.resolve("Coulis de framboises maison")).isNull()
+
+        // 2. Vocabulaire injecté personnalisé : preuve qu'aucune règle n'est hardcodée en Kotlin
+        val customVocab = OcrVocabulary(
+            canonicalPreparedHeadWords = listOf("rillettes")
+        )
+        val customResolver = CanonicalIngredientResolver(taxonomy, customVocab)
+        assertThat(customResolver.resolve("Rillettes d'oignons")).isNull()
+    }
+
+    @Test
+    fun testResolveFoldedFallback_CoversDirectSingularStrippedAndMissBranches() {
+        val taxonomy = listOf(
+            OpenFoodFactsTaxonomy(cleanName = "mozzarella", canonicalId = "en:mozzarella"),
+            OpenFoodFactsTaxonomy(cleanName = "cannelle", canonicalId = "en:cinnamon")
+        )
+        val resolver = CanonicalIngredientResolver(taxonomy)
+
+        // 1. Correspondance directe après réduction des lettres doublées
+        assertThat(
+            resolver.resolveFoldedFallback("mozarella", "mozarella", listOf("mozarella"))?.canonicalId
+        ).isEqualTo("en:mozzarella")
+
+        // 2. Correspondance via forme singularisée différente de norm
+        assertThat(
+            resolver.resolveFoldedFallback("mozarellas", "mozarella", listOf("mozarellas"))?.canonicalId
+        ).isEqualTo("en:mozzarella")
+
+        // 3. Forme singularisée différente de norm sans match
+        assertThat(
+            resolver.resolveFoldedFallback("inconnus", "inconnu", listOf("inconnus"))
+        ).isNull()
+
+        // 4. Correspondance via tokens filtrés (strippedPhrase != norm)
+        assertThat(
+            resolver.resolveFoldedFallback("canelle bio", "canelle bio", listOf("canelle"))?.canonicalId
+        ).isEqualTo("en:cinnamon")
+
+        // 5. Tokens filtrés vides ou identiques à norm sans match -> null
+        assertThat(resolver.resolveFoldedFallback("bio", "bio", emptyList())).isNull()
+        assertThat(resolver.resolveFoldedFallback("inconnu", "inconnu", listOf("inconnu"))).isNull()
+    }
+
+    @Test
+    fun testStartsWithPreparedHead_CoversEmptySingularPluralInvariantAndNonPrepared() {
+        val resolver = CanonicalIngredientResolver(emptyList())
+
+        assertThat(resolver.startsWithPreparedHead(emptyList())).isFalse()
+        assertThat(resolver.startsWithPreparedHead(listOf("soupe", "oignons"))).isTrue()
+        assertThat(resolver.startsWithPreparedHead(listOf("soupes", "oignons"))).isTrue()
+        assertThat(resolver.startsWithPreparedHead(listOf("gateaux", "fraises"))).isTrue()
+        assertThat(resolver.startsWithPreparedHead(listOf("coulis", "framboise"))).isTrue()
+        assertThat(resolver.startsWithPreparedHead(listOf("tomates", "cerises"))).isFalse()
+    }
+
+    @Test
+    fun testCollectAncestors_CoversDepthLimitBroadParentStopAndCycleGuard() {
+        val taxonomy = listOf(
+            OpenFoodFactsTaxonomy(cleanName = "niveau0", canonicalId = "en:level-0", parentsStr = "en:level-1"),
+            OpenFoodFactsTaxonomy(cleanName = "niveau1", canonicalId = "en:level-1", parentsStr = "en:level-2"),
+            OpenFoodFactsTaxonomy(cleanName = "niveau2", canonicalId = "en:level-2", parentsStr = "en:level-3"),
+            OpenFoodFactsTaxonomy(cleanName = "sous-laitier", canonicalId = "en:sub-dairy", parentsStr = "en:dairy"),
+            OpenFoodFactsTaxonomy(cleanName = "laitier", canonicalId = "en:dairy", parentsStr = "en:food"),
+            OpenFoodFactsTaxonomy(cleanName = "cycle-a", canonicalId = "en:cycle-a", parentsStr = "en:cycle-b"),
+            OpenFoodFactsTaxonomy(cleanName = "cycle-b", canonicalId = "en:cycle-b", parentsStr = "en:cycle-a")
+        )
+        val resolver = CanonicalIngredientResolver(taxonomy)
+
+        // 1. Taxon inconnu -> ensemble vide
+        assertThat(resolver.collectAncestors("en:unknown")).isEmpty()
+
+        // 2. Profondeur maximale (MAX_ANCESTOR_DEPTH = 2) : level-1 et level-2 inclus, level-3 exclu
+        assertThat(resolver.collectAncestors("en:level-0"))
+            .containsExactly("en:level-1", "en:level-2")
+
+        // 3. Arrêt d'expansion sur un parent générique (en:dairy) : en:food n'est pas remonté
+        assertThat(resolver.collectAncestors("en:sub-dairy"))
+            .containsExactly("en:dairy")
+
+        // 4. Garde anti-cycle : termine proprement sans boucle infinie
+        assertThat(resolver.collectAncestors("en:cycle-a"))
+            .containsExactly("en:cycle-b", "en:cycle-a")
+    }
+
+    @Test
+    fun testSingularizePhrase_CoversShortWordsPluralsXAndDoubleS() {
+        // Mots courts (<= 4) intacts
+        assertThat(CanonicalIngredientResolver.singularizePhrase("jus noix pois os"))
+            .isEqualTo("jus noix pois os")
+
+        // Pluriels en -x et -s (> 4 lettres) singularisés
+        assertThat(CanonicalIngredientResolver.singularizePhrase("gateaux poireaux tomates fraiches"))
+            .isEqualTo("gateau poireau tomate fraiche")
+
+        // Terminaisons en -ss préservées (> 4 lettres)
+        assertThat(CanonicalIngredientResolver.singularizePhrase("watercress glass"))
+            .isEqualTo("watercress glass")
+
+        // Phrase mixte
+        assertThat(CanonicalIngredientResolver.singularizePhrase("noix de cajoux et tomates glass"))
+            .isEqualTo("noix de cajou et tomate glass")
     }
 }

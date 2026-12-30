@@ -170,6 +170,63 @@ class ChefInventoryApplicationTest {
         app.onTerminate()
         app.onTerminate()
 
-        app.clearCanonicalResolverCache()
+        app.clearTaxonomyCaches()
+    }
+
+    /**
+     * Verifies that [ChefInventoryApplication.getOrLoadTaxonomyCleanNames] caches French taxonomy
+     * names across calls (skipping repeated seeding and Room queries), handles empty/failing DAO,
+     * and invalidates cleanly on [ChefInventoryApplication.clearTaxonomyCaches] / [ChefInventoryApplication.resetRepositories].
+     */
+    @Test
+    @CoveredRequirement("4.6.1.1")
+    fun testTaxonomyCleanNamesCache_LoadsOnceReusesAndInvalidatesOnReset() = kotlinx.coroutines.test.runTest {
+        val app = ApplicationProvider.getApplicationContext<ChefInventoryApplication>()
+        app.clearTaxonomyCaches()
+
+        val mockDao = mock<com.chefinventory.app.dao.OpenFoodFactsDao>()
+        var seedCalls = 0
+        var daoCalls = 0
+        val sampleTaxonomy = listOf(
+            com.chefinventory.app.model.OpenFoodFactsTaxonomy(
+                cleanName = "tomates",
+                synonyms = "tomate fraîche, tomates rondes",
+                canonicalId = "en:tomato"
+            )
+        )
+
+        // 1. Empty DAO returns empty list and does not permanently cache emptiness
+        org.mockito.kotlin.whenever(mockDao.getAllCleanNames()).thenReturn(emptyList())
+        org.mockito.kotlin.whenever(mockDao.getAllTaxonomyItems()).thenReturn(emptyList())
+        assertThat(app.getOrLoadTaxonomyCleanNames(mockDao) { seedCalls++ }).isEmpty()
+        assertThat(seedCalls).isEqualTo(1)
+
+        // 2. Seeder exception returns empty list cleanly
+        val failingSeedNames = app.getOrLoadTaxonomyCleanNames(mockDao) {
+            throw IllegalStateException("seed failed")
+        }
+        assertThat(failingSeedNames).isEmpty()
+
+        // 3. Populated DAO loads once and subsequent calls skip both seeder and DAO
+        org.mockito.kotlin.whenever(mockDao.getAllCleanNames()).thenReturn(listOf("tomates"))
+        org.mockito.kotlin.whenever(mockDao.getAllTaxonomyItems()).thenAnswer {
+            daoCalls++
+            sampleTaxonomy
+        }
+        val first = app.getOrLoadTaxonomyCleanNames(mockDao) { seedCalls++ }
+        val second = app.getOrLoadTaxonomyCleanNames(mockDao) { seedCalls++ }
+        assertThat(first).containsAtLeast("tomates", "tomate fraîche", "tomates rondes")
+        assertThat(second).isSameInstanceAs(first)
+        assertThat(seedCalls).isEqualTo(2)
+        assertThat(daoCalls).isEqualTo(1)
+
+        // 4. resetRepositories() clears all taxonomy caches so next call reloads cleanly
+        app.resetRepositories()
+        val third = app.getOrLoadTaxonomyCleanNames(mockDao) { seedCalls++ }
+        assertThat(third).containsAtLeast("tomates", "tomate fraîche")
+        assertThat(seedCalls).isEqualTo(3)
+        assertThat(daoCalls).isEqualTo(2)
+
+        app.clearTaxonomyCaches()
     }
 }

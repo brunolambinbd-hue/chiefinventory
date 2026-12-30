@@ -12,12 +12,12 @@ class OcrRegexesTest {
 
     @Test
     fun testNormalizerOcrOneCorrection() {
-        val replaced1 = "| citron".replace(OcrRegexes.Normalizer.OCR_ONE_CORRECTION, "$1 1")
+        val replaced1 = "| citron".replace(OcrRegexes.Corrector.OCR_ONE_CORRECTION, "$1 1")
         assertWithMessage("Le tuyau '|' devant un mot doit être remplacé par le chiffre '1'")
             .that(replaced1)
             .contains("1")
 
-        val replaced2 = "(l ail".replace(OcrRegexes.Normalizer.OCR_ONE_CORRECTION, "$1 1")
+        val replaced2 = "(l ail".replace(OcrRegexes.Corrector.OCR_ONE_CORRECTION, "$1 1")
         assertWithMessage("La lettre 'l' devant un mot après parenthèse doit être remplacée par '1'")
             .that(replaced2)
             .contains("1")
@@ -289,7 +289,7 @@ class OcrRegexesTest {
 
     @Test
     fun `Normalizer PROTECTED_KEYWORDS should match ingrédient and instruction headers`() {
-        val match = OcrRegexes.Normalizer.PROTECTED_KEYWORDS.find("Ingrédients")
+        val match = OcrRegexes.Corrector.PROTECTED_KEYWORDS.find("Ingrédients")
 
         assertWithMessage("Le motif d'en-têtes protégés doit matcher 'Ingrédients'")
             .that(match)
@@ -303,10 +303,10 @@ class OcrRegexesTest {
     @Test
     fun `Normalizer SPOON_NORMALIZATION should contain spoon correction rules`() {
         assertWithMessage("La liste de normalisation des cuillères ne doit pas être vide")
-            .that(OcrRegexes.Normalizer.SPOON_NORMALIZATION)
+            .that(OcrRegexes.Corrector.SPOON_NORMALIZATION)
             .isNotEmpty()
 
-        val casRule = OcrRegexes.Normalizer.SPOON_NORMALIZATION.find { it.second == "c. à soupe" }
+        val casRule = OcrRegexes.Corrector.SPOON_NORMALIZATION.find { it.second == "c. à soupe" }
         assertWithMessage("La règle de normalisation vers 'c. à soupe' doit figurer dans la liste")
             .that(casRule)
             .isNotNull()
@@ -314,7 +314,7 @@ class OcrRegexesTest {
 
     @Test
     fun `Normalizer PREFIX_T_BEFORE_DIGIT should match t before digits`() {
-        val replaced = "t 10 min".replace(OcrRegexes.Normalizer.PREFIX_T_BEFORE_DIGIT, "")
+        val replaced = "t 10 min".replace(OcrRegexes.Corrector.PREFIX_T_BEFORE_DIGIT, "")
         assertWithMessage("Le préfixe 't ' devant le chiffre 10 doit être supprimé")
             .that(replaced)
             .isEqualTo("10 min")
@@ -322,7 +322,7 @@ class OcrRegexesTest {
 
     @Test
     fun `Normalizer ENVIRON_WORD should match environ word`() {
-        val replaced = "environ 250 g".replace(OcrRegexes.Normalizer.ENVIRON_WORD, "").trim()
+        val replaced = "environ 250 g".replace(OcrRegexes.Corrector.ENVIRON_WORD, "").trim()
         assertWithMessage("Le mot 'environ' devant une quantité doit être supprimé")
             .that(replaced)
             .isEqualTo("250 g")
@@ -330,7 +330,7 @@ class OcrRegexesTest {
 
     @Test
     fun `Normalizer SYMBOL_BEFORE_DIGIT should match bullet symbols before digits`() {
-        val replaced = "! 100 g".replace(OcrRegexes.Normalizer.SYMBOL_BEFORE_DIGIT, "")
+        val replaced = "! 100 g".replace(OcrRegexes.Corrector.SYMBOL_BEFORE_DIGIT, "")
         assertWithMessage("La puce '!' devant la quantité '100 g' doit être supprimée")
             .that(replaced)
             .isEqualTo("100 g")

@@ -13,7 +13,7 @@ import com.parabd.lib.traceability.utils.LogManager
  * - Offrir les points d'entrée officiels de l'application pour traiter soit un objet vision [Text] de ML Kit,
  *   soit du texte brut scanné (tests unitaires et support legacy).
  * - Enchaîner séquentiellement les 5 étapes du pipeline OCR :
- *   1. Normalisation des caractères, symboles et diacritiques ([Ocr1Normalizer]).
+ *   1. Correction des caractères, symboles et diacritiques ([Ocr1Corrector]).
  *   2. Nettoyage du bruit publicitaire ([Ocr2Cleaner]).
  *   2.5. Extraction et scoring du titre ([OcrTitleExtractor]).
  *   3. Catégorisation intelligente et machine à états ([Ocr3Categorizer]).

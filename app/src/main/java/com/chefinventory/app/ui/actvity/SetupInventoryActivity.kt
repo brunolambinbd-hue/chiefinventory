@@ -18,6 +18,7 @@ import com.chefinventory.app.ui.adapter.SelectedCatalogEntry
 import com.chefinventory.app.ui.adapter.StandardCatalogAdapter
 import com.chefinventory.app.ui.viewmodel.SetupInventoryViewModel
 import com.chefinventory.app.ui.viewmodel.ViewModelFactory
+import com.chefinventory.app.utils.TextNormalizer
 import com.google.android.material.tabs.TabLayout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -170,19 +171,12 @@ class SetupInventoryActivity : AppCompatActivity() {
         }
     }
 
-    private fun stripAccents(text: String): String {
-        val lower = text.lowercase().replace("œ", "oe").replace("æ", "ae")
-        return java.text.Normalizer.normalize(lower, java.text.Normalizer.Form.NFD)
-            .replace(Regex("\\p{M}"), "")
-            .trim()
-    }
-
     private fun applyFilter() {
         val rawQuery = binding.etSearchCatalog.text.toString()
-        val cleanQuery = stripAccents(rawQuery)
+        val cleanQuery = TextNormalizer.stripAccents(rawQuery)
         val filtered = allEntries.filter { entry ->
             val matchesLocation = entry.item.defaultLocationName.equals(currentFilterLocation, ignoreCase = true)
-            val cleanName = stripAccents(entry.item.name)
+            val cleanName = TextNormalizer.stripAccents(entry.item.name)
             val matchesQuery = cleanQuery.isBlank() || cleanName.contains(cleanQuery)
             matchesLocation && matchesQuery
         }

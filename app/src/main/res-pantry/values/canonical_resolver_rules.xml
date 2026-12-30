@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Configuration externalisée du résolveur canonique Open Food Facts (CanonicalIngredientResolver)
+        et du garde-fou plats préparés du moteur Garde-Manger <-> Recettes (MatchRecipeInventoryEngine).
+        Chargée automatiquement par OcrVocabularyLoader (Android R.array et tests JVM).
+    -->
+
+    <!-- Mots-têtes (radicaux singuliers) de plats préparés ou produits transformés dont le complément
+         ne doit jamais être extrait comme identité autonome
+         (ex. "Soupe d'oignons maison" != "oignon", "Confiture de fraises" != "fraise").
+         Les pluriels en -s/-x (soupes, gateaux, cakes...) sont reconnus automatiquement via preparedHeadStem. -->
+    <string-array name="canonical_prepared_head_words" translatable="false">
+        <item>soupe</item>
+        <item>veloute</item>
+        <item>potage</item>
+        <item>bouillon</item>
+        <item>puree</item>
+        <item>compote</item>
+        <item>confiture</item>
+        <item>gelee</item>
+        <item>sauce</item>
+        <item>coulis</item>
+        <item>pesto</item>
+        <item>tarte</item>
+        <item>gateau</item>
+        <item>cake</item>
+        <item>quiche</item>
+        <item>gratin</item>
+        <item>salade</item>
+        <item>jus</item>
+        <item>sirop</item>
+        <item>huile</item>
+        <item>vinaigre</item>
+        <item>liqueur</item>
+        <item>creme</item>
+        <item>mousse</item>
+    </string-array>
+
+    <!-- Tokens de bruit retirés lors de la passe n-grammes filtrée (connecteurs FR/IT/NL/EN,
+         mentions commerciales neutres, conditionnements/contenants). -->
+    <string-array name="canonical_stripped_noise_tokens" translatable="false">
+        <!-- Connecteurs & articles FR -->
+        <item>de</item>
+        <item>du</item>
+        <item>des</item>
+        <item>d</item>
+        <item>la</item>
+        <item>le</item>
+        <item>les</item>
+        <item>l</item>
+        <item>au</item>
+        <item>aux</item>
+        <item>a</item>
+        <item>en</item>
+        <item>pour</item>
+        <item>avec</item>
+        <item>sans</item>
+        <!-- Connecteurs & articles multilingues (IT / NL / EN) pour libellés code-barres OFF -->
+        <item>di</item>
+        <item>da</item>
+        <item>del</item>
+        <item>della</item>
+        <item>van</item>
+        <item>met</item>
+        <item>of</item>
+        <item>the</item>
+        <item>and</item>
+        <!-- Qualificatifs commerciaux & états neutres -->
+        <item>bio</item>
+        <item>biologique</item>
+        <item>organic</item>
+        <item>eco</item>
+        <item>frais</item>
+        <item>fraiche</item>
+        <item>fraiches</item>
+        <item>surgele</item>
+        <item>surgeles</item>
+        <item>integral</item>
+        <item>integrale</item>
+        <item>integrales</item>
+        <item>complet</item>
+        <item>complete</item>
+        <item>completes</item>
+        <item>entier</item>
+        <item>entiere</item>
+        <!-- Conditionnements & contenants -->
+        <item>feuille</item>
+        <item>feuilles</item>
+        <item>plaque</item>
+        <item>plaques</item>
+        <item>tranche</item>
+        <item>tranches</item>
+        <item>boite</item>
+        <item>boites</item>
+        <item>paquet</item>
+        <item>paquets</item>
+        <item>sachet</item>
+        <item>sachets</item>
+        <item>bouteille</item>
+        <item>bouteilles</item>
+        <item>bocal</item>
+        <item>bocaux</item>
+        <item>pot</item>
+        <item>pots</item>
+        <item>pack</item>
+        <item>lot</item>
+        <item>bidon</item>
+        <item>brique</item>
+    </string-array>
+
+    <!-- Tokens trop génériques ignorés lorsqu'ils apparaissent seuls en n-gramme de taille 1
+         (combinés en mémoire avec canonical_stripped_noise_tokens). -->
+    <string-array name="canonical_ignored_single_extra_tokens" translatable="false">
+        <item>huile</item>
+        <item>eau</item>
+        <item>pate</item>
+        <item>pates</item>
+        <item>sauce</item>
+        <item>creme</item>
+        <item>farine</item>
+        <item>jus</item>
+        <item>poudre</item>
+        <item>extrait</item>
+        <item>conserve</item>
+        <item>passata</item>
+        <item>puree</item>
+        <item>virgen</item>
+        <item>extra</item>
+        <item>superieure</item>
+        <item>qualite</item>
+    </string-array>
+
+    <!-- Catégories parentes Open Food Facts trop génériques pour autoriser une substitution automatique
+         (ex. en:pasta ne doit pas permettre à spaghetti de remplacer lasagnes,
+         ni en:vegetable-oil permettre à tournesol de remplacer olive). -->
+    <string-array name="canonical_broad_non_substitutable_parents" translatable="false">
+        <item>en:food</item>
+        <item>en:plant-based-foods</item>
+        <item>en:plant-based-foods-and-beverages</item>
+        <item>en:dairy</item>
+        <item>en:vegetable</item>
+        <item>en:vegetables</item>
+        <item>en:fruit</item>
+        <item>en:fruits</item>
+        <item>en:fruit-vegetable</item>
+        <item>en:root-vegetable</item>
+        <item>en:leaf-vegetable</item>
+        <item>en:squash</item>
+        <item>en:pasta</item>
+        <item>en:pastas</item>
+        <item>en:cereal</item>
+        <item>en:cereals</item>
+        <item>en:cereal-flour</item>
+        <item>en:flour</item>
+        <item>en:oil</item>
+        <item>en:vegetable-oil</item>
+        <item>en:fat</item>
+        <item>en:fats</item>
+        <item>en:meat</item>
+        <item>en:poultry</item>
+        <item>en:fish</item>
+        <item>en:seafood</item>
+        <item>en:cheese</item>
+        <item>en:cheeses</item>
+        <item>en:spice</item>
+        <item>en:spices</item>
+        <item>en:herb</item>
+        <item>en:herbs</item>
+        <item>en:condiment</item>
+        <item>en:sauce</item>
+        <item>en:beverage</item>
+        <item>en:drink</item>
+        <item>en:plant-milk</item>
+        <item>en:nut</item>
+        <item>en:seed</item>
+        <item>en:sugar</item>
+        <item>en:sweetener</item>
+    </string-array>
+</resources>

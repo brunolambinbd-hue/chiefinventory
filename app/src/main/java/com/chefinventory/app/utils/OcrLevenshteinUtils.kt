@@ -59,7 +59,7 @@ object OcrLevenshteinUtils {
     fun stripAccents(input: String): String {
         if (input.isBlank()) return ""
         return Normalizer.normalize(input, Normalizer.Form.NFD)
-            .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+            .replace(TextNormalizer.DIACRITICS, "")
             .replace("\\", "")
             .uppercase()
             .trim()

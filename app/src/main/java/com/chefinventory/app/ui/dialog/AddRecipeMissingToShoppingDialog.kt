@@ -11,6 +11,7 @@ import com.chefinventory.app.model.Recipe
 import com.chefinventory.app.model.RecipeIngredient
 import com.chefinventory.app.utils.CanonicalIngredientResolver
 import com.chefinventory.app.utils.MissingShoppingCandidate
+import com.chefinventory.app.utils.OcrVocabularyLoader
 import com.chefinventory.app.utils.RecipeShoppingPlan
 import com.chefinventory.app.utils.RecipeShoppingPlanner
 import kotlinx.coroutines.CoroutineDispatcher
@@ -134,7 +135,7 @@ object AddRecipeMissingToShoppingDialog {
             } else {
                 seedTaxonomy(db)
                 val taxonomy = db.openFoodFactsDao().getAllTaxonomyItems()
-                CanonicalIngredientResolver(taxonomy)
+                CanonicalIngredientResolver(taxonomy, OcrVocabularyLoader.loadFromContext(activity))
             }
 
             val plan = RecipeShoppingPlanner.buildPlan(

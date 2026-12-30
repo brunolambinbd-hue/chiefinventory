@@ -246,8 +246,8 @@ object OcrRegexes {
          */
         val NARRATIVE_COMPOUND_PATTERN: Regex = Regex("(?i)^d['’e]\\s+\\p{L}+.*\\b(?:et|plus)\\s+(?:une?|1)\\s+\\p{L}+")
 
-        /** Motif de détection des espaces multiples internes. */
-        val MULTI_SPACES: Regex = Regex("\\s+")
+        /** Motif de détection des espaces multiples internes (délègue à [TextNormalizer.MULTI_SPACES]). */
+        val MULTI_SPACES: Regex = TextNormalizer.MULTI_SPACES
 
         /** Motif de décapage de la ponctuation, puces et symboles en début de nom d'ingrédient. */
         val LEADING_PUNCTUATION: Regex = Regex("^[.\\-,•*!;:?\\s]+")
@@ -274,9 +274,9 @@ object OcrRegexes {
     }
 
     /**
-     * Motifs d'expressions régulières liés au Normalisateur de Première Étape ([Ocr1Normalizer]).
+     * Motifs d'expressions régulières liés au Correcteur de Première Étape ([Ocr1Corrector]).
      */
-    object Normalizer {
+    object Corrector {
         /** Protège les mots-clés de sections ("Ingrédients", "Instructions"). */
         val PROTECTED_KEYWORDS: Regex = Regex("(?i)^(?:i|l)\\s*(ngrédients|nstructions)\\b")
 
@@ -345,8 +345,8 @@ object OcrRegexes {
         /** Nettoyage de la ponctuation finale parasite (virgules, deux-points, points-virgules). */
         val TRAILING_PUNCTUATION: Regex = Regex("[,:;\\s]+$")
 
-        /** Effondrement des espaces multiples consécutifs en un espace unique. */
-        val MULTIPLE_SPACES: Regex = Regex("\\s+")
+        /** Effondrement des espaces multiples consécutifs en un espace unique (délègue à [TextNormalizer.MULTI_SPACES]). */
+        val MULTIPLE_SPACES: Regex = TextNormalizer.MULTI_SPACES
     }
 
     /**
@@ -580,7 +580,7 @@ object OcrRegexes {
 
 
     /**
-     * Retourne le motif Pattern pré-compilé et mis en cache pour les réparations orthographiques d'Étape 1 ([Ocr1Normalizer]).
+     * Retourne le motif Pattern pré-compilé et mis en cache pour les réparations orthographiques d'Étape 1 ([Ocr1Corrector]).
      *
      * @param wrong Le terme fautif à rechercher.
      * @return L'expression régulière Pattern compilée correspondante.

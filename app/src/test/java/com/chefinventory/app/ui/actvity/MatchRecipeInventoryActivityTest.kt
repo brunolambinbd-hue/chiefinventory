@@ -128,7 +128,8 @@ class MatchRecipeInventoryActivityTest {
 
     /**
      * Verifies that [MatchRecipeInventoryActivity.filterMatches] includes pack and personal recipes equally
-     * and filters accurately by multi-token text search across title, instructions, source, and difficulty.
+     * and filters strictly by multi-token text search across recipe title and structured ingredients,
+     * ignoring incidental mentions in instructions, source URLs, or difficulty labels.
      */
     @Test
     fun testFilterMatchesByTextAcrossAllRecipesIncludingPersonal() {
@@ -138,25 +139,46 @@ class MatchRecipeInventoryActivityTest {
             instructions = null,
             source = null,
             difficulty = null,
-            category = "Dessert"
+            category = "Dessert",
+            allIngredients = listOf("farine", "œufs", "lait")
         )
         val french = createMatch(
             id = 2L,
             title = "Bœuf bourguignon",
-            instructions = "Mijoter avec des carottes et du vin rouge",
+            instructions = "Mijoter doucement",
             source = "Cuisine Française | https://example.org",
             difficulty = "Moyen",
-            category = "Plat principal"
+            category = "Plat principal",
+            allIngredients = listOf("bœuf", "carottes", "vin rouge")
         )
         val belgian = createMatch(
             id = 3L,
             title = "Chicons au gratin",
-            instructions = "Enrouler de jambon",
+            instructions = "Faire gratiner au four",
             source = "Cuisine Belge | https://example.org",
             difficulty = "Facile",
-            category = "Plat principal"
+            category = "Plat principal",
+            allIngredients = listOf("chicons", "jambon blanc", "béchamel")
         )
-        val all = listOf(personal, french, belgian)
+        val pastisLandais = createMatch(
+            id = 4L,
+            title = "Pastis landais",
+            instructions = "Verser le tout dans un moule à brioche ou à cake.",
+            source = "Cuisine Française | https://fr.wikibooks.org/wiki/Pastis_landais",
+            difficulty = "Moyen",
+            category = "Dessert",
+            allIngredients = listOf("sucre", "beurre", "farine", "eau de fleur d'oranger")
+        )
+        val brioche = createMatch(
+            id = 5L,
+            title = "Brioche",
+            instructions = "Laisser lever la pâte.",
+            source = "Cuisine Française | https://fr.wikibooks.org/wiki/Brioche",
+            difficulty = "Facile",
+            category = "Dessert",
+            allIngredients = listOf("farine", "beurre", "œufs")
+        )
+        val all = listOf(personal, french, belgian, pastisLandais, brioche)
 
         assertThat(
             MatchRecipeInventoryActivity.filterMatches(
@@ -165,31 +187,61 @@ class MatchRecipeInventoryActivityTest {
                 MatchRecipeInventoryActivity.COURSE_ALL,
                 emptyMap()
             )
-        ).hasSize(3)
+        ).hasSize(5)
 
-        val byTitleAndInstruction = MatchRecipeInventoryActivity.filterMatches(
+        // Multi-token across title + structured ingredient (even when absent from instructions)
+        val byTitleAndIngredient = MatchRecipeInventoryActivity.filterMatches(
             all,
             "boeuf et carottes",
             MatchRecipeInventoryActivity.COURSE_ALL,
             emptyMap()
         )
-        assertThat(byTitleAndInstruction.map { it.recipe.id }).containsExactly(2L)
+        assertThat(byTitleAndIngredient.map { it.recipe.id }).containsExactly(2L)
 
-        val bySource = MatchRecipeInventoryActivity.filterMatches(
+        // Multi-token across two structured ingredients
+        val byIngredients = MatchRecipeInventoryActivity.filterMatches(
             all,
-            "belge, jambon",
+            "chicons, jambon",
             MatchRecipeInventoryActivity.COURSE_ALL,
             emptyMap()
         )
-        assertThat(bySource.map { it.recipe.id }).containsExactly(3L)
+        assertThat(byIngredients.map { it.recipe.id }).containsExactly(3L)
 
-        val byDifficulty = MatchRecipeInventoryActivity.filterMatches(
+        // Ingredient present in structured list but absent from instructions must still match
+        val byIngredientAbsentFromInstructions = MatchRecipeInventoryActivity.filterMatches(
             all,
-            "moyen",
+            "fleur d'oranger",
             MatchRecipeInventoryActivity.COURSE_ALL,
             emptyMap()
         )
-        assertThat(byDifficulty.map { it.recipe.id }).containsExactly(2L)
+        assertThat(byIngredientAbsentFromInstructions.map { it.recipe.id }).containsExactly(4L)
+
+        // "brioche" must NOT match "moule à brioche" in Pastis landais instructions
+        val byBrioche = MatchRecipeInventoryActivity.filterMatches(
+            all,
+            "brioche",
+            MatchRecipeInventoryActivity.COURSE_ALL,
+            emptyMap()
+        )
+        assertThat(byBrioche.map { it.recipe.id }).containsExactly(5L)
+
+        // Source URL / origin and difficulty must NOT cause false positives
+        assertThat(
+            MatchRecipeInventoryActivity.filterMatches(
+                all,
+                "wikibooks",
+                MatchRecipeInventoryActivity.COURSE_ALL,
+                emptyMap()
+            )
+        ).isEmpty()
+        assertThat(
+            MatchRecipeInventoryActivity.filterMatches(
+                all,
+                "moyen",
+                MatchRecipeInventoryActivity.COURSE_ALL,
+                emptyMap()
+            )
+        ).isEmpty()
 
         val noMatch = MatchRecipeInventoryActivity.filterMatches(
             all,
@@ -300,6 +352,7 @@ class MatchRecipeInventoryActivityTest {
      * @param difficulty Optional difficulty label.
      * @param category Optional raw category.
      * @param locationId Optional recipe location identifier.
+     * @param allIngredients Structured ingredient names for text search.
      * @return Constructed [RecipeMatchResult].
      */
     private fun createMatch(
@@ -309,7 +362,8 @@ class MatchRecipeInventoryActivityTest {
         source: String? = null,
         difficulty: String? = null,
         category: String? = "Plat principal",
-        locationId: Long? = null
+        locationId: Long? = null,
+        allIngredients: List<String> = emptyList()
     ): RecipeMatchResult {
         val recipe = Recipe(
             id = id,
@@ -325,7 +379,8 @@ class MatchRecipeInventoryActivityTest {
             totalRequired = 1,
             totalInStock = 1,
             missingIngredients = emptyList(),
-            matchPercentage = 100.0
+            matchPercentage = 100.0,
+            allIngredients = allIngredients
         )
     }
 }

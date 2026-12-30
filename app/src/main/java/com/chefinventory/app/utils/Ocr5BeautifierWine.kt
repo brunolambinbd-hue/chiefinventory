@@ -157,7 +157,7 @@ object Ocr5BeautifierWine {
             ) ?: continue
 
             // Nettoyage des ponctuations orphelines en fin de ligne et majusculation initiale
-            cleaned = ensureInitialCapital(cleaned.replace(OcrRegexes.Normalizer.TRAILING_PUNCTUATION, "").trim())
+            cleaned = ensureInitialCapital(cleaned.replace(OcrRegexes.Corrector.TRAILING_PUNCTUATION, "").trim())
             if (cleaned.length == 1 && cleaned[0].isLetter()) continue
 
             if (cleaned !in beautifiedList) {

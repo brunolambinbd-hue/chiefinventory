@@ -44,7 +44,7 @@ object Ocr5BeautifierSource {
             ) ?: continue
 
             // Nettoyage des ponctuations orphelines en fin de ligne
-            cleaned = cleaned.replace(OcrRegexes.Normalizer.TRAILING_PUNCTUATION, "").trim()
+            cleaned = cleaned.replace(OcrRegexes.Corrector.TRAILING_PUNCTUATION, "").trim()
 
             // Purge des lettres alpha isolées en début et fin de source ("A Maxi GB" -> "Maxi GB", "Maxi GB O" -> "Maxi GB")
             cleaned = Ocr5BeautifierSourceNoiseHelper.cleanIsolatedAlphaNoiseFromSource(cleaned)

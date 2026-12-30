@@ -231,57 +231,6 @@ class EditIngredientDefaultsTest {
     }
 
     @Test
-    fun testGetOrLoadCanonicalResolver_HandlesExceptionEmptyCacheAndClear() = kotlinx.coroutines.runBlocking {
-        EditIngredientActivity.clearCanonicalResolverCache()
-
-        // 1. Exception DAO -> retourne null sans crasher
-        val failingDao = org.mockito.kotlin.mock<com.chefinventory.app.dao.OpenFoodFactsDao>()
-        org.mockito.kotlin.whenever(failingDao.getAllTaxonomyItems()).thenThrow(RuntimeException("DB error"))
-        assertWithMessage("Une exception DAO doit retourner null proprement")
-            .that(EditIngredientActivity.getOrLoadCanonicalResolver(failingDao))
-            .isNull()
-
-        // 2. Taxonomie vide -> retourne null
-        val emptyDao = org.mockito.kotlin.mock<com.chefinventory.app.dao.OpenFoodFactsDao>()
-        org.mockito.kotlin.whenever(emptyDao.getAllTaxonomyItems()).thenReturn(emptyList())
-        assertWithMessage("Une taxonomie vide doit retourner null")
-            .that(EditIngredientActivity.getOrLoadCanonicalResolver(emptyDao))
-            .isNull()
-
-        // 3. Taxonomie peuplée -> construit le résolveur et le met en cache RAM
-        val populatedDao = org.mockito.kotlin.mock<com.chefinventory.app.dao.OpenFoodFactsDao>()
-        org.mockito.kotlin.whenever(populatedDao.getAllTaxonomyItems()).thenReturn(
-            listOf(
-                com.chefinventory.app.model.OpenFoodFactsTaxonomy(
-                    cleanName = "lasagnes",
-                    multilingualNames = "lasaña",
-                    canonicalId = "en:lasagne"
-                )
-            )
-        )
-        var seedCalls = 0
-        val first = EditIngredientActivity.getOrLoadCanonicalResolver(populatedDao) { seedCalls++ }
-        assertWithMessage("Le résolveur doit être construit depuis la taxonomie")
-            .that(first)
-            .isNotNull()
-        assertWithMessage("Le seeding de la taxonomie doit être vérifié au 1er chargement")
-            .that(seedCalls)
-            .isEqualTo(1)
-
-        // 4. Deuxième appel -> utilise le cache RAM sans ré-interroger le DAO ni le seeder
-        val second = EditIngredientActivity.getOrLoadCanonicalResolver(populatedDao) { seedCalls++ }
-        assertWithMessage("Le deuxième appel doit réutiliser l'instance mise en cache")
-            .that(second)
-            .isSameInstanceAs(first)
-        assertWithMessage("Le seeder ne doit pas être rappelé quand le cache RAM est chaud")
-            .that(seedCalls)
-            .isEqualTo(1)
-        org.mockito.kotlin.verify(populatedDao, org.mockito.kotlin.times(1)).getAllTaxonomyItems()
-
-        EditIngredientActivity.clearCanonicalResolverCache()
-    }
-
-    @Test
     fun testDeduplicateLabelAndQuantity_CoversAllVarianteABranches() {
         // 1. Suffixe équivalent ("500GR" vs "500 g") -> retire suffixe, conserve "500 g" propre à droite
         assertWithMessage("500GR en suffixe doit être retiré au profit de 500 g")

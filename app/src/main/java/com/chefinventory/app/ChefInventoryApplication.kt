@@ -7,8 +7,11 @@ import com.chefinventory.app.data.OpenFoodFactsTaxonomyLoader
 import com.chefinventory.app.repo.IngredientRepository
 import com.chefinventory.app.repo.LocationRepository
 import com.chefinventory.app.repo.RecipeRepository
+import com.chefinventory.app.repository.OpenFoodFactsRepository
 import com.chefinventory.app.utils.CanonicalIngredientResolver
 import com.chefinventory.app.utils.GlobalExceptionHandler
+import com.chefinventory.app.utils.IngredientParser
+import com.chefinventory.app.utils.OcrVocabularyLoader
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -35,9 +38,13 @@ open class ChefInventoryApplication : Application() {
         set(value) { _recipeRepository = value }
 
     private val canonicalResolverMutex = Mutex()
+    private val taxonomyCleanNamesMutex = Mutex()
 
     @Volatile
     private var _canonicalIngredientResolver: CanonicalIngredientResolver? = null
+
+    @Volatile
+    private var _taxonomyCleanNames: List<String>? = null
 
     private var globalExceptionHandler: GlobalExceptionHandler? = null
 
@@ -73,8 +80,47 @@ open class ChefInventoryApplication : Application() {
             if (taxonomies.isEmpty()) {
                 null
             } else {
-                CanonicalIngredientResolver(taxonomies).also { _canonicalIngredientResolver = it }
+                val vocabulary = OcrVocabularyLoader.loadFromContext(this@ChefInventoryApplication)
+                CanonicalIngredientResolver(taxonomies, vocabulary)
+                    .also { _canonicalIngredientResolver = it }
             }
+        }
+    }
+
+    /**
+     * Returns the application-wide cached list of French taxonomy names and synonyms
+     * used for clickable ingredient linking and OCR parsing, ensuring seeding and Room
+     * loading run at most once across all activities.
+     *
+     * @param openFoodFactsDao DAO used to fetch taxonomy entries (defaults to [database] DAO).
+     * @param ensureTaxonomySeeded Optional seeding callback invoked once before loading.
+     * @return Cached list of searchable taxonomy names, or an empty list if unavailable.
+     */
+    suspend fun getOrLoadTaxonomyCleanNames(
+        openFoodFactsDao: OpenFoodFactsDao = database.openFoodFactsDao(),
+        ensureTaxonomySeeded: (suspend () -> Unit)? = {
+            OpenFoodFactsTaxonomyLoader.seedTaxonomyIfEmpty(this, database)
+        }
+    ): List<String> {
+        val existing = _taxonomyCleanNames
+        if (existing != null) {
+            return existing
+        }
+        return taxonomyCleanNamesMutex.withLock {
+            val cached = _taxonomyCleanNames
+            if (cached != null) {
+                return@withLock cached
+            }
+            val names = try {
+                ensureTaxonomySeeded?.invoke()
+                OpenFoodFactsRepository(openFoodFactsDao).getAllCleanNames()
+            } catch (_: Exception) {
+                emptyList()
+            }
+            if (names.isNotEmpty()) {
+                _taxonomyCleanNames = names
+            }
+            names
         }
     }
 
@@ -86,6 +132,20 @@ open class ChefInventoryApplication : Application() {
     }
 
     /**
+     * Clears all in-memory taxonomy caches across the application:
+     * - [CanonicalIngredientResolver] singleton,
+     * - cached French taxonomy names/synonyms list,
+     * - [OpenFoodFactsRepository] static RAM cache,
+     * - [IngredientParser] core span index cache.
+     */
+    fun clearTaxonomyCaches() {
+        _canonicalIngredientResolver = null
+        _taxonomyCleanNames = null
+        OpenFoodFactsRepository.clearStaticCache()
+        IngredientParser.clearCoreSpanIndexCache()
+    }
+
+    /**
      * Réinitialise les références de dépôts et caches applicatifs après une fermeture/restauration
      * de la base de données afin qu'aucun DAO ne pointe vers une instance [AppDatabase] fermée.
      */
@@ -93,7 +153,7 @@ open class ChefInventoryApplication : Application() {
         _locationRepository = null
         _ingredientRepository = null
         _recipeRepository = null
-        clearCanonicalResolverCache()
+        clearTaxonomyCaches()
     }
 
     /**

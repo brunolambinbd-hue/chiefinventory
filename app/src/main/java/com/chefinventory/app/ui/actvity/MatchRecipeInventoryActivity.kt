@@ -23,8 +23,8 @@ import com.chefinventory.app.ui.viewmodel.MatchRecipeViewModel
 import com.chefinventory.app.ui.viewmodel.ViewModelFactory
 import com.chefinventory.app.utils.CategoryMapper
 import com.chefinventory.app.utils.RecipeMatchResult
+import com.chefinventory.app.utils.TextNormalizer
 import com.google.android.material.tabs.TabLayout
-import java.text.Normalizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,7 +48,6 @@ class MatchRecipeInventoryActivity : AppCompatActivity() {
         internal const val COURSE_ACCOMPAGNEMENT: String = "Accompagnement"
 
         private val TOKEN_SPLIT_REGEX = Regex("[,+&]|\\bet\\b")
-        private val DIACRITICS_REGEX = Regex("\\p{M}")
 
         /**
          * Normalizes text to lowercase ASCII without accents or ligatures for accent-insensitive search.
@@ -56,12 +55,8 @@ class MatchRecipeInventoryActivity : AppCompatActivity() {
          * @param text Input text to normalize.
          * @return Lowercase, accent-stripped, trimmed string.
          */
-        internal fun stripAccents(text: String): String {
-            val lower = text.lowercase().replace("œ", "oe").replace("æ", "ae")
-            return Normalizer.normalize(lower, Normalizer.Form.NFD)
-                .replace(DIACRITICS_REGEX, "")
-                .trim()
-        }
+        internal fun stripAccents(text: String): String =
+            TextNormalizer.stripAccents(text)
 
         /**
          * Filters matched recipes by search query tokens and selected course tab.
@@ -98,14 +93,10 @@ class MatchRecipeInventoryActivity : AppCompatActivity() {
                     true
                 } else {
                     val titleStr = stripAccents(recipe.title)
-                    val instStr = stripAccents(if (recipe.instructions != null) recipe.instructions else "")
-                    val sourceStr = stripAccents(if (recipe.source != null) recipe.source else "")
-                    val diffStr = stripAccents(if (recipe.difficulty != null) recipe.difficulty else "")
+                    val normalizedIngredients = matchResult.allIngredients.map { stripAccents(it) }
                     searchTokens.all { token ->
                         titleStr.contains(token) ||
-                            instStr.contains(token) ||
-                            sourceStr.contains(token) ||
-                            diffStr.contains(token)
+                            normalizedIngredients.any { it.contains(token) }
                     }
                 }
 

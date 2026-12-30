@@ -75,4 +75,23 @@ class OcrVocabularyXmlTest {
             .that(vocabulary.culinaryMeasurementUnits)
             .isNotEmpty()
     }
+
+    @Test
+    fun `loadFromProjectResources should load canonical resolver rules from res-pantry XML`() {
+        assertWithMessage("canonical_prepared_head_words doit contenir les radicaux de plats préparés")
+            .that(vocabulary.canonicalPreparedHeadWords)
+            .containsAtLeast("soupe", "confiture", "coulis", "gateau", "huile")
+
+        assertWithMessage("canonical_stripped_noise_tokens doit contenir les connecteurs FR/multilingues et contenants")
+            .that(vocabulary.canonicalStrippedNoiseTokens)
+            .containsAtLeast("de", "di", "van", "bio", "boite")
+
+        assertWithMessage("canonical_ignored_single_extra_tokens doit contenir les mots génériques isolés")
+            .that(vocabulary.canonicalIgnoredSingleExtraTokens)
+            .containsAtLeast("huile", "farine", "poudre", "extra")
+
+        assertWithMessage("canonical_broad_non_substitutable_parents doit contenir les parents OFF trop génériques")
+            .that(vocabulary.canonicalBroadNonSubstitutableParents)
+            .containsAtLeast("en:food", "en:pasta", "en:meat", "en:sugar", "en:vegetable-oil")
+    }
 }

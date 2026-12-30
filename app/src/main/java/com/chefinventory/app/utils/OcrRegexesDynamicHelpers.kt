@@ -117,7 +117,7 @@ object OcrRegexesDynamicHelpers {
     }
 
     /**
-     * Retourne le motif Regex pré-compilé et mis en cache pour les réparations orthographiques d'Étape 1 ([Ocr1Normalizer]).
+     * Retourne le motif Regex pré-compilé et mis en cache pour les réparations orthographiques d'Étape 1 ([Ocr1Corrector]).
      *
      * @param wrong Le terme fautif à rechercher.
      * @return L'expression régulière Regex compilée correspondante.

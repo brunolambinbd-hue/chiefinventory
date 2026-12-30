@@ -349,21 +349,21 @@ object OpenFoodFactsTaxonomyLoader {
     }
 
     /**
-     * Invalide les 3 caches RAM liés à la taxonomie OFF après un re-seeding :
-     * - cache des noms/synonymes dans [OpenFoodFactsRepository],
-     * - index inversé des liens cliquables dans [IngredientParser],
-     * - cache du [com.chefinventory.app.utils.CanonicalIngredientResolver] sur [ChefInventoryApplication].
+     * Invalide tous les caches RAM liés à la taxonomie OFF après un re-seeding :
+     * - cache unifié sur [ChefInventoryApplication] (resolver + liste des noms + repository + index OCR),
+     * - ou repli direct sur [OpenFoodFactsRepository] et [IngredientParser] si le contexte n'est pas une [ChefInventoryApplication].
      */
     internal fun invalidateTaxonomyCaches(context: Context) {
-        OpenFoodFactsRepository.clearStaticCache()
-        IngredientParser.clearCoreSpanIndexCache()
         val appContext = try {
             context.applicationContext
         } catch (_: Exception) {
             null
         }
         if (appContext is ChefInventoryApplication) {
-            appContext.clearCanonicalResolverCache()
+            appContext.clearTaxonomyCaches()
+        } else {
+            OpenFoodFactsRepository.clearStaticCache()
+            IngredientParser.clearCoreSpanIndexCache()
         }
     }
 

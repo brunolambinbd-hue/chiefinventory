@@ -337,9 +337,7 @@ class EditIngredientActivity : AppCompatActivity() {
                 } catch (_: Exception) {
                     // Cache local best-effort : ne bloque pas l'application du packaging
                 }
-                val resolver = getOrLoadCanonicalResolver(offDao) {
-                    com.chefinventory.app.data.OpenFoodFactsTaxonomyLoader.seedTaxonomyIfEmpty(applicationContext, db)
-                }
+                val resolver = (application as? ChefInventoryApplication)?.getOrLoadCanonicalResolver()
                 withContext(Dispatchers.Main) {
                     applyOpenFoodFactsProduct(chosenProduct, resolver)
                 }
@@ -354,9 +352,7 @@ class EditIngredientActivity : AppCompatActivity() {
             val offRepo = OpenFoodFactsRepository(offDao)
             val product = offRepo.getProductByBarcode(barcode)
             val resolver = if (product != null) {
-                getOrLoadCanonicalResolver(offDao) {
-                    com.chefinventory.app.data.OpenFoodFactsTaxonomyLoader.seedTaxonomyIfEmpty(applicationContext, db)
-                }
+                (application as? ChefInventoryApplication)?.getOrLoadCanonicalResolver()
             } else {
                 null
             }
@@ -660,28 +656,6 @@ class EditIngredientActivity : AppCompatActivity() {
             val imageUrl: String?,
             val isOrganic: Boolean = false
         )
-
-        @Volatile
-        private var cachedCanonicalResolver: CanonicalIngredientResolver? = null
-
-        internal suspend fun getOrLoadCanonicalResolver(
-            openFoodFactsDao: com.chefinventory.app.dao.OpenFoodFactsDao,
-            ensureTaxonomySeeded: (suspend () -> Unit)? = null
-        ): CanonicalIngredientResolver? {
-            cachedCanonicalResolver?.let { return it }
-            val items = try {
-                ensureTaxonomySeeded?.invoke()
-                openFoodFactsDao.getAllTaxonomyItems()
-            } catch (_: Exception) {
-                emptyList()
-            }
-            if (items.isEmpty()) return null
-            return CanonicalIngredientResolver(items).also { cachedCanonicalResolver = it }
-        }
-
-        internal fun clearCanonicalResolverCache() {
-            cachedCanonicalResolver = null
-        }
 
         /**
          * Extrait le nom, la quantité de départ (`1` unité/paquet scanné), les informations complémentaires

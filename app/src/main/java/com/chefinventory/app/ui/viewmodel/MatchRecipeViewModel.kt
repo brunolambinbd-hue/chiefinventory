@@ -95,6 +95,7 @@ class MatchRecipeViewModel(
         if (taxonomies.isEmpty()) {
             return null
         }
-        return CanonicalIngredientResolver(taxonomies).also { cachedResolver = it }
+        val vocabulary = OcrVocabularyLoader.loadFromContext(getApplication())
+        return CanonicalIngredientResolver(taxonomies, vocabulary).also { cachedResolver = it }
     }
 }
