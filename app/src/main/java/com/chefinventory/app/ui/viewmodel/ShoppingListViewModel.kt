@@ -269,7 +269,7 @@ class ShoppingListViewModel(
                     ingredient.quantity
                 }
                 val newQty = ingredient.effectiveQuantity + qtyToBuy
-                val updatedIngredient = ingredient.copy(quantity = newQty)
+                val updatedIngredient = ingredient.copy(quantity = newQty, toBuy = false)
                 val entry = CheckedShoppingEntry(
                     ingredientId = ingredient.id,
                     originalQuantity = originalQty,
@@ -297,7 +297,9 @@ class ShoppingListViewModel(
                 } else {
                     0.0
                 }
-                ingredientDao.update(ingredient.copy(quantity = restoredQty))
+                val restoreToBuy = !com.chefinventory.app.model.StockPolicy.requiresRestockPolicy(ingredient.stockPolicy) &&
+                    (restoredQty == null || restoredQty <= 0.0)
+                ingredientDao.update(ingredient.copy(quantity = restoredQty, toBuy = restoreToBuy))
 
                 currentCheckedEntries = currentEntries
                 currentCheckedIngredients = currentChecked

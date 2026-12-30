@@ -287,4 +287,79 @@ class EditIngredientDefaultsTest {
             .that(EditIngredientActivity.deduplicateLabelAndQuantity("500GR", "500 g"))
             .isEqualTo("" to "500 g")
     }
+
+    @Test
+    fun testMergeSupplementalInfo_EnrichesBrandWithPackagingCapacityWithoutOverwritingUserData() {
+        // 1. Champ vide -> prend le pré-remplissage complet
+        assertWithMessage("Champ vide doit être rempli par le pré-remplissage OFF")
+            .that(EditIngredientActivity.mergeSupplementalInfo("", "Campina • 500 ml"))
+            .isEqualTo("Campina • 500 ml")
+
+        // 2. Marque seule déjà saisie ("Campina") -> enrichie par "Campina • 500 ml"
+        assertWithMessage("Une marque seule déjà saisie doit être enrichie par la contenance OFF")
+            .that(EditIngredientActivity.mergeSupplementalInfo("Campina", "Campina • 500 ml"))
+            .isEqualTo("Campina • 500 ml")
+
+        // 3. Marque saisie + OFF ne fournit que la contenance ("500 ml") -> concatène " • 500 ml"
+        assertWithMessage("Une contenance OFF seule doit compléter la marque déjà saisie")
+            .that(EditIngredientActivity.mergeSupplementalInfo("Campina", "500 ml"))
+            .isEqualTo("Campina • 500 ml")
+
+        // 4. Note manuelle sans contenance -> préservée et enrichie uniquement de la contenance
+        assertWithMessage("Une note manuelle sans contenance doit être préservée et complétée par la contenance")
+            .that(EditIngredientActivity.mergeSupplementalInfo("Mon lait préféré", "Campina • 500 ml"))
+            .isEqualTo("Mon lait préféré • 500 ml")
+
+        // 5. Contenance déjà présente -> jamais écrasée
+        assertWithMessage("Une contenance déjà renseignée par l'utilisateur ne doit jamais être écrasée")
+            .that(EditIngredientActivity.mergeSupplementalInfo("Campina • 1 L", "Campina • 500 ml"))
+            .isEqualTo("Campina • 1 L")
+
+        // 6. Pré-remplissage vide ou identique -> inchangé
+        assertWithMessage("Pré-remplissage vide conserve le texte existant")
+            .that(EditIngredientActivity.mergeSupplementalInfo("Campina", null))
+            .isEqualTo("Campina")
+        assertWithMessage("Texte identique ne crée aucun doublon")
+            .that(EditIngredientActivity.mergeSupplementalInfo("Campina", "Campina"))
+            .isEqualTo("Campina")
+    }
+
+    @Test
+    fun testToBuyOptionVisibilityAndResolution_OnlyForNonPermanentZeroOrBlankQuantity() {
+        // Visibilité : ON_DEMAND et GARDEN à 0 ou vide -> visible
+        assertWithMessage("ON_DEMAND à 0 doit afficher l'option 'À acheter'")
+            .that(EditIngredientActivity.shouldShowToBuyOption("0", StockPolicy.ON_DEMAND))
+            .isTrue()
+        assertWithMessage("ON_DEMAND vide doit afficher l'option 'À acheter'")
+            .that(EditIngredientActivity.shouldShowToBuyOption("", StockPolicy.ON_DEMAND))
+            .isTrue()
+        assertWithMessage("GARDEN à 0,0 doit afficher l'option 'À acheter'")
+            .that(EditIngredientActivity.shouldShowToBuyOption("0,0", StockPolicy.GARDEN))
+            .isTrue()
+
+        // Visibilité : quantité > 0 ou PERMANENT -> masquée
+        assertWithMessage("ON_DEMAND avec quantité > 0 ne doit pas afficher 'À acheter'")
+            .that(EditIngredientActivity.shouldShowToBuyOption("1", StockPolicy.ON_DEMAND))
+            .isFalse()
+        assertWithMessage("PERMANENT à 0 est déjà en liste de courses -> case masquée")
+            .that(EditIngredientActivity.shouldShowToBuyOption("0", StockPolicy.PERMANENT))
+            .isFalse()
+
+        // Persistance effective de toBuy
+        assertWithMessage("Coché + ON_DEMAND + 0 -> toBuy = true")
+            .that(EditIngredientActivity.resolveEffectiveToBuy(isChecked = true, quantity = 0.0, stockPolicy = StockPolicy.ON_DEMAND))
+            .isTrue()
+        assertWithMessage("Coché + ON_DEMAND + null -> toBuy = true")
+            .that(EditIngredientActivity.resolveEffectiveToBuy(isChecked = true, quantity = null, stockPolicy = StockPolicy.ON_DEMAND))
+            .isTrue()
+        assertWithMessage("Coché + ON_DEMAND + quantité > 0 -> forcé à false")
+            .that(EditIngredientActivity.resolveEffectiveToBuy(isChecked = true, quantity = 2.0, stockPolicy = StockPolicy.ON_DEMAND))
+            .isFalse()
+        assertWithMessage("Coché + PERMANENT + 0 -> forcé à false")
+            .that(EditIngredientActivity.resolveEffectiveToBuy(isChecked = true, quantity = 0.0, stockPolicy = StockPolicy.PERMANENT))
+            .isFalse()
+        assertWithMessage("Décoché + ON_DEMAND + 0 -> false")
+            .that(EditIngredientActivity.resolveEffectiveToBuy(isChecked = false, quantity = 0.0, stockPolicy = StockPolicy.ON_DEMAND))
+            .isFalse()
+    }
 }

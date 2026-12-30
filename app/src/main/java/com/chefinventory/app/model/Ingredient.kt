@@ -38,6 +38,7 @@ data class Ingredient(
     val packSize: Double = 1.0, // Taille du conditionnement/pack d'achat (ex: 6)
     val updatedAt: Long = System.currentTimeMillis(),
     val isOrganic: Boolean = false, // Produit issu de l'agriculture biologique (Bio)
+    val toBuy: Boolean = false // Marqué manuellement « À acheter » lorsque stock == 0 (ON_DEMAND / GARDEN)
 ) : Parcelable
 
 /** Quantité effective en stock (0.0 si nulle). */

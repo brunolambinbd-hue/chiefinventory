@@ -97,7 +97,7 @@ class AppDatabaseMigrationsTest {
         cursorRecipe.close()
         assertThat(recipeColumns).contains("nutriScore")
 
-        // Verify MIGRATION_38_39 added isOrganic column to ingredients and openfoodfacts_products
+        // Verify MIGRATION_38_39 added isOrganic column and MIGRATION_42_43 added toBuy column to ingredients
         val cursorIngr = db.query("PRAGMA table_info(ingredients)")
         val ingrColumns = mutableListOf<String>()
         while (cursorIngr.moveToNext()) {
@@ -108,6 +108,7 @@ class AppDatabaseMigrationsTest {
         }
         cursorIngr.close()
         assertThat(ingrColumns).contains("isOrganic")
+        assertThat(ingrColumns).contains("toBuy")
 
         val cursorOff = db.query("PRAGMA table_info(openfoodfacts_products)")
         val offColumns = mutableListOf<String>()
@@ -148,8 +149,41 @@ class AppDatabaseMigrationsTest {
             "quantity", "unit", "supplementalInfo", "isBought", "createdAt", "linkedIngredientId"
         )
 
-        assertThat(AppDatabase.DATABASE_VERSION).isEqualTo(42)
+        assertThat(AppDatabase.DATABASE_VERSION).isEqualTo(43)
         assertThat(AppDatabase.DATABASE_NAME).isEqualTo("chiefinventory_database")
+    }
+
+    /**
+     * Vérifie que [AppDatabase.MIGRATION_42_43] ajoute la colonne `toBuy` sur `ingredients`
+     * avec la valeur par défaut `0` (`false`) tout en préservant les fiches existantes.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testMigration42To43_PreservesExistingRowsWithDefaultToBuyFalse() {
+        val db = helper.writableDatabase
+        for (migration in AppDatabase.ALL_MIGRATIONS) {
+            if (migration.endVersion <= 42) {
+                migration.migrate(db)
+            }
+        }
+
+        db.execSQL("INSERT INTO ingredients (id, name, stockPolicy) VALUES (50, 'Lait demi-écrémé', 'ON_DEMAND')")
+
+        AppDatabase.MIGRATION_42_43.migrate(db)
+
+        val cursor = db.query("SELECT name, stockPolicy, toBuy FROM ingredients WHERE id = 50")
+        assertThat(cursor.moveToFirst()).isTrue()
+        assertThat(cursor.getString(0)).isEqualTo("Lait demi-écrémé")
+        assertThat(cursor.getString(1)).isEqualTo("ON_DEMAND")
+        assertThat(cursor.getInt(2)).isEqualTo(0)
+        cursor.close()
+
+        // Vérifie que la mise à jour vers toBuy = 1 est bien persistée
+        db.execSQL("UPDATE ingredients SET toBuy = 1 WHERE id = 50")
+        val updatedCursor = db.query("SELECT toBuy FROM ingredients WHERE id = 50")
+        assertThat(updatedCursor.moveToFirst()).isTrue()
+        assertThat(updatedCursor.getInt(0)).isEqualTo(1)
+        updatedCursor.close()
     }
 
     /**

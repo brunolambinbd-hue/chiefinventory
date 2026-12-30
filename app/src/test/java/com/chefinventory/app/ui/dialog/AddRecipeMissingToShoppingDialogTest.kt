@@ -372,4 +372,82 @@ class AddRecipeMissingToShoppingDialogTest {
             controller.destroy()
         }
     }
+
+    /**
+     * Étape B : lorsqu'un ingrédient manquant coché dispose de plusieurs fiches `ON_DEMAND` à `0`
+     * (ex. `Lait entier` vs `Lait demi-écrémé`), la checklist affiche `(2 choix)` puis un second
+     * dialogue demande quelle variante acheter avant d'insérer le [RecipeShoppingItem] lié.
+     */
+    @Test
+    fun testLaunchForRecipe_MultiVariantCandidatePromptsVariantPickerAndPersistsChosenCard() {
+        val controller = Robolectric.buildActivity(MatchRecipeInventoryActivity::class.java).setup()
+        val activity: AppCompatActivity = controller.get()
+        try {
+            val taxonomy = listOf(
+                com.chefinventory.app.model.OpenFoodFactsTaxonomy(cleanName = "lait", canonicalId = "en:milk", parentsStr = "en:dairy"),
+                com.chefinventory.app.model.OpenFoodFactsTaxonomy(cleanName = "lait entier", canonicalId = "en:whole-milk", parentsStr = "en:milk"),
+                com.chefinventory.app.model.OpenFoodFactsTaxonomy(cleanName = "lait demi-écrémé", canonicalId = "en:semi-skimmed-milk", parentsStr = "en:milk")
+            )
+            val resolver = com.chefinventory.app.utils.CanonicalIngredientResolver(taxonomy)
+
+            val (savedRecipe, wholeMilkId) = runBlocking {
+                val id1 = db.ingredientDao().insert(
+                    Ingredient(name = "Lait entier", quantity = 0.0, unit = "L", supplementalInfo = "Bio • 1 L", stockPolicy = StockPolicy.ON_DEMAND)
+                )
+                db.ingredientDao().insert(
+                    Ingredient(name = "Lait demi-écrémé", quantity = 0.0, unit = "L", supplementalInfo = "UHT • 1 L", stockPolicy = StockPolicy.ON_DEMAND)
+                )
+                val recipeId = db.recipeDao().insertRecipe(Recipe(title = "Brioche"))
+                db.recipeDao().insertRecipeIngredients(
+                    listOf(RecipeIngredient(recipeId = recipeId, ingredientName = "lait", quantityRequired = 25.0, unit = "cl"))
+                )
+                db.recipeDao().getRecipeById(recipeId)!! to id1
+            }
+
+            var addedCount = 0
+            runBlocking {
+                AddRecipeMissingToShoppingDialog.launchForRecipe(
+                    activity = activity,
+                    recipe = savedRecipe,
+                    ioDispatcher = testDispatcher,
+                    mainDispatcher = testDispatcher,
+                    databaseProvider = { db },
+                    canonicalResolverProvider = { resolver },
+                    onAdded = { addedCount = it }
+                ).join()
+            }
+
+            // 1. Checklist globale affiche "(2 choix)"
+            val checklistDialog = ShadowAlertDialog.getLatestDialog() as AlertDialog
+            assertThat(checklistDialog.isShowing).isTrue()
+            val checklistLabel = checklistDialog.listView.adapter.getItem(0).toString()
+            assertThat(checklistLabel).contains("2")
+
+            // 2. Confirmation de la checklist -> ouvre le sélecteur de variante
+            checklistDialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+            val variantDialog = ShadowAlertDialog.getLatestDialog() as AlertDialog
+            assertThat(variantDialog.isShowing).isTrue()
+            val variantList = variantDialog.listView
+            assertThat(variantList.count).isEqualTo(3) // 2 variantes + "sans fiche liée"
+
+            // Sélectionne "Lait entier" (index correspondant à "Lait entier")
+            val wholeMilkIndex = (0 until variantList.count).first {
+                variantList.adapter.getItem(it).toString().contains("Lait entier")
+            }
+            variantList.performItemClick(variantList.getChildAt(wholeMilkIndex), wholeMilkIndex, variantList.adapter.getItemId(wholeMilkIndex))
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+            assertThat(addedCount).isEqualTo(1)
+            val savedItems = runBlocking { db.recipeShoppingItemDao().getByRecipeId(savedRecipe.id) }
+            assertThat(savedItems).hasSize(1)
+            assertThat(savedItems[0].ingredientName).isEqualTo("Lait entier")
+            assertThat(savedItems[0].quantity).isEqualTo(25.0)
+            assertThat(savedItems[0].unit).isEqualTo("cl")
+            assertThat(savedItems[0].linkedIngredientId).isEqualTo(wholeMilkId)
+        } finally {
+            controller.destroy()
+        }
+    }
 }

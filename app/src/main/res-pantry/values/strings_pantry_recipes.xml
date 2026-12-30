@@ -52,4 +52,28 @@
     <string name="recipe_list_search_hint">Rechercher une recette…</string>
     <string name="recipe_list_add_description">Ajouter une recette</string>
 
+    <!-- LÉGENDE STATUT DE STOCK DANS LA FICHE RECETTE (2 ÉTATS) -->
+    <string name="recipe_stock_legend_available">● Disponible</string>
+    <string name="recipe_stock_legend_to_buy">● À acheter</string>
+
+    <!-- SÉLECTEUR MULTI-FICHES AU CLIC INGRÉDIENT (D3b) -->
+    <string name="dialog_pick_ingredient_title">Fiches pour « %1$s »</string>
+    <string name="dialog_pick_ingredient_garden_format">🌿 %1$s (Jardin • %2$s)</string>
+    <string name="dialog_pick_ingredient_permanent_format">📦 %1$s (Permanent • %2$s)</string>
+    <string name="dialog_pick_ingredient_on_demand_format">🛒 %1$s (Ponctuel • %2$s)</string>
+    <string name="dialog_pick_ingredient_create_new">➕ Créer « %1$s »</string>
+
+    <!-- AJOUT DIRECT AUX COURSES AU CLIC INGRÉDIENT À ACHETER (PHASE 1) -->
+    <string name="dialog_buy_ingredient_title">À acheter pour « %1$s »</string>
+    <string name="dialog_buy_ingredient_variant_format">🛒 Acheter : %1$s</string>
+    <string name="dialog_buy_ingredient_variant_hint_format">🛒 Acheter : %1$s (%2$s)</string>
+    <string name="dialog_buy_ingredient_already_restock_format">📦 %1$s (déjà en réassort stock)</string>
+    <string name="dialog_buy_ingredient_without_card">🛒 Ajouter « %1$s » sans fiche liée</string>
+    <string name="dialog_buy_ingredient_add_generic">🛒 Ajouter « %1$s » à la liste d’achats</string>
+    <string name="dialog_buy_ingredient_open_card">✏️ Ouvrir la fiche « %1$s »</string>
+    <string name="dialog_buy_ingredient_manage_cards">Gérer les fiches</string>
+    <string name="toast_single_ingredient_added_to_shopping">🛒 %1$s ajouté à la liste de courses</string>
+    <string name="toast_single_ingredient_already_in_restock">📦 %1$s est déjà dans la liste de courses (Réassort stock)</string>
+    <string name="dialog_add_missing_variants_count_format">%1$s (%2$d choix)</string>
+
 </resources>

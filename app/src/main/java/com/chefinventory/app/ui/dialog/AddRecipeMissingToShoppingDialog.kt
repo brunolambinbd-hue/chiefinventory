@@ -7,6 +7,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.chefinventory.app.R
 import com.chefinventory.app.data.AppDatabase
+import com.chefinventory.app.model.Ingredient
 import com.chefinventory.app.model.Recipe
 import com.chefinventory.app.model.RecipeIngredient
 import com.chefinventory.app.utils.CanonicalIngredientResolver
@@ -14,6 +15,7 @@ import com.chefinventory.app.utils.MissingShoppingCandidate
 import com.chefinventory.app.utils.OcrVocabularyLoader
 import com.chefinventory.app.utils.RecipeShoppingPlan
 import com.chefinventory.app.utils.RecipeShoppingPlanner
+import java.util.Locale
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -23,30 +25,32 @@ import kotlinx.coroutines.withContext
 /**
  * Boîte de dialogue réutilisable permettant d'ajouter les ingrédients manquants d'une recette
  * à la liste de courses (utilisée depuis la fiche recette et depuis « Que cuisiner ? »).
+ *
+ * Prend en charge le choix de variante (Étape B) lorsqu'un ingrédient manquant coché correspond
+ * à plusieurs fiches `ON_DEMAND` / `GARDEN` épuisées (ex. `Lait entier` vs `Lait demi-écrémé`).
  */
 object AddRecipeMissingToShoppingDialog {
 
     fun formatCandidateLabel(context: Context, candidate: MissingShoppingCandidate): String {
-        val matched = candidate.matchedOnDemandIngredient
-        val rawHint = if (matched != null) {
-            matched.supplementalInfo
+        val baseWithHint = if (candidate.matchingVariantIngredients.size > 1 && !candidate.alreadyInStockShoppingList) {
+            context.getString(
+                R.string.dialog_add_missing_variants_count_format,
+                candidate.displayLabel,
+                candidate.matchingVariantIngredients.size
+            )
         } else {
-            null
-        }
-        val trimmedHint = if (rawHint != null) {
-            rawHint.trim()
-        } else {
-            ""
-        }
-        val baseLabel = if (trimmedHint.isNotEmpty()) {
-            context.getString(R.string.dialog_add_missing_on_demand_hint_format, candidate.displayLabel, trimmedHint)
-        } else {
-            candidate.displayLabel
+            val matched = candidate.matchedOnDemandIngredient
+            val trimmedHint = matched?.supplementalInfo?.trim().orEmpty()
+            if (trimmedHint.isNotEmpty()) {
+                context.getString(R.string.dialog_add_missing_on_demand_hint_format, candidate.displayLabel, trimmedHint)
+            } else {
+                candidate.displayLabel
+            }
         }
         return if (candidate.alreadyInStockShoppingList) {
-            "$baseLabel ${context.getString(R.string.dialog_add_missing_already_in_list_suffix)}"
+            "$baseWithHint ${context.getString(R.string.dialog_add_missing_already_in_list_suffix)}"
         } else {
-            baseLabel
+            baseWithHint
         }
     }
 
@@ -146,46 +150,115 @@ object AddRecipeMissingToShoppingDialog {
             )
 
             val linkedIdsByKey = HashMap<String, Long>()
+            val candidatesByKey = HashMap<String, MissingShoppingCandidate>()
             for (candidate in plan.candidates) {
+                val key = RecipeShoppingPlanner.normalizeKey(candidate.recipeIngredient.ingredientName)
+                candidatesByKey[key] = candidate
                 val matched = candidate.matchedOnDemandIngredient
                 if (matched != null) {
-                    linkedIdsByKey[RecipeShoppingPlanner.normalizeKey(candidate.recipeIngredient.ingredientName)] = matched.id
+                    linkedIdsByKey[key] = matched.id
                 }
             }
 
             withContext(mainDispatcher) {
                 show(activity, plan) { selected ->
                     if (selected.isEmpty()) return@show
-                    activity.lifecycleScope.launch(ioDispatcher) {
-                        val existing = db.recipeShoppingItemDao().getByRecipeId(recipe.id)
-                        val toInsert = RecipeShoppingPlanner.buildItemsToInsert(
-                            recipe = recipe,
-                            selectedIngredients = selected,
-                            existingForRecipe = existing,
-                            linkedIngredientIdsByKey = linkedIdsByKey
-                        )
-                        if (toInsert.isNotEmpty()) {
-                            db.recipeShoppingItemDao().insertAll(toInsert)
+
+                    val ambiguousQueue = selected.mapNotNull { req ->
+                        val key = RecipeShoppingPlanner.normalizeKey(req.ingredientName)
+                        val candidate = candidatesByKey[key]
+                        if (candidate != null && candidate.matchingVariantIngredients.size > 1) {
+                            key to candidate
+                        } else {
+                            null
                         }
-                        withContext(mainDispatcher) {
+                    }
+
+                    fun persistSelection(chosenVariantsByKey: Map<String, Ingredient?>) {
+                        activity.lifecycleScope.launch(ioDispatcher) {
+                            val existing = db.recipeShoppingItemDao().getByRecipeId(recipe.id)
+                            val toInsert = RecipeShoppingPlanner.buildItemsToInsert(
+                                recipe = recipe,
+                                selectedIngredients = selected,
+                                existingForRecipe = existing,
+                                linkedIngredientIdsByKey = linkedIdsByKey,
+                                chosenVariantsByKey = chosenVariantsByKey
+                            )
                             if (toInsert.isNotEmpty()) {
-                                Toast.makeText(
-                                    activity,
-                                    activity.getString(R.string.toast_recipe_added_to_shopping, toInsert.size),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                                onAdded(toInsert.size)
-                            } else {
-                                Toast.makeText(
-                                    activity,
-                                    R.string.toast_recipe_already_on_shopping,
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                                db.recipeShoppingItemDao().insertAll(toInsert)
+                            }
+                            withContext(mainDispatcher) {
+                                if (toInsert.isNotEmpty()) {
+                                    Toast.makeText(
+                                        activity,
+                                        activity.getString(R.string.toast_recipe_added_to_shopping, toInsert.size),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    onAdded(toInsert.size)
+                                } else {
+                                    Toast.makeText(
+                                        activity,
+                                        R.string.toast_recipe_already_on_shopping,
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
                             }
                         }
+                    }
+
+                    if (ambiguousQueue.isEmpty()) {
+                        persistSelection(emptyMap())
+                    } else {
+                        resolveVariantsSequentially(
+                            context = activity,
+                            queue = ambiguousQueue,
+                            index = 0,
+                            accumulated = LinkedHashMap(),
+                            onAllResolved = { chosenMap -> persistSelection(chosenMap) }
+                        )
                     }
                 }
             }
         }
+    }
+
+    /**
+     * Enchaîne un sélecteur [AlertDialog] pour chaque ingrédient sélectionné disposant de plusieurs
+     * variantes `ON_DEMAND`/`GARDEN` à `0`, puis invoque [onAllResolved] une fois tous les choix faits.
+     */
+    private fun resolveVariantsSequentially(
+        context: Context,
+        queue: List<Pair<String, MissingShoppingCandidate>>,
+        index: Int,
+        accumulated: MutableMap<String, Ingredient?>,
+        onAllResolved: (Map<String, Ingredient?>) -> Unit
+    ) {
+        if (index >= queue.size) {
+            onAllResolved(accumulated)
+            return
+        }
+        val (key, candidate) = queue[index]
+        val variants = candidate.matchingVariantIngredients
+        val rawName = candidate.recipeIngredient.ingredientName.trim()
+        val displayTitleName = rawName.replaceFirstChar { ch ->
+            if (ch.isLowerCase()) ch.titlecase(Locale.getDefault()) else ch.toString()
+        }
+        val labels = Array(variants.size + 1) { idx ->
+            if (idx < variants.size) {
+                RecipeIngredientMatchPickerDialog.formatBuyVariantLabel(context, variants[idx])
+            } else {
+                context.getString(R.string.dialog_buy_ingredient_without_card, displayTitleName)
+            }
+        }
+
+        AlertDialog.Builder(context)
+            .setTitle(context.getString(R.string.dialog_buy_ingredient_title, rawName))
+            .setItems(labels) { dialog, which ->
+                dialog.dismiss()
+                accumulated[key] = if (which < variants.size) variants[which] else null
+                resolveVariantsSequentially(context, queue, index + 1, accumulated, onAllResolved)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 }

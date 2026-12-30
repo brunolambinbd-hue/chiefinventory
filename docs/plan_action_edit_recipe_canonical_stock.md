@@ -15,54 +15,39 @@ Enrichir la fiche recette (`EditRecipeActivity`) en composant `IngredientParser`
 
 ---
 
-## Décisions UX à confirmer avant implémentation
+## Décisions UX validées
 
-| # | Sujet | Option recommandée | Alternative |
-|---|---|---|---|
-| **D1** | **Palette d'états visuels (2.2)** | **3 états** : 🟢 Vert = en stock (`qty > 0`), 🟠 Orange = fiche existante mais épuisée (`qty == 0`), 🔴 Rouge bordeaux / terracotta = absent du garde-manger | **2 états** : 🟢 Vert = en stock (`qty > 0`), 🟠 Orange = manquant (`qty == 0` ou absent) |
-| **D2** | **Nom pré-rempli lors d'une création (`MISSING`) (2.1)** | **Nom cliqué nettoyé** (ex. `"farine de pois chiches"`) si plus précis que le nom canonique, ou **nom canonique français** (`canonicalMatch.frenchCanonicalName`) si le mot cliqué est un synonyme/étranger | Toujours le mot cliqué brut (`targetWord`, comportement actuel) |
-| **D3** | **Cas multi-correspondances en stock** (ex. clic sur `"lait"` avec `"Lait entier"` + `"Lait demi-écrémé"` en stock) | **Ouverture directe** de la meilleure fiche (priorité `qty > 0` > match canonique exact > nom le plus proche) | Petit `AlertDialog` de choix entre les fiches correspondantes (+ option *« Créer un nouvel ingrédient »*) |
+| # | Sujet | Choix retenu |
+|---|---|---|
+| **D1** | **Palette d'états visuels (2.2) — 2 états simplifiés** | 🟢 **Disponible** (`stock_garden_text` : `#1B5E20` / `#C8E6C9`, `qty > 0` quelle que soit la politique) et 🟠 **À acheter** (`stock_low_text` : `#E65100` / `#FFE0B2`, `qty == 0` ou absent). La politique (`GARDEN`/`PERMANENT`/`ON_DEMAND`) reste exploitée en arrière-plan pour le départage et le sélecteur `D3b`. |
+| **D2** | **Nom pré-rempli lors d'une création (`Missing`) (2.1)** | Libellé cliqué nettoyé et capitalisé (ou nom canonique français si synonyme étranger reconnu), créé automatiquement en politique `ON_DEMAND` par `EditIngredientActivity` |
+| **D3** | **Cas multi-correspondances (`allMatches.size > 1`) — D3b** | Affichage d'un `AlertDialog` de choix listant chaque fiche compatible avec sa politique (`Jardin` / `Permanent` / `Ponctuel`) et sa quantité actuelle + option *« Créer un nouvel ingrédient »* |
 
 ---
 
 ## Étapes d'implémentation
 
-### Étape 1 — Moteur pur de résolution « Span d'ingrédient ↔ Garde-manger »
-- **Fichier** : `RecipeIngredientStockResolver.kt` (dans `com.chefinventory.app.utils`, ou méthode dédiée partageant les primitives de `MatchRecipeInventoryEngine`).
-- **Modèle scellé `IngredientStockMatch`** :
-  - `InStock(ingredient: Ingredient, allMatches: List<Ingredient>)` — au moins un article compatible avec `quantity > 0`.
-  - `OutOfStockExisting(ingredient: Ingredient, allMatches: List<Ingredient>)` — article compatible présent dans le garde-manger mais avec `quantity <= 0` ou `null`.
-  - `Missing(suggestedName: String)` — aucun article compatible dans le garde-manger.
-- **Pré-indexation $O(P)$** à la construction sur `pantryIngredients: List<Ingredient>` + `canonicalResolver: CanonicalIngredientResolver?` + `vocab: OcrVocabulary?` :
-  - Réutilise les mêmes règles que `MatchRecipeInventoryEngine` (`cleanNameForMatching`, `preparedHeadWords`, sel/poivre, `areMatchesEquivalent`, `foldDoubleLetters`).
-  - Règle de départage déterministe : `quantity > 0` > match canonique exact (`canonicalId` identique) > match enfant (`parentIds`) > repli texte > nom le plus court / ordre alphabétique.
-- **Tests unitaires** (`RecipeIngredientStockResolverTest.kt`) :
-  - Match exact, synonyme, multilingue (`Lasaña integral` ↔ `lasagnes`), hiérarchie (`lait entier` → `lait`), lettres doublées (`mozarella`), sel/poivre.
-  - Distinction `InStock` (`qty > 0`) vs `OutOfStockExisting` (`qty == 0.0` ou `null`) vs `Missing`.
-  - Garde-fou plats préparés (`Soupe d'oignons` en stock ne couvre pas `oignons`).
-  - Départage déterministe en cas de plusieurs articles compatibles.
+### Étape 1 — Moteur pur de résolution « Span d'ingrédient ↔ Garde-manger » *(Terminée)*
+- **Fichier** : `RecipeIngredientStockResolver.kt` + `IngredientStockVisualState` (`AVAILABLE`, `TO_BUY`) + `IngredientStockMatch` (`InStock`, `OutOfStockExisting`, `Missing`).
+- **Pré-indexation $O(P)$** réutilisant strictement les primitives de `MatchRecipeInventoryEngine` + `CanonicalIngredientResolver`.
+- **Départage respectant `StockPolicy`** :
+  - `qty > 0` : `GARDEN` > `PERMANENT` > `ON_DEMAND`
+  - `qty <= 0` : `PERMANENT` > `ON_DEMAND` > `GARDEN`
+- **Tests unitaires** : `RecipeIngredientStockResolverTest.kt`.
 
-### Étape 2 — Coloration des spans & légende visuelle (Volet 2.2)
-- **Ressources couleurs** (`res/values/colors.xml` + `res/values-night/colors.xml`) :
-  - `recipe_ingredient_in_stock` (`#2E7D32` clair / `#81C784` sombre)
-  - `recipe_ingredient_out_of_stock` (`#E65100` clair / `#FFB74D` sombre)
-  - `recipe_ingredient_missing` (`#B71C1C` clair / `#EF9A9A` sombre) *(si D1 = 3 états)*
-- **Évolution de `OcrIngredientSpannableFormatter.formatIngredientHyperlinks`** :
-  - Ajout d'un paramètre optionnel rétro-compatible `stockResolver: RecipeIngredientStockResolver? = null` (et/ou callback `onIngredientStatusClick`).
-  - Dans `ClickableSpan.updateDrawState(ds)` : applique la couleur correspondant au statut (`InStock` / `OutOfStockExisting` / `Missing`), ou `colorPrimary` par défaut quand `stockResolver == null`.
-  - Sous-catégories (`isIngredientSubHeader`) inchangées : toujours en gras (`Typeface.BOLD`), non cliquables.
-- **Légende discrète** dans `activity_edit_recipe.xml` (sous le libellé *Ingrédients*, visible uniquement quand le statut de stock est chargé, chaînes externalisées FR/EN dans `strings_pantry_recipes.xml`).
-- **Tests unitaires** (`OcrIngredientSpannableFormatterTest.kt`) :
-  - Vérification des couleurs appliquées pour chaque état, rétro-compatibilité sans `stockResolver`, intégrité stricte du texte brut.
+### Étape 2 — Coloration des spans & légende visuelle (Volet 2.2) *(Terminée)*
+- **Couleurs Light/Dark** : `AVAILABLE` → `R.color.stock_garden_text` (vert), `TO_BUY` → `R.color.stock_low_text` (ambre / orange chaud).
+- **Légende discrète** dans `activity_edit_recipe.xml` : `● Disponible   ● À acheter` (FR/EN dans `strings_pantry_recipes.xml`).
+- **Tests unitaires** (`OcrIngredientSpannableFormatterTest.kt`).
 
-### Étape 3 — Clic intelligent vers `EditIngredientActivity` (Volet 2.1)
-- **Évolution de `OcrIngredientSpannableFormatter`** (et callback dans `EditRecipeActivity`) :
-  - `InStock(ingredient)` / `OutOfStockExisting(ingredient)` → `Intent(EditIngredientActivity)` avec `EXTRA_INGREDIENT_ID = ingredient.id` (mode édition directe).
-  - `Missing(suggestedName)` → `Intent(EditIngredientActivity)` avec `EXTRA_PREFILLED_NAME = suggestedName` (mode création pré-remplie).
-  - *(Si D3 = sélecteur)* : affichage d'un `AlertDialog` léger lorsque `allMatches.size > 1`, avec accès direct à chaque fiche (affichant son stock actuel) + bouton *« Créer un nouvel ingrédient »*.
-- **Tests unitaires** : vérification de l'Intent exact (`EXTRA_INGREDIENT_ID` vs `EXTRA_PREFILLED_NAME`) dans chaque cas.
+### Étape 3 — Clic intelligent & sélecteur multi-fiches `D3b` (Volet 2.1) *(Terminée)*
+- Lors d'un clic sur un span d'ingrédient :
+  - `Missing(suggestedName)` → ouvre `EditIngredientActivity` avec `EXTRA_PREFILLED_NAME = suggestedName` (création automatique en `ON_DEMAND`).
+  - `InStock` / `OutOfStockExisting` avec **1 seule fiche** (`allMatches.size == 1`) → ouvre directement `EditIngredientActivity` avec `EXTRA_INGREDIENT_ID = ingredient.id` (préserve `GARDEN`/`ON_DEMAND`/`PERMANENT`).
+  - `InStock` / `OutOfStockExisting` avec **plusieurs fiches** (`allMatches.size > 1`) → ouvre un `AlertDialog` listant chaque fiche avec badge politique + quantité actuelle (ex. `🌿 Basilic (Jardin • 1 pot)`, `🛒 Basilic (Ponctuel • 0)`) + dernière entrée *« ➕ Créer un nouvel ingrédient »*.
+- **Tests unitaires** : vérifie l'Intent direct (`EXTRA_INGREDIENT_ID` vs `EXTRA_PREFILLED_NAME`), le formatage des libellés du sélecteur `D3b` et l'ouverture du dialogue quand `allMatches.size > 1`.
 
-### Étape 4 — Branchement dans `EditRecipeActivity` & rafraîchissement au retour
+### Étape 4 — Branchement dans `EditRecipeActivity` & rafraîchissement au retour *(Terminée)*
 - Dans `EditRecipeActivity` (chargement d'une recette existante + après scan OCR) :
   - Chargement sur `Dispatchers.IO` des 3 sources (les 2 premières déjà en cache RAM = 0 ms) :
     1. `app.getOrLoadTaxonomyCleanNames()`
@@ -73,6 +58,7 @@ Enrichir la fiche recette (`EditRecipeActivity`) en composant `IngredientParser`
   - Lancement via `ActivityResultLauncher` (ou re-vérification dans `onResume` uniquement lorsqu'un clic ingrédient vient d'avoir lieu et que le texte de `etIngredients` n'a pas été modifié par l'utilisateur).
   - Préservation de la position de scroll et des modifications non sauvegardées dans `etIngredients`.
 
-### Étape 5 — Vérification complète & non-régression
-- Tests unitaires & Robolectric sur `RecipeIngredientStockResolverTest`, `OcrIngredientSpannableFormatterTest`, `EditRecipeActivityImagePersistenceTest` / `EditRecipeActivityTest`.
-- Exécution de la suite complète (`Run All Unit Tests`) + contrôle visuel Light/Dark sur l'émulateur.
+### Étape 5 — Achats directs par variante (Phase 1 + Étape B) & vérification complète *(Terminée)*
+- **Phase 1 (clic direct sur ingrédient 🟠 `À acheter` dans `EditRecipeActivity`)** : dialogue d'achat par variante dans `RecipeIngredientMatchPickerDialog` + `RecipeShoppingPlanner.buildSingleItemToInsert` (garde anti-doublon `PERMANENT` déjà en réassort stock, déduplication, bouton neutre *Gérer les fiches*).
+- **Étape B (bouton global « Ajouter les manquants à la liste de courses »)** : `MissingShoppingCandidate.matchingVariantIngredients`, indicateur `(N choix)` dans `AddRecipeMissingToShoppingDialog`, sélecteur séquentiel de variantes avant insertion avec `linkedIngredientId`.
+- **Tests unitaires & Robolectric** : `RecipeIngredientStockResolverTest`, `OcrIngredientSpannableFormatterTest`, `RecipeIngredientMatchPickerDialogTest`, `RecipeShoppingPlannerTest`, `AddRecipeMissingToShoppingDialogTest`, `EditRecipeActivityImagePersistenceTest`.

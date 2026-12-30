@@ -30,7 +30,7 @@ import com.chefinventory.app.model.RecipeShoppingItem
         OpenFoodFactsTaxonomy::class,
         RecipeShoppingItem::class
     ],
-    version = 42,
+    version = 43,
     exportSchema = false
 )
 @TypeConverters(com.chefinventory.app.data.TypeConverters::class)
@@ -42,7 +42,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun recipeShoppingItemDao(): RecipeShoppingItemDao
 
     companion object {
-        const val DATABASE_VERSION: Int = 42
+        const val DATABASE_VERSION: Int = 43
         const val DATABASE_NAME: String = "chiefinventory_database"
 
         private val MIGRATION_18_19 = object : Migration(18, 19) {
@@ -287,6 +287,12 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_42_43 = object : Migration(42, 43) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE ingredients ADD COLUMN toBuy INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         val ALL_MIGRATIONS = arrayOf(
             MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21,
             MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24,
@@ -295,7 +301,8 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33,
             MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36,
             MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39,
-            MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42
+            MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42,
+            MIGRATION_42_43
         )
 
         val DB_CALLBACK = object : RoomDatabase.Callback() {

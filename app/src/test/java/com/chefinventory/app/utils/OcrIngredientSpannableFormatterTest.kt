@@ -361,4 +361,106 @@ class OcrIngredientSpannableFormatterTest {
             offset = end + 1
         }
     }
+
+    /**
+     * Volet 2.2 (Option A — Étape 2) : vérifie que chaque lien cliquable prend la couleur
+     * correspondant à son statut réel dans le garde-manger (Jardin, En stock, Ponctuel/Hors-saison à 0,
+     * Rupture Permanent / Absent), sans modifier le texte brut, et que [OcrIngredientSpannableFormatter.buildStockLegend]
+     * produit une légende colorée cohérente.
+     */
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testFormatIngredientHyperlinks_AppliesOptionAStockColorsAndBuildsLegend() {
+        val taxonomy = listOf(
+            com.chefinventory.app.model.OpenFoodFactsTaxonomy(cleanName = "basilic", canonicalId = "en:basil"),
+            com.chefinventory.app.model.OpenFoodFactsTaxonomy(cleanName = "lait", canonicalId = "en:milk"),
+            com.chefinventory.app.model.OpenFoodFactsTaxonomy(cleanName = "courgettes", canonicalId = "en:courgette"),
+            com.chefinventory.app.model.OpenFoodFactsTaxonomy(cleanName = "beurre", canonicalId = "en:butter"),
+            com.chefinventory.app.model.OpenFoodFactsTaxonomy(cleanName = "safran", canonicalId = "en:saffron")
+        )
+        val canonicalResolver = CanonicalIngredientResolver(taxonomy)
+        val pantry = listOf(
+            com.chefinventory.app.model.Ingredient(
+                id = 1L, name = "Basilic", quantity = 1.0, stockPolicy = com.chefinventory.app.model.StockPolicy.GARDEN
+            ),
+            com.chefinventory.app.model.Ingredient(
+                id = 2L, name = "Lait", quantity = 2.0, stockPolicy = com.chefinventory.app.model.StockPolicy.PERMANENT
+            ),
+            com.chefinventory.app.model.Ingredient(
+                id = 3L, name = "Courgettes", quantity = 0.0, stockPolicy = com.chefinventory.app.model.StockPolicy.ON_DEMAND
+            ),
+            com.chefinventory.app.model.Ingredient(
+                id = 4L, name = "Beurre", quantity = 0.0, stockPolicy = com.chefinventory.app.model.StockPolicy.PERMANENT
+            )
+        )
+        val stockResolver = RecipeIngredientStockResolver(pantry, canonicalResolver, vocabulary)
+
+        val fullText = listOf(
+            "10 feuilles de basilic",
+            "25 cl de lait",
+            "2 courgettes",
+            "50 g de beurre",
+            "1 pincée de safran"
+        ).joinToString("\n")
+        val clickedMatches = mutableListOf<Pair<String, IngredientStockMatch>>()
+
+        val spannable = OcrIngredientSpannableFormatter.formatIngredientHyperlinks(
+            context = context,
+            fullText = fullText,
+            vocabulary = vocabulary,
+            offTaxonomyList = listOf("basilic", "lait", "courgettes", "beurre", "safran"),
+            stockResolver = stockResolver,
+            onIngredientMatchClick = { word, match, _ -> clickedMatches.add(word to match) }
+        )
+
+        // Intégrité stricte du texte brut (aucun caractère injecté)
+        assertWithMessage("Le texte brut des ingrédients ne doit jamais être modifié")
+            .that(spannable.toString())
+            .isEqualTo(fullText)
+
+        val spans = spannable.getSpans(0, spannable.length, android.text.style.ClickableSpan::class.java)
+            .sortedBy { spannable.getSpanStart(it) }
+        assertWithMessage("5 liens cliquables doivent être créés").that(spans).hasSize(5)
+
+        val expectedColorRes = listOf(
+            com.chefinventory.app.R.color.stock_garden_text, // basilic (GARDEN > 0 -> Disponible)
+            com.chefinventory.app.R.color.stock_garden_text, // lait (PERMANENT > 0 -> Disponible)
+            com.chefinventory.app.R.color.stock_low_text,    // courgettes (ON_DEMAND == 0 -> À acheter)
+            com.chefinventory.app.R.color.stock_low_text,    // beurre (PERMANENT == 0 -> À acheter)
+            com.chefinventory.app.R.color.stock_low_text     // safran (Missing -> À acheter)
+        )
+        spans.forEachIndexed { index, span ->
+            val paint = android.text.TextPaint()
+            span.updateDrawState(paint)
+            assertWithMessage("Span #$index doit rester souligné").that(paint.isUnderlineText).isTrue()
+            assertWithMessage("Span #$index doit utiliser la couleur attendue")
+                .that(paint.color)
+                .isEqualTo(androidx.core.content.ContextCompat.getColor(context, expectedColorRes[index]))
+            span.onClick(android.view.View(context))
+        }
+
+        assertWithMessage("onIngredientMatchClick doit être appelé pour chaque span")
+            .that(clickedMatches.map { it.first })
+            .containsExactly("basilic", "lait", "courgettes", "beurre", "safran")
+            .inOrder()
+        assertWithMessage("basilic doit résoudre en InStock(id=1)")
+            .that((clickedMatches[0].second as IngredientStockMatch.InStock).ingredient.id)
+            .isEqualTo(1L)
+        assertWithMessage("safran doit résoudre en Missing('Safran')")
+            .that(clickedMatches[4].second)
+            .isEqualTo(IngredientStockMatch.Missing("Safran"))
+
+        // Légende colorée des 2 états (● Disponible   ● À acheter)
+        val legend = OcrIngredientSpannableFormatter.buildStockLegend(context)
+        val legendSpans = legend.getSpans(0, legend.length, android.text.style.ForegroundColorSpan::class.java)
+            .sortedBy { legend.getSpanStart(it) }
+        assertWithMessage("La légende doit contenir 2 segments colorés").that(legendSpans).hasSize(2)
+        assertWithMessage("Les 2 couleurs de légende doivent être Vert (Disponible) et Orange ambre (À acheter)")
+            .that(legendSpans.map { it.foregroundColor })
+            .containsExactly(
+                androidx.core.content.ContextCompat.getColor(context, com.chefinventory.app.R.color.stock_garden_text),
+                androidx.core.content.ContextCompat.getColor(context, com.chefinventory.app.R.color.stock_low_text)
+            )
+            .inOrder()
+    }
 }

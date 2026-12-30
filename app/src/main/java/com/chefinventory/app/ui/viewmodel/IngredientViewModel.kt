@@ -71,6 +71,7 @@ class IngredientViewModel(
         repository.update(
             ingredient.copy(
                 quantity = updatedQty,
+                toBuy = if (updatedQty > 0.0) false else ingredient.toBuy,
                 updatedAt = System.currentTimeMillis()
             )
         )

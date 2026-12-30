@@ -538,6 +538,7 @@
     <string name="toast_recipe_already_on_shopping">Ces ingrédients sont déjà sur votre liste de courses</string>
     <string name="toast_recipe_no_ingredients">Cette recette ne contient aucun ingrédient</string>
     <string name="edit_ingredient_is_organic">🌿 Produit Bio</string>
+    <string name="edit_ingredient_to_buy">🛒 À acheter (ajouter à la liste de courses)</string>
     <string name="badge_organic">🌿 Bio</string>
 
     <!-- Recherche visuelle de packaging Open Food Facts -->

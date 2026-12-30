@@ -510,4 +510,189 @@ class RecipeShoppingPlannerTest {
         assertThat(toInsert.map { it.ingredientName })
             .containsExactly("basilic", "huile d'olive")
     }
+
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testBuildSingleItemToInsert_CoversVariantPermanentGuardDedupAndFreeAdd() {
+        val recipe = Recipe(id = 77L, title = "Brioche")
+        val onDemandWholeMilk = Ingredient(
+            id = 501L,
+            name = "Lait entier",
+            quantity = 0.0,
+            unit = "L",
+            supplementalInfo = "Bio • 1 L",
+            stockPolicy = StockPolicy.ON_DEMAND
+        )
+        val permanentSemiMilk = Ingredient(
+            id = 502L,
+            name = "Lait demi-écrémé",
+            quantity = 0.0,
+            unit = "L",
+            stockPolicy = StockPolicy.PERMANENT
+        )
+
+        // 1. Variante ON_DEMAND choisie -> extrait 25 cl de la ligne, lie linkedIngredientId et utilise "Lait entier"
+        val ready = RecipeShoppingPlanner.buildSingleItemToInsert(
+            recipe = recipe,
+            rawLine = "25 cl de lait",
+            fallbackWord = "lait",
+            chosenIngredient = onDemandWholeMilk,
+            existingForRecipe = emptyList(),
+            nowMillis = 999L
+        )
+        assertThat(ready).isInstanceOf(RecipeShoppingPlanner.SingleShoppingAddResult.ReadyToInsert::class.java)
+        val insertedItem = (ready as RecipeShoppingPlanner.SingleShoppingAddResult.ReadyToInsert).item
+        assertThat(insertedItem.recipeId).isEqualTo(77L)
+        assertThat(insertedItem.recipeTitle).isEqualTo("Brioche")
+        assertThat(insertedItem.ingredientName).isEqualTo("Lait entier")
+        assertThat(insertedItem.quantity).isEqualTo(25.0)
+        assertThat(insertedItem.unit).isEqualTo("cl")
+        assertThat(insertedItem.linkedIngredientId).isEqualTo(501L)
+
+        // 2. Garde anti-doublon PERMANENT à 0 -> déjà dans Réassort Stock
+        val alreadyPermanent = RecipeShoppingPlanner.buildSingleItemToInsert(
+            recipe = recipe,
+            rawLine = "25 cl de lait",
+            fallbackWord = "lait",
+            chosenIngredient = permanentSemiMilk,
+            existingForRecipe = emptyList()
+        )
+        assertThat(alreadyPermanent)
+            .isEqualTo(RecipeShoppingPlanner.SingleShoppingAddResult.AlreadyInPermanentRestock(permanentSemiMilk))
+
+        // 3. Déduplication par linkedIngredientId ou par nom déjà présent pour cette recette
+        val dupByLinkedId = RecipeShoppingPlanner.buildSingleItemToInsert(
+            recipe = recipe,
+            rawLine = "25 cl de lait",
+            fallbackWord = "lait",
+            chosenIngredient = onDemandWholeMilk,
+            existingForRecipe = listOf(insertedItem)
+        )
+        assertThat(dupByLinkedId)
+            .isEqualTo(RecipeShoppingPlanner.SingleShoppingAddResult.AlreadyInRecipeShoppingList)
+
+        // 4. Ajout libre sans fiche liée (Missing ou option "sans fiche liée")
+        val freeAdd = RecipeShoppingPlanner.buildSingleItemToInsert(
+            recipe = recipe,
+            rawLine = "1 pincée de safran",
+            fallbackWord = "safran",
+            chosenIngredient = null,
+            existingForRecipe = emptyList(),
+            nowMillis = 1000L
+        )
+        val freeItem = (freeAdd as RecipeShoppingPlanner.SingleShoppingAddResult.ReadyToInsert).item
+        assertThat(freeItem.ingredientName).isEqualTo("Safran")
+        assertThat(freeItem.quantity).isEqualTo(1.0)
+        assertThat(freeItem.unit).isEqualTo("pincée")
+        assertThat(freeItem.linkedIngredientId).isNull()
+    }
+
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testBuildPlanAndBuildItemsToInsert_PopulatesMultipleBuyableVariantsAndAppliesUserChoice() {
+        val taxonomy = listOf(
+            OpenFoodFactsTaxonomy(cleanName = "lait", canonicalId = "en:milk", parentsStr = "en:dairy"),
+            OpenFoodFactsTaxonomy(cleanName = "lait entier", canonicalId = "en:whole-milk", parentsStr = "en:milk"),
+            OpenFoodFactsTaxonomy(cleanName = "lait demi-écrémé", canonicalId = "en:semi-skimmed-milk", parentsStr = "en:milk")
+        )
+        val resolver = CanonicalIngredientResolver(taxonomy)
+        val recipe = Recipe(id = 88L, title = "Brioche")
+        val wholeMilk = Ingredient(
+            id = 601L,
+            name = "Lait entier",
+            quantity = 0.0,
+            unit = "L",
+            supplementalInfo = "Bio • 1 L",
+            stockPolicy = StockPolicy.ON_DEMAND
+        )
+        val semiMilk = Ingredient(
+            id = 602L,
+            name = "Lait demi-écrémé",
+            quantity = 0.0,
+            unit = "L",
+            supplementalInfo = "UHT • 1 L",
+            stockPolicy = StockPolicy.ON_DEMAND
+        )
+
+        val plan = RecipeShoppingPlanner.buildPlan(
+            recipe = recipe,
+            recipeIngredients = listOf(
+                RecipeIngredient(recipeId = 88L, ingredientName = "lait", quantityRequired = 25.0, unit = "cl")
+            ),
+            pantryIngredients = listOf(wholeMilk, semiMilk),
+            canonicalResolver = resolver
+        )
+
+        assertThat(plan.candidates).hasSize(1)
+        val milkCandidate = plan.candidates.first()
+        assertThat(milkCandidate.matchingVariantIngredients.map { it.id })
+            .containsExactly(601L, 602L)
+
+        // Choix explicite de "Lait entier" -> ingredientName = "Lait entier", linkedIngredientId = 601L, qty = 25 cl
+        val key = RecipeShoppingPlanner.normalizeKey(milkCandidate.recipeIngredient.ingredientName)
+        val inserted = RecipeShoppingPlanner.buildItemsToInsert(
+            recipe = recipe,
+            selectedIngredients = listOf(milkCandidate.recipeIngredient),
+            existingForRecipe = emptyList(),
+            chosenVariantsByKey = mapOf(key to wholeMilk)
+        )
+        assertThat(inserted).hasSize(1)
+        assertThat(inserted[0].ingredientName).isEqualTo("Lait entier")
+        assertThat(inserted[0].quantity).isEqualTo(25.0)
+        assertThat(inserted[0].unit).isEqualTo("cl")
+        assertThat(inserted[0].linkedIngredientId).isEqualTo(601L)
+
+        // Choix explicite "sans fiche liée" (null) -> ingredientName = "lait", linkedIngredientId = null
+        val insertedUnlinked = RecipeShoppingPlanner.buildItemsToInsert(
+            recipe = recipe,
+            selectedIngredients = listOf(milkCandidate.recipeIngredient),
+            existingForRecipe = emptyList(),
+            chosenVariantsByKey = mapOf(key to null)
+        )
+        assertThat(insertedUnlinked).hasSize(1)
+        assertThat(insertedUnlinked[0].ingredientName).isEqualTo("lait")
+        assertThat(insertedUnlinked[0].linkedIngredientId).isNull()
+    }
+
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testToBuyOnDemandAtZero_IsTreatedAsAlreadyInStockShoppingList() {
+        val recipe = Recipe(id = 91L, title = "Crêpes")
+        val flaggedMilk = Ingredient(
+            id = 701L,
+            name = "Lait demi-écrémé",
+            quantity = 0.0,
+            unit = "L",
+            stockPolicy = StockPolicy.ON_DEMAND,
+            toBuy = true
+        )
+        val unflaggedMilk = flaggedMilk.copy(id = 702L, toBuy = false)
+
+        assertThat(RecipeShoppingPlanner.isAlreadyInStockShoppingList(flaggedMilk)).isTrue()
+        assertThat(RecipeShoppingPlanner.isAlreadyInStockShoppingList(unflaggedMilk)).isFalse()
+        assertThat(RecipeShoppingPlanner.isAlreadyInStockShoppingList(flaggedMilk.copy(quantity = 1.0))).isFalse()
+
+        // 1. Dans buildPlan : signalé comme déjà en liste de courses stock (non pré-sélectionné)
+        val plan = RecipeShoppingPlanner.buildPlan(
+            recipe = recipe,
+            recipeIngredients = listOf(
+                RecipeIngredient(recipeId = 91L, ingredientName = "Lait demi-écrémé", quantityRequired = 50.0, unit = "cl")
+            ),
+            pantryIngredients = listOf(flaggedMilk)
+        )
+        assertThat(plan.candidates).hasSize(1)
+        assertThat(plan.candidates.first().alreadyInStockShoppingList).isTrue()
+        assertThat(plan.candidates.first().preselected).isFalse()
+
+        // 2. Dans buildSingleItemToInsert : renvoie AlreadyInPermanentRestock sans doublon
+        val singleResult = RecipeShoppingPlanner.buildSingleItemToInsert(
+            recipe = recipe,
+            rawLine = "50 cl de lait demi-écrémé",
+            fallbackWord = "lait demi-écrémé",
+            chosenIngredient = flaggedMilk,
+            existingForRecipe = emptyList()
+        )
+        assertThat(singleResult)
+            .isEqualTo(RecipeShoppingPlanner.SingleShoppingAddResult.AlreadyInPermanentRestock(flaggedMilk))
+    }
 }

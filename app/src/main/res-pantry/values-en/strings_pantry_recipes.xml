@@ -52,4 +52,28 @@
     <string name="recipe_list_search_hint">Search a recipe…</string>
     <string name="recipe_list_add_description">Add a recipe</string>
 
+    <!-- RECIPE SCREEN INGREDIENT STOCK LEGEND (2 STATES) -->
+    <string name="recipe_stock_legend_available">● Available</string>
+    <string name="recipe_stock_legend_to_buy">● To buy</string>
+
+    <!-- MULTI-MATCH INGREDIENT PICKER DIALOG (D3b) -->
+    <string name="dialog_pick_ingredient_title">Items for “%1$s”</string>
+    <string name="dialog_pick_ingredient_garden_format">🌿 %1$s (Garden • %2$s)</string>
+    <string name="dialog_pick_ingredient_permanent_format">📦 %1$s (Permanent • %2$s)</string>
+    <string name="dialog_pick_ingredient_on_demand_format">🛒 %1$s (On-demand • %2$s)</string>
+    <string name="dialog_pick_ingredient_create_new">➕ Create “%1$s”</string>
+
+    <!-- DIRECT ADD TO SHOPPING LIST ON TO-BUY INGREDIENT CLICK (PHASE 1) -->
+    <string name="dialog_buy_ingredient_title">To buy for “%1$s”</string>
+    <string name="dialog_buy_ingredient_variant_format">🛒 Buy: %1$s</string>
+    <string name="dialog_buy_ingredient_variant_hint_format">🛒 Buy: %1$s (%2$s)</string>
+    <string name="dialog_buy_ingredient_already_restock_format">📦 %1$s (already in stock restock)</string>
+    <string name="dialog_buy_ingredient_without_card">🛒 Add “%1$s” without linked card</string>
+    <string name="dialog_buy_ingredient_add_generic">🛒 Add “%1$s” to shopping list</string>
+    <string name="dialog_buy_ingredient_open_card">✏️ Open “%1$s” card</string>
+    <string name="dialog_buy_ingredient_manage_cards">Manage cards</string>
+    <string name="toast_single_ingredient_added_to_shopping">🛒 %1$s added to shopping list</string>
+    <string name="toast_single_ingredient_already_in_restock">📦 %1$s is already in shopping list (Stock restock)</string>
+    <string name="dialog_add_missing_variants_count_format">%1$s (%2$d choices)</string>
+
 </resources>

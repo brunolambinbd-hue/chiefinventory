@@ -475,4 +475,31 @@ class ShoppingListViewModelTest {
         viewModel.beautifyPersistedRecipeItems().join()
         verify(mockRecipeShoppingDao, times(1)).insertAll(any())
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testMarkItemBought_ClearsToBuyFlagAndRestoresItOnUncheckForOnDemand() = runTest(testDispatcher) {
+        val milk = Ingredient(
+            id = 88L,
+            name = "Lait demi-écrémé",
+            quantity = 0.0,
+            packSize = 1.0,
+            stockPolicy = com.chefinventory.app.model.StockPolicy.ON_DEMAND,
+            toBuy = true
+        )
+        whenever(mockIngrDao.getOutOfStockIngredients()).thenReturn(MutableLiveData(listOf(milk)))
+        val viewModel = ShoppingListViewModel(app, mockIngrDao, testDispatcher, sessionStore)
+
+        // 1. Achat -> quantité passe à 1.0 et toBuy repasse à false
+        viewModel.markItemBought(milk, isBought = true).join()
+        // 2. Décochage en session -> quantité revient à 0.0 et toBuy est restauré à true pour l'article ponctuel
+        viewModel.markItemBought(milk.copy(quantity = 1.0, toBuy = false), isBought = false).join()
+
+        val captor = argumentCaptor<Ingredient>()
+        verify(mockIngrDao, times(2)).update(captor.capture())
+        assertThat(captor.firstValue.quantity).isEqualTo(1.0)
+        assertThat(captor.firstValue.toBuy).isFalse()
+        assertThat(captor.secondValue.quantity).isEqualTo(0.0)
+        assertThat(captor.secondValue.toBuy).isTrue()
+    }
 }

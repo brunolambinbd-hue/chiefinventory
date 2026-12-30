@@ -520,6 +520,7 @@
     <string name="toast_recipe_already_on_shopping">These ingredients are already on your shopping list</string>
     <string name="toast_recipe_no_ingredients">This recipe has no ingredients</string>
     <string name="edit_ingredient_is_organic">🌿 Organic product</string>
+    <string name="edit_ingredient_to_buy">🛒 To buy (add to shopping list)</string>
     <string name="badge_organic">🌿 Organic</string>
 
     <!-- Visual Open Food Facts packaging search -->

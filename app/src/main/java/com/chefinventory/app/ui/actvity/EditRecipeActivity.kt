@@ -32,6 +32,8 @@ import com.chefinventory.app.utils.ImageCaptureUtil
 import com.chefinventory.app.utils.OcrIngredientSpannableFormatter
 import com.chefinventory.app.utils.OcrTextLine
 import com.chefinventory.app.utils.OcrVocabularyLoader
+import com.chefinventory.app.ui.dialog.RecipeIngredientMatchPickerDialog
+import com.chefinventory.app.utils.RecipeIngredientStockResolver
 import com.chefinventory.app.utils.RecipeOcrParser
 import com.chefinventory.app.utils.RecipeOcrParserLogger
 import com.chefinventory.app.utils.RecipeShoppingBeautifier
@@ -63,6 +65,18 @@ class EditRecipeActivity : AppCompatActivity() {
     private val pickImage = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             handleNewImage(uri)
+        }
+    }
+
+    private val openIngredientLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        val currentText = binding.etIngredients.text?.toString().orEmpty()
+        if (currentText.isNotBlank()) {
+            refreshIngredientHyperlinks(
+                text = currentText,
+                requireNotScanning = false
+            )
         }
     }
 
@@ -283,16 +297,17 @@ class EditRecipeActivity : AppCompatActivity() {
                         binding.actvRecipeCategory.setText(catName, false)
                     }
                 }
-                val formattedIngredients = withContext(Dispatchers.Default) {
-                    OcrIngredientSpannableFormatter.formatIngredientHyperlinks(
-                        context = this@EditRecipeActivity,
-                        fullText = result.ingredients ?: "",
-                        vocabulary = OcrVocabularyLoader.loadFromContext(this@EditRecipeActivity),
-                        offTaxonomyList = offTaxonomyNames
+                val ocrIngredientsText = result.ingredients ?: ""
+                binding.etIngredients.setText(ocrIngredientsText)
+                if (ocrIngredientsText.isNotBlank()) {
+                    refreshIngredientHyperlinks(
+                        text = ocrIngredientsText,
+                        preloadedTaxonomyNames = offTaxonomyNames,
+                        requireNotScanning = false
                     )
+                } else {
+                    binding.tvIngredientStockLegend.isVisible = false
                 }
-                binding.etIngredients.movementMethod = android.text.method.LinkMovementMethod.getInstance()
-                binding.etIngredients.setText(formattedIngredients)
                 binding.etInstructions.setText(result.instructions ?: "")
                 binding.etWine.setText(result.wine ?: "")
                 binding.etSource.setText(result.source ?: "")
@@ -390,28 +405,160 @@ class EditRecipeActivity : AppCompatActivity() {
                 val text = ingredients.joinToString("\n") { formatIngredientForDisplay(it) }
                 // Affichage immédiat du texte brut (0 ms d'attente) avant l'enrichissement hypertexte
                 binding.etIngredients.setText(text)
-                if (text.isBlank()) return@observe
+                if (text.isBlank()) {
+                    binding.tvIngredientStockLegend.isVisible = false
+                    return@observe
+                }
+                refreshIngredientHyperlinks(
+                    text = text,
+                    requireNotScanning = true
+                )
+            }
+        }
+    }
 
-                lifecycleScope.launch {
-                    val app = application as ChefInventoryApplication
-                    val offTaxonomyNames = withContext(Dispatchers.IO) {
-                        app.getOrLoadTaxonomyCleanNames()
-                    }
-                    val formattedSpannable = withContext(Dispatchers.Default) {
-                        OcrIngredientSpannableFormatter.formatIngredientHyperlinks(
+    /**
+     * Enrichit [text] avec les liens cliquables colorés selon l'état réel du garde-manger (Option A)
+     * et branche le routage intelligent [RecipeIngredientMatchPickerDialog] (`D3b`) via [openIngredientLauncher]
+     * pour rafraîchir automatiquement les couleurs au retour d'[EditIngredientActivity].
+     *
+     * @param text Texte brut des ingrédients actuellement affiché dans `etIngredients`.
+     * @param preloadedTaxonomyNames Liste de noms taxonomiques déjà chargée (évite un aller-retour redondant).
+     * @param requireNotScanning Si `true`, annule l'application si un scan OCR a démarré entre-temps.
+     */
+    internal fun refreshIngredientHyperlinks(
+        text: String,
+        preloadedTaxonomyNames: List<String>? = null,
+        requireNotScanning: Boolean = false
+    ) {
+        lifecycleScope.launch {
+            val app = application as ChefInventoryApplication
+            val (offTaxonomyNames, canonicalResolver, pantryIngredients) = withContext(Dispatchers.IO) {
+                val names = preloadedTaxonomyNames ?: app.getOrLoadTaxonomyCleanNames()
+                val resolver = app.getOrLoadCanonicalResolver()
+                val pantry = try {
+                    app.database.ingredientDao().getAllSync()
+                } catch (_: Exception) {
+                    emptyList()
+                }
+                Triple(names, resolver, pantry)
+            }
+            val vocabulary = withContext(Dispatchers.Default) {
+                OcrVocabularyLoader.loadFromContext(this@EditRecipeActivity)
+            }
+            val stockResolver = withContext(Dispatchers.Default) {
+                RecipeIngredientStockResolver(
+                    pantryIngredients = pantryIngredients,
+                    canonicalResolver = canonicalResolver,
+                    vocabulary = vocabulary
+                )
+            }
+            val formattedSpannable = withContext(Dispatchers.Default) {
+                OcrIngredientSpannableFormatter.formatIngredientHyperlinks(
+                    context = this@EditRecipeActivity,
+                    fullText = text,
+                    vocabulary = vocabulary,
+                    offTaxonomyList = offTaxonomyNames,
+                    stockResolver = stockResolver,
+                    onIngredientMatchClick = { word, match, rawLine ->
+                        val recipeForShopping = currentRecipe
+                        val onAddCallback: ((com.chefinventory.app.model.Ingredient?) -> Unit)? =
+                            if (recipeForShopping != null) {
+                                { chosen ->
+                                    addClickedIngredientToShoppingList(
+                                        recipe = recipeForShopping,
+                                        rawLine = rawLine,
+                                        targetWord = word,
+                                        chosenIngredient = chosen
+                                    )
+                                }
+                            } else {
+                                null
+                            }
+                        RecipeIngredientMatchPickerDialog.handleIngredientClick(
                             context = this@EditRecipeActivity,
-                            fullText = text,
-                            vocabulary = OcrVocabularyLoader.loadFromContext(this@EditRecipeActivity),
-                            offTaxonomyList = offTaxonomyNames
+                            targetWord = word,
+                            match = match,
+                            suggestedNameForNew = stockResolver.buildSuggestedName(word, null),
+                            onAddToShoppingList = onAddCallback,
+                            launchIntent = { intent -> openIngredientLauncher.launch(intent) }
                         )
                     }
-                    if (!isOcrScanning && binding.etIngredients.text?.toString() == text) {
-                        binding.etIngredients.movementMethod = android.text.method.LinkMovementMethod.getInstance()
-                        binding.etIngredients.setText(formattedSpannable)
-                    }
+                )
+            }
+            if ((!requireNotScanning || !isOcrScanning) && binding.etIngredients.text?.toString() == text) {
+                applyFormattedIngredientsToUi(formattedSpannable)
+            }
+        }
+    }
+
+    /**
+     * Ajoute un ingrédient « À acheter » cliqué directement dans la fiche recette vers `recipe_shopping_items`,
+     * avec garde anti-doublon `PERMANENT` (déjà en réassort stock) et déduplication par recette.
+     */
+    private fun addClickedIngredientToShoppingList(
+        recipe: Recipe,
+        rawLine: String,
+        targetWord: String,
+        chosenIngredient: com.chefinventory.app.model.Ingredient?
+    ) {
+        lifecycleScope.launch {
+            val app = application as ChefInventoryApplication
+            val result = withContext(Dispatchers.IO) {
+                val dao = app.database.recipeShoppingItemDao()
+                val existing = dao.getByRecipeId(recipe.id)
+                val prepared = com.chefinventory.app.utils.RecipeShoppingPlanner.buildSingleItemToInsert(
+                    recipe = recipe,
+                    rawLine = rawLine,
+                    fallbackWord = targetWord,
+                    chosenIngredient = chosenIngredient,
+                    existingForRecipe = existing
+                )
+                if (prepared is com.chefinventory.app.utils.RecipeShoppingPlanner.SingleShoppingAddResult.ReadyToInsert) {
+                    dao.insertAll(listOf(prepared.item))
+                }
+                prepared
+            }
+            when (result) {
+                is com.chefinventory.app.utils.RecipeShoppingPlanner.SingleShoppingAddResult.ReadyToInsert -> {
+                    Toast.makeText(
+                        this@EditRecipeActivity,
+                        getString(R.string.toast_single_ingredient_added_to_shopping, result.item.ingredientName),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                is com.chefinventory.app.utils.RecipeShoppingPlanner.SingleShoppingAddResult.AlreadyInPermanentRestock -> {
+                    Toast.makeText(
+                        this@EditRecipeActivity,
+                        getString(R.string.toast_single_ingredient_already_in_restock, result.ingredient.name),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+                com.chefinventory.app.utils.RecipeShoppingPlanner.SingleShoppingAddResult.AlreadyInRecipeShoppingList -> {
+                    Toast.makeText(
+                        this@EditRecipeActivity,
+                        R.string.toast_recipe_already_on_shopping,
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             }
         }
+    }
+
+    /**
+     * Applique le [CharSequence] formaté dans `etIngredients` tout en préservant
+     * la sélection du curseur et en affichant la légende colorée Option A.
+     */
+    internal fun applyFormattedIngredientsToUi(formattedSpannable: CharSequence) {
+        val selStart = binding.etIngredients.selectionStart
+        val selEnd = binding.etIngredients.selectionEnd
+        binding.etIngredients.movementMethod = android.text.method.LinkMovementMethod.getInstance()
+        binding.etIngredients.setText(formattedSpannable)
+        if (selStart in 0..formattedSpannable.length && selEnd in 0..formattedSpannable.length) {
+            binding.etIngredients.setSelection(selStart, selEnd)
+        }
+        binding.tvIngredientStockLegend.text = OcrIngredientSpannableFormatter.buildStockLegend(this)
+        binding.tvIngredientStockLegend.isVisible = formattedSpannable.isNotBlank()
     }
 
     private fun saveRecipe() {

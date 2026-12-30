@@ -15,7 +15,8 @@ data class MissingShoppingCandidate(
     val displayLabel: String,
     val alreadyInStockShoppingList: Boolean,
     val preselected: Boolean,
-    val matchedOnDemandIngredient: Ingredient? = null
+    val matchedOnDemandIngredient: Ingredient? = null,
+    val matchingVariantIngredients: List<Ingredient> = emptyList()
 )
 
 data class RecipeShoppingPlan(
@@ -75,7 +76,8 @@ object RecipeShoppingPlanner {
             canonicalResolver = canonicalResolver
         ).first()
 
-        val alreadyInRestockList = pantryIngredients.filter { isOutOfStockPermanent(it) }
+        val alreadyInRestockList = pantryIngredients.filter { isAlreadyInStockShoppingList(it) }
+        val stockResolver = RecipeIngredientStockResolver(pantryIngredients, canonicalResolver)
 
         val candidates = match.missingRecipeIngredients.map { req ->
             val beautifiedReq = RecipeShoppingBeautifier.beautifyRecipeIngredient(req)
@@ -95,12 +97,26 @@ object RecipeShoppingPlanner {
                     canonicalResolver = canonicalResolver
                 )
             }
+            val variantChoices = if (alreadyInList) {
+                emptyList()
+            } else {
+                val stockMatch = stockResolver.resolve(beautifiedReq.ingredientName)
+                if (stockMatch is IngredientStockMatch.OutOfStockExisting) {
+                    val buyableVariants = stockMatch.allMatches.filter {
+                        !StockPolicy.requiresRestockPolicy(it.stockPolicy) && it.effectiveQuantity <= 0.0
+                    }
+                    if (buyableVariants.size > 1) buyableVariants else emptyList()
+                } else {
+                    emptyList()
+                }
+            }
             MissingShoppingCandidate(
                 recipeIngredient = beautifiedReq,
                 displayLabel = MatchRecipeInventoryEngine.formatMissingIngredient(beautifiedReq),
                 alreadyInStockShoppingList = alreadyInList,
                 preselected = !alreadyInList,
-                matchedOnDemandIngredient = matchedOnDemand
+                matchedOnDemandIngredient = matchedOnDemand,
+                matchingVariantIngredients = variantChoices
             )
         }
 
@@ -120,6 +136,8 @@ object RecipeShoppingPlanner {
      * @param existingForRecipe Articles déjà persistés en liste de courses pour cette recette.
      * @param nowMillis Horodatage de création.
      * @param linkedIngredientIdsByKey Association optionnelle `cléNormalisée -> ingredientId` vers les fiches `ON_DEMAND`.
+     * @param chosenVariantsByKey Variantes explicitement choisies par l'utilisateur (Étape B) pour les ingrédients
+     *   disposant de plusieurs fiches à `0` (`cléNormalisée -> Ingredient?` ; `null` = ajout sans fiche liée).
      * @return Les nouveaux [RecipeShoppingItem] prêts à être insérés.
      */
     fun buildItemsToInsert(
@@ -127,11 +145,15 @@ object RecipeShoppingPlanner {
         selectedIngredients: List<RecipeIngredient>,
         existingForRecipe: List<RecipeShoppingItem>,
         nowMillis: Long = System.currentTimeMillis(),
-        linkedIngredientIdsByKey: Map<String, Long> = emptyMap()
+        linkedIngredientIdsByKey: Map<String, Long> = emptyMap(),
+        chosenVariantsByKey: Map<String, Ingredient?> = emptyMap()
     ): List<RecipeShoppingItem> {
-        val existingActiveKeys = existingForRecipe
-            .filter { !it.isBought }
+        val activeExisting = existingForRecipe.filter { !it.isBought }
+        val existingActiveKeys = activeExisting
             .map { normalizeKey(RecipeShoppingBeautifier.beautify(it).ingredientName) }
+            .toMutableSet()
+        val existingActiveLinkedIds = activeExisting
+            .mapNotNull { it.linkedIngredientId }
             .toMutableSet()
 
         val vocab = MatchRecipeInventoryEngine.loadVocabSafely()
@@ -141,19 +163,37 @@ object RecipeShoppingPlanner {
             val cleaned = RecipeShoppingBeautifier.beautifyRecipeIngredient(req)
             val cleanName = cleaned.ingredientName
             if (cleanName.isEmpty()) continue
-            val key = normalizeKey(cleanName)
-            if (existingActiveKeys.add(key)) {
+            val sourceKey = normalizeKey(cleanName)
+
+            val hasExplicitChoice = chosenVariantsByKey.containsKey(sourceKey)
+            val chosenVariant = if (hasExplicitChoice) chosenVariantsByKey[sourceKey] else null
+            val finalName = if (chosenVariant != null && chosenVariant.name.isNotBlank()) {
+                chosenVariant.name.trim()
+            } else {
+                cleanName
+            }
+            val finalLinkedId = if (hasExplicitChoice) {
+                chosenVariant?.id
+            } else {
+                linkedIngredientIdsByKey[sourceKey]
+            }
+            val finalKey = normalizeKey(finalName)
+            val duplicateByLinked = finalLinkedId != null && finalLinkedId in existingActiveLinkedIds
+            if (!duplicateByLinked && existingActiveKeys.add(finalKey)) {
+                if (finalLinkedId != null) {
+                    existingActiveLinkedIds.add(finalLinkedId)
+                }
                 result.add(
                     RecipeShoppingItem(
                         recipeId = recipe.id,
                         recipeTitle = recipe.title,
-                        ingredientName = cleanName,
+                        ingredientName = finalName,
                         quantity = cleaned.quantityRequired,
                         unit = cleaned.unit,
                         supplementalInfo = cleaned.supplementalInfo,
                         isBought = false,
                         createdAt = nowMillis,
-                        linkedIngredientId = linkedIngredientIdsByKey[key]
+                        linkedIngredientId = finalLinkedId
                     )
                 )
             }
@@ -323,6 +363,18 @@ object RecipeShoppingPlanner {
     }
 
     /**
+     * Retourne `true` si l'ingrédient figure déjà dans la section stock/réassort de la liste de courses :
+     * - soit en tant qu'article `PERMANENT` en rupture ou sous seuil ;
+     * - soit parce que l'utilisateur l'a explicitement marqué « À acheter » (`toBuy = true`) à quantité `<= 0`.
+     */
+    internal fun isAlreadyInStockShoppingList(ingredient: Ingredient): Boolean {
+        if (isOutOfStockPermanent(ingredient)) {
+            return true
+        }
+        return ingredient.toBuy && ingredient.effectiveQuantity <= 0.0
+    }
+
+    /**
      * Normalise un nom d'ingrédient pour la déduplication interne de la liste de courses.
      *
      * @param name Nom de l'ingrédient.
@@ -351,5 +403,82 @@ object RecipeShoppingPlanner {
                 token
             }
         }
+    }
+
+    /**
+     * Résultat de préparation d'un ajout individuel d'ingrédient de recette à la liste de courses
+     * (Phase 1 — clic direct sur un ingrédient « À acheter » dans la fiche recette).
+     */
+    sealed class SingleShoppingAddResult {
+        /** La fiche choisie est `PERMANENT` à stock épuisé : elle figure déjà dans « Réassort Stock ». */
+        data class AlreadyInPermanentRestock(val ingredient: Ingredient) : SingleShoppingAddResult()
+
+        /** L'article (ou la fiche liée) figure déjà dans la liste de courses pour cette recette. */
+        object AlreadyInRecipeShoppingList : SingleShoppingAddResult()
+
+        /** Article prêt à être inséré dans `recipe_shopping_items`. */
+        data class ReadyToInsert(val item: RecipeShoppingItem) : SingleShoppingAddResult()
+    }
+
+    /**
+     * Prépare l'insertion d'un ingrédient unique cliqué dans une fiche recette vers `recipe_shopping_items`,
+     * avec garde anti-doublon `PERMANENT` (déjà en réassort stock), déduplication par recette (`linkedIngredientId`
+     * et `normalizeKey`) et extraction de la quantité/unité de la ligne cliquée.
+     *
+     * @param recipe Recette enregistrée concernée.
+     * @param rawLine Ligne complète affichée dans le champ d'ingrédients (ex. `"25 cl de lait"`).
+     * @param fallbackWord Mot cliqué utilisé si aucune fiche [chosenIngredient] n'est liée.
+     * @param chosenIngredient Fiche du garde-manger sélectionnée (ex. `"Lait entier"`), ou `null` pour un ajout libre.
+     * @param existingForRecipe Articles déjà présents dans `recipe_shopping_items` pour [recipe].
+     * @param nowMillis Horodatage de création.
+     * @return [SingleShoppingAddResult] indiquant l'action à effectuer.
+     */
+    fun buildSingleItemToInsert(
+        recipe: Recipe,
+        rawLine: String,
+        fallbackWord: String,
+        chosenIngredient: Ingredient?,
+        existingForRecipe: List<RecipeShoppingItem>,
+        nowMillis: Long = System.currentTimeMillis()
+    ): SingleShoppingAddResult {
+        if (chosenIngredient != null && isAlreadyInStockShoppingList(chosenIngredient)) {
+            return SingleShoppingAddResult.AlreadyInPermanentRestock(chosenIngredient)
+        }
+
+        val parsed = RecipeShoppingBeautifier.parseToRecipeIngredient(rawLine, recipe.id)
+        val rawFallback = fallbackWord.replace(TextNormalizer.MULTI_SPACES, " ").trim()
+        val chosenName = chosenIngredient?.name?.trim().orEmpty()
+        val baseName = when {
+            chosenName.isNotEmpty() -> chosenName
+            rawFallback.isNotEmpty() -> rawFallback.replaceFirstChar { ch ->
+                if (ch.isLowerCase()) ch.titlecase(Locale.getDefault()) else ch.toString()
+            }
+            else -> parsed.ingredientName.trim()
+        }
+        if (baseName.isBlank()) {
+            return SingleShoppingAddResult.AlreadyInRecipeShoppingList
+        }
+
+        val targetKey = normalizeKey(baseName)
+        val alreadyExists = existingForRecipe.any { existing ->
+            (chosenIngredient != null && existing.linkedIngredientId == chosenIngredient.id) ||
+                normalizeKey(existing.ingredientName) == targetKey
+        }
+        if (alreadyExists) {
+            return SingleShoppingAddResult.AlreadyInRecipeShoppingList
+        }
+
+        val item = RecipeShoppingItem(
+            recipeId = recipe.id,
+            recipeTitle = recipe.title,
+            ingredientName = baseName,
+            quantity = parsed.quantityRequired,
+            unit = parsed.unit,
+            supplementalInfo = parsed.supplementalInfo,
+            isBought = false,
+            createdAt = nowMillis,
+            linkedIngredientId = chosenIngredient?.id
+        )
+        return SingleShoppingAddResult.ReadyToInsert(item)
     }
 }

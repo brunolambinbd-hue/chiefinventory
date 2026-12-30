@@ -16,6 +16,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.net.toUri
 import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import coil.load
 import com.chefinventory.app.ChefInventoryApplication
@@ -83,6 +84,7 @@ class EditIngredientActivity : AppCompatActivity() {
         setupLocationDropdown()
         setupStockPolicyDropdown()
         setupExpirationDatePicker()
+        binding.etQuantity.doAfterTextChanged { updateToBuyVisibility() }
 
         if (ingredientId != -1L) {
             binding.btnDelete.isVisible = true
@@ -115,6 +117,7 @@ class EditIngredientActivity : AppCompatActivity() {
                 binding.etMinThreshold.setText(if (extraThreshold > 0.0) formatQuantity(extraThreshold) else "")
                 binding.etPackSize.setText(formatQuantity(extraPackSize))
             }
+            updateToBuyVisibility()
         }
 
         binding.btnTakePicture.setOnClickListener { imageCaptureUtil.start() }
@@ -432,6 +435,18 @@ class EditIngredientActivity : AppCompatActivity() {
             R.string.edit_ingredient_expiration_hint_dlc
         }
         binding.tilExpirationDate.hint = getString(dateHintRes)
+        updateToBuyVisibility()
+    }
+
+    private fun updateToBuyVisibility() {
+        val visible = shouldShowToBuyOption(
+            quantityText = binding.etQuantity.text?.toString(),
+            stockPolicy = selectedStockPolicy
+        )
+        binding.cbToBuy.isVisible = visible
+        if (!visible) {
+            binding.cbToBuy.isChecked = false
+        }
     }
 
     private fun updateStockPolicyDropdownText(policy: String) {
@@ -457,6 +472,11 @@ class EditIngredientActivity : AppCompatActivity() {
         selectedStockPolicy = ingredient.stockPolicy.uppercase()
         updateStockPolicyDropdownText(selectedStockPolicy)
         binding.cbIsOrganic.isChecked = ingredient.isOrganic
+        binding.cbToBuy.isChecked = resolveEffectiveToBuy(
+            isChecked = ingredient.toBuy,
+            quantity = ingredient.quantity,
+            stockPolicy = selectedStockPolicy
+        )
         selectedExpirationDate = ingredient.expirationDate
         updateExpirationDateDisplay()
 
@@ -531,6 +551,11 @@ class EditIngredientActivity : AppCompatActivity() {
                 minThreshold = thresholdVal,
                 packSize = packVal,
                 isOrganic = binding.cbIsOrganic.isChecked,
+                toBuy = resolveEffectiveToBuy(
+                    isChecked = binding.cbToBuy.isChecked,
+                    quantity = qtyVal,
+                    stockPolicy = selectedStockPolicy
+                ),
                 imageUri = resolveActiveImageUri(),
                 ocrText = extractedOcrText ?: currentIngredient?.ocrText,
                 locationId = selectedLocationId,
@@ -792,7 +817,8 @@ class EditIngredientActivity : AppCompatActivity() {
 
         /**
          * Fusionne un [BarcodePrefill] dans le formulaire sans jamais écraser un champ déjà rempli par l'utilisateur
-         * (nom français, quantité en stock, unité, note, statut Bio déjà coché), tout en appliquant toujours la photo du packaging.
+         * (nom français, quantité en stock, unité, statut Bio déjà coché), tout en enrichissant `supplementalInfo`
+         * avec la contenance packaging lorsqu'elle manquait encore, et en appliquant toujours la photo du packaging.
          */
         fun mergeBarcodePrefill(
             currentName: String,
@@ -807,7 +833,7 @@ class EditIngredientActivity : AppCompatActivity() {
                 prefill.quantity?.let { formatQuantity(it) }.orEmpty()
             }
             val finalUnit = currentUnit.trim().ifEmpty { prefill.unit.orEmpty() }
-            val finalSupplemental = currentSupplementalInfo.trim().ifEmpty { prefill.supplementalInfo.orEmpty() }
+            val finalSupplemental = mergeSupplementalInfo(currentSupplementalInfo, prefill.supplementalInfo)
 
             return MergedBarcodeFields(
                 name = finalName,
@@ -817,6 +843,36 @@ class EditIngredientActivity : AppCompatActivity() {
                 imageUrl = prefill.imageUrl,
                 isOrganic = currentIsOrganic || prefill.isOrganic
             )
+        }
+
+        /**
+         * Enrichit [currentSupplementalInfo] avec les informations packaging issues d'Open Food Facts
+         * sans jamais écraser une note ou une contenance déjà présente :
+         * - si [currentSupplementalInfo] est vide -> applique [prefillSupplemental] ;
+         * - si [prefillSupplemental] englobe déjà [currentSupplementalInfo] (ex. `"Campina"` -> `"Campina • 500 ml"`)
+         *   -> adopte la version enrichie ;
+         * - si [currentSupplementalInfo] ne contient pas encore de contenance mesurable (`g`, `ml`, `cl`, `l`…)
+         *   et que [prefillSupplemental] en fournit une -> ajoute uniquement cette contenance (`" • 500 ml"`).
+         */
+        internal fun mergeSupplementalInfo(currentSupplementalInfo: String, prefillSupplemental: String?): String {
+            val cleanCurrent = currentSupplementalInfo.trim()
+            val cleanPrefill = prefillSupplemental?.trim().orEmpty()
+            if (cleanCurrent.isEmpty()) return cleanPrefill
+            if (cleanPrefill.isEmpty()) return cleanCurrent
+
+            if (cleanPrefill.contains(cleanCurrent, ignoreCase = true) && cleanPrefill.length > cleanCurrent.length) {
+                return cleanPrefill
+            }
+            if (!MEASURE_REGEX.containsMatchIn(cleanCurrent)) {
+                val measureSegment = cleanPrefill
+                    .split("•")
+                    .map { it.trim() }
+                    .lastOrNull { MEASURE_REGEX.containsMatchIn(it) }
+                if (!measureSegment.isNullOrEmpty() && !cleanCurrent.contains(measureSegment, ignoreCase = true)) {
+                    return "$cleanCurrent • $measureSegment"
+                }
+            }
+            return cleanCurrent
         }
 
         /**
@@ -850,6 +906,31 @@ class EditIngredientActivity : AppCompatActivity() {
             } else {
                 null
             }
+        }
+
+        /**
+         * Détermine si l'option « À acheter (ajouter à la liste de courses) » doit être affichée :
+         * uniquement lorsque la quantité est vide ou `<= 0` et que la politique n'est pas [StockPolicy.PERMANENT]
+         * (un article permanent à 0 figure déjà automatiquement dans la liste de courses).
+         */
+        fun shouldShowToBuyOption(quantityText: String?, stockPolicy: String): Boolean {
+            if (StockPolicy.requiresRestockPolicy(stockPolicy)) {
+                return false
+            }
+            val parsedQty = quantityText?.trim()?.replace(",", ".")?.toDoubleOrNull()
+            return parsedQty == null || parsedQty <= 0.0
+        }
+
+        /**
+         * Calcule la valeur effective de [Ingredient.toBuy] à persister :
+         * retourne `true` uniquement si la case est cochée, que la quantité est nulle ou `<= 0`
+         * et que l'article n'est pas sous politique [StockPolicy.PERMANENT].
+         */
+        fun resolveEffectiveToBuy(isChecked: Boolean, quantity: Double?, stockPolicy: String): Boolean {
+            if (!isChecked || StockPolicy.requiresRestockPolicy(stockPolicy)) {
+                return false
+            }
+            return quantity == null || quantity <= 0.0
         }
     }
 }

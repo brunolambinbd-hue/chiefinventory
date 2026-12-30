@@ -109,4 +109,26 @@ class IngredientViewModelTest {
         verify(mockIngrRepo).update(captor.capture())
         assertThat(captor.lastValue.quantity).isEqualTo(0.0)
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testAdjustQuantity_ClearsToBuyWhenIncrementedAboveZero() = runTest {
+        whenever(mockIngrRepo.getAll()).thenReturn(MutableLiveData(emptyList()))
+        val viewModel = IngredientViewModel(mockIngrRepo, mockLocRepo)
+
+        val milkToBuy = Ingredient(
+            id = 5L,
+            name = "Lait demi-écrémé",
+            quantity = 0.0,
+            unit = "L",
+            stockPolicy = com.chefinventory.app.model.StockPolicy.ON_DEMAND,
+            toBuy = true
+        )
+        viewModel.adjustQuantity(milkToBuy, +1).join()
+
+        val captor = argumentCaptor<Ingredient>()
+        verify(mockIngrRepo).update(captor.capture())
+        assertThat(captor.lastValue.quantity).isEqualTo(1.0)
+        assertThat(captor.lastValue.toBuy).isFalse()
+    }
 }

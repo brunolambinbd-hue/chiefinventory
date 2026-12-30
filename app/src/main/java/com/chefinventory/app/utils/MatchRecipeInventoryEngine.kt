@@ -150,7 +150,7 @@ public object MatchRecipeInventoryEngine {
      * @property preparedHeadStem Stem of the leading prepared/derived food head word, or `null`.
      * @property tokenStems Set of prepared-head stems across all tokens of [cleanName].
      */
-    private class PreparedMatchText(
+    internal class PreparedMatchText(
         val cleanName: String,
         val foldedName: String,
         val preparedHeadStem: String?,
@@ -161,9 +161,10 @@ public object MatchRecipeInventoryEngine {
      * Builds a [PreparedMatchText] once for a sanitized ingredient label.
      *
      * @param cleanName Already unit-stripped lowercase ingredient name.
+     * @param preparedHeadWords Normalized set of prepared/derived head stems.
      * @return Pre-computed [PreparedMatchText] ready for fast comparisons.
      */
-    private fun prepareMatchText(
+    internal fun prepareMatchText(
         cleanName: String,
         preparedHeadWords: Set<String>
     ): PreparedMatchText {
@@ -196,7 +197,7 @@ public object MatchRecipeInventoryEngine {
      * @param req Pre-computed required recipe ingredient name.
      * @return `true` if the pantry item satisfies the recipe ingredient textually.
      */
-    private fun matchesPreparedText(pantry: PreparedMatchText, req: PreparedMatchText): Boolean {
+    internal fun matchesPreparedText(pantry: PreparedMatchText, req: PreparedMatchText): Boolean {
         if (pantry.preparedHeadStem != null && pantry.preparedHeadStem !in req.tokenStems) {
             return false
         }

@@ -193,4 +193,42 @@ class EditRecipeActivityImagePersistenceTest {
         assertThat(EditRecipeActivity.formatIngredientForDisplay(legacyPanisse))
             .isEqualTo("240 g de farine de pois chiches")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testApplyFormattedIngredientsToUi_ShowsStockLegendAndPreservesCursorSelection() {
+        val controller = org.robolectric.Robolectric.buildActivity(EditRecipeActivity::class.java).create()
+        try {
+            val activity = controller.get()
+            val etIngredients = activity.findViewById<android.widget.EditText>(R.id.et_ingredients)
+            val tvLegend = activity.findViewById<android.widget.TextView>(R.id.tv_ingredient_stock_legend)
+
+            assertThat(tvLegend.visibility).isEqualTo(android.view.View.GONE)
+
+            val rawText = "25 cl de lait\n10 feuilles de basilic"
+            etIngredients.setText(rawText)
+            etIngredients.setSelection(6, 12)
+
+            val vocab = com.chefinventory.app.utils.OcrVocabularyLoader.loadFromProjectResources()
+            val formatted = com.chefinventory.app.utils.OcrIngredientSpannableFormatter.formatIngredientHyperlinks(
+                context = activity,
+                fullText = rawText,
+                vocabulary = vocab,
+                offTaxonomyList = listOf("lait", "basilic")
+            )
+            activity.applyFormattedIngredientsToUi(formatted)
+
+            assertThat(etIngredients.text.toString()).isEqualTo(rawText)
+            assertThat(etIngredients.selectionStart).isEqualTo(6)
+            assertThat(etIngredients.selectionEnd).isEqualTo(12)
+            assertThat(tvLegend.visibility).isEqualTo(android.view.View.VISIBLE)
+            assertThat(tvLegend.text.toString()).isNotEmpty()
+
+            // Texte vide -> masque la légende
+            activity.applyFormattedIngredientsToUi("")
+            assertThat(tvLegend.visibility).isEqualTo(android.view.View.GONE)
+        } finally {
+            controller.destroy()
+        }
+    }
 }
