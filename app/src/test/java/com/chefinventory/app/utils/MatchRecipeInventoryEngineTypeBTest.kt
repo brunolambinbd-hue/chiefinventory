@@ -510,4 +510,20 @@ class MatchRecipeInventoryEngineTypeBTest {
             )
         ).isTrue()
     }
+
+    @Test
+    @CoveredRequirement("4.6.1.1")
+    fun testFormatMissingIngredient_StripsLegacyLeadingActionVerbConsistentWithRecipeView() {
+        val legacyPanisse = RecipeIngredient(
+            recipeId = 91L,
+            ingredientName = "Prendre 240 g de farine de pois chiches",
+            quantityRequired = null,
+            unit = null,
+            supplementalInfo = null
+        )
+        assertThat(MatchRecipeInventoryEngine.formatMissingIngredient(legacyPanisse))
+            .isEqualTo("240 g de farine de pois chiches")
+        assertThat(com.chefinventory.app.ui.actvity.EditRecipeActivity.formatIngredientForDisplay(legacyPanisse))
+            .isEqualTo("240 g de farine de pois chiches")
+    }
 }

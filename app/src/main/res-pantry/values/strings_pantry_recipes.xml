@@ -19,7 +19,7 @@
     <string name="pack_italie_description">47 grands classiques : Osso bucco, Lasagnes, Cannelloni, Panna cotta, Spritz, Pizzas…</string>
     <string name="pack_italie_button">IMPORTER LA CUISINE ITALIENNE 🇮🇹</string>
     <string name="pack_france_title">🇫🇷 Gastronomie Française &amp; Régionale</string>
-    <string name="pack_france_description">282 recettes des terroirs : Provence, Alsace, Bretagne, Bourgogne, Normandie, Sud-Ouest…</string>
+    <string name="pack_france_description">284 recettes des terroirs : Provence, Alsace, Bretagne, Bourgogne, Normandie, Sud-Ouest…</string>
     <string name="pack_france_button">IMPORTER LA CUISINE FRANÇAISE 🇫🇷</string>
     <string name="import_pack_toast_new">%1$d nouvelles recettes importées dans le Pack %2$s !</string>
     <string name="import_pack_toast_updated">Le Pack %1$s a été mis à jour avec succès (%2$d recettes enrichies) !</string>

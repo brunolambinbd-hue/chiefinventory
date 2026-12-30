@@ -600,6 +600,16 @@ class RecipeShoppingBeautifierTest {
             .isEqualTo("Cuillère à soupe")
         assertThat(RecipeShoppingBeautifier.beautifyWikiText("6 cuillers à soupe d'huile d'olive"))
             .isEqualTo("6 cuillères à soupe d'huile d'olive")
+        assertThat(RecipeShoppingBeautifier.beautifyWikiText("2 cuillères a soupe de citron pressé"))
+            .isEqualTo("2 cuillères à soupe de citron pressé")
+        assertThat(RecipeShoppingBeautifier.beautifyWikiText("1/2 cuillère a café de sel"))
+            .isEqualTo("1/2 cuillère à café de sel")
+        assertThat(RecipeShoppingBeautifier.beautifyWikiText("1 cuiller a soupe de lait"))
+            .isEqualTo("1 cuillère à soupe de lait")
+        assertThat(RecipeShoppingBeautifier.beautifyWikiText("2 c. a café de vanille"))
+            .isEqualTo("2 c. à café de vanille")
+        assertThat(RecipeShoppingBeautifier.beautifyWikiText("1 cuillerée a soupe de sucre"))
+            .isEqualTo("1 cuillerée à soupe de sucre")
         assertThat(RecipeShoppingBeautifier.beautifyWikiText("1 cuillerée à café de sucre"))
             .isEqualTo("1 cuillerée à café de sucre")
         assertThat(RecipeShoppingBeautifier.beautifyWikiText("de la menthe…"))
@@ -925,5 +935,49 @@ class RecipeShoppingBeautifierTest {
                 "Il n'y a pas de lard dans la véritable tarte à l'oignon alsacienne, seulement de l'oignon."
             )
         ).containsExactly("Il n'y a pas de lard dans la véritable tarte à l'oignon alsacienne, seulement de l'oignon")
+    }
+
+    /**
+     * Vérifie que [RecipeShoppingBeautifier.beautifyFields] / [RecipeShoppingBeautifier.parseToRecipeIngredient] retire un
+     * verbe introducteur devant une quantité ou un article quantitatif (ex. `"Prendre 240 g de farine de pois chiches"`,
+     * `"ajouter éventuellement un peu de sucre"`, `"Prévoir un bouquet de persil"`) tout en
+     * laissant intact un préfixe sans nom d'ingrédient (`"Prendre 200"`).
+     */
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testExtractLeadingActionVerb_StructuresQuantityAndAlignsAllScreens() {
+        // 1. Cas réel Panisse : quantité + unité + nom correctement extraits
+        val panisse = RecipeShoppingBeautifier.parseToRecipeIngredient(
+            "Prendre 240 g de farine de pois chiches",
+            1L
+        )
+        assertThat(panisse.quantityRequired).isEqualTo(240.0)
+        assertThat(panisse.unit).isEqualTo("g")
+        assertThat(panisse.ingredientName).isEqualTo("farine de pois chiches")
+        assertThat(panisse.supplementalInfo).isNull()
+
+        // 2. Cas réel Lassi sucré : verbe + adverbe "éventuellement" + "un peu de"
+        val lassi = RecipeShoppingBeautifier.parseToRecipeIngredient(
+            "ajouter éventuellement un peu de sucre",
+            1L
+        )
+        assertThat(lassi.quantityRequired).isNull()
+        assertThat(lassi.unit).isNull()
+        assertThat(lassi.ingredientName).isEqualTo("sucre")
+        assertThat(lassi.supplementalInfo).isEqualTo("un peu de, éventuellement")
+
+        // 3. Promotion récursive d'un article singulier ("Prévoir un sachet de levure")
+        val levure = RecipeShoppingBeautifier.parseToRecipeIngredient(
+            "Prévoir un sachet de levure",
+            1L
+        )
+        assertThat(levure.quantityRequired).isEqualTo(1.0)
+        assertThat(levure.unit).isEqualTo("sachet")
+        assertThat(levure.ingredientName).isEqualTo("levure")
+
+        // 4. Garde-fou : aucun nom après la quantité ("Prendre 200") -> inchangé
+        val noName = RecipeShoppingBeautifier.beautifyFields("Prendre 200", null, null, null)
+        assertThat(noName.ingredientName).isEqualTo("Prendre 200")
+        assertThat(noName.quantity).isNull()
     }
 }

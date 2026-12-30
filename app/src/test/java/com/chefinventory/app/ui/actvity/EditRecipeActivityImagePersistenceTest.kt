@@ -181,6 +181,16 @@ class EditRecipeActivityImagePersistenceTest {
             supplementalInfo = "frais..."
         )
         assertThat(EditRecipeActivity.formatIngredientForDisplay(legacyOeuf))
-            .isEqualTo("2.5 œufs (frais...)")
+            .isEqualTo("2.5 œufs (frais)")
+
+        val legacyPanisse = com.chefinventory.app.model.RecipeIngredient(
+            recipeId = 1L,
+            ingredientName = "Prendre 240 g de farine de pois chiches",
+            quantityRequired = null,
+            unit = null,
+            supplementalInfo = null
+        )
+        assertThat(EditRecipeActivity.formatIngredientForDisplay(legacyPanisse))
+            .isEqualTo("240 g de farine de pois chiches")
     }
 }

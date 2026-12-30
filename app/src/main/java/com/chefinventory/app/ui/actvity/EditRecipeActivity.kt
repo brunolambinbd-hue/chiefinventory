@@ -537,11 +537,12 @@ class EditRecipeActivity : AppCompatActivity() {
          * [RecipeShoppingBeautifier.beautifyWikiText] afin d'harmoniser aussi les données legacy.
          */
         internal fun formatIngredientForDisplay(ingredient: RecipeIngredient): String {
-            val qty = ingredient.quantityRequired?.let { q ->
+            val beautified = RecipeShoppingBeautifier.beautifyRecipeIngredient(ingredient)
+            val qty = beautified.quantityRequired?.let { q ->
                 if (q % 1.0 == 0.0) q.toInt().toString() else q.toString()
             } ?: ""
-            val unitAndName = RecipeShoppingBeautifier.formatUnitAndIngredient(ingredient.unit, ingredient.ingredientName)
-            val info = ingredient.supplementalInfo?.takeIf { i -> i.isNotBlank() }?.let { i -> " ($i)" } ?: ""
+            val unitAndName = RecipeShoppingBeautifier.formatUnitAndIngredient(beautified.unit, beautified.ingredientName)
+            val info = beautified.supplementalInfo?.takeIf { i -> i.isNotBlank() }?.let { i -> " ($i)" } ?: ""
             val rawLine = "$qty $unitAndName$info".replace(Regex("\\s+"), " ").trim()
             return RecipeShoppingBeautifier.beautifyWikiText(rawLine)
         }

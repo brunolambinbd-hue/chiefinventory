@@ -1123,4 +1123,34 @@ class StarterRecipeSeedLoaderTest {
         assertThat(match.totalRequired).isEqualTo(parsedPistou.size - 1)
         assertThat(match.missingRecipeIngredients.none { it.ingredientName == "La pommade (le pistou) :" }).isTrue()
     }
+
+    /**
+     * Vérifie le découpage de la page Wikibooks *Brioche* en 3 recettes autonomes
+     * (`Brioche`, `Brioche (variante riche)` et `Brioche pour machine à pain`) sans doublon
+     * d'ingrédients ni mélange de préparation four / machine à pain.
+     */
+    @Test
+    @CoveredRequirement("4.8.1.1")
+    fun testBriocheSplitIntoThreeIndependentRecipesInFrenchPackAndStarter() {
+        val frSeeds = StarterRecipeSeedLoader.loadSeedRecipesFromAssetFile(context, "seeds/recipes_seed_fr.json")
+        val starterSeeds = StarterRecipeSeedLoader.loadSeedRecipesFromAssets(context)
+
+        for (seeds in listOf(frSeeds, starterSeeds)) {
+            val brioche = seeds.first { it.title == "Brioche" }
+            val varianteRiche = seeds.first { it.title == "Brioche (variante riche)" }
+            val machineAPain = seeds.first { it.title == "Brioche pour machine à pain" }
+
+            assertThat(brioche.ingredients).hasSize(7)
+            assertThat(brioche.instructions).isNotEmpty()
+            assertThat(brioche.instructions.none { it.contains("pain sucré", ignoreCase = true) }).isTrue()
+
+            assertThat(varianteRiche.ingredients).hasSize(7)
+            assertThat(varianteRiche.ingredients).contains("500 g de farine (type 45)")
+            assertThat(varianteRiche.instructions).isNotEmpty()
+
+            assertThat(machineAPain.ingredients).hasSize(8)
+            assertThat(machineAPain.ingredients).contains("375 g de farine")
+            assertThat(machineAPain.instructions.any { it.contains("pain sucré", ignoreCase = true) }).isTrue()
+        }
+    }
 }

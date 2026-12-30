@@ -86,10 +86,17 @@ class RecipeShoppingBeautifier(
 
         private val MULTI_WHITESPACE_REGEX = Regex("\\s+")
         private val CUILLER_WORD_REGEX = Regex("(?<!\\p{L})([Cc])uiller(s?)(?!\\p{L})")
+        private val CUILLERE_A_UNACCENTED_REGEX = Regex(
+            "(?<!\\p{L})([Cc](?:uill(?:ère|erée)s?|\\.))(\\s+)[Aa](\\s+(?:soupe|caf[ée]|th[ée]|dessert)(?!\\p{L}))"
+        )
         private val OEUF_WORD_REGEX = Regex("(?<!\\p{L})(?:[Oo]e|[Œœ])uf(s?)(?!\\p{L})")
         private val TRAILING_ELLIPSIS_REGEX = Regex("(?:\\s*(?:\\.{2,}|…))+$")
         private val TRAILING_REDUCED_TO_POWDER_REGEX = Regex(
             "(?:,\\s*|\\s+et\\s+|\\s+)(r[eé]duite?s?\\s+en\\s+poudre)$",
+            RegexOption.IGNORE_CASE
+        )
+        private val LEADING_ACTION_VERB_PREFIX_REGEX = Regex(
+            "^(?:prendre|prenez|pr[ée]voir|pr[ée]voyez|compter|comptez|utiliser|utilisez|acheter|achetez|ajouter|ajoutez)\\s+(?:([ée]ventuellement)\\s+)?(?=\\d|un\\b|une\\b|des\\b|du\\b|de\\b|d['’])",
             RegexOption.IGNORE_CASE
         )
         private val LEADING_CONJUNCTION_ET_REGEX = Regex("^et\\s+", RegexOption.IGNORE_CASE)
@@ -704,8 +711,12 @@ class RecipeShoppingBeautifier(
                 cleanInfo = infoResolution.second
             }
 
-            // Règle 5 : Promotion d'un préfixe "un "/"une " resté dans le nom (hors locutions figées)
+            // Règle 5 : Promotion d'un préfixe verbal introducteur ("Prendre 240 g..."), d'approximation ("Environ 600 g...") ou "un "/"une "
             if (cleanQty == null && cleanUnit == null && cleanName.isNotEmpty()) {
+                val verbParsed = extractLeadingActionVerb(cleanName, cleanInfo, culinaryUnits)
+                if (verbParsed != null) {
+                    return verbParsed
+                }
                 val approxParsed = extractLeadingApproximation(cleanName, cleanInfo, culinaryUnits)
                 if (approxParsed != null) {
                     cleanName = approxParsed.ingredientName
@@ -765,10 +776,13 @@ class RecipeShoppingBeautifier(
             val normalizedCuiller = CUILLER_WORD_REGEX.replace(rawText.trim()) { match ->
                 "${match.groupValues[1]}uillère${match.groupValues[2]}"
             }
-            val normalizedOeuf = OEUF_WORD_REGEX.replace(normalizedCuiller) { match ->
+            val normalizedCuillereAccent = CUILLERE_A_UNACCENTED_REGEX.replace(normalizedCuiller) { match ->
+                "${match.groupValues[1]}${match.groupValues[2]}à${match.groupValues[3]}"
+            }
+            val normalizedOeuf = OEUF_WORD_REGEX.replace(normalizedCuillereAccent) { match ->
                 val firstChar = match.value.first()
                 val startsUpper = firstChar == 'O' || firstChar == 'Œ'
-                val prefix = normalizedCuiller.substring(0, match.range.first).trimEnd()
+                val prefix = normalizedCuillereAccent.substring(0, match.range.first).trimEnd()
                 val isSentenceStart = prefix.isEmpty() || prefix.last() in ".!?"
                 val ligature = if (startsUpper && isSentenceStart) "Œ" else "œ"
                 "${ligature}uf${match.groupValues[1]}"
@@ -903,6 +917,44 @@ class RecipeShoppingBeautifier(
                 quantity = parsedQty,
                 unit = normalizeOptionalText(parsed.unit),
                 supplementalInfo = combinedInfo
+            )
+        }
+
+        /**
+         * Retire un verbe introducteur de liste devant une quantité ou un article quantitatif
+         * (ex. `"Prendre 240 g de farine de pois chiches"` → `240 g` / `"farine de pois chiches"`,
+         * `"ajouter éventuellement un peu de sucre"` → `"sucre"` + `"un peu, éventuellement"`),
+         * puis délègue à [IngredientParser.parse] et [beautifyFields] pour garantir la cohérence
+         * complète entre fiche recette, « Que cuisiner » et liste de courses.
+         *
+         * @param name Nom d'ingrédient nettoyé.
+         * @param currentInfo Information complémentaire existante ou `null`.
+         * @param culinaryUnits Unités culinaires autorisées (*Longest Match First*).
+         * @return Un [BeautifiedIngredientFields] structuré si le préfixe est présent et suivi d'un nom non vide, sinon `null`.
+         */
+        private fun extractLeadingActionVerb(
+            name: String,
+            currentInfo: String?,
+            culinaryUnits: List<String>
+        ): BeautifiedIngredientFields? {
+            val match = LEADING_ACTION_VERB_PREFIX_REGEX.find(name) ?: return null
+            val optionalAdverb = match.groupValues[1].trim().takeIf { it.isNotEmpty() }
+            val remainder = name.substring(match.range.last + 1).trim()
+            val parsed = IngredientParser.parse(remainder, culinaryUnits)
+            val parsedName = cleanNameText(parsed.name)
+            if (parsedName.isEmpty()) {
+                return null
+            }
+            val parsedInfo = normalizeOptionalText(parsed.supplementalInfo)
+            val infoParts = listOfNotNull(parsedInfo, optionalAdverb, currentInfo)
+                .distinctBy { it.lowercase(Locale.ROOT) }
+            val mergedInfo = if (infoParts.isNotEmpty()) infoParts.joinToString(", ") else null
+            return beautifyFields(
+                name = parsedName,
+                quantity = parsed.quantity,
+                unit = parsed.unit,
+                supplementalInfo = mergedInfo,
+                culinaryUnits = culinaryUnits
             )
         }
 

@@ -404,7 +404,7 @@
       "Faire fondre les échalotes hachées au beurre, ajouter les champignons émincés, assaisonner.",
       "Couvrir et laisser rendre le jus. Puis découvrir et laisser s'évaporer l'eau à feu doux.",
       "Ajouter un peu de crème à la duxelles.",
-      "Garnir chaque crêpe comme suit : poser une demie tranche de jambon sur la crêpe, puis ajouter une cuillère a soupe de duxelles.",
+      "Garnir chaque crêpe comme suit : poser une demie tranche de jambon sur la crêpe, puis ajouter une cuillère à soupe de duxelles.",
       "Rouler la crêpe et la déposer dans un plat à gratin.",
       "Napper généreusement de crème.",
       "Parsemer de fromage râpé.",
@@ -4781,30 +4781,13 @@
     "servings": null,
     "imageUrl": "file:///android_asset/recipe_images/brioche.jpg",
     "ingredients": [
-      "Variante 1 :",
       "400 grammes de farine",
       "50 grammes de sucre en poudre",
       "1 cuiller à café de sel fin",
       "4 œufs",
       "180 grammes de beurre",
       "20 gramme de levure de boulanger",
-      "1 cuiller à soupe d'eau froide",
-      "Variante 2 :",
-      "500 g de farine (type 45)",
-      "150 g de sucre",
-      "1 pincée de sel",
-      "4-6 œufs",
-      "250 g de beurre à température ambiante ou ramolli (en pommade)",
-      "10 cl de lait ou d'eau à température ambiante",
-      "1 sachet de levure de boulangerie",
-      "15 cl de lait",
-      "2 œufs battus",
-      "2 cuillère à soupe de fleur d'oranger",
-      "50 g de sucre",
-      "1/2 cuillère a café de sel",
-      "100 g de beurre ramolli",
-      "375 g de farine",
-      "1 sachet de levure de boulanger"
+      "1 cuiller à soupe d'eau froide"
     ],
     "instructions": [
       "Mélanger farine, sucre et sel dans un récipient.",
@@ -4825,7 +4808,62 @@
       "La brioche peut être appréciée avec du sucre glace. Conseil de préparation :",
       "Remplir un bol aux trois-quarts avec sucre glace.",
       "Mélanger avec très peu d'eau afin que le sucre glace soit un liquide épais.",
-      "Le verser sur les brioches.",
+      "Le verser sur les brioches."
+    ],
+    "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Brioche",
+    "license": "CC-BY-SA 3.0"
+  },
+  {
+    "title": "Brioche (variante riche)",
+    "category": "Dessert",
+    "cuisineOrigin": "Cuisine Française",
+    "prepTimeMinutes": null,
+    "cookTimeMinutes": null,
+    "servings": null,
+    "imageUrl": "file:///android_asset/recipe_images/brioche.jpg",
+    "ingredients": [
+      "500 g de farine (type 45)",
+      "150 g de sucre",
+      "1 pincée de sel",
+      "4-6 œufs",
+      "250 g de beurre à température ambiante ou ramolli (en pommade)",
+      "10 cl de lait ou d'eau à température ambiante",
+      "1 sachet de levure de boulangerie"
+    ],
+    "instructions": [
+      "Mélanger la farine, le sucre et le sel dans un récipient.",
+      "Délayer la levure dans le lait ou l'eau à température ambiante.",
+      "Incorporer les œufs un à un puis la levure délayée en soulevant la pâte.",
+      "Incorporer le beurre ramolli en pommade et bien travailler la pâte.",
+      "Couvrir le saladier et le placer au réfrigérateur une nuit ou 5 à 6 heures minimum.",
+      "Le lendemain matin, sortir la pâte, l'étaler, la plier et recommencer quatre fois de suite.",
+      "Façonner des boudins et les déposer dans des moules à cake (ou un moule à savarin) beurrés.",
+      "Laisser lever environ 4 heures à température ambiante et sans courant d'air.",
+      "Enfourner à four thermostat 6 pendant environ 20 minutes puis démouler.",
+      "En option, glacer avec du sucre glace délayé dans très peu d'eau."
+    ],
+    "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Brioche",
+    "license": "CC-BY-SA 3.0"
+  },
+  {
+    "title": "Brioche pour machine à pain",
+    "category": "Dessert",
+    "cuisineOrigin": "Cuisine Française",
+    "prepTimeMinutes": null,
+    "cookTimeMinutes": null,
+    "servings": null,
+    "imageUrl": "file:///android_asset/recipe_images/brioche.jpg",
+    "ingredients": [
+      "15 cl de lait",
+      "2 œufs battus",
+      "2 cuillère à soupe de fleur d'oranger",
+      "50 g de sucre",
+      "1/2 cuillère à café de sel",
+      "100 g de beurre ramolli",
+      "375 g de farine",
+      "1 sachet de levure de boulanger"
+    ],
+    "instructions": [
       "Mettre dans l'ordre dans le moule :",
       "le lait,",
       "les deux œufs battus,",
@@ -4835,7 +4873,7 @@
       "le beurre ramolli,",
       "la farine,",
       "la levure.",
-      "Mettre la machine sur \"pain sucré\""
+      "Mettre la machine sur \"pain sucré\"."
     ],
     "sourceUrl": "https://fr.wikibooks.org/wiki/Livre%20de%20cuisine/Brioche",
     "license": "CC-BY-SA 3.0"
@@ -7244,9 +7282,9 @@
     "imageUrl": null,
     "ingredients": [
       "80 cl d'eau",
-      "2 cuillères a soupe de citron pressé",
-      "2 cuillères a soupe d'orange pressé",
-      "2 cuillères a soupe de vinaigre",
+      "2 cuillères à soupe de citron pressé",
+      "2 cuillères à soupe d'orange pressé",
+      "2 cuillères à soupe de vinaigre",
       "80 g de sucre"
     ],
     "instructions": [

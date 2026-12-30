@@ -128,13 +128,14 @@ public object MatchRecipeInventoryEngine {
      * @return Formatted human-readable ingredient label.
      */
     internal fun formatMissingIngredient(req: RecipeIngredient): String {
-        val formattedQty = formatQuantity(req.quantityRequired)
-        val unitAndName = RecipeShoppingBeautifier.formatUnitAndIngredient(req.unit, req.ingredientName)
-        val infoStr = formatSupplementalInfo(req.supplementalInfo)
+        val beautified = RecipeShoppingBeautifier.beautifyRecipeIngredient(req)
+        val formattedQty = formatQuantity(beautified.quantityRequired)
+        val unitAndName = RecipeShoppingBeautifier.formatUnitAndIngredient(beautified.unit, beautified.ingredientName)
+        val infoStr = formatSupplementalInfo(beautified.supplementalInfo)
         val fullFormatted = "$formattedQty $unitAndName$infoStr"
             .replace(OcrRegexes.Ingredients.MULTI_SPACES, " ")
             .trim()
-        return if (fullFormatted.isNotBlank()) fullFormatted else req.ingredientName
+        return if (fullFormatted.isNotBlank()) fullFormatted else beautified.ingredientName
     }
 
     /**
