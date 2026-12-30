@@ -77,7 +77,7 @@ class ImportRecipePacksActivityTest {
 
     /**
      * Verifies that pack card descriptions use externalized strings whose recipe counts
-     * match the real asset files (BE = 18, IT = 47, FR = 282).
+     * match the real asset files (BE = 18, IT = 47, FR = 284).
      */
     @Test
     fun testPackDescriptionsMatchActualSeedRecipeCounts() {
@@ -97,7 +97,7 @@ class ImportRecipePacksActivityTest {
 
             assertThat(beCount).isEqualTo(18)
             assertThat(itCount).isEqualTo(47)
-            assertThat(frCount).isEqualTo(282)
+            assertThat(frCount).isEqualTo(284)
 
             val tvPackBeDesc = activity.findViewById<TextView>(R.id.tvPackBeDescription)
             val tvPackItDesc = activity.findViewById<TextView>(R.id.tvPackItDescription)
