@@ -2,9 +2,12 @@ package com.chefinventory.app.ui.dialog
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.view.LayoutInflater
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
 import com.chefinventory.app.R
 import com.chefinventory.app.data.AppDatabase
 import com.chefinventory.app.databinding.DialogBarcodeScannerBinding
@@ -37,14 +40,17 @@ object BarcodeScannerDialog {
             .create()
 
         var currentModeIsEntry = true
+        updateModeButtonStyles(context, binding, isEntryMode = true)
 
         binding.btnModePantryEntry.setOnClickListener {
             currentModeIsEntry = true
+            updateModeButtonStyles(context, binding, isEntryMode = true)
             showToastSafely(context, context.getString(R.string.toast_mode_pantry_entry), Toast.LENGTH_SHORT)
         }
 
         binding.btnModePantryExit.setOnClickListener {
             currentModeIsEntry = false
+            updateModeButtonStyles(context, binding, isEntryMode = false)
             showToastSafely(context, context.getString(R.string.toast_mode_pantry_exit), Toast.LENGTH_SHORT)
         }
 
@@ -66,6 +72,39 @@ object BarcodeScannerDialog {
 
         dialog.show()
         return dialog
+    }
+
+    /**
+     * Met à jour le contraste visuel actif/inactif des boutons Entrée et Sortie (compatible Jour/Nuit)
+     * afin que l'utilisateur identifie immédiatement le mode sélectionné.
+     */
+    internal fun updateModeButtonStyles(
+        context: Context,
+        binding: DialogBarcodeScannerBinding,
+        isEntryMode: Boolean
+    ) {
+        val activeBg = ColorStateList.valueOf(ContextCompat.getColor(context, R.color.colorPrimary))
+        val activeText = ContextCompat.getColor(context, R.color.colorOnPrimary)
+        val inactiveBg = ColorStateList.valueOf(Color.TRANSPARENT)
+        val inactiveText = ContextCompat.getColor(context, R.color.stock_garden_text)
+        val inactiveStroke = ColorStateList.valueOf(ContextCompat.getColor(context, R.color.stock_garden_stroke))
+        val strokeWidthPx = (context.resources.displayMetrics.density * 1f).toInt().coerceAtLeast(1)
+
+        fun applyStyle(button: com.google.android.material.button.MaterialButton, active: Boolean) {
+            if (active) {
+                button.backgroundTintList = activeBg
+                button.setTextColor(activeText)
+                button.strokeWidth = 0
+            } else {
+                button.backgroundTintList = inactiveBg
+                button.setTextColor(inactiveText)
+                button.strokeColor = inactiveStroke
+                button.strokeWidth = strokeWidthPx
+            }
+        }
+
+        applyStyle(binding.btnModePantryEntry, active = isEntryMode)
+        applyStyle(binding.btnModePantryExit, active = !isEntryMode)
     }
 
     internal var cameraScannerLauncher: ((Context, GmsBarcodeScanner?, Boolean) -> Unit)? = null
@@ -165,8 +204,14 @@ object BarcodeScannerDialog {
                 // MODE SORTIE (CUISINE & CONSOMMATION) -> Recherche dans le stock local et décrémentation
                 val ingredientDao = database.ingredientDao()
                 val localMatches = ingredientDao.getAllSync()
-                val match = localMatches.firstOrNull { 
-                    it.name.contains(cleanBarcode, ignoreCase = true) || it.description?.contains(cleanBarcode, ignoreCase = true) == true 
+                val lookupKey = com.chefinventory.app.network.OpenFoodFactsApiClient.resolveBarcodeLookupKey(cleanBarcode)
+                val match = localMatches.firstOrNull {
+                    it.name.contains(cleanBarcode, ignoreCase = true) ||
+                        it.description?.contains(cleanBarcode, ignoreCase = true) == true ||
+                        (lookupKey != cleanBarcode && (
+                            it.name.contains(lookupKey, ignoreCase = true) ||
+                                it.description?.contains(lookupKey, ignoreCase = true) == true
+                            ))
                 }
 
                 if (match != null) {

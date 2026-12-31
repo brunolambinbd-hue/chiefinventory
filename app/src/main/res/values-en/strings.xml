@@ -414,7 +414,7 @@
     <string name="edit_ingredient_expiration_hint_dlc">Best before / expiry date</string>
     <string name="edit_ingredient_clear_date">Clear date</string>
     <string name="edit_ingredient_scan_barcode">Scan barcode</string>
-    <string name="edit_ingredient_barcode_not_found">Unknown barcode %1$s (you can type manually)</string>
+    <string name="edit_ingredient_barcode_not_found">Unknown barcode %1$s online: it will be learned locally on save</string>
     <string name="edit_ingredient_barcode_found">Product found: %1$s</string>
     <string name="toast_ingredient_detected">Ingredient detected!</string>
     <string name="toast_ingredient_name_required">Name is mandatory</string>
@@ -535,5 +535,27 @@
     <string name="packaging_search_rate_limited">Open Food Facts is temporarily busy. Wait a few seconds and try again.</string>
     <string name="packaging_search_network_error">Unable to reach Open Food Facts. Check your Internet connection.</string>
     <string name="packaging_search_candidate_photo_desc">Product thumbnail</string>
+
+    <!-- Barcode Scanner Dialog (home) -->
+    <string name="dialog_barcode_scanner_title">🏷️ Barcode Scanner</string>
+    <string name="dialog_barcode_scanner_subtitle">Choose the mode then start the camera:</string>
+    <string name="dialog_barcode_mode_entry">🟢 Entry / Shopping (Restock)</string>
+    <string name="dialog_barcode_mode_exit">🔴 Exit / Cooking (Consume)</string>
+    <string name="dialog_barcode_start_camera">📷 Start camera</string>
+    <string name="dialog_barcode_manual_hint">Manual barcode (EAN-13 / EAN-8)</string>
+    <string name="dialog_barcode_search_manual">Search manually</string>
+
+    <!-- Open*Facts product detail -->
+    <string name="off_detail_title">Product details</string>
+    <string name="off_detail_product_image_desc">Product photo</string>
+    <string name="off_detail_synonyms_label">🔀 Synonyms &amp; Plurals</string>
+    <string name="off_detail_add_to_pantry">➕ Add to my Pantry</string>
+    <string name="off_detail_create_manual">➕ Create manually in Pantry</string>
+    <string name="off_detail_not_found_title">Product not found</string>
+    <string name="off_detail_not_found_message">No product found for barcode %1$s in Open Food Facts, Open Beauty Facts, or Open Products Facts. You can create it manually in your pantry.</string>
+    <string name="off_detail_not_found_generic">No product information available. You can create it manually in your pantry.</string>
+    <string name="off_detail_vrac_not_found_with_weight">In-store / bulk barcode detected (prefix %1$s • weight: %2$s g). Create the card once: future purchases of this product will be recognized automatically regardless of weight.</string>
+    <string name="off_detail_vrac_not_found">In-store / bulk barcode detected (prefix %1$s). Create the card once: future purchases of this product will be recognized automatically.</string>
+    <string name="off_detail_scanned_weight_format">⚖️ Scanned weight: %1$s g</string>
 
 </resources>

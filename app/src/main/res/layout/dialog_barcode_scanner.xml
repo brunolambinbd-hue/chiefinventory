@@ -1,81 +1,116 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout
+<ScrollView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:padding="20dp">
+    android:fillViewport="true">
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="🏷️ Scanner Code-Barres"
-        android:textSize="20sp"
-        android:textStyle="bold"
-        android:textColor="?android:attr/textColorPrimary" />
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:text="Choisissez le mode puis lancez la caméra de visée :"
-        android:textSize="14sp"
-        android:textColor="?android:attr/textColorSecondary" />
-
-    <!-- SECTEUR 2 MODES DE SCAN -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:padding="20dp">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_mode_pantry_entry"
-            style="@style/Widget.MaterialComponents.Button"
+        <TextView
             android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:text="🟢 Mode Entrée / Courses (Rangement)"
-            android:textSize="15sp"
-            app:cornerRadius="12dp" />
+            android:layout_height="wrap_content"
+            android:text="@string/dialog_barcode_scanner_title"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:textColor="?android:attr/textColorPrimary" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_mode_pantry_exit"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+        <TextView
             android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginTop="12dp"
-            android:text="🔴 Mode Sortie / Cuisine (Consommation)"
-            android:textSize="15sp"
-            app:cornerRadius="12dp" />
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/dialog_barcode_scanner_subtitle"
+            android:textSize="14sp"
+            android:textColor="?android:attr/textColorSecondary" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_start_camera"
-            style="@style/Widget.MaterialComponents.Button"
+        <!-- SÉLECTEUR 2 MODES DE SCAN -->
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="56dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="📷 Démarrer la Caméra (Viseur Graphique)"
-            android:textSize="15sp"
-            app:cornerRadius="12dp" />
+            android:orientation="vertical">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_mode_pantry_entry"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:paddingTop="12dp"
+                android:paddingBottom="12dp"
+                android:text="@string/dialog_barcode_mode_entry"
+                android:textAllCaps="false"
+                android:textColor="@color/colorOnPrimary"
+                android:textSize="15sp"
+                app:backgroundTint="@color/colorPrimary"
+                app:cornerRadius="12dp"
+                app:strokeWidth="0dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_mode_pantry_exit"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:minHeight="48dp"
+                android:paddingTop="12dp"
+                android:paddingBottom="12dp"
+                android:text="@string/dialog_barcode_mode_exit"
+                android:textAllCaps="false"
+                android:textColor="@color/stock_garden_text"
+                android:textSize="15sp"
+                app:cornerRadius="12dp"
+                app:strokeColor="@color/stock_garden_stroke"
+                app:strokeWidth="1dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_start_camera"
+                style="@style/Widget.MaterialComponents.Button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:minHeight="48dp"
+                android:paddingTop="12dp"
+                android:paddingBottom="12dp"
+                android:text="@string/dialog_barcode_start_camera"
+                android:textAllCaps="false"
+                android:textColor="@color/colorOnPrimary"
+                android:textSize="15sp"
+                app:backgroundTint="@color/colorPrimary"
+                app:cornerRadius="12dp" />
+
+        </LinearLayout>
+
+        <EditText
+            android:id="@+id/et_manual_barcode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:minHeight="48dp"
+            android:hint="@string/dialog_barcode_manual_hint"
+            android:inputType="phone"
+            android:singleLine="true"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textColorHint="?android:attr/textColorSecondary"
+            android:textSize="14sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_search_barcode"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:layout_marginTop="4dp"
+            android:minHeight="48dp"
+            android:text="@string/dialog_barcode_search_manual"
+            android:textAllCaps="false"
+            android:textColor="@color/stock_garden_text"
+            android:textSize="15sp" />
 
     </LinearLayout>
-
-    <EditText
-        android:id="@+id/et_manual_barcode"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:hint="Saisir ou coller un code-barres (EAN13)..."
-        android:inputType="number"
-        android:textSize="14sp" />
-
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btn_search_barcode"
-        style="@style/Widget.MaterialComponents.Button.TextButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="end"
-        android:text="Rechercher Manuellement" />
-
-</LinearLayout>
+</ScrollView>

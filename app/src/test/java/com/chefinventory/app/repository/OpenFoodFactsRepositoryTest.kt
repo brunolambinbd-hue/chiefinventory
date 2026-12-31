@@ -629,4 +629,66 @@ class OpenFoodFactsRepositoryTest {
             verify(mockDao).insertProduct(cached)
         }
     }
+
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testGetProductByBarcode_DispatchesRemoteLookupOffCallingThread() {
+        runBlocking {
+            val mockDao = mock<OpenFoodFactsDao>()
+            val mockApi = mock<OpenFoodFactsApiClient>()
+            val callerThreadName = Thread.currentThread().name
+            var fetchThreadName: String? = null
+            val remote = OpenFoodFactsProduct(
+                barcode = "3596200056116",
+                productName = "Weleda Skin Food Super Serum",
+                brand = "Weleda"
+            )
+            whenever(mockDao.getProductByBarcode("3596200056116")).thenReturn(null)
+            whenever(mockApi.fetchProductByBarcode("3596200056116")).thenAnswer {
+                fetchThreadName = Thread.currentThread().name
+                remote
+            }
+
+            val repo = OpenFoodFactsRepository(mockDao, mockApi)
+            val result = repo.getProductByBarcode("3596200056116")
+
+            assertThat(result).isEqualTo(remote)
+            assertThat(fetchThreadName).isNotNull()
+            assertThat(fetchThreadName).isNotEqualTo(callerThreadName)
+            verify(mockDao).insertProduct(remote)
+        }
+    }
+
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testInStoreVracBarcode_Uses7DigitPrefixInRoomAndNeverCallsOnlineApi() {
+        runBlocking {
+            val mockDao = mock<OpenFoodFactsDao>()
+            val mockApi = mock<OpenFoodFactsApiClient>()
+            val learnedVrac = OpenFoodFactsProduct(
+                barcode = "2720150",
+                productName = "Pommes bio vrac",
+                isOrganic = true
+            )
+            whenever(mockDao.getProductByBarcode("2720150004809")).thenReturn(null)
+            whenever(mockDao.getProductByBarcode("2720150")).thenReturn(learnedVrac)
+            whenever(mockDao.getProductByBarcode("2726240005001")).thenReturn(null)
+            whenever(mockDao.getProductByBarcode("2726240")).thenReturn(null)
+
+            val repo = OpenFoodFactsRepository(mockDao, mockApi)
+
+            // 1. Sauvegarde d'un code vrac 13 chiffres -> stocké sous le préfixe 7 chiffres
+            repo.saveProductLocally(learnedVrac.copy(barcode = "2720150006308"))
+            verify(mockDao).insertProduct(learnedVrac)
+
+            // 2. Scan ultérieur du même produit à un autre poids (480 g) -> reconnu via préfixe 2720150 sans appel réseau
+            val found = repo.getProductByBarcode("2720150004809")
+            assertThat(found).isEqualTo(learnedVrac)
+
+            // 3. Scan d'un vrac inconnu -> retourne null immédiatement sans jamais appeler les API mondiales
+            val unknownVrac = repo.getProductByBarcode("2726240005001")
+            assertThat(unknownVrac).isNull()
+            verify(mockApi, never()).fetchProductByBarcode(any(), any())
+        }
+    }
 }

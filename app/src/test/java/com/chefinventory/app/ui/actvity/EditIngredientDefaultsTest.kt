@@ -362,4 +362,100 @@ class EditIngredientDefaultsTest {
             .that(EditIngredientActivity.resolveEffectiveToBuy(isChecked = false, quantity = 0.0, stockPolicy = StockPolicy.ON_DEMAND))
             .isFalse()
     }
+
+    @Test
+    fun testBuildLocalBarcodeProduct_RoundTripsLosslesslyWithBuildBarcodePrefill() {
+        // 1. Cas réel Bambaw (marque + contenance + photo + espaces dans le code-barres)
+        val local = EditIngredientActivity.buildLocalBarcodeProduct(
+            barcode = "540 7007 650477",
+            name = "Lame De Rasoir",
+            supplementalInfo = "Bambaw • 5 lames",
+            imageUri = "content://photos/bambaw.jpg",
+            isOrganic = false
+        )
+        assertWithMessage("Un code-barres valide doit produire une fiche locale")
+            .that(local)
+            .isNotNull()
+        assertWithMessage("Le code-barres appris doit être normalisé sans espaces")
+            .that(local!!.barcode)
+            .isEqualTo("5407007650477")
+        assertWithMessage("La marque et la contenance doivent être extraites proprement")
+            .that(local.brand)
+            .isEqualTo("Bambaw")
+        assertWithMessage("La contenance doit être extraite")
+            .that(local.quantityStr)
+            .isEqualTo("5 lames")
+
+        // Round-trip vers buildBarcodePrefill au scan suivant
+        val prefill = EditIngredientActivity.buildBarcodePrefill(local)!!
+        assertWithMessage("Le scan suivant doit restaurer le nom exact")
+            .that(prefill.name)
+            .isEqualTo("Lame De Rasoir")
+        assertWithMessage("Le scan suivant doit restaurer marque • contenance sans perte ni doublon")
+            .that(prefill.supplementalInfo)
+            .isEqualTo("Bambaw • 5 lames")
+        assertWithMessage("Le scan suivant doit restaurer la photo locale")
+            .that(prefill.imageUrl)
+            .isEqualTo("content://photos/bambaw.jpg")
+
+        // 2. Info supplémentaire contenant uniquement une contenance ("250 g") ou uniquement une marque ("Bambaw")
+        val qtyOnly = EditIngredientActivity.buildLocalBarcodeProduct("5407007650477", "Miel local", "250 g", null, true)!!
+        assertWithMessage("Une pure contenance va dans quantityStr et pas dans brand")
+            .that(qtyOnly.brand)
+            .isNull()
+        assertWithMessage("La contenance pure est conservée")
+            .that(qtyOnly.quantityStr)
+            .isEqualTo("250 g")
+        assertWithMessage("Le drapeau Bio est préservé")
+            .that(qtyOnly.isOrganic)
+            .isTrue()
+
+        val brandOnly = EditIngredientActivity.buildLocalBarcodeProduct("5407007650477", "Miel local", "Ferme Dupont", null, false)!!
+        assertWithMessage("Une marque seule va dans brand")
+            .that(brandOnly.brand)
+            .isEqualTo("Ferme Dupont")
+        assertWithMessage("quantityStr reste null si seule la marque est fournie")
+            .that(brandOnly.quantityStr)
+            .isNull()
+
+        // 3. Garde-fous : code-barres vide ou nom vide -> null
+        assertWithMessage("Code-barres vide -> null")
+            .that(EditIngredientActivity.buildLocalBarcodeProduct("   ", "Miel", null, null, false))
+            .isNull()
+        assertWithMessage("Nom vide -> null")
+            .that(EditIngredientActivity.buildLocalBarcodeProduct("5407007650477", "   ", null, null, false))
+            .isNull()
+    }
+
+    @Test
+    fun testMergeBarcodeIntoDescription_AppendsIdempotentlyWithoutDuplicating() {
+        // 1. Description vide -> "EAN: 5407007650477" (espaces nettoyés)
+        assertWithMessage("Une description vide doit recevoir la ligne EAN nettoyée")
+            .that(EditIngredientActivity.mergeBarcodeIntoDescription("", "540 7007 650477"))
+            .isEqualTo("EAN: 5407007650477")
+
+        // 2. Description existante sans EAN -> ajoute sur une nouvelle ligne sans écraser les notes
+        assertWithMessage("Les notes existantes doivent être préservées avant la ligne EAN")
+            .that(EditIngredientActivity.mergeBarcodeIntoDescription("Acheté en magasin bio", "5407007650477"))
+            .isEqualTo("Acheté en magasin bio\nEAN: 5407007650477")
+
+        // 3. Déjà présent -> idempotent (aucun doublon)
+        assertWithMessage("Un code-barres déjà présent ne doit pas être dupliqué")
+            .that(EditIngredientActivity.mergeBarcodeIntoDescription("Acheté en magasin bio\nEAN: 5407007650477", "5407007650477"))
+            .isEqualTo("Acheté en magasin bio\nEAN: 5407007650477")
+
+        // 4. Code-barres vide ou null -> inchangé
+        assertWithMessage("Un code-barres vide conserve la description telle quelle")
+            .that(EditIngredientActivity.mergeBarcodeIntoDescription("Note libre", "   "))
+            .isEqualTo("Note libre")
+
+        // 5. Code vrac GS1 13 chiffres -> stocke le préfixe stable de 7 chiffres (2720150) dans Description et fiche locale
+        assertWithMessage("Un code vrac 2720150006308 doit enregistrer le préfixe 7 chiffres dans Description")
+            .that(EditIngredientActivity.mergeBarcodeIntoDescription("", "2720150006308"))
+            .isEqualTo("EAN: 2720150")
+        val vracLocal = EditIngredientActivity.buildLocalBarcodeProduct("2720150006308", "Pommes bio vrac", null, null, true)!!
+        assertWithMessage("La fiche locale d'un produit vrac doit utiliser la clé 7 chiffres")
+            .that(vracLocal.barcode)
+            .isEqualTo("2720150")
+    }
 }

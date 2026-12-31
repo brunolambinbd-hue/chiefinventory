@@ -379,7 +379,7 @@
     <string name="edit_ingredient_expiration_hint_dlc">Date limite (DLC)</string>
     <string name="edit_ingredient_clear_date">Effacer la date</string>
     <string name="edit_ingredient_scan_barcode">Scanner code-barres</string>
-    <string name="edit_ingredient_barcode_not_found">Code-barres %1$s inconnu (saisie manuelle possible)</string>
+    <string name="edit_ingredient_barcode_not_found">Code-barres %1$s inconnu en ligne : il sera mémorisé localement à l\'enregistrement</string>
     <string name="edit_ingredient_barcode_found">Produit trouvé : %1$s</string>
     <string name="toast_ingredient_detected">Ingrédient détecté !</string>
     <string name="toast_ingredient_name_required">Le nom est obligatoire</string>
@@ -553,5 +553,27 @@
     <string name="packaging_search_rate_limited">Open Food Facts est momentanément saturé. Patientez quelques secondes puis réessayez.</string>
     <string name="packaging_search_network_error">Impossible de contacter Open Food Facts. Vérifiez votre connexion Internet.</string>
     <string name="packaging_search_candidate_photo_desc">Miniature du produit</string>
+
+    <!-- Dialogue Scanner Code-Barres (accueil) -->
+    <string name="dialog_barcode_scanner_title">🏷️ Scanner Code-Barres</string>
+    <string name="dialog_barcode_scanner_subtitle">Choisissez le mode puis lancez la caméra :</string>
+    <string name="dialog_barcode_mode_entry">🟢 Entrée / Courses (Rangement)</string>
+    <string name="dialog_barcode_mode_exit">🔴 Sortie / Cuisine (Consommation)</string>
+    <string name="dialog_barcode_start_camera">📷 Démarrer la caméra</string>
+    <string name="dialog_barcode_manual_hint">Code-barres manuel (EAN-13 / EAN-8)</string>
+    <string name="dialog_barcode_search_manual">Rechercher manuellement</string>
+
+    <!-- Fiche produit Open*Facts -->
+    <string name="off_detail_title">Fiche produit</string>
+    <string name="off_detail_product_image_desc">Photo du produit</string>
+    <string name="off_detail_synonyms_label">🔀 Synonymes &amp; Pluriels</string>
+    <string name="off_detail_add_to_pantry">➕ Ajouter à mon Garde-Manger</string>
+    <string name="off_detail_create_manual">➕ Créer manuellement dans le Garde-Manger</string>
+    <string name="off_detail_not_found_title">Produit introuvable</string>
+    <string name="off_detail_not_found_message">Aucun produit trouvé pour le code-barres %1$s dans Open Food Facts, Open Beauty Facts ou Open Products Facts. Vous pouvez le créer manuellement dans votre garde-manger.</string>
+    <string name="off_detail_not_found_generic">Aucune information produit disponible. Vous pouvez le créer manuellement dans votre garde-manger.</string>
+    <string name="off_detail_vrac_not_found_with_weight">Code vrac / magasin détecté (préfixe %1$s • poids : %2$s g). Créez la fiche une fois : les prochains achats de ce produit seront reconnus automatiquement, quel que soit le poids.</string>
+    <string name="off_detail_vrac_not_found">Code vrac / magasin détecté (préfixe %1$s). Créez la fiche une fois : les prochains achats de ce produit seront reconnus automatiquement.</string>
+    <string name="off_detail_scanned_weight_format">⚖️ Poids scanné : %1$s g</string>
 
 </resources>

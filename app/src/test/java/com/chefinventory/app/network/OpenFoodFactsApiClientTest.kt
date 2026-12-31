@@ -1115,4 +1115,27 @@ class OpenFoodFactsApiClientTest {
             try { thread.join(1000) } catch (_: Exception) {}
         }
     }
+
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testInStoreVariableBarcode_DetectsPrefixAndExtractsWeightGrams() {
+        // 1. Détection codes internes magasin GS1 (EAN-13 commençant par 2)
+        assertThat(OpenFoodFactsApiClient.isInStoreVariableBarcode("2720150006308")).isTrue()
+        assertThat(OpenFoodFactsApiClient.isInStoreVariableBarcode("2726240 012501")).isTrue()
+        assertThat(OpenFoodFactsApiClient.isInStoreVariableBarcode("2720150")).isFalse()
+        assertThat(OpenFoodFactsApiClient.isInStoreVariableBarcode("5407007650477")).isFalse()
+
+        // 2. Clé stable sur 7 chiffres quel que soit le poids pesé
+        assertThat(OpenFoodFactsApiClient.resolveBarcodeLookupKey("2720150006308")).isEqualTo("2720150")
+        assertThat(OpenFoodFactsApiClient.resolveBarcodeLookupKey("2720150004809")).isEqualTo("2720150")
+        assertThat(OpenFoodFactsApiClient.resolveBarcodeLookupKey("2720150")).isEqualTo("2720150")
+        assertThat(OpenFoodFactsApiClient.resolveBarcodeLookupKey("5407007650477")).isEqualTo("5407007650477")
+
+        // 3. Extraction du poids en grammes pour le préfixe vrac 27
+        assertThat(OpenFoodFactsApiClient.extractInStoreWeightGrams("2720150006308")).isEqualTo(630.0)
+        assertThat(OpenFoodFactsApiClient.extractInStoreWeightGrams("2720150012502")).isEqualTo(1250.0)
+        assertThat(OpenFoodFactsApiClient.extractInStoreWeightGrams("2720150000000")).isNull()
+        assertThat(OpenFoodFactsApiClient.extractInStoreWeightGrams("2820150006308")).isNull()
+        assertThat(OpenFoodFactsApiClient.extractInStoreWeightGrams("5407007650477")).isNull()
+    }
 }

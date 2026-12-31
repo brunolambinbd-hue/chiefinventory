@@ -6,6 +6,9 @@ import com.chefinventory.app.model.OpenFoodFactsTaxonomy
 import com.chefinventory.app.network.OpenFoodFactsApiClient
 import com.chefinventory.app.utils.OcrLevenshteinUtils
 import com.parabd.lib.traceability.utils.LogManager
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Dépôt unifié de gestion des produits et de la taxonomie Open Food Facts (Niveau 2).
@@ -17,7 +20,8 @@ import com.parabd.lib.traceability.utils.LogManager
 @Suppress("FoldInitializerAndIfNull", "kotlin:S6529")
 class OpenFoodFactsRepository(
     private val openFoodFactsDao: OpenFoodFactsDao,
-    private val apiClient: OpenFoodFactsApiClient = OpenFoodFactsApiClient
+    private val apiClient: OpenFoodFactsApiClient = OpenFoodFactsApiClient,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
 
     companion object {
@@ -47,18 +51,30 @@ class OpenFoodFactsRepository(
         val cleanBarcode = OpenFoodFactsApiClient.normalizeBarcode(barcode)
         if (cleanBarcode.isBlank()) return null
 
-        // 1. Recherche dans la base de données Room locale (Hit Cache)
+        val isInStore = OpenFoodFactsApiClient.isInStoreVariableBarcode(cleanBarcode)
+        val lookupKey = OpenFoodFactsApiClient.resolveBarcodeLookupKey(cleanBarcode)
+
+        // 1. Recherche dans la base de données Room locale (code exact, puis préfixe vrac 7 chiffres)
         val localProduct = openFoodFactsDao.getProductByBarcode(cleanBarcode)
+            ?: if (lookupKey != cleanBarcode) openFoodFactsDao.getProductByBarcode(lookupKey) else null
         if (localProduct != null) {
-            LogManager.d(TAG, "Produit trouvé dans le cache Room local pour barcode '$cleanBarcode'")
+            LogManager.d(TAG, "Produit trouvé dans le cache Room local pour barcode '$cleanBarcode' (clé '$lookupKey')")
             return localProduct
         }
 
-        // 2. Interrogation de l'API REST Open Food Facts v2 (Miss Cache)
-        LogManager.d(TAG, "Produit non trouvé en local. Interrogation de l'API Open Food Facts pour barcode '$cleanBarcode'")
-        val remoteProduct = apiClient.fetchProductByBarcode(cleanBarcode)
+        // 2. Codes internes magasin GS1 (20-29) : propres à chaque enseigne -> pas d'appel API mondiale
+        if (isInStore) {
+            LogManager.d(TAG, "Code vrac / interne magasin '$cleanBarcode' (préfixe '$lookupKey') non encore appris localement")
+            return null
+        }
 
-        // 3. Mise en cache locale si le produit est trouvé en ligne
+        // 3. Interrogation de l'API REST Open*Facts v2 hors thread UI principal (évite NetworkOnMainThreadException)
+        LogManager.d(TAG, "Produit non trouvé en local. Interrogation des API Open*Facts pour barcode '$cleanBarcode'")
+        val remoteProduct = withContext(ioDispatcher) {
+            apiClient.fetchProductByBarcode(cleanBarcode)
+        }
+
+        // 4. Mise en cache locale si le produit est trouvé en ligne
         if (remoteProduct != null) {
             try {
                 openFoodFactsDao.insertProduct(remoteProduct)
@@ -94,10 +110,10 @@ class OpenFoodFactsRepository(
      * @param product Le produit à sauvegarder.
      */
     suspend fun saveProductLocally(product: OpenFoodFactsProduct) {
-        val cleanBarcode = OpenFoodFactsApiClient.normalizeBarcode(product.barcode)
-        if (cleanBarcode.isNotBlank()) {
-            openFoodFactsDao.insertProduct(product.copy(barcode = cleanBarcode))
-            LogManager.d(TAG, "Produit enregistré manuellement dans Room local pour barcode '$cleanBarcode'")
+        val cleanKey = OpenFoodFactsApiClient.resolveBarcodeLookupKey(product.barcode)
+        if (cleanKey.isNotBlank()) {
+            openFoodFactsDao.insertProduct(product.copy(barcode = cleanKey))
+            LogManager.d(TAG, "Produit enregistré manuellement dans Room local pour clé '$cleanKey'")
         }
     }
 

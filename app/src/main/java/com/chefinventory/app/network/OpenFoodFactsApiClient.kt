@@ -73,6 +73,10 @@ object OpenFoodFactsApiClient {
     private val WHITESPACE_REGEX: Regex = Regex("\\s+")
     private val TOKEN_SPLIT_REGEX: Regex = Regex("[\\s']+")
     private val BARCODE_SEPARATORS_REGEX: Regex = Regex("[\\s-]+")
+    private const val EAN13_LENGTH = 13
+    private const val IN_STORE_PREFIX_LENGTH = 7
+    private const val IN_STORE_WEIGHT_START = 7
+    private const val IN_STORE_WEIGHT_END = 12
 
     /**
      * Nettoie un code-barres saisi ou scanné en supprimant les espaces et tirets parasites
@@ -83,6 +87,43 @@ object OpenFoodFactsApiClient {
      */
     fun normalizeBarcode(rawBarcode: String): String =
         BARCODE_SEPARATORS_REGEX.replace(rawBarcode.trim(), "")
+
+    /**
+     * Indique si [rawBarcode] est un code-barres interne magasin GS1 à poids ou prix variable
+     * (EAN-13 numérique commençant par `2`, plage `20`–`29`, ex. `2720150006308`).
+     */
+    fun isInStoreVariableBarcode(rawBarcode: String): Boolean {
+        val clean = normalizeBarcode(rawBarcode)
+        return clean.length == EAN13_LENGTH && clean.startsWith("2") && clean.all { it.isDigit() }
+    }
+
+    /**
+     * Résout la clé stable d'identification d'un code-barres :
+     * - pour un code-barres interne magasin GS1 (`^2\d{12}$`), retourne le préfixe produit fixe
+     *   de 7 chiffres (ex. `"2720150006308"` → `"2720150"`) ;
+     * - pour tout autre code-barres (EAN-13 fabricant, EAN-8, UPC…), retourne le code nettoyé complet.
+     */
+    fun resolveBarcodeLookupKey(rawBarcode: String): String {
+        val clean = normalizeBarcode(rawBarcode)
+        return if (isInStoreVariableBarcode(clean)) {
+            clean.substring(0, IN_STORE_PREFIX_LENGTH)
+        } else {
+            clean
+        }
+    }
+
+    /**
+     * Extrait le poids en grammes encodé dans les positions 8 à 12 d'un code-barres vrac GS1
+     * à préfixe `27` (ex. `"2720150006308"` → `630.0`). Retourne `null` sinon ou si la valeur est `<= 0`.
+     */
+    fun extractInStoreWeightGrams(rawBarcode: String): Double? {
+        val clean = normalizeBarcode(rawBarcode)
+        if (!isInStoreVariableBarcode(clean) || !clean.startsWith("27")) {
+            return null
+        }
+        val grams = clean.substring(IN_STORE_WEIGHT_START, IN_STORE_WEIGHT_END).toIntOrNull() ?: return null
+        return if (grams > 0) grams.toDouble() else null
+    }
 
     /**
      * Construit l'URL Search-a-licious par défaut pour rechercher des produits Open Food Facts.

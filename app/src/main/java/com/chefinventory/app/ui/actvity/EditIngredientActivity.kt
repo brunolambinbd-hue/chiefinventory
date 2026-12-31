@@ -57,6 +57,7 @@ class EditIngredientActivity : AppCompatActivity() {
     private var extractedOcrText: String? = null
     private var selectedStockPolicy: String = StockPolicy.ON_DEMAND
     private var selectedExpirationDate: Long? = null
+    private var pendingUnknownBarcode: String? = null
 
     private val viewModel: EditIngredientViewModel by viewModels {
         val app = application as ChefInventoryApplication
@@ -70,6 +71,11 @@ class EditIngredientActivity : AppCompatActivity() {
 
         val ingredientId = intent.getLongExtra(EXTRA_INGREDIENT_ID, -1L)
         selectedLocationId = intent.getLongExtra(EXTRA_LOCATION_ID, -1L).takeIf { it != -1L }
+        val extraBarcode = intent.getStringExtra(EXTRA_BARCODE)
+            ?.let { com.chefinventory.app.network.OpenFoodFactsApiClient.resolveBarcodeLookupKey(it) }
+            ?.takeIf { it.isNotBlank() }
+        val shouldLearnExtraBarcode = intent.getBooleanExtra(EXTRA_LEARN_BARCODE, false)
+        pendingUnknownBarcode = if (shouldLearnExtraBarcode) extraBarcode else null
         val prefilledName = intent.getStringExtra(EXTRA_PREFILLED_NAME) ?: intent.getStringExtra(EXTRA_NAME)
         if (ingredientId == -1L && !prefilledName.isNullOrBlank()) {
             binding.etName.setText(prefilledName)
@@ -116,6 +122,40 @@ class EditIngredientActivity : AppCompatActivity() {
                 binding.etUnit.setText(extraUnit)
                 binding.etMinThreshold.setText(if (extraThreshold > 0.0) formatQuantity(extraThreshold) else "")
                 binding.etPackSize.setText(formatQuantity(extraPackSize))
+            } else {
+                if (intent.hasExtra(EXTRA_QTY)) {
+                    val extraQty = intent.getDoubleExtra(EXTRA_QTY, 0.0)
+                    if (extraQty > 0.0) {
+                        binding.etQuantity.setText(formatQuantity(extraQty))
+                    }
+                }
+                intent.getStringExtra(EXTRA_UNIT)?.takeIf { it.isNotBlank() }?.let {
+                    binding.etUnit.setText(it)
+                }
+            }
+
+            intent.getStringExtra(EXTRA_SUPPLEMENTAL_INFO)?.takeIf { it.isNotBlank() }?.let {
+                binding.etSupplementalInfo.setText(it)
+            }
+            intent.getStringExtra(EXTRA_DESCRIPTION)?.takeIf { it.isNotBlank() }?.let {
+                binding.etDescription.setText(it)
+            }
+            if (extraBarcode != null) {
+                val withBarcode = mergeBarcodeIntoDescription(
+                    currentDescription = binding.etDescription.text?.toString().orEmpty(),
+                    barcode = extraBarcode
+                )
+                binding.etDescription.setText(withBarcode)
+            }
+            if (intent.getBooleanExtra(EXTRA_IS_ORGANIC, false)) {
+                binding.cbIsOrganic.isChecked = true
+            }
+            intent.getStringExtra(EXTRA_IMAGE_URI)?.takeIf { it.isNotBlank() }?.let { url ->
+                photoRemovedByUser = false
+                viewModel.setImageUri(url.toUri())
+                binding.ivIngredient.isVisible = true
+                binding.btnRemovePhoto.isVisible = true
+                binding.ivIngredient.load(url)
             }
             updateToBuyVisibility()
         }
@@ -349,47 +389,84 @@ class EditIngredientActivity : AppCompatActivity() {
     }
 
     private fun lookupBarcodeAndPrefill(barcode: String) {
+        val cleanBarcode = com.chefinventory.app.network.OpenFoodFactsApiClient.normalizeBarcode(barcode)
+        if (cleanBarcode.isBlank()) return
+        val lookupKey = com.chefinventory.app.network.OpenFoodFactsApiClient.resolveBarcodeLookupKey(cleanBarcode)
+        val scannedWeightGrams = com.chefinventory.app.network.OpenFoodFactsApiClient.extractInStoreWeightGrams(cleanBarcode)
         lifecycleScope.launch(Dispatchers.IO) {
             val db = AppDatabase.getDatabase(applicationContext)
             val offDao = db.openFoodFactsDao()
             val offRepo = OpenFoodFactsRepository(offDao)
-            val product = offRepo.getProductByBarcode(barcode)
+            val product = offRepo.getProductByBarcode(cleanBarcode)
             val resolver = if (product != null) {
                 (application as? ChefInventoryApplication)?.getOrLoadCanonicalResolver()
             } else {
                 null
             }
             withContext(Dispatchers.Main) {
-                if (product != null && applyOpenFoodFactsProduct(product, resolver)) {
-                    // Pré-remplissage et toast appliqués par applyOpenFoodFactsProduct
+                if (product != null && applyOpenFoodFactsProduct(product, resolver, scannedWeightGrams)) {
+                    pendingUnknownBarcode = null
                 } else {
+                    pendingUnknownBarcode = lookupKey
+                    val updatedDescription = mergeBarcodeIntoDescription(
+                        currentDescription = binding.etDescription.text?.toString().orEmpty(),
+                        barcode = lookupKey
+                    )
+                    binding.etDescription.setText(updatedDescription)
+                    if (scannedWeightGrams != null) {
+                        applyScannedWeightIfEmpty(scannedWeightGrams)
+                    }
                     Toast.makeText(
                         this@EditIngredientActivity,
-                        getString(R.string.edit_ingredient_barcode_not_found, barcode),
-                        Toast.LENGTH_SHORT
+                        getString(R.string.edit_ingredient_barcode_not_found, lookupKey),
+                        Toast.LENGTH_LONG
                     ).show()
                 }
             }
         }
     }
 
+    private fun applyScannedWeightIfEmpty(weightGrams: Double) {
+        val currentQty = binding.etQuantity.text?.toString()?.trim()?.replace(",", ".")?.toDoubleOrNull()
+        if (currentQty == null || currentQty <= 0.0) {
+            binding.etQuantity.setText(formatQuantity(weightGrams))
+            if (binding.etUnit.text.isNullOrBlank()) {
+                binding.etUnit.setText("g")
+            }
+        }
+    }
+
     private fun applyOpenFoodFactsProduct(
         product: OpenFoodFactsProduct,
-        canonicalResolver: CanonicalIngredientResolver? = null
+        canonicalResolver: CanonicalIngredientResolver? = null,
+        scannedWeightGrams: Double? = null
     ): Boolean {
         val prefill = buildBarcodePrefill(product, canonicalResolver) ?: return false
+        val effectivePrefill = if (scannedWeightGrams != null) {
+            prefill.copy(quantity = scannedWeightGrams, unit = "g")
+        } else {
+            prefill
+        }
         val merged = mergeBarcodePrefill(
             currentName = binding.etName.text?.toString().orEmpty(),
             currentQuantity = binding.etQuantity.text?.toString().orEmpty(),
             currentUnit = binding.etUnit.text?.toString().orEmpty(),
             currentSupplementalInfo = binding.etSupplementalInfo.text?.toString().orEmpty(),
             currentIsOrganic = binding.cbIsOrganic.isChecked,
-            prefill = prefill
+            prefill = effectivePrefill
         )
         binding.etName.setText(merged.name)
         binding.etQuantity.setText(merged.quantity)
         binding.etUnit.setText(merged.unit)
+        if (scannedWeightGrams != null) {
+            applyScannedWeightIfEmpty(scannedWeightGrams)
+        }
         binding.etSupplementalInfo.setText(merged.supplementalInfo)
+        val updatedDescription = mergeBarcodeIntoDescription(
+            currentDescription = binding.etDescription.text?.toString().orEmpty(),
+            barcode = product.barcode
+        )
+        binding.etDescription.setText(updatedDescription)
         binding.cbIsOrganic.isChecked = merged.isOrganic
         merged.imageUrl?.let { url ->
             photoRemovedByUser = false
@@ -563,7 +640,28 @@ class EditIngredientActivity : AppCompatActivity() {
             )
 
             if (ingredient.id == 0L) viewModel.insert(ingredient) else viewModel.update(ingredient)
-            
+
+            val barcodeToLearn = pendingUnknownBarcode
+            if (!barcodeToLearn.isNullOrBlank()) {
+                val localProduct = buildLocalBarcodeProduct(
+                    barcode = barcodeToLearn,
+                    name = ingredient.name,
+                    supplementalInfo = ingredient.supplementalInfo,
+                    imageUri = ingredient.imageUri,
+                    isOrganic = ingredient.isOrganic
+                )
+                if (localProduct != null) {
+                    withContext(Dispatchers.IO) {
+                        try {
+                            val offDao = AppDatabase.getDatabase(applicationContext).openFoodFactsDao()
+                            OpenFoodFactsRepository(offDao).saveProductLocally(localProduct)
+                        } catch (e: Exception) {
+                            Log.w("EditIngredient", "Échec apprentissage local code-barres '$barcodeToLearn'", e)
+                        }
+                    }
+                }
+            }
+
             Toast.makeText(this@EditIngredientActivity, getString(R.string.toast_ingredient_saved), Toast.LENGTH_SHORT).show()
             finish()
         }
@@ -598,6 +696,12 @@ class EditIngredientActivity : AppCompatActivity() {
         const val EXTRA_THRESHOLD: String = "extra_threshold"
         const val EXTRA_PACK_SIZE: String = "extra_pack_size"
         const val EXTRA_STOCK_POLICY: String = "extra_stock_policy"
+        const val EXTRA_SUPPLEMENTAL_INFO: String = "extra_supplemental_info"
+        const val EXTRA_DESCRIPTION: String = "extra_description"
+        const val EXTRA_IMAGE_URI: String = "extra_image_uri"
+        const val EXTRA_IS_ORGANIC: String = "extra_is_organic"
+        const val EXTRA_BARCODE: String = "extra_barcode"
+        const val EXTRA_LEARN_BARCODE: String = "extra_learn_barcode"
 
         fun calculateQuantityStep(unit: String): Double {
             val cleanUnit = unit.lowercase().trim()
@@ -931,6 +1035,68 @@ class EditIngredientActivity : AppCompatActivity() {
                 return false
             }
             return quantity == null || quantity <= 0.0
+        }
+
+        /**
+         * Construit une fiche locale [OpenFoodFactsProduct] à enregistrer dans Room lorsqu'un code-barres
+         * inconnu en ligne est associé manuellement à un ingrédient, permettant une reconnaissance
+         * instantanée (et hors-ligne) lors des scans ultérieurs.
+         */
+        fun buildLocalBarcodeProduct(
+            barcode: String?,
+            name: String,
+            supplementalInfo: String?,
+            imageUri: String?,
+            isOrganic: Boolean
+        ): OpenFoodFactsProduct? {
+            val cleanBarcode = barcode
+                ?.let { com.chefinventory.app.network.OpenFoodFactsApiClient.resolveBarcodeLookupKey(it) }
+                ?.takeIf { it.isNotBlank() }
+                ?: return null
+            val cleanName = name.trim().takeIf { it.isNotBlank() } ?: return null
+
+            val segments = supplementalInfo
+                ?.split("•")
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
+                .orEmpty()
+
+            val (brand, quantityStr) = when {
+                segments.isEmpty() -> null to null
+                segments.size == 1 -> {
+                    val only = segments.first()
+                    if (extractBrandHint(only).isNotEmpty()) only to null else null to only
+                }
+                else -> segments.dropLast(1).joinToString(" • ") to segments.last()
+            }
+
+            return OpenFoodFactsProduct(
+                barcode = cleanBarcode,
+                productName = cleanName,
+                brand = brand,
+                quantityStr = quantityStr,
+                imageUrl = imageUri?.trim()?.takeIf { it.isNotBlank() },
+                isOrganic = isOrganic,
+                timestampAdded = System.currentTimeMillis()
+            )
+        }
+
+        /**
+         * Ajoute de façon idempotente le code-barres (`"EAN: <clé>"`, 7 chiffres pour un code vrac GS1
+         * `20`–`29`, code complet sinon) dans le champ Description / Notes afin qu'il reste visible,
+         * recherchable dans le garde-manger et reconnu automatiquement par le Mode Sortie du scanner.
+         */
+        fun mergeBarcodeIntoDescription(currentDescription: String, barcode: String?): String {
+            val cleanCurrent = currentDescription.trim()
+            val cleanBarcode = barcode
+                ?.let { com.chefinventory.app.network.OpenFoodFactsApiClient.resolveBarcodeLookupKey(it) }
+                ?.takeIf { it.isNotBlank() }
+                ?: return cleanCurrent
+            if (cleanCurrent.contains(cleanBarcode, ignoreCase = true)) {
+                return cleanCurrent
+            }
+            val eanLine = "EAN: $cleanBarcode"
+            return if (cleanCurrent.isEmpty()) eanLine else "$cleanCurrent\n$eanLine"
         }
     }
 }

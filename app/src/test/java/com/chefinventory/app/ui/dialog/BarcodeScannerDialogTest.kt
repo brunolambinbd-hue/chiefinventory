@@ -472,4 +472,41 @@ class BarcodeScannerDialogTest {
             Dispatchers.setMain(testDispatcher)
         }
     }
+
+    @Test
+    @Config(qualifiers = "night")
+    @CoveredRequirement("6.1.1.9")
+    fun testDialogLayout_DarkModeContrastWrappingAndActiveModeVisualToggle() {
+        val themedContext = android.view.ContextThemeWrapper(
+            ApplicationProvider.getApplicationContext(),
+            R.style.Theme_ChefInventory
+        )
+        val binding = com.chefinventory.app.databinding.DialogBarcodeScannerBinding.inflate(
+            android.view.LayoutInflater.from(themedContext)
+        )
+
+        // 1. Hauteur WRAP_CONTENT (aucune troncature sur 2 lignes) et pas de MAJUSCULES forcées
+        assertThat(binding.btnModePantryEntry.layoutParams.height).isEqualTo(android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+        assertThat(binding.btnModePantryExit.layoutParams.height).isEqualTo(android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+        assertThat(binding.btnStartCamera.layoutParams.height).isEqualTo(android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+        assertThat(binding.btnModePantryEntry.isAllCaps).isFalse()
+        assertThat(binding.btnModePantryExit.isAllCaps).isFalse()
+        assertThat(binding.btnStartCamera.isAllCaps).isFalse()
+
+        // 2. En mode sombre, les boutons inactifs et TextButton utilisent une teinte claire lisible
+        BarcodeScannerDialog.updateModeButtonStyles(themedContext, binding, isEntryMode = true)
+        assertThat(androidx.core.graphics.ColorUtils.calculateLuminance(binding.btnModePantryExit.currentTextColor))
+            .isGreaterThan(0.5)
+        assertThat(androidx.core.graphics.ColorUtils.calculateLuminance(binding.btnSearchBarcode.currentTextColor))
+            .isGreaterThan(0.5)
+        assertThat(binding.btnModePantryEntry.strokeWidth).isEqualTo(0)
+        assertThat(binding.btnModePantryExit.strokeWidth).isGreaterThan(0)
+
+        // 3. Bascule vers Mode Sortie -> le style actif/inactif s'inverse visuellement
+        BarcodeScannerDialog.updateModeButtonStyles(themedContext, binding, isEntryMode = false)
+        assertThat(binding.btnModePantryExit.strokeWidth).isEqualTo(0)
+        assertThat(binding.btnModePantryEntry.strokeWidth).isGreaterThan(0)
+        assertThat(androidx.core.graphics.ColorUtils.calculateLuminance(binding.btnModePantryEntry.currentTextColor))
+            .isGreaterThan(0.5)
+    }
 }
