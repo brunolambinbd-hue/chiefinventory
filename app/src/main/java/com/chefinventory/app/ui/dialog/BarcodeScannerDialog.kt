@@ -12,6 +12,7 @@ import com.chefinventory.app.R
 import com.chefinventory.app.data.AppDatabase
 import com.chefinventory.app.databinding.DialogBarcodeScannerBinding
 import com.chefinventory.app.repository.OpenFoodFactsRepository
+import com.chefinventory.app.ui.actvity.BarcodeScannerActivity
 import com.chefinventory.app.ui.actvity.OpenFoodFactsProductDetailActivity
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanner
@@ -56,7 +57,7 @@ object BarcodeScannerDialog {
 
         binding.btnStartCamera.setOnClickListener {
             dialog.dismiss()
-            launchCameraScanner(context, coroutineScope, currentModeIsEntry)
+            launchPreferredScanner(context, coroutineScope, currentModeIsEntry)
         }
 
         binding.btnSearchBarcode.setOnClickListener {
@@ -109,6 +110,30 @@ object BarcodeScannerDialog {
 
     internal var cameraScannerLauncher: ((Context, GmsBarcodeScanner?, Boolean) -> Unit)? = null
     internal var scannerClientProvider: ((Context, GmsBarcodeScannerOptions) -> GmsBarcodeScanner)? = null
+    internal var useMultiFrameScanner: Boolean = true
+
+    internal fun launchPreferredScanner(
+        context: Context,
+        coroutineScope: CoroutineScope,
+        isEntryMode: Boolean
+    ) {
+        if (cameraScannerLauncher != null || !useMultiFrameScanner) {
+            launchCameraScanner(context, coroutineScope, isEntryMode)
+            return
+        }
+        try {
+            val intent = BarcodeScannerActivity.createHomeScanIntent(context, isEntryMode)
+            val launcher = activityLauncher ?: { ctx, itnt -> ctx.startActivity(itnt) }
+            launcher(context, intent)
+        } catch (e: Throwable) {
+            LogManager.e(TAG, "Erreur lors de l'ouverture du lecteur multi-frames", e)
+            showToastSafely(
+                context,
+                context.getString(R.string.toast_camera_viewfinder_error, e.message ?: ""),
+                Toast.LENGTH_SHORT
+            )
+        }
+    }
 
     internal fun launchCameraScanner(
         context: Context,

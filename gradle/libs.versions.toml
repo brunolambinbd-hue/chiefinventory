@@ -24,6 +24,8 @@ imageCropper = "4.6.0"
 truth = "1.4.2"
 jsoup = "1.17.2"
 mlkitTextRecognition = "19.0.1"
+mlkitBarcodeScanning = "18.3.1"
+camerax = "1.4.2"
 constraintlayout = "2.2.1"
 
 # Nouvelle version pour MediaPipe
@@ -65,8 +67,16 @@ image-cropper = { group = "com.vanniktech", name = "android-image-cropper", vers
 # Nouvelle librairie MediaPipe
 mediapipe-tasks-vision = { group = "com.google.mediapipe", name = "tasks-vision", version.ref = "mediaPipe" }
 
-# ML Kit Text Recognition
+# ML Kit Text Recognition & Barcode Scanning
 mlkit-text-recognition = { group = "com.google.android.gms", name = "play-services-mlkit-text-recognition", version.ref = "mlkitTextRecognition" }
+mlkit-barcode-scanning = { group = "com.google.android.gms", name = "play-services-mlkit-barcode-scanning", version.ref = "mlkitBarcodeScanning" }
+
+# CameraX + ML Kit Vision
+androidx-camera-core = { group = "androidx.camera", name = "camera-core", version.ref = "camerax" }
+androidx-camera-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
+androidx-camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
+androidx-camera-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
+androidx-camera-mlkit-vision = { group = "androidx.camera", name = "camera-mlkit-vision", version.ref = "camerax" }
 jsoup = { group = "org.jsoup", name = "jsoup", version.ref = "jsoup" }
 
 # Libraries de Test

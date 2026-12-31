@@ -457,6 +457,19 @@ class EditIngredientDefaultsTest {
         assertWithMessage("La fiche locale d'un produit vrac doit utiliser la clé 7 chiffres")
             .that(vracLocal.barcode)
             .isEqualTo("2720150")
+
+        // 6. Rescan d'un nouveau code-barres -> remplace l'ancienne ligne EAN (et déduplique d'éventuelles multiples lignes EAN) en gardant les notes
+        assertWithMessage("Un rescan doit remplacer l'ancienne ligne EAN et ne garder que la dernière")
+            .that(
+                EditIngredientActivity.mergeBarcodeIntoDescription(
+                    "Acheté en magasin bio\nEAN: 1111111111111\nEAN: 2222222222222",
+                    "5430002484518"
+                )
+            )
+            .isEqualTo("Acheté en magasin bio\nEAN: 5430002484518")
+        assertWithMessage("Sans note libre, un rescan remplace directement l'ancienne ligne EAN")
+            .that(EditIngredientActivity.mergeBarcodeIntoDescription("EAN: 1111111111111", "5430002484518"))
+            .isEqualTo("EAN: 5430002484518")
     }
 
     @Test

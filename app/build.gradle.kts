@@ -163,6 +163,12 @@ dependencies {
     implementation(libs.image.cropper)
     implementation(libs.jsoup)
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    implementation(libs.mlkit.barcode.scanning)
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.androidx.camera.mlkit.vision)
 
     testImplementation(libs.junit)
     testImplementation(libs.truth)

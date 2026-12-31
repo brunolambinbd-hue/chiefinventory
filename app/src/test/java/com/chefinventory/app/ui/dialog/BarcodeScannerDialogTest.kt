@@ -509,4 +509,24 @@ class BarcodeScannerDialogTest {
         assertThat(androidx.core.graphics.ColorUtils.calculateLuminance(binding.btnModePantryEntry.currentTextColor))
             .isGreaterThan(0.5)
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testLaunchPreferredScanner_LaunchesMultiFrameActivityByDefault() {
+        var launchedIntent: android.content.Intent? = null
+        BarcodeScannerDialog.cameraScannerLauncher = null
+        BarcodeScannerDialog.useMultiFrameScanner = true
+        BarcodeScannerDialog.activityLauncher = { _, intent -> launchedIntent = intent }
+
+        val scope = kotlinx.coroutines.CoroutineScope(testDispatcher)
+        BarcodeScannerDialog.launchPreferredScanner(mockContext, scope, isEntryMode = true)
+        assertThat(launchedIntent?.component?.className)
+            .isEqualTo(com.chefinventory.app.ui.actvity.BarcodeScannerActivity::class.java.name)
+        assertThat(launchedIntent?.getStringExtra(com.chefinventory.app.ui.actvity.BarcodeScannerActivity.EXTRA_HOME_SCAN_MODE))
+            .isEqualTo(com.chefinventory.app.ui.actvity.BarcodeScannerActivity.MODE_ENTRY)
+
+        BarcodeScannerDialog.launchPreferredScanner(mockContext, scope, isEntryMode = false)
+        assertThat(launchedIntent?.getStringExtra(com.chefinventory.app.ui.actvity.BarcodeScannerActivity.EXTRA_HOME_SCAN_MODE))
+            .isEqualTo(com.chefinventory.app.ui.actvity.BarcodeScannerActivity.MODE_EXIT)
+    }
 }

@@ -11,6 +11,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -36,9 +37,6 @@ import com.chefinventory.app.utils.CanonicalIngredientResolver
 import com.chefinventory.app.utils.ImageCaptureUtil
 import com.chefinventory.app.utils.IngredientParser
 import com.chefinventory.app.utils.TextRecognitionHelper
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -59,6 +57,19 @@ class EditIngredientActivity : AppCompatActivity() {
     private var selectedExpirationDate: Long? = null
     private var pendingUnknownBarcode: String? = null
     private var linkExtrasApplied: Boolean = false
+
+    private val barcodeScannerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            val rawValue = result.data
+                ?.getStringExtra(BarcodeScannerActivity.EXTRA_SCANNED_BARCODE)
+                ?.trim()
+            if (!rawValue.isNullOrBlank()) {
+                lookupBarcodeAndPrefill(rawValue)
+            }
+        }
+    }
 
     private val viewModel: EditIngredientViewModel by viewModels {
         val app = application as ChefInventoryApplication
@@ -330,31 +341,7 @@ class EditIngredientActivity : AppCompatActivity() {
 
     private fun launchBarcodeScanner() {
         try {
-            val options = GmsBarcodeScannerOptions.Builder()
-                .setBarcodeFormats(
-                    Barcode.FORMAT_EAN_13,
-                    Barcode.FORMAT_EAN_8,
-                    Barcode.FORMAT_UPC_A,
-                    Barcode.FORMAT_UPC_E
-                )
-                .enableAutoZoom()
-                .build()
-
-            GmsBarcodeScanning.getClient(this, options)
-                .startScan()
-                .addOnSuccessListener { barcode ->
-                    val rawValue = barcode.rawValue?.trim()
-                    if (!rawValue.isNullOrBlank()) {
-                        lookupBarcodeAndPrefill(rawValue)
-                    }
-                }
-                .addOnFailureListener { e ->
-                    Toast.makeText(
-                        this,
-                        getString(R.string.toast_camera_scan_cancelled, e.message ?: ""),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
+            barcodeScannerLauncher.launch(BarcodeScannerActivity.createResultIntent(this))
         } catch (e: Throwable) {
             Toast.makeText(
                 this,
@@ -1132,10 +1119,15 @@ class EditIngredientActivity : AppCompatActivity() {
             )
         }
 
+        private val EAN_LINE_REGEX = Regex("(?i)^EAN\\s*:.*$")
+
         /**
-         * Ajoute de façon idempotente le code-barres (`"EAN: <clé>"`, 7 chiffres pour un code vrac GS1
-         * `20`–`29`, code complet sinon) dans le champ Description / Notes afin qu'il reste visible,
-         * recherchable dans le garde-manger et reconnu automatiquement par le Mode Sortie du scanner.
+         * Met à jour la ligne `EAN: <clé>` (7 chiffres pour un code vrac GS1 `20`–`29`, code complet sinon)
+         * dans le champ Description / Notes afin qu'il reste visible, recherchable dans le garde-manger
+         * et reconnu automatiquement par le Mode Sortie du scanner.
+         *
+         * Toute ancienne ligne `EAN: …` est remplacée pour ne conserver que le dernier code scanné,
+         * tout en préservant intégralement les autres notes de l'utilisateur.
          */
         fun mergeBarcodeIntoDescription(currentDescription: String, barcode: String?): String {
             val cleanCurrent = currentDescription.trim()
@@ -1143,11 +1135,17 @@ class EditIngredientActivity : AppCompatActivity() {
                 ?.let { com.chefinventory.app.network.OpenFoodFactsApiClient.resolveBarcodeLookupKey(it) }
                 ?.takeIf { it.isNotBlank() }
                 ?: return cleanCurrent
-            if (cleanCurrent.contains(cleanBarcode, ignoreCase = true)) {
-                return cleanCurrent
-            }
+            val remainingLines = cleanCurrent
+                .lines()
+                .map { it.trimEnd() }
+                .filter { line -> !EAN_LINE_REGEX.matches(line.trim()) }
+                .dropLastWhile { it.isBlank() }
             val eanLine = "EAN: $cleanBarcode"
-            return if (cleanCurrent.isEmpty()) eanLine else "$cleanCurrent\n$eanLine"
+            return if (remainingLines.isEmpty()) {
+                eanLine
+            } else {
+                (remainingLines + eanLine).joinToString("\n")
+            }
         }
     }
 }

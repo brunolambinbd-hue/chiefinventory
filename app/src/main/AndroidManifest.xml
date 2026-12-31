@@ -94,6 +94,13 @@
             android:label="Édition Produit Code-Barres"
             android:theme="@style/Theme.ChefInventory" />
 
+        <!-- Lecteur code-barres CameraX multi-frames avec indicateur de confiance -->
+        <activity
+            android:name=".ui.actvity.BarcodeScannerActivity"
+            android:exported="false"
+            android:label="@string/barcode_scanner_title"
+            android:theme="@style/Theme.ChefInventory" />
+
         <!-- Déclaration de l'activité de la librairie de recadrage avec un thème approprié -->
         <activity
             android:name="com.canhub.cropper.CropImageActivity"

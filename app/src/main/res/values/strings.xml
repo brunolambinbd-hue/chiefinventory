@@ -250,6 +250,17 @@
     <string name="toast_please_enter_barcode">Veuillez saisir un code-barres EAN13</string>
     <string name="toast_camera_scan_cancelled">Scan caméra annulé ou indisponible : %1$s</string>
     <string name="toast_camera_viewfinder_error">Erreur d\'ouverture du viseur caméra : %1$s</string>
+    <string name="barcode_scanner_title">Scanner un code-barres</string>
+    <string name="barcode_scanner_mode_entry">🟢 Mode Entrée</string>
+    <string name="barcode_scanner_mode_exit">🔴 Mode Sortie</string>
+    <string name="barcode_scanner_prompt_aim">Placez le code-barres dans le cadre</string>
+    <string name="barcode_scanner_stabilizing_format">Confiance : %1$d/%2$d — maintenez stable…</string>
+    <string name="barcode_scanner_confirmed_format">Code confirmé (%1$d/%2$d) ✓</string>
+    <string name="barcode_scanner_invalid_checksum_hint">Lecture imprécise — stabilisez ou activez le flash</string>
+    <string name="barcode_scanner_torch_off">🔦 Flash</string>
+    <string name="barcode_scanner_torch_on">🔦 Allumé</string>
+    <string name="barcode_scanner_manual_entry">⌨️ Saisir le code manuellement</string>
+    <string name="barcode_scanner_close_cd">Fermer le lecteur de code-barres</string>
     <string name="toast_product_consumed_format">🔴 Consommé : %1$s (Reste : %2$s %3$s)</string>
     <string name="unit_default_single">unité</string>
     <string name="rapport_signatures">Rapport des signatures</string>

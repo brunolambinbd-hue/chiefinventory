@@ -198,6 +198,17 @@
     <string name="toast_please_enter_barcode">Please enter an EAN13 barcode</string>
     <string name="toast_camera_scan_cancelled">Camera scan cancelled or unavailable: %1$s</string>
     <string name="toast_camera_viewfinder_error">Error opening camera viewfinder: %1$s</string>
+    <string name="barcode_scanner_title">Scan a barcode</string>
+    <string name="barcode_scanner_mode_entry">🟢 Entry Mode</string>
+    <string name="barcode_scanner_mode_exit">🔴 Exit Mode</string>
+    <string name="barcode_scanner_prompt_aim">Align the barcode inside the frame</string>
+    <string name="barcode_scanner_stabilizing_format">Confidence: %1$d/%2$d — hold steady…</string>
+    <string name="barcode_scanner_confirmed_format">Barcode confirmed (%1$d/%2$d) ✓</string>
+    <string name="barcode_scanner_invalid_checksum_hint">Unclear scan — hold steady or toggle flash</string>
+    <string name="barcode_scanner_torch_off">🔦 Flash</string>
+    <string name="barcode_scanner_torch_on">🔦 Flash ON</string>
+    <string name="barcode_scanner_manual_entry">⌨️ Enter code manually</string>
+    <string name="barcode_scanner_close_cd">Close barcode scanner</string>
     <string name="toast_product_consumed_format">🔴 Consumed: %1$s (Remaining: %2$s %3$s)</string>
     <string name="unit_default_single">unit</string>
     <string name="rapport_signatures">Signature Report</string>

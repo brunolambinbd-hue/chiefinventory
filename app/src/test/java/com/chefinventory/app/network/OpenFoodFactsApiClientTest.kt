@@ -1173,4 +1173,57 @@ class OpenFoodFactsApiClientTest {
         val deProduct = OpenFoodFactsApiClient.parseProductJson("3396410012345", multiLangJson, preferredLang = "de")
         assertThat(deProduct?.productName).isEqualTo("Emmental")
     }
+
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testParseProductJson_BelgianBilingualUsesGenericNameAndLocalizedFrontImageBeforeNlFallback() {
+        // Cas réel belge (ex. Boni / Colruyt) : product_name est en néerlandais, product_name_fr est vide,
+        // mais generic_name_fr et selected_images.front.display.fr contiennent la version française !
+        val belgianBoniJson = """
+            {
+              "status": 1,
+              "product": {
+                "product_name": "Luikse wafels",
+                "product_name_fr": "",
+                "generic_name_fr": "Gaufres de Liège",
+                "generic_name_nl": "Luikse wafels",
+                "brands": "Boni Selection",
+                "quantity": "550 g",
+                "image_url": "https://images.openfoodfacts.org/images/products/540/014/123/4567/front_nl.12.400.jpg",
+                "selected_images": {
+                  "front": {
+                    "display": {
+                      "fr": "https://images.openfoodfacts.org/images/products/540/014/123/4567/front_fr.15.400.jpg",
+                      "nl": "https://images.openfoodfacts.org/images/products/540/014/123/4567/front_nl.12.400.jpg"
+                    }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+
+        // 1. Utilisateur FR (fr_BE) -> récupère generic_name_fr ("Gaufres de Liège") et la face FR de la photo
+        val frProduct = OpenFoodFactsApiClient.parseProductJson("5400141234567", belgianBoniJson, preferredLang = "fr")
+        assertThat(frProduct?.productName).isEqualTo("Gaufres de Liège")
+        assertThat(frProduct?.imageUrl).contains("front_fr.15.400.jpg")
+
+        // 2. Utilisateur NL (nl_BE) -> récupère le nom néerlandais et la face NL de la photo
+        val nlProduct = OpenFoodFactsApiClient.parseProductJson("5400141234567", belgianBoniJson, preferredLang = "nl")
+        assertThat(nlProduct?.productName).isEqualTo("Luikse wafels")
+        assertThat(nlProduct?.imageUrl).contains("front_nl.12.400.jpg")
+
+        // 3. Priorité abbreviated_product_name_<lang> avant generic_name_<lang>
+        val abbreviatedJson = """
+            {
+              "status": 1,
+              "product": {
+                "product_name": "Luikse wafels",
+                "abbreviated_product_name_fr": "Gaufres Boni",
+                "generic_name_fr": "Gaufres de Liège au sucre perlé"
+              }
+            }
+        """.trimIndent()
+        val abbrProduct = OpenFoodFactsApiClient.parseProductJson("5400141234567", abbreviatedJson, preferredLang = "fr")
+        assertThat(abbrProduct?.productName).isEqualTo("Gaufres Boni")
+    }
 }

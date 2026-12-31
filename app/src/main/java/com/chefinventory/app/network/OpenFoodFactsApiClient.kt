@@ -137,12 +137,16 @@ object OpenFoodFactsApiClient {
         val safePageSize = pageSize.coerceIn(1, 24)
         val userLang = Locale.getDefault().language.trim().lowercase(Locale.ROOT).takeIf { it.length == 2 } ?: "fr"
         val langs = buildSearchLangs(userLang)
-        val nameFields = if (userLang == "fr") "product_name_fr,product_name" else "product_name_$userLang,product_name_fr,product_name"
+        val nameFields = if (userLang == "fr") {
+            "product_name_fr,abbreviated_product_name_fr,generic_name_fr,product_name"
+        } else {
+            "product_name_$userLang,abbreviated_product_name_$userLang,generic_name_$userLang,product_name_fr,product_name"
+        }
         return "https://search.openfoodfacts.org/search" +
             "?q=$encoded" +
             "&langs=$langs" +
             "&page_size=$safePageSize" +
-            "&fields=code,$nameFields,brands,quantity,image_url,image_front_url,image_front_small_url,labels,labels_tags,images,nutriscore_grade"
+            "&fields=code,$nameFields,brands,quantity,image_url,image_front_url,image_front_small_url,selected_images,labels,labels_tags,images,nutriscore_grade"
     }
 
     /**
@@ -212,7 +216,11 @@ object OpenFoodFactsApiClient {
         val encoded = URLEncoder.encode(query.trim(), "UTF-8")
         val safePageSize = pageSize.coerceIn(1, 24)
         val userLang = Locale.getDefault().language.trim().lowercase(Locale.ROOT).takeIf { it.length == 2 } ?: "fr"
-        val nameFields = if (userLang == "fr") "product_name_fr,product_name" else "product_name_$userLang,product_name_fr,product_name"
+        val nameFields = if (userLang == "fr") {
+            "product_name_fr,abbreviated_product_name_fr,generic_name_fr,product_name"
+        } else {
+            "product_name_$userLang,abbreviated_product_name_$userLang,generic_name_$userLang,product_name_fr,product_name"
+        }
         return SEARCH_FALLBACK_HOSTS.map { host ->
             "https://$host/cgi/search.pl" +
                 "?search_terms=$encoded" +
@@ -220,7 +228,7 @@ object OpenFoodFactsApiClient {
                 "&action=process" +
                 "&json=1" +
                 "&page_size=$safePageSize" +
-                "&fields=code,$nameFields,brands,quantity,image_url,image_front_url,image_front_small_url,labels,labels_tags,images,nutriscore_grade"
+                "&fields=code,$nameFields,brands,quantity,image_url,image_front_url,image_front_small_url,selected_images,labels,labels_tags,images,nutriscore_grade"
         }
     }
 
@@ -254,6 +262,54 @@ object OpenFoodFactsApiClient {
     }
 
     /**
+     * Extrait le nom produit le mieux adapté à la langue active de l'utilisateur [preferredLang]
+     * (essentiel en Belgique bilingue FR/NL où `product_name_fr` est souvent vide alors que
+     * `abbreviated_product_name_fr` ou `generic_name_fr` contient le nom français légal) :
+     * `product_name_<lang>` → `abbreviated_product_name_<lang>` → `generic_name_<lang>` → `product_name` → `product_name_fr`.
+     */
+    internal fun extractLocalizedProductName(
+        obj: JSONObject,
+        preferredLang: String = Locale.getDefault().language
+    ): String? {
+        val lang = preferredLang.trim().lowercase(Locale.ROOT).takeIf { it.length == 2 }
+        if (lang != null) {
+            for (field in listOf("product_name_$lang", "abbreviated_product_name_$lang", "generic_name_$lang")) {
+                val value = obj.optString(field, "").trim()
+                if (value.isNotEmpty()) return value
+            }
+        }
+        val generic = obj.optString("product_name", "").trim()
+        if (generic.isNotEmpty()) return generic
+        val frFallback = obj.optString("product_name_fr", "").trim()
+        return frFallback.ifBlank { null }
+    }
+
+    /**
+     * Extrait l'URL de la photo packaging en donnant priorité à la face dans la langue de l'utilisateur
+     * (`selected_images.front.display.<lang>`, ex. face française d'un emballage belge bilingue FR/NL),
+     * puis repli sur `image_url` / `image_front_url`.
+     */
+    internal fun extractLocalizedProductImageUrl(
+        obj: JSONObject,
+        preferredLang: String = Locale.getDefault().language
+    ): String? {
+        val lang = preferredLang.trim().lowercase(Locale.ROOT).takeIf { it.length == 2 }
+        if (lang != null) {
+            val localizedDisplay = obj.optJSONObject("selected_images")
+                ?.optJSONObject("front")
+                ?.optJSONObject("display")
+                ?.optString(lang, "")
+                ?.trim()
+                .orEmpty()
+            if (localizedDisplay.isNotEmpty()) return localizedDisplay
+        }
+        return obj.optString("image_url", "")
+            .ifBlank { obj.optString("image_front_url", "") }
+            .trim()
+            .ifBlank { null }
+    }
+
+    /**
      * Parse une réponse JSON de l'API Open Food Facts v2 et construit un objet [OpenFoodFactsProduct].
      *
      * @param barcode Le code-barres EAN13 du produit.
@@ -277,16 +333,13 @@ object OpenFoodFactsApiClient {
 
             val product = root.optJSONObject("product") ?: return null
 
-            val productName = extractLocalizedText(product, "product_name", preferredLang)
+            val productName = extractLocalizedProductName(product, preferredLang)
 
             val brand = product.optString("brands", "").trim().ifBlank { null }
             val quantityStr = product.optString("quantity", "").trim().ifBlank { null }
             val nutriScore = product.optString("nutriscore_grade", "").trim().uppercase().ifBlank { null }
 
-            val imageUrl = product.optString("image_url", "")
-                .ifBlank { product.optString("image_front_url", "") }
-                .trim()
-                .ifBlank { null }
+            val imageUrl = extractLocalizedProductImageUrl(product, preferredLang)
 
             val ingredientsText = extractLocalizedText(product, "ingredients_text", preferredLang)
 
@@ -465,7 +518,7 @@ object OpenFoodFactsApiClient {
 
                 val imageUrl = extractSearchImageUrl(barcode, item) ?: continue
 
-                val productName = extractLocalizedText(item, "product_name")
+                val productName = extractLocalizedProductName(item)
                 val brand = extractBrands(item)
                 if (productName == null && brand == null) continue
 
@@ -523,7 +576,22 @@ object OpenFoodFactsApiClient {
      * @param item Objet JSON du produit issu de Search-a-licious ou API v2.
      * @return L'URL HTTP de la photo packaging, ou `null` si aucune image n'est exploitable.
      */
-    internal fun extractSearchImageUrl(barcode: String, item: JSONObject): String? {
+    internal fun extractSearchImageUrl(
+        barcode: String,
+        item: JSONObject,
+        preferredLang: String = Locale.getDefault().language
+    ): String? {
+        val lang = preferredLang.trim().lowercase(Locale.ROOT).takeIf { it.length == 2 }
+        if (lang != null) {
+            val localizedDisplay = item.optJSONObject("selected_images")
+                ?.optJSONObject("front")
+                ?.optJSONObject("display")
+                ?.optString(lang, "")
+                ?.trim()
+                .orEmpty()
+            if (localizedDisplay.isNotEmpty()) return localizedDisplay
+        }
+
         val direct = item.optString("image_front_url", "")
             .ifBlank { item.optString("image_url", "") }
             .ifBlank { item.optString("image_front_small_url", "") }
@@ -536,17 +604,18 @@ object OpenFoodFactsApiClient {
             ?.optJSONObject("front")
             ?: return null
 
-        val preferredLang = when {
+        val chosenLang = when {
+            lang != null && front.has(lang) -> lang
             front.has("fr") -> "fr"
             front.has("en") -> "en"
             else -> front.keys().asSequence().firstOrNull()
         } ?: return null
 
-        val rev = front.optJSONObject(preferredLang)?.optInt("rev", 0) ?: 0
+        val rev = front.optJSONObject(chosenLang)?.optInt("rev", 0) ?: 0
         if (rev <= 0) return null
 
         val barcodePath = buildOpenFoodFactsBarcodePath(barcode) ?: return null
-        return "https://images.openfoodfacts.org/images/products/$barcodePath/front_$preferredLang.$rev.400.jpg"
+        return "https://images.openfoodfacts.org/images/products/$barcodePath/front_$chosenLang.$rev.400.jpg"
     }
 
     /**
