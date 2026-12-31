@@ -158,7 +158,7 @@ class StandardCatalogAdapter(
         fun determineStockState(isSelected: Boolean, currentQuantity: Double, threshold: Double): CatalogStockState {
             return if (!isSelected || currentQuantity <= 0.0) {
                 CatalogStockState.OUT_OF_STOCK
-            } else if (currentQuantity <= threshold) {
+            } else if (currentQuantity < threshold) {
                 CatalogStockState.LOW_STOCK
             } else {
                 CatalogStockState.HEALTHY_STOCK

@@ -76,7 +76,7 @@ class IngredientAdapter(
 
             val thresholdVal = ingredient.effectiveMinThreshold
             val isOutOfStock = qtyVal <= 0.0
-            val isLowStock = qtyVal <= thresholdVal && qtyVal > 0.0
+            val isLowStock = qtyVal < thresholdVal && qtyVal > 0.0
 
             val formattedThreshold = formatDoubleValue(thresholdVal)
             val packInfoStr = formatPackInfo(ingredient.packSize, context)

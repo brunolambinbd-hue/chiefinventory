@@ -11,12 +11,12 @@ import org.junit.Test
 class ShoppingListActivityMinThresholdTypeBTest {
 
     @Test
-    fun `shoppingList should include ingredients with quantity below or equal to minThreshold even if quantity greater than 0`() {
+    fun `shoppingList should include ingredients with quantity strictly below minThreshold even if quantity greater than 0`() {
         val lowStockItem = Ingredient(
             name = "Lait demi-écrémé",
             quantity = 0.25,
             unit = "l",
-            minThreshold = 0.25,
+            minThreshold = 0.5,
             stockPolicy = "PERMANENT"
         )
 
@@ -28,13 +28,19 @@ class ShoppingListActivityMinThresholdTypeBTest {
             stockPolicy = "PERMANENT"
         )
 
-        val daoList = listOf(lowStockItem, outOfStockItem)
+        val healthyAtThresholdItem = Ingredient(
+            name = "Sauce Tomate Petit Pot",
+            quantity = 1.0,
+            unit = "pot",
+            minThreshold = 1.0,
+            stockPolicy = "PERMANENT"
+        )
 
-        // Verifie que les 2 articles (aussi bien le stock faible a 0.25 que la rupture a 0.0) sont conserves pour l'IHM
-        val displayedList = daoList.filter { (it.quantity ?: 0.0) <= (it.minThreshold ?: 0.0) }
+        val daoList = listOf(lowStockItem, outOfStockItem, healthyAtThresholdItem)
 
-        assertThat(displayedList).hasSize(2)
-        assertThat(displayedList).contains(lowStockItem)
-        assertThat(displayedList).contains(outOfStockItem)
+        // Vérifie que seuls les articles à 0 ou strictement sous le seuil minimum sont conservés
+        val displayedList = daoList.filter { com.chefinventory.app.ui.viewmodel.ShoppingListViewModel.isIngredientNeedingPurchase(it) }
+
+        assertThat(displayedList).containsExactly(lowStockItem, outOfStockItem)
     }
 }

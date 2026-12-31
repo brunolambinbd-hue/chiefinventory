@@ -359,7 +359,7 @@ object RecipeShoppingPlanner {
             return false
         }
         val qty = ingredient.quantity
-        return qty == null || qty <= ingredient.effectiveMinThreshold || ingredient.effectiveQuantity == 0.0
+        return qty == null || qty <= 0.0 || qty < ingredient.effectiveMinThreshold
     }
 
     /**

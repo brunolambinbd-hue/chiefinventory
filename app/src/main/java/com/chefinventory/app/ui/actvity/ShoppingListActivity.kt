@@ -89,8 +89,12 @@ class ShoppingListActivity : AppCompatActivity() {
             boughtRecipeAdapter.setLinkedIngredients(map)
         }
 
-        viewModel.refreshPersistedCheckedItems()
         viewModel.beautifyPersistedRecipeItems()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.refreshPersistedCheckedItems()
     }
 
     /**

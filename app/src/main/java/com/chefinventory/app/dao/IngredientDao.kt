@@ -14,7 +14,7 @@ interface IngredientDao {
     @Query("SELECT * FROM ingredients ORDER BY name")
     fun getAll(): LiveData<List<Ingredient>>
 
-    @Query("SELECT * FROM ingredients WHERE ((quantity <= COALESCE(minThreshold, 0.0) OR quantity IS NULL OR quantity = 0) AND stockPolicy = 'PERMANENT') OR (toBuy = 1 AND (quantity IS NULL OR quantity <= 0)) ORDER BY category, name")
+    @Query("SELECT * FROM ingredients WHERE ((quantity < COALESCE(minThreshold, 0.0) OR quantity IS NULL OR quantity <= 0) AND stockPolicy = 'PERMANENT') OR (toBuy = 1 AND (quantity IS NULL OR quantity <= 0)) ORDER BY category, name")
     fun getOutOfStockIngredients(): LiveData<List<Ingredient>>
 
     @Query("SELECT * FROM ingredients")

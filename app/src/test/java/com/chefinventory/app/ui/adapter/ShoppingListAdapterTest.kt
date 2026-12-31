@@ -133,12 +133,12 @@ class ShoppingListAdapterTest {
     }
 
     @Test
-    fun `low stock item with quantity greater than zero but at or below minThreshold should not be checked or struck through`() {
+    fun `low stock item with quantity greater than zero but strictly below minThreshold should not be checked or struck through`() {
         val adapter = ShoppingListAdapter { _, _ -> }
         val lowStockMilk = Ingredient(
             id = 42L,
             name = "Lait demi-écrémé",
-            quantity = 2.0,
+            quantity = 1.0,
             unit = "l",
             minThreshold = 2.0,
             packSize = 6.0,
@@ -148,7 +148,8 @@ class ShoppingListAdapterTest {
         adapter.submitList(listOf(lowStockMilk))
         adapter.onBindViewHolder(vh, 0)
 
-        assertThat(ShoppingListAdapter.isItemBought(currentQty = 2.0, targetThreshold = 2.0)).isFalse()
+        assertThat(ShoppingListAdapter.isItemBought(currentQty = 1.0, targetThreshold = 1.0)).isTrue()
+        assertThat(ShoppingListAdapter.isItemBought(currentQty = 2.0, targetThreshold = 2.0)).isTrue()
         assertThat(ShoppingListAdapter.isItemBought(currentQty = 1.0, targetThreshold = 2.0)).isFalse()
         assertThat(ShoppingListAdapter.isItemBought(currentQty = 0.0, targetThreshold = 0.0)).isFalse()
         assertThat(ShoppingListAdapter.isItemBought(currentQty = 8.0, targetThreshold = 2.0)).isTrue()

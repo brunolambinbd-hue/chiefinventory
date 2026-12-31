@@ -210,15 +210,15 @@ class ShoppingListAdapter(
 
         /**
          * Détermine si l'article est considéré comme déjà acheté/reconstitué :
-         * strictement au-dessus du seuil d'alerte (évite qu'un article en Stock Faible avec `qty > 0`
-         * mais `qty <= minThreshold` n'arrive déjà coché et barré dans la liste de courses).
+         * stock strictement positif et ayant atteint ou dépassé le seuil minimum cible
+         * (évite qu'un article en Stock Faible avec `0 < qty < minThreshold` ou à `0` n'arrive déjà coché).
          *
          * @param currentQty Quantité actuellement en stock.
-         * @param targetThreshold Seuil minimal d'alerte configuré pour l'article.
-         * @return `true` si le stock courant dépasse strictement le seuil cible (borné à `>= 0.0`).
+         * @param targetThreshold Seuil minimal souhaité configuré pour l'article.
+         * @return `true` si le stock courant est strictement positif et `>= targetThreshold` (borné à `>= 0.0`).
          */
         fun isItemBought(currentQty: Double, targetThreshold: Double): Boolean {
-            return currentQty > targetThreshold.coerceAtLeast(0.0)
+            return currentQty > 0.0 && currentQty >= targetThreshold.coerceAtLeast(0.0)
         }
 
         /**

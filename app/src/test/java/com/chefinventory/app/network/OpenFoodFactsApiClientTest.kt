@@ -15,6 +15,7 @@ class OpenFoodFactsApiClientTest {
     @After
     fun tearDown() {
         OpenFoodFactsApiClient.resetBaseUrlProvider()
+        OpenFoodFactsApiClient.resetSearchUrlProvider()
     }
 
     @Test
@@ -959,6 +960,157 @@ class OpenFoodFactsApiClientTest {
                 .isEqualTo(OpenFoodFactsApiClient.PackagingSearchResult.NetworkError)
         } finally {
             OpenFoodFactsApiClient.resetSearchUrlProvider()
+            try { serverSocket.close() } catch (_: Exception) {}
+            try { thread.join(1000) } catch (_: Exception) {}
+        }
+    }
+
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testNormalizeBarcodeAndDefaultSisterDatabaseUrls() {
+        assertThat(OpenFoodFactsApiClient.normalizeBarcode("3 596200 056116")).isEqualTo("3596200056116")
+        assertThat(OpenFoodFactsApiClient.normalizeBarcode("  359-6200-056116  ")).isEqualTo("3596200056116")
+        assertThat(OpenFoodFactsApiClient.normalizeBarcode("   ")).isEmpty()
+
+        val fallbackBarcodeUrls = OpenFoodFactsApiClient.defaultFallbackBaseUrls("3596200056116")
+        assertThat(fallbackBarcodeUrls).containsExactly(
+            "https://world.openbeautyfacts.org/api/v2/product/3596200056116.json",
+            "https://world.openproductsfacts.org/api/v2/product/3596200056116.json",
+            "https://world.openpetfoodfacts.org/api/v2/product/3596200056116.json"
+        ).inOrder()
+
+        val fallbackSearchUrls = OpenFoodFactsApiClient.defaultFallbackSearchUrls("Weleda", 10)
+        assertThat(fallbackSearchUrls).hasSize(2)
+        assertThat(fallbackSearchUrls[0]).startsWith("https://world.openbeautyfacts.org/cgi/search.pl?search_terms=Weleda")
+        assertThat(fallbackSearchUrls[1]).startsWith("https://world.openproductsfacts.org/cgi/search.pl?search_terms=Weleda")
+    }
+
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testFetchProductByBarcode_CascadesToSisterDatabasesOn404OrStatusZeroAndStopsOnNetworkError() {
+        val requestedPaths = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val serverSocket = ServerSocket(0, 10, InetAddress.getByName("127.0.0.1"))
+        val port = serverSocket.localPort
+
+        val thread = Thread {
+            try {
+                while (!serverSocket.isClosed) {
+                    val socket = try { serverSocket.accept() } catch (_: Exception) { break }
+                    val requestLine = socket.getInputStream().bufferedReader().readLine() ?: ""
+                    val path = requestLine.split(" ").getOrNull(1).orEmpty()
+                    requestedPaths.add(path)
+
+                    val resp = when {
+                        path == "/beauty/3596200056116.json" -> {
+                            val json = """{"status":1,"product":{"product_name":"Weleda Skin Food Super Serum","brands":"Weleda","quantity":"30ml","image_front_url":"https://images.openbeautyfacts.org/weleda.jpg"}}"""
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${json.toByteArray().size}\r\nConnection: close\r\n\r\n$json"
+                        }
+                        path == "/food/9999999999999.json" -> {
+                            val json = """{"status":0,"status_verbose":"product not found"}"""
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${json.toByteArray().size}\r\nConnection: close\r\n\r\n$json"
+                        }
+                        path == "/products/9999999999999.json" -> {
+                            val json = """{"status":1,"product":{"product_name":"Lame De Rasoir","brands":"Wilkinson"}}"""
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${json.toByteArray().size}\r\nConnection: close\r\n\r\n$json"
+                        }
+                        path == "/food/500500.json" ->
+                            "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        else ->
+                            "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                    }
+                    socket.getOutputStream().write(resp.toByteArray())
+                    socket.getOutputStream().flush()
+                    socket.close()
+                }
+            } catch (_: Exception) {}
+        }
+        thread.start()
+
+        try {
+            OpenFoodFactsApiClient.baseUrlProvider = { "http://127.0.0.1:$port/food/$it.json" }
+            OpenFoodFactsApiClient.fallbackBaseUrlsProvider = {
+                listOf(
+                    "http://127.0.0.1:$port/beauty/$it.json",
+                    "http://127.0.0.1:$port/products/$it.json"
+                )
+            }
+
+            // 1. Alimentaire 404 -> trouvé sur Open Beauty Facts (avec normalisation des espaces dans le code-barres)
+            val weleda = OpenFoodFactsApiClient.fetchProductByBarcode("3 596200 056116", timeoutMs = 1500)
+            assertThat(weleda).isNotNull()
+            assertThat(weleda?.barcode).isEqualTo("3596200056116")
+            assertThat(weleda?.productName).isEqualTo("Weleda Skin Food Super Serum")
+            assertThat(weleda?.brand).isEqualTo("Weleda")
+            assertThat(weleda?.quantityStr).isEqualTo("30ml")
+            assertThat(requestedPaths).containsExactly("/food/3596200056116.json", "/beauty/3596200056116.json").inOrder()
+
+            // 2. Alimentaire status=0 -> Beauty 404 -> trouvé sur Open Products Facts
+            requestedPaths.clear()
+            val razor = OpenFoodFactsApiClient.fetchProductByBarcode("9999999999999", timeoutMs = 1500)
+            assertThat(razor?.productName).isEqualTo("Lame De Rasoir")
+            assertThat(requestedPaths).containsExactly(
+                "/food/9999999999999.json",
+                "/beauty/9999999999999.json",
+                "/products/9999999999999.json"
+            ).inOrder()
+
+            // 3. Erreur réseau / HTTP 500 sur la base principale -> interrompt immédiatement la cascade
+            requestedPaths.clear()
+            assertThat(OpenFoodFactsApiClient.fetchProductByBarcode("500500", timeoutMs = 1500)).isNull()
+            assertThat(requestedPaths).containsExactly("/food/500500.json")
+        } finally {
+            try { serverSocket.close() } catch (_: Exception) {}
+            try { thread.join(1000) } catch (_: Exception) {}
+        }
+    }
+
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testSearchProductsWithBrand_FallsBackToSisterDatabasesWhenFoodSearchIsEmpty() {
+        val serverSocket = ServerSocket(0, 10, InetAddress.getByName("127.0.0.1"))
+        val port = serverSocket.localPort
+
+        val thread = Thread {
+            try {
+                while (!serverSocket.isClosed) {
+                    val socket = try { serverSocket.accept() } catch (_: Exception) { break }
+                    val requestLine = socket.getInputStream().bufferedReader().readLine() ?: ""
+                    val path = requestLine.split(" ").getOrNull(1).orEmpty()
+
+                    val body = if (path.startsWith("/beauty/")) {
+                        """{"products":[{"code":"3596200056116","product_name":"Weleda Skin Food","brands":"Weleda","quantity":"30ml","image_front_url":"https://images.openbeautyfacts.org/weleda.jpg"}]}"""
+                    } else {
+                        """{"hits":[]}"""
+                    }
+                    val resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.toByteArray().size}\r\nConnection: close\r\n\r\n$body"
+                    socket.getOutputStream().write(resp.toByteArray())
+                    socket.getOutputStream().flush()
+                    socket.close()
+                }
+            } catch (_: Exception) {}
+        }
+        thread.start()
+
+        try {
+            OpenFoodFactsApiClient.searchUrlProvider = { q, _ ->
+                "http://127.0.0.1:$port/food/?q=${java.net.URLEncoder.encode(q, "UTF-8")}"
+            }
+            OpenFoodFactsApiClient.fallbackSearchUrlsProvider = { q, _ ->
+                listOf("http://127.0.0.1:$port/beauty/?q=${java.net.URLEncoder.encode(q, "UTF-8")}")
+            }
+
+            val result = OpenFoodFactsApiClient.searchProductsWithBrand(
+                productQuery = "Skin Food",
+                brandQuery = "Weleda",
+                timeoutMs = 1500,
+                countryCode = ""
+            )
+            assertThat(result).isInstanceOf(OpenFoodFactsApiClient.PackagingSearchResult.Success::class.java)
+            val products = (result as OpenFoodFactsApiClient.PackagingSearchResult.Success).products
+            assertThat(products).hasSize(1)
+            assertThat(products.first().barcode).isEqualTo("3596200056116")
+            assertThat(products.first().brand).isEqualTo("Weleda")
+        } finally {
             try { serverSocket.close() } catch (_: Exception) {}
             try { thread.join(1000) } catch (_: Exception) {}
         }

@@ -85,6 +85,7 @@ class AdapterDiffCallbacksCoverageTypeBTest {
         assertThat(StandardCatalogAdapter.determineStockState(isSelected = false, currentQuantity = 10.0, threshold = 5.0)).isEqualTo(CatalogStockState.OUT_OF_STOCK)
         assertThat(StandardCatalogAdapter.determineStockState(isSelected = true, currentQuantity = 0.0, threshold = 5.0)).isEqualTo(CatalogStockState.OUT_OF_STOCK)
         assertThat(StandardCatalogAdapter.determineStockState(isSelected = true, currentQuantity = 3.0, threshold = 5.0)).isEqualTo(CatalogStockState.LOW_STOCK)
+        assertThat(StandardCatalogAdapter.determineStockState(isSelected = true, currentQuantity = 5.0, threshold = 5.0)).isEqualTo(CatalogStockState.HEALTHY_STOCK)
         assertThat(StandardCatalogAdapter.determineStockState(isSelected = true, currentQuantity = 10.0, threshold = 5.0)).isEqualTo(CatalogStockState.HEALTHY_STOCK)
     }
 

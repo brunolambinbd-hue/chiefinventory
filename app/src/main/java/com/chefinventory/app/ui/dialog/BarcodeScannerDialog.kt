@@ -84,7 +84,12 @@ object BarcodeScannerDialog {
 
         try {
             val options = GmsBarcodeScannerOptions.Builder()
-                .setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_UPC_A)
+                .setBarcodeFormats(
+                    Barcode.FORMAT_EAN_13,
+                    Barcode.FORMAT_EAN_8,
+                    Barcode.FORMAT_UPC_A,
+                    Barcode.FORMAT_UPC_E
+                )
                 .enableAutoZoom()
                 .build()
 
@@ -137,13 +142,14 @@ object BarcodeScannerDialog {
                 OpenFoodFactsRepository(database.openFoodFactsDao())
             }
 
+            val cleanBarcode = com.chefinventory.app.network.OpenFoodFactsApiClient.normalizeBarcode(barcode)
             if (isEntryMode) {
-                // MODE ENTRÉE (COURSES & RANGEMENT) -> Recherche OFF et ouverture fiche produit
-                val product = offRepo.getProductByBarcode(barcode)
+                // MODE ENTRÉE (COURSES & RANGEMENT) -> Recherche OFF/Open*Facts et ouverture fiche produit
+                val product = offRepo.getProductByBarcode(cleanBarcode)
                 withContext(Dispatchers.Main) {
                     try {
                         val intent = Intent(context, OpenFoodFactsProductDetailActivity::class.java).apply {
-                            putExtra(OpenFoodFactsProductDetailActivity.EXTRA_BARCODE, barcode)
+                            putExtra(OpenFoodFactsProductDetailActivity.EXTRA_BARCODE, cleanBarcode)
                             if (product != null) {
                                 putExtra(OpenFoodFactsProductDetailActivity.EXTRA_CLEAN_NAME, product.productName)
                             }
@@ -160,7 +166,7 @@ object BarcodeScannerDialog {
                 val ingredientDao = database.ingredientDao()
                 val localMatches = ingredientDao.getAllSync()
                 val match = localMatches.firstOrNull { 
-                    it.name.contains(barcode, ignoreCase = true) || it.description?.contains(barcode, ignoreCase = true) == true 
+                    it.name.contains(cleanBarcode, ignoreCase = true) || it.description?.contains(cleanBarcode, ignoreCase = true) == true 
                 }
 
                 if (match != null) {
@@ -177,7 +183,7 @@ object BarcodeScannerDialog {
                     withContext(Dispatchers.Main) {
                         try {
                             val intent = Intent(context, OpenFoodFactsProductDetailActivity::class.java).apply {
-                                putExtra(OpenFoodFactsProductDetailActivity.EXTRA_BARCODE, barcode)
+                                putExtra(OpenFoodFactsProductDetailActivity.EXTRA_BARCODE, cleanBarcode)
                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
                             val launcher = activityLauncher ?: { ctx, itnt -> ctx.startActivity(itnt) }

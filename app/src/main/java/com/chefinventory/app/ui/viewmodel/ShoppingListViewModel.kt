@@ -127,7 +127,8 @@ class ShoppingListViewModel(
 
     /**
      * Recharge les articles barrés persistés lors de la session de courses en cours.
-     * Purge automatiquement les entrées correspondant à des ingrédients supprimés depuis.
+     * Purge automatiquement les entrées correspondant à des ingrédients supprimés depuis
+     * ou redevenus à acheter en base (quantité baissée, seuil relevé ou `toBuy` réactivé).
      *
      * @return Le [Job] de la coroutine de rechargement.
      */
@@ -146,7 +147,10 @@ class ShoppingListViewModel(
             val loadedIngredients = LinkedHashMap<Long, Ingredient>()
             for ((id, entry) in persisted) {
                 val ingredient = ingredientDao.getById(id)
-                if (ingredient != null) {
+                val stillBoughtInStock = ingredient != null &&
+                    !isIngredientNeedingPurchase(ingredient) &&
+                    ingredient.effectiveQuantity > 0.0
+                if (stillBoughtInStock) {
                     validEntries[id] = entry
                     loadedIngredients[id] = ingredient
                 } else {
@@ -352,6 +356,19 @@ class ShoppingListViewModel(
             val numPacks = ceil(netMissing / packSize).toInt().coerceAtLeast(1)
             val qtyToBuy = numPacks * packSize
             return numPacks to qtyToBuy
+        }
+
+        /**
+         * Indique si un ingrédient nécessite actuellement un achat selon son état en base :
+         * - pour `PERMANENT` : quantité nulle, `<= 0` ou strictement inférieure à `minThreshold` ;
+         * - pour `ON_DEMAND` / `GARDEN` : marqué manuellement `toBuy = true` avec quantité `<= 0`.
+         */
+        fun isIngredientNeedingPurchase(ingredient: Ingredient): Boolean {
+            val qty = ingredient.effectiveQuantity
+            if (com.chefinventory.app.model.StockPolicy.requiresRestockPolicy(ingredient.stockPolicy)) {
+                return !ShoppingListAdapter.isItemBought(qty, ingredient.effectiveMinThreshold)
+            }
+            return ingredient.toBuy && qty <= 0.0
         }
 
         /**

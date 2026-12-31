@@ -502,4 +502,57 @@ class ShoppingListViewModelTest {
         assertThat(captor.secondValue.quantity).isEqualTo(0.0)
         assertThat(captor.secondValue.toBuy).isTrue()
     }
+
+    @Test
+    @CoveredRequirement("4.5.1.1")
+    fun testRefreshPersistedCheckedItems_PurgesItemsThatBecameOutOfStockAgainAndKeepsItemsAtThreshold() = runTest(testDispatcher) {
+        val outOfStockLiveData = MutableLiveData<List<Ingredient>>(emptyList())
+        whenever(mockIngrDao.getOutOfStockIngredients()).thenReturn(outOfStockLiveData)
+
+        val viewModel = ShoppingListViewModel(app, mockIngrDao, testDispatcher, sessionStore, null)
+        viewModel.displayedIngredients.observeForever {}
+
+        // 1. Sauce Tomate (PERMANENT, qty=1, seuil=1) : seuil atteint -> reste barré en session
+        val tomatoSauceHealthy = Ingredient(
+            id = 60L,
+            name = "Sauce Tomate Petit Pot",
+            quantity = 1.0,
+            minThreshold = 1.0,
+            packSize = 1.0,
+            stockPolicy = com.chefinventory.app.model.StockPolicy.PERMANENT
+        )
+        // 2. Article PERMANENT dont l'utilisateur a relevé le seuil (qty=1 < seuil=2) -> doit être purgé
+        val raisedThresholdItem = Ingredient(
+            id = 61L,
+            name = "Lait",
+            quantity = 1.0,
+            minThreshold = 2.0,
+            packSize = 1.0,
+            stockPolicy = com.chefinventory.app.model.StockPolicy.PERMANENT
+        )
+        // 3. Article ON_DEMAND redescendu à 0 avec toBuy = true -> doit être purgé
+        val reflaggedOnDemand = Ingredient(
+            id = 62L,
+            name = "Skyr",
+            quantity = 0.0,
+            stockPolicy = com.chefinventory.app.model.StockPolicy.ON_DEMAND,
+            toBuy = true
+        )
+
+        sessionStore.saveEntry(CheckedShoppingEntry(60L, 0.0, 1.0, 1))
+        sessionStore.saveEntry(CheckedShoppingEntry(61L, 0.0, 1.0, 1))
+        sessionStore.saveEntry(CheckedShoppingEntry(62L, 0.0, 1.0, 1))
+        whenever(mockIngrDao.getById(60L)).thenReturn(tomatoSauceHealthy)
+        whenever(mockIngrDao.getById(61L)).thenReturn(raisedThresholdItem)
+        whenever(mockIngrDao.getById(62L)).thenReturn(reflaggedOnDemand)
+
+        viewModel.refreshPersistedCheckedItems().join()
+
+        // Seul l'article ayant atteint son seuil reste barré ; les deux autres sont purgés du store
+        assertThat(viewModel.checkedEntries.value?.keys).containsExactly(60L)
+        assertThat(sessionStore.loadCheckedEntries().keys).containsExactly(60L)
+        assertThat(ShoppingListViewModel.isIngredientNeedingPurchase(tomatoSauceHealthy)).isFalse()
+        assertThat(ShoppingListViewModel.isIngredientNeedingPurchase(raisedThresholdItem)).isTrue()
+        assertThat(ShoppingListViewModel.isIngredientNeedingPurchase(reflaggedOnDemand)).isTrue()
+    }
 }

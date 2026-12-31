@@ -402,7 +402,7 @@ class IngredientAdapterTest {
         val water = Ingredient(
             id = 41L,
             name = "Eau plate",
-            quantity = 2.0,
+            quantity = 1.0,
             unit = "l",
             locationId = 4L,
             stockPolicy = com.chefinventory.app.model.StockPolicy.PERMANENT,
@@ -415,6 +415,12 @@ class IngredientAdapterTest {
         val statusText = holder.binding.tvStockStatus.text.toString()
         assertThat(statusText).contains("2 l • Pack: 6")
         assertThat(statusText).doesNotContain("2 l•")
+        assertThat(statusText).contains(context.getString(R.string.icon_status_low_stock))
+
+        // À quantité == seuil (> 0), le stock est considéré sain (Option 1)
+        holder.bind(water.copy(quantity = 2.0), {}, null, mapOf(4L to "Cave"))
+        assertThat(holder.binding.tvStockStatus.text.toString())
+            .contains(context.getString(R.string.icon_status_healthy_stock))
     }
 
     @Test

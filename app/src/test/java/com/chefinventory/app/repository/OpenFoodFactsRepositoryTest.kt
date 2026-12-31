@@ -607,4 +607,26 @@ class OpenFoodFactsRepositoryTest {
             verify(mockDao).getFilteredTaxonomyPaged(null, null, null, 200, 0)
         }
     }
+
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testGetProductByBarcodeAndSaveLocally_NormalizesSpacesAndDashes() {
+        runBlocking {
+            val mockDao = mock<OpenFoodFactsDao>()
+            val cached = OpenFoodFactsProduct(
+                barcode = "3596200056116",
+                productName = "Weleda Skin Food Super Serum",
+                brand = "Weleda"
+            )
+            whenever(mockDao.getProductByBarcode("3596200056116")).thenReturn(cached)
+            val repo = OpenFoodFactsRepository(mockDao)
+
+            val found = repo.getProductByBarcode("3 596200 056116")
+            assertThat(found).isEqualTo(cached)
+            verify(mockDao).getProductByBarcode("3596200056116")
+
+            repo.saveProductLocally(cached.copy(barcode = "3 596200-056116"))
+            verify(mockDao).insertProduct(cached)
+        }
+    }
 }

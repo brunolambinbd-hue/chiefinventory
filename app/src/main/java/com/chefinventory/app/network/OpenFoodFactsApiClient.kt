@@ -33,6 +33,17 @@ object OpenFoodFactsApiClient {
         data object NetworkError : PackagingSearchResult()
     }
 
+    internal val BARCODE_FALLBACK_HOSTS: List<String> = listOf(
+        "world.openbeautyfacts.org",
+        "world.openproductsfacts.org",
+        "world.openpetfoodfacts.org"
+    )
+
+    internal val SEARCH_FALLBACK_HOSTS: List<String> = listOf(
+        "world.openbeautyfacts.org",
+        "world.openproductsfacts.org"
+    )
+
     /**
      * Construit l'URL REST v2 par défaut permettant de récupérer un produit par son code-barres.
      *
@@ -40,10 +51,20 @@ object OpenFoodFactsApiClient {
      * @return L'URL JSON Open Food Facts v2 correspondante.
      */
     internal fun defaultBaseUrl(barcode: String): String = "https://world.openfoodfacts.org/api/v2/product/$barcode.json"
+
+    /**
+     * Construit la liste ordonnée des URLs de repli (bases sœurs Open*Facts : beauté/hygiène,
+     * produits ménagers/non-alimentaires, alimentation animale) utilisant la même API REST v2.
+     */
+    internal fun defaultFallbackBaseUrls(barcode: String): List<String> =
+        BARCODE_FALLBACK_HOSTS.map { host -> "https://$host/api/v2/product/$barcode.json" }
+
     internal var baseUrlProvider: (String) -> String = ::defaultBaseUrl
+    internal var fallbackBaseUrlsProvider: ((String) -> List<String>)? = null
 
     fun resetBaseUrlProvider() {
         baseUrlProvider = ::defaultBaseUrl
+        fallbackBaseUrlsProvider = null
     }
 
     private val NON_ALNUM_SLUG_REGEX: Regex = Regex("[^a-z0-9]+")
@@ -51,6 +72,17 @@ object OpenFoodFactsApiClient {
     private val BRAND_LANG_PREFIX_REGEX: Regex = Regex("^[a-z]{2}:")
     private val WHITESPACE_REGEX: Regex = Regex("\\s+")
     private val TOKEN_SPLIT_REGEX: Regex = Regex("[\\s']+")
+    private val BARCODE_SEPARATORS_REGEX: Regex = Regex("[\\s-]+")
+
+    /**
+     * Nettoie un code-barres saisi ou scanné en supprimant les espaces et tirets parasites
+     * (ex. `"3 596200 056116"` → `"3596200056116"`).
+     *
+     * @param rawBarcode Code-barres brut.
+     * @return Code-barres nettoyé prêt pour le cache Room et les appels HTTP.
+     */
+    fun normalizeBarcode(rawBarcode: String): String =
+        BARCODE_SEPARATORS_REGEX.replace(rawBarcode.trim(), "")
 
     /**
      * Construit l'URL Search-a-licious par défaut pour rechercher des produits Open Food Facts.
@@ -129,10 +161,30 @@ object OpenFoodFactsApiClient {
         "AT" to "en:austria"
     )
 
+    /**
+     * Construit les URLs de repli de recherche packaging sur les bases sœurs non alimentaires
+     * (`Open Beauty Facts` puis `Open Products Facts`).
+     */
+    internal fun defaultFallbackSearchUrls(query: String, pageSize: Int): List<String> {
+        val encoded = URLEncoder.encode(query.trim(), "UTF-8")
+        val safePageSize = pageSize.coerceIn(1, 24)
+        return SEARCH_FALLBACK_HOSTS.map { host ->
+            "https://$host/cgi/search.pl" +
+                "?search_terms=$encoded" +
+                "&search_simple=1" +
+                "&action=process" +
+                "&json=1" +
+                "&page_size=$safePageSize" +
+                "&fields=code,product_name_fr,product_name,brands,quantity,image_url,image_front_url,image_front_small_url,labels,labels_tags,images,nutriscore_grade"
+        }
+    }
+
     internal var searchUrlProvider: (String, Int) -> String = ::defaultSearchUrl
+    internal var fallbackSearchUrlsProvider: ((String, Int) -> List<String>)? = null
 
     fun resetSearchUrlProvider() {
         searchUrlProvider = ::defaultSearchUrl
+        fallbackSearchUrlsProvider = null
     }
 
     /**
@@ -235,18 +287,64 @@ object OpenFoodFactsApiClient {
             tag.contains("biologique")
     }
 
+    private sealed class BarcodeFetchOutcome {
+        data class Found(val product: OpenFoodFactsProduct) : BarcodeFetchOutcome()
+        data object NotFound : BarcodeFetchOutcome()
+        data object NetworkError : BarcodeFetchOutcome()
+    }
+
     /**
      * Interroge l'API REST v2 d'Open Food Facts pour récupérer les informations d'un produit par son code-barres [barcode].
+     * En cas de produit absent sur la base alimentaire (HTTP 404 ou `status != 1`), bascule automatiquement
+     * sur les bases sœurs Open*Facts (`Open Beauty Facts`, `Open Products Facts`, `Open Pet Food Facts`).
+     * En cas d'erreur réseau (hors ligne / timeout), interrompt immédiatement la cascade.
      *
-     * @param barcode Le code-barres EAN13 / UPC à rechercher.
-     * @param timeoutMs Le délai d'expiration de la connexion HTTP en millisecondes.
-     * @return L'objet [OpenFoodFactsProduct] si le produit existe et que le réseau est disponible, `null` sinon.
+     * @param barcode Le code-barres EAN13 / EAN8 / UPC à rechercher (espaces et tirets nettoyés).
+     * @param timeoutMs Le délai d'expiration de chaque connexion HTTP en millisecondes.
+     * @return L'objet [OpenFoodFactsProduct] si le produit existe dans l'une des bases, `null` sinon.
      */
     fun fetchProductByBarcode(barcode: String, timeoutMs: Int = 5000): OpenFoodFactsProduct? {
-        if (barcode.isBlank()) return null
+        val cleanBarcode = normalizeBarcode(barcode)
+        if (cleanBarcode.isBlank()) return null
+
+        val primaryUrl = baseUrlProvider(cleanBarcode)
+        when (val primaryOutcome = executeBarcodeFetch(primaryUrl, cleanBarcode, timeoutMs)) {
+            is BarcodeFetchOutcome.Found -> return primaryOutcome.product
+            BarcodeFetchOutcome.NetworkError -> return null
+            BarcodeFetchOutcome.NotFound -> { /* Continue vers les bases sœurs Open*Facts */ }
+        }
+
+        val fallbackUrls = resolveActiveFallbackBaseUrls(cleanBarcode)
+        for (fallbackUrl in fallbackUrls) {
+            when (val outcome = executeBarcodeFetch(fallbackUrl, cleanBarcode, timeoutMs)) {
+                is BarcodeFetchOutcome.Found -> return outcome.product
+                BarcodeFetchOutcome.NetworkError -> return null
+                BarcodeFetchOutcome.NotFound -> continue
+            }
+        }
+        return null
+    }
+
+    private fun resolveActiveFallbackBaseUrls(cleanBarcode: String): List<String> {
+        val customFallbacks = fallbackBaseUrlsProvider
+        if (customFallbacks != null) {
+            return customFallbacks(cleanBarcode)
+        }
+        return if (baseUrlProvider == ::defaultBaseUrl) {
+            defaultFallbackBaseUrls(cleanBarcode)
+        } else {
+            emptyList()
+        }
+    }
+
+    private fun executeBarcodeFetch(
+        targetUrl: String,
+        cleanBarcode: String,
+        timeoutMs: Int
+    ): BarcodeFetchOutcome {
         var urlConnection: HttpURLConnection? = null
         return try {
-            val url = URL(baseUrlProvider(barcode.trim()))
+            val url = URL(targetUrl)
             urlConnection = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = timeoutMs
@@ -255,18 +353,28 @@ object OpenFoodFactsApiClient {
                 setRequestProperty("Accept", "application/json")
             }
 
-            val responseCode = urlConnection.responseCode
-            if (responseCode == HttpURLConnection.HTTP_OK) {
-                val inputStream = urlConnection.inputStream
-                val jsonString = inputStream.readBytes().toString(Charsets.UTF_8)
-                parseProductJson(barcode.trim(), jsonString)
-            } else {
-                LogManager.d(TAG, "API Open Food Facts a répondu avec le code HTTP $responseCode pour barcode '$barcode'")
-                null
+            when (val responseCode = urlConnection.responseCode) {
+                HttpURLConnection.HTTP_OK -> {
+                    val jsonString = urlConnection.inputStream.readBytes().toString(Charsets.UTF_8)
+                    val parsed = parseProductJson(cleanBarcode, jsonString)
+                    if (parsed != null) {
+                        BarcodeFetchOutcome.Found(parsed)
+                    } else {
+                        BarcodeFetchOutcome.NotFound
+                    }
+                }
+                HttpURLConnection.HTTP_NOT_FOUND -> {
+                    LogManager.d(TAG, "Produit '$cleanBarcode' absent (HTTP 404) sur $targetUrl")
+                    BarcodeFetchOutcome.NotFound
+                }
+                else -> {
+                    LogManager.d(TAG, "API Open*Facts a répondu avec le code HTTP $responseCode pour '$cleanBarcode' sur $targetUrl")
+                    BarcodeFetchOutcome.NetworkError
+                }
             }
         } catch (e: Exception) {
-            LogManager.e(TAG, "Exception réseau lors de la recherche du produit '$barcode' sur Open Food Facts", e)
-            null
+            LogManager.e(TAG, "Exception réseau lors de la recherche du produit '$cleanBarcode' sur $targetUrl", e)
+            BarcodeFetchOutcome.NetworkError
         } finally {
             urlConnection?.disconnect()
         }
@@ -498,7 +606,47 @@ object OpenFoodFactsApiClient {
             }
         }
 
+        val sisterResult = searchSisterDatabases(primaryQuery, pageSize, timeoutMs)
+        if (sisterResult is PackagingSearchResult.Success && sisterResult.products.isNotEmpty()) {
+            return sisterResult
+        }
+
         return PackagingSearchResult.Success(emptyList())
+    }
+
+    private fun resolveActiveFallbackSearchUrls(query: String, pageSize: Int): List<String> {
+        val customFallbacks = fallbackSearchUrlsProvider
+        if (customFallbacks != null) {
+            return customFallbacks(query, pageSize)
+        }
+        return if (searchUrlProvider == ::defaultSearchUrl) {
+            defaultFallbackSearchUrls(query, pageSize)
+        } else {
+            emptyList()
+        }
+    }
+
+    private fun searchSisterDatabases(
+        query: String,
+        pageSize: Int,
+        timeoutMs: Int
+    ): PackagingSearchResult {
+        val fallbackUrls = resolveActiveFallbackSearchUrls(query, pageSize)
+        if (fallbackUrls.isEmpty()) {
+            return PackagingSearchResult.Success(emptyList())
+        }
+        val merged = LinkedHashMap<String, OpenFoodFactsProduct>()
+        for (url in fallbackUrls) {
+            val result = executeSearchUrl(url, query, timeoutMs)
+            if (result is PackagingSearchResult.Success) {
+                for (product in result.products) {
+                    if (merged.size >= pageSize) break
+                    merged.putIfAbsent(product.barcode, product)
+                }
+                if (merged.size >= pageSize) break
+            }
+        }
+        return PackagingSearchResult.Success(merged.values.take(pageSize))
     }
 
     /**
@@ -567,9 +715,21 @@ object OpenFoodFactsApiClient {
         pageSize: Int,
         timeoutMs: Int
     ): PackagingSearchResult {
+        return executeSearchUrl(
+            targetUrl = searchUrlProvider(effectiveQuery, pageSize),
+            queryLabel = effectiveQuery,
+            timeoutMs = timeoutMs
+        )
+    }
+
+    private fun executeSearchUrl(
+        targetUrl: String,
+        queryLabel: String,
+        timeoutMs: Int
+    ): PackagingSearchResult {
         var urlConnection: HttpURLConnection? = null
         return try {
-            val url = URL(searchUrlProvider(effectiveQuery, pageSize))
+            val url = URL(targetUrl)
             urlConnection = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = timeoutMs
@@ -584,16 +744,16 @@ object OpenFoodFactsApiClient {
                     PackagingSearchResult.Success(parseSearchResultsJson(jsonString))
                 }
                 HTTP_TOO_MANY_REQUESTS, HttpURLConnection.HTTP_UNAVAILABLE -> {
-                    LogManager.d(TAG, "Open Food Facts saturé (HTTP $responseCode) pour la recherche '$effectiveQuery'")
+                    LogManager.d(TAG, "API Open*Facts saturée (HTTP $responseCode) pour la recherche '$queryLabel'")
                     PackagingSearchResult.RateLimited
                 }
                 else -> {
-                    LogManager.d(TAG, "API recherche Open Food Facts HTTP $responseCode pour '$effectiveQuery'")
+                    LogManager.d(TAG, "API recherche Open*Facts HTTP $responseCode pour '$queryLabel'")
                     PackagingSearchResult.NetworkError
                 }
             }
         } catch (e: Exception) {
-            LogManager.e(TAG, "Exception réseau lors de la recherche packaging '$effectiveQuery'", e)
+            LogManager.e(TAG, "Exception réseau lors de la recherche packaging '$queryLabel'", e)
             PackagingSearchResult.NetworkError
         } finally {
             urlConnection?.disconnect()

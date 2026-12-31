@@ -44,7 +44,7 @@ class OpenFoodFactsRepository(
      * @return L'objet [OpenFoodFactsProduct] si trouvé localement ou en ligne, `null` sinon.
      */
     suspend fun getProductByBarcode(barcode: String): OpenFoodFactsProduct? {
-        val cleanBarcode = barcode.trim()
+        val cleanBarcode = OpenFoodFactsApiClient.normalizeBarcode(barcode)
         if (cleanBarcode.isBlank()) return null
 
         // 1. Recherche dans la base de données Room locale (Hit Cache)
@@ -94,9 +94,10 @@ class OpenFoodFactsRepository(
      * @param product Le produit à sauvegarder.
      */
     suspend fun saveProductLocally(product: OpenFoodFactsProduct) {
-        if (product.barcode.isNotBlank()) {
-            openFoodFactsDao.insertProduct(product)
-            LogManager.d(TAG, "Produit enregistré manuellement dans Room local pour barcode '${product.barcode}'")
+        val cleanBarcode = OpenFoodFactsApiClient.normalizeBarcode(product.barcode)
+        if (cleanBarcode.isNotBlank()) {
+            openFoodFactsDao.insertProduct(product.copy(barcode = cleanBarcode))
+            LogManager.d(TAG, "Produit enregistré manuellement dans Room local pour barcode '$cleanBarcode'")
         }
     }
 
