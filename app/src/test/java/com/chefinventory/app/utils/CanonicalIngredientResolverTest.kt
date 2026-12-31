@@ -617,4 +617,36 @@ class CanonicalIngredientResolverTest {
         assertThat(CanonicalIngredientResolver.singularizePhrase("noix de cajoux et tomates glass"))
             .isEqualTo("noix de cajou et tomate glass")
     }
+
+    @Test
+    fun testResolveForeignNameToFrench_PrioritizesFrenchAndRejectsAccentedFalseFriends() {
+        val taxonomy = listOf(
+            OpenFoodFactsTaxonomy(cleanName = "emmental", canonicalId = "en:emmental", multilingualNames = "Emmentaler, emmenthal"),
+            OpenFoodFactsTaxonomy(cleanName = "navet", canonicalId = "en:turnip", multilingualNames = "meiraap, turnip, Rübe, naba, rape"),
+            OpenFoodFactsTaxonomy(cleanName = "beurre", canonicalId = "en:butter", multilingualNames = "boter, butter"),
+            OpenFoodFactsTaxonomy(cleanName = "sel", canonicalId = "en:salt", multilingualNames = "zout, salt, Sal, sale"),
+            OpenFoodFactsTaxonomy(cleanName = "olive", canonicalId = "en:olive", multilingualNames = "olijf"),
+            OpenFoodFactsTaxonomy(cleanName = "huile d'olive", canonicalId = "en:olive-oil", multilingualNames = "olive oil, olijfolie"),
+            OpenFoodFactsTaxonomy(cleanName = "lasagnes", canonicalId = "en:lasagne", multilingualNames = "lasaña, lasagne"),
+            OpenFoodFactsTaxonomy(cleanName = "café", canonicalId = "en:coffee", multilingualNames = "koffie, coffee")
+        )
+        val resolver = CanonicalIngredientResolver(taxonomy)
+
+        // 1. Produits français avec faux amis italiens ("râpé" vs "rape" = navet, "salé" vs "sale" = sel) -> JAMAIS traduits
+        assertThat(resolver.resolveForeignNameToFrench("Emmental Râpé")).isNull()
+        assertThat(resolver.resolveForeignNameToFrench("Emmental rape")).isNull()
+        assertThat(resolver.resolveForeignNameToFrench("Bonneterre Râpé")).isNull()
+        assertThat(resolver.resolveForeignNameToFrench("Beurre salé")).isNull()
+        assertThat(resolver.resolveForeignNameToFrench("Beurre sale")).isNull()
+        assertThat(resolver.resolveForeignNameToFrench("Cacahuètes salées")).isNull()
+
+        // 2. Composé étranger strictement plus long que le token français partiel ("olive oil" > "olive") -> traduit
+        assertThat(resolver.resolveForeignNameToFrench("Organic olive oil extra")?.frenchCanonicalName)
+            .isEqualTo("huile d'olive")
+
+        // 3. Vrais titres étrangers (avec ou sans accents étrangers) -> toujours traduits en français
+        assertThat(resolver.resolveForeignNameToFrench("Lasaña integral")?.frenchCanonicalName).isEqualTo("lasagnes")
+        assertThat(resolver.resolveForeignNameToFrench("Jacqmotte Koffie Moka 500GR")?.frenchCanonicalName).isEqualTo("café")
+        assertThat(resolver.resolveForeignNameToFrench("Rape fresche")?.frenchCanonicalName).isEqualTo("navet")
+    }
 }

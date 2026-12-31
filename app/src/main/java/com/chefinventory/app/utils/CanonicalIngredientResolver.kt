@@ -40,7 +40,9 @@ class CanonicalIngredientResolver(
 
     private val exactIndex = HashMap<String, CanonicalMatch>()
     private val foldedExactIndex = HashMap<String, CanonicalMatch>()
+    private val frenchCanonicalSet = HashSet<String>()
     private val foreignOnlyIndex = HashMap<String, CanonicalMatch>()
+    private val foreignRawFormsByNorm = HashMap<String, MutableSet<String>>()
     private val parentsByCanonicalId = HashMap<String, Set<String>>()
 
     init {
@@ -67,7 +69,6 @@ class CanonicalIngredientResolver(
         }
 
         // Passe 1 : noms canoniques français exacts (priorité absolue)
-        val frenchCanonicalSet = HashSet<String>()
         for ((_, normClean, match) in entries) {
             exactIndex.putIfAbsent(normClean, match)
             frenchCanonicalSet.add(normClean)
@@ -85,9 +86,12 @@ class CanonicalIngredientResolver(
                     exactIndex.putIfAbsent(normName, match)
                     val singularName = singularizePhrase(normName)
                     if (normName !in frenchCanonicalSet && singularName !in frenchCanonicalSet) {
+                        val rawLower = name.lowercase(Locale.ROOT)
                         foreignOnlyIndex.putIfAbsent(normName, match)
+                        foreignRawFormsByNorm.getOrPut(normName) { HashSet() }.add(rawLower)
                         if (singularName != normName) {
                             foreignOnlyIndex.putIfAbsent(singularName, match)
+                            foreignRawFormsByNorm.getOrPut(singularName) { HashSet() }.add(rawLower)
                         }
                     }
                 }
@@ -215,29 +219,85 @@ class CanonicalIngredientResolver(
      * (NL/ES/IT/DE/EN absent du lexique canonique français, ex. `"Lasaña integral"` → `lasagnes`,
      * `"Jacqmotte Koffie Moka"` → `café`) afin de proposer son équivalent canonique français au scan.
      *
-     * Retourne `null` pour les produits déjà nommés en français ou les marques commerciales pures
-     * (`"Spa reine"`, `"Nutella"`, `"Farine 6cereales"`), évitant tout faux positif.
+     * Donne priorité absolue au français déjà présent dans le titre (un libellé comme `"Emmental Râpé"`
+     * ou `"Beurre salé"` contenant déjà un ingrédient français connu ou des accents français incompatibles
+     * avec le faux ami étranger `rape`/`sale` retourne `null`), tout en autorisant un composé étranger
+     * strictement plus long (ex. `"Organic olive oil extra"` → `huile d'olive` sur 2 tokens > `"olive"` sur 1).
      */
     fun resolveForeignNameToFrench(rawName: String?): CanonicalMatch? {
         if (rawName.isNullOrBlank()) return null
         val norm = TextNormalizer.normalize(rawName)
         if (norm.isBlank()) return null
 
-        foreignOnlyIndex[norm]?.let { return it }
-
         val tokens = norm.split(" ")
+        val rawAccentedTokens = tokenizePreservingAccents(rawName)
+        val bestFrenchLen = findLongestFrenchCanonicalLength(tokens)
+        val maxWindow = minOf(tokens.size, 4)
+
+        for (window in maxWindow downTo 1) {
+            if (window <= bestFrenchLen) {
+                return null
+            }
+            for (start in 0..<(tokens.size - window + 1)) {
+                val phrase = tokens.subList(start, start + window).joinToString(" ")
+                val matchedKey = when {
+                    foreignOnlyIndex.containsKey(phrase) -> phrase
+                    else -> {
+                        val singular = singularizePhrase(phrase)
+                        if (singular != phrase && foreignOnlyIndex.containsKey(singular)) singular else null
+                    }
+                } ?: continue
+
+                if (window == 1) {
+                    val rawToken = rawAccentedTokens.getOrNull(start)
+                    if (rawToken != null && !isAccentCompatibleSingleForeignToken(rawToken, matchedKey)) {
+                        continue
+                    }
+                }
+                return foreignOnlyIndex[matchedKey]
+            }
+        }
+        return null
+    }
+
+    private fun findLongestFrenchCanonicalLength(tokens: List<String>): Int {
         val maxWindow = minOf(tokens.size, 4)
         for (window in maxWindow downTo 1) {
             for (start in 0..<(tokens.size - window + 1)) {
                 val phrase = tokens.subList(start, start + window).joinToString(" ")
-                foreignOnlyIndex[phrase]?.let { return it }
+                if (phrase in frenchCanonicalSet) {
+                    return window
+                }
                 val singular = singularizePhrase(phrase)
-                if (singular != phrase) {
-                    foreignOnlyIndex[singular]?.let { return it }
+                if (singular != phrase && singular in frenchCanonicalSet) {
+                    return window
                 }
             }
         }
-        return null
+        return 0
+    }
+
+    private fun tokenizePreservingAccents(rawText: String): List<String> {
+        val cleaned = rawText
+            .lowercase(Locale.ROOT)
+            .replace(NON_LETTER_DIGIT_ACCENT_REGEX, " ")
+            .trim()
+        return if (cleaned.isEmpty()) emptyList() else TextNormalizer.MULTI_SPACES.split(cleaned)
+    }
+
+    private fun isAccentCompatibleSingleForeignToken(
+        rawTokenLower: String,
+        normalizedKey: String
+    ): Boolean {
+        val rawForms = foreignRawFormsByNorm[normalizedKey].orEmpty()
+        if (rawForms.isEmpty()) return true
+        if (TextNormalizer.stripAccents(rawTokenLower) == rawTokenLower) {
+            return true
+        }
+        val rawSingular = singularizePhrase(rawTokenLower)
+        return rawForms.any { form ->
+            form == rawTokenLower || form == rawSingular || singularizePhrase(form) == rawSingular
+        }
     }
 
     /**
@@ -380,6 +440,7 @@ class CanonicalIngredientResolver(
 
     companion object {
         private const val MAX_ANCESTOR_DEPTH = 2
+        private val NON_LETTER_DIGIT_ACCENT_REGEX = Regex("[^\\p{L}\\p{Nd}]+")
 
         internal fun singularizePhrase(phrase: String): String {
             return phrase.split(" ").joinToString(" ") { token ->

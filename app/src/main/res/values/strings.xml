@@ -575,5 +575,9 @@
     <string name="off_detail_vrac_not_found_with_weight">Code vrac / magasin détecté (préfixe %1$s • poids : %2$s g). Créez la fiche une fois : les prochains achats de ce produit seront reconnus automatiquement, quel que soit le poids.</string>
     <string name="off_detail_vrac_not_found">Code vrac / magasin détecté (préfixe %1$s). Créez la fiche une fois : les prochains achats de ce produit seront reconnus automatiquement.</string>
     <string name="off_detail_scanned_weight_format">⚖️ Poids scanné : %1$s g</string>
+    <string name="off_detail_link_existing">🔗 Associer à un ingrédient existant</string>
+    <string name="off_detail_link_dialog_title">Choisir un ingrédient du garde-manger</string>
+    <string name="off_detail_link_search_hint">Filtrer par nom…</string>
+    <string name="off_detail_link_empty_pantry">Votre garde-manger est encore vide.</string>
 
 </resources>

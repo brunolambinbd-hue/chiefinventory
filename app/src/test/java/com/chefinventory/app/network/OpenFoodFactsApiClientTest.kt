@@ -1138,4 +1138,39 @@ class OpenFoodFactsApiClientTest {
         assertThat(OpenFoodFactsApiClient.extractInStoreWeightGrams("2820150006308")).isNull()
         assertThat(OpenFoodFactsApiClient.extractInStoreWeightGrams("5407007650477")).isNull()
     }
+
+    @Test
+    @CoveredRequirement("6.3.2.9")
+    fun testParseProductJson_PrioritizesUserActiveLanguage() {
+        val multiLangJson = """
+            {
+              "status": 1,
+              "product": {
+                "product_name": "Emmental",
+                "product_name_fr": "Emmental Râpé",
+                "product_name_it": "Emmental Grattugiato",
+                "product_name_en": "Grated Emmental",
+                "ingredients_text_fr": "Lait de vache pasteurisé",
+                "ingredients_text_it": "Latte vaccino pastorizzato",
+                "brands": "Bonneterre",
+                "quantity": "400 g"
+              }
+            }
+        """.trimIndent()
+
+        val frProduct = OpenFoodFactsApiClient.parseProductJson("3396410012345", multiLangJson, preferredLang = "fr")
+        assertThat(frProduct?.productName).isEqualTo("Emmental Râpé")
+        assertThat(frProduct?.ingredientsText).isEqualTo("Lait de vache pasteurisé")
+
+        val itProduct = OpenFoodFactsApiClient.parseProductJson("3396410012345", multiLangJson, preferredLang = "it")
+        assertThat(itProduct?.productName).isEqualTo("Emmental Grattugiato")
+        assertThat(itProduct?.ingredientsText).isEqualTo("Latte vaccino pastorizzato")
+
+        val enProduct = OpenFoodFactsApiClient.parseProductJson("3396410012345", multiLangJson, preferredLang = "en")
+        assertThat(enProduct?.productName).isEqualTo("Grated Emmental")
+
+        // Langue sans champ dédié (ex. "de") -> repli sur product_name générique
+        val deProduct = OpenFoodFactsApiClient.parseProductJson("3396410012345", multiLangJson, preferredLang = "de")
+        assertThat(deProduct?.productName).isEqualTo("Emmental")
+    }
 }

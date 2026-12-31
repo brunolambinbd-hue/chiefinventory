@@ -4,25 +4,35 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import android.widget.ArrayAdapter
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import coil.load
 import com.chefinventory.app.ChefInventoryApplication
 import com.chefinventory.app.R
 import com.chefinventory.app.data.AppDatabase
 import com.chefinventory.app.databinding.ActivityOpenFoodFactsProductDetailBinding
+import com.chefinventory.app.model.Ingredient
 import com.chefinventory.app.model.OpenFoodFactsProduct
 import com.chefinventory.app.model.OpenFoodFactsTaxonomy
 import com.chefinventory.app.model.StockPolicy
+import com.chefinventory.app.model.effectiveQuantity
+import com.chefinventory.app.network.OpenFoodFactsApiClient
 import com.chefinventory.app.repo.IngredientRepository
 import com.chefinventory.app.repository.OpenFoodFactsRepository
 import com.chefinventory.app.ui.viewmodel.OpenFoodFactsProductDetailViewModel
 import com.chefinventory.app.utils.CanonicalIngredientResolver
+import com.chefinventory.app.utils.TextNormalizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -55,7 +65,7 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
             unmatchedBarcode: String? = null
         ): Intent {
             val scannedWeightGrams = unmatchedBarcode
-                ?.let { com.chefinventory.app.network.OpenFoodFactsApiClient.extractInStoreWeightGrams(it) }
+                ?.let { OpenFoodFactsApiClient.extractInStoreWeightGrams(it) }
             return Intent(context, EditIngredientActivity::class.java).apply {
                 putExtra(EditIngredientActivity.EXTRA_STOCK_POLICY, StockPolicy.ON_DEMAND)
                 if (product != null) {
@@ -93,7 +103,7 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
                     putExtra(EditIngredientActivity.EXTRA_PREFILLED_NAME, formatted)
                 } else {
                     val lookupKey = unmatchedBarcode
-                        ?.let { com.chefinventory.app.network.OpenFoodFactsApiClient.resolveBarcodeLookupKey(it) }
+                        ?.let { OpenFoodFactsApiClient.resolveBarcodeLookupKey(it) }
                         ?.takeIf { it.isNotBlank() }
                     if (lookupKey != null) {
                         putExtra(EditIngredientActivity.EXTRA_BARCODE, lookupKey)
@@ -103,6 +113,103 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
                         putExtra(EditIngredientActivity.EXTRA_QTY, scannedWeightGrams)
                         putExtra(EditIngredientActivity.EXTRA_UNIT, "g")
                     }
+                }
+            }
+        }
+
+        /**
+         * Construit l'[Intent] vers [EditIngredientActivity] pour associer le produit scanné ou le
+         * code-barres inconnu ([scannedBarcode]) à une fiche existante ([existingIngredientId])
+         * sans créer de doublon ni écraser les données déjà renseignées.
+         */
+        fun buildLinkExistingIngredientIntent(
+            context: Context,
+            existingIngredientId: Long,
+            product: OpenFoodFactsProduct?,
+            canonicalResolver: CanonicalIngredientResolver? = null,
+            scannedBarcode: String? = null
+        ): Intent {
+            val rawBarcode = product?.barcode?.takeIf { it.isNotBlank() } ?: scannedBarcode
+            val lookupKey = rawBarcode
+                ?.let { OpenFoodFactsApiClient.resolveBarcodeLookupKey(it) }
+                ?.takeIf { it.isNotBlank() }
+            val scannedWeightGrams = scannedBarcode
+                ?.let { OpenFoodFactsApiClient.extractInStoreWeightGrams(it) }
+
+            return Intent(context, EditIngredientActivity::class.java).apply {
+                putExtra(EditIngredientActivity.EXTRA_INGREDIENT_ID, existingIngredientId)
+                if (lookupKey != null) {
+                    putExtra(EditIngredientActivity.EXTRA_BARCODE, lookupKey)
+                    putExtra(EditIngredientActivity.EXTRA_LEARN_BARCODE, product == null)
+                }
+                if (product != null) {
+                    val prefill = EditIngredientActivity.buildBarcodePrefill(product, canonicalResolver)
+                    if (prefill != null) {
+                        prefill.supplementalInfo?.takeIf { it.isNotBlank() }?.let {
+                            putExtra(EditIngredientActivity.EXTRA_SUPPLEMENTAL_INFO, it)
+                        }
+                        prefill.imageUrl?.takeIf { it.isNotBlank() }?.let {
+                            putExtra(EditIngredientActivity.EXTRA_IMAGE_URI, it)
+                        }
+                        putExtra(EditIngredientActivity.EXTRA_IS_ORGANIC, prefill.isOrganic)
+                    }
+                }
+                if (scannedWeightGrams != null) {
+                    putExtra(EditIngredientActivity.EXTRA_QTY, scannedWeightGrams)
+                    putExtra(EditIngredientActivity.EXTRA_UNIT, "g")
+                }
+            }
+        }
+
+        /**
+         * Trie les ingrédients existants du garde-manger en remontant en tête ceux dont le nom
+         * correspond au produit scanné (ou à la fiche taxonomie), puis par ordre alphabétique.
+         */
+        internal fun rankExistingIngredientsForProduct(
+            ingredients: List<Ingredient>,
+            product: OpenFoodFactsProduct?,
+            taxonomy: OpenFoodFactsTaxonomy?
+        ): List<Ingredient> {
+            val hintNorm = TextNormalizer.normalize(product?.productName ?: taxonomy?.cleanName.orEmpty())
+            val hintTokens = hintNorm.split(" ").filter { it.length >= 3 }.toSet()
+            return ingredients.sortedWith(
+                compareBy<Ingredient>(
+                    { ingredient ->
+                        if (hintNorm.isEmpty()) {
+                            1
+                        } else {
+                            val nameNorm = TextNormalizer.normalize(ingredient.name)
+                            when {
+                                nameNorm == hintNorm -> 0
+                                nameNorm.isNotEmpty() && (hintNorm.contains(nameNorm) || nameNorm.contains(hintNorm)) -> 1
+                                hintTokens.isNotEmpty() && nameNorm.split(" ").any { it in hintTokens } -> 2
+                                else -> 3
+                            }
+                        }
+                    },
+                    { TextNormalizer.normalize(it.name) }
+                )
+            )
+        }
+
+        /**
+         * Formate une ligne lisible d'ingrédient existant dans le sélecteur d'association
+         * (ex. `"Skyr (1) • Bio"` ou `"Riz Blanc Bio Vrac (500 g) • Kazidomi • 800 g"`).
+         */
+        internal fun formatExistingIngredientChoiceLabel(ingredient: Ingredient): String {
+            val qty = ingredient.effectiveQuantity
+            val qtyStr = EditIngredientActivity.formatQuantity(qty)
+            val unit = ingredient.unit?.trim().orEmpty()
+            val qtyDisplay = if (unit.isNotEmpty()) "$qtyStr $unit" else qtyStr
+            val sup = ingredient.supplementalInfo?.trim().orEmpty()
+            return buildString {
+                append(ingredient.name)
+                append(" (")
+                append(qtyDisplay)
+                append(")")
+                if (sup.isNotEmpty()) {
+                    append(" • ")
+                    append(sup)
                 }
             }
         }
@@ -165,6 +272,112 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
         binding.btnImportToPantry.setOnClickListener {
             openPrefilledEditIngredient()
         }
+        binding.btnLinkExistingIngredient.setOnClickListener {
+            openExistingIngredientPicker()
+        }
+    }
+
+    private fun openExistingIngredientPicker() {
+        val currentProduct = viewModel.product.value
+        val currentTaxonomy = viewModel.taxonomy.value
+        lifecycleScope.launch {
+            val allIngredients = withContext(Dispatchers.IO) {
+                AppDatabase.getDatabase(applicationContext).ingredientDao().getAllSync()
+            }
+            if (allIngredients.isEmpty()) {
+                Toast.makeText(
+                    this@OpenFoodFactsProductDetailActivity,
+                    getString(R.string.off_detail_link_empty_pantry),
+                    Toast.LENGTH_SHORT
+                ).show()
+                return@launch
+            }
+            val ranked = rankExistingIngredientsForProduct(allIngredients, currentProduct, currentTaxonomy)
+            showSearchableIngredientPickerDialog(ranked, currentProduct)
+        }
+    }
+
+    private fun showSearchableIngredientPickerDialog(
+        rankedIngredients: List<Ingredient>,
+        currentProduct: OpenFoodFactsProduct?
+    ) {
+        val density = resources.displayMetrics.density
+        val padH = (20 * density).toInt()
+        val padV = (12 * density).toInt()
+
+        var filtered = rankedIngredients
+        val adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_list_item_1,
+            filtered.map { formatExistingIngredientChoiceLabel(it) }.toMutableList()
+        )
+
+        val searchInput = EditText(this).apply {
+            hint = getString(R.string.off_detail_link_search_hint)
+            setSingleLine(true)
+            minHeight = (48 * density).toInt()
+        }
+        val listView = ListView(this).apply {
+            this.adapter = adapter
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(padH, padV, padH, 0)
+            addView(searchInput)
+            addView(
+                listView,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    (320 * density).toInt()
+                )
+            )
+        }
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.off_detail_link_dialog_title)
+            .setView(container)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+
+        searchInput.doAfterTextChanged { editable ->
+            val q = TextNormalizer.normalize(editable?.toString().orEmpty())
+            filtered = if (q.isEmpty()) {
+                rankedIngredients
+            } else {
+                rankedIngredients.filter { ingr ->
+                    TextNormalizer.normalize(ingr.name).contains(q) ||
+                        TextNormalizer.normalize(ingr.supplementalInfo.orEmpty()).contains(q)
+                }
+            }
+            adapter.clear()
+            adapter.addAll(filtered.map { formatExistingIngredientChoiceLabel(it) })
+            adapter.notifyDataSetChanged()
+        }
+
+        listView.setOnItemClickListener { _, _, position, _ ->
+            val chosen = filtered.getOrNull(position) ?: return@setOnItemClickListener
+            dialog.dismiss()
+            lifecycleScope.launch {
+                val resolver = if (currentProduct != null) {
+                    withContext(Dispatchers.IO) {
+                        (application as? ChefInventoryApplication)?.getOrLoadCanonicalResolver()
+                    }
+                } else {
+                    null
+                }
+                val intent = buildLinkExistingIngredientIntent(
+                    context = this@OpenFoodFactsProductDetailActivity,
+                    existingIngredientId = chosen.id,
+                    product = currentProduct,
+                    canonicalResolver = resolver,
+                    scannedBarcode = requestedBarcode
+                )
+                startActivity(intent)
+                finish()
+            }
+        }
+
+        dialog.show()
     }
 
     private fun openPrefilledEditIngredient() {
@@ -202,6 +415,7 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
                 binding.tvSynonymsLabel.isVisible = false
                 binding.tvSynonymsText.isVisible = false
                 binding.btnImportToPantry.isVisible = false
+                binding.btnLinkExistingIngredient.isVisible = false
             } else {
                 renderCurrentState()
             }
@@ -243,6 +457,7 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
         binding.cardDetails.isVisible = true
         binding.btnImportToPantry.text = getString(R.string.off_detail_add_to_pantry)
         binding.btnImportToPantry.isVisible = true
+        binding.btnLinkExistingIngredient.isVisible = true
 
         binding.tvProductName.text = product.productName ?: "Produit Code-Barres"
         binding.tvProductName.isVisible = true
@@ -260,7 +475,7 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
         binding.tvCiqualName.isVisible = true
 
         val scannedWeightGrams = requestedBarcode
-            ?.let { com.chefinventory.app.network.OpenFoodFactsApiClient.extractInStoreWeightGrams(it) }
+            ?.let { OpenFoodFactsApiClient.extractInStoreWeightGrams(it) }
         binding.tvAverageWeight.text = if (scannedWeightGrams != null) {
             getString(
                 R.string.off_detail_scanned_weight_format,
@@ -313,6 +528,7 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
         binding.cardDetails.isVisible = true
         binding.btnImportToPantry.text = getString(R.string.off_detail_add_to_pantry)
         binding.btnImportToPantry.isVisible = true
+        binding.btnLinkExistingIngredient.isVisible = true
 
         val formattedName = taxonomy.cleanName.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
         binding.tvProductName.text = formattedName
@@ -396,9 +612,9 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
         binding.tvProductName.isVisible = true
 
         val cleanCode = requestedBarcode?.trim().orEmpty()
-        binding.tvNotFoundMessage.text = if (cleanCode.isNotEmpty() && com.chefinventory.app.network.OpenFoodFactsApiClient.isInStoreVariableBarcode(cleanCode)) {
-            val prefix = com.chefinventory.app.network.OpenFoodFactsApiClient.resolveBarcodeLookupKey(cleanCode)
-            val weightGrams = com.chefinventory.app.network.OpenFoodFactsApiClient.extractInStoreWeightGrams(cleanCode)
+        binding.tvNotFoundMessage.text = if (cleanCode.isNotEmpty() && OpenFoodFactsApiClient.isInStoreVariableBarcode(cleanCode)) {
+            val prefix = OpenFoodFactsApiClient.resolveBarcodeLookupKey(cleanCode)
+            val weightGrams = OpenFoodFactsApiClient.extractInStoreWeightGrams(cleanCode)
             if (weightGrams != null) {
                 getString(
                     R.string.off_detail_vrac_not_found_with_weight,
@@ -417,5 +633,6 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
 
         binding.btnImportToPantry.text = getString(R.string.off_detail_create_manual)
         binding.btnImportToPantry.isVisible = true
+        binding.btnLinkExistingIngredient.isVisible = true
     }
 }

@@ -193,5 +193,60 @@ class OpenFoodFactsCatalogActivityTest {
         assertThat(vracKnownIntent.getBooleanExtra(EditIngredientActivity.EXTRA_LEARN_BARCODE, true)).isFalse()
         assertThat(vracKnownIntent.getDoubleExtra(EditIngredientActivity.EXTRA_QTY, 0.0)).isEqualTo(480.0)
         assertThat(vracKnownIntent.getStringExtra(EditIngredientActivity.EXTRA_UNIT)).isEqualTo("g")
+
+        // 7. Bouton "Associer à un ingrédient existant" : WRAP_CONTENT, pas de MAJUSCULES, contraste mode sombre
+        assertThat(binding.btnLinkExistingIngredient.layoutParams.height).isEqualTo(ViewGroup.LayoutParams.WRAP_CONTENT)
+        assertThat(binding.btnLinkExistingIngredient.isAllCaps).isFalse()
+        assertThat(androidx.core.graphics.ColorUtils.calculateLuminance(binding.btnLinkExistingIngredient.currentTextColor))
+            .isGreaterThan(0.5)
+
+        // 8. Association d'un code inconnu (Skyr 5430002484518) à une fiche existante (id = 77)
+        val linkUnknownIntent = OpenFoodFactsProductDetailActivity.buildLinkExistingIngredientIntent(
+            context = context,
+            existingIngredientId = 77L,
+            product = null,
+            scannedBarcode = "543 0002 484518"
+        )
+        assertThat(linkUnknownIntent.getLongExtra(EditIngredientActivity.EXTRA_INGREDIENT_ID, -1L)).isEqualTo(77L)
+        assertThat(linkUnknownIntent.getStringExtra(EditIngredientActivity.EXTRA_BARCODE)).isEqualTo("5430002484518")
+        assertThat(linkUnknownIntent.getBooleanExtra(EditIngredientActivity.EXTRA_LEARN_BARCODE, false)).isTrue()
+
+        // 9. Association d'un produit connu (Weleda) + vrac (2720150006308 -> 630 g) à une fiche existante
+        val linkKnownIntent = OpenFoodFactsProductDetailActivity.buildLinkExistingIngredientIntent(
+            context = context,
+            existingIngredientId = 88L,
+            product = weleda,
+            scannedBarcode = "3596200056116"
+        )
+        assertThat(linkKnownIntent.getLongExtra(EditIngredientActivity.EXTRA_INGREDIENT_ID, -1L)).isEqualTo(88L)
+        assertThat(linkKnownIntent.getStringExtra(EditIngredientActivity.EXTRA_BARCODE)).isEqualTo("3596200056116")
+        assertThat(linkKnownIntent.getBooleanExtra(EditIngredientActivity.EXTRA_LEARN_BARCODE, true)).isFalse()
+        assertThat(linkKnownIntent.getStringExtra(EditIngredientActivity.EXTRA_IMAGE_URI))
+            .isEqualTo("https://images.openbeautyfacts.org/weleda.jpg")
+        assertThat(linkKnownIntent.getBooleanExtra(EditIngredientActivity.EXTRA_IS_ORGANIC, false)).isTrue()
+
+        val linkVracIntent = OpenFoodFactsProductDetailActivity.buildLinkExistingIngredientIntent(
+            context = context,
+            existingIngredientId = 99L,
+            product = null,
+            scannedBarcode = "2720150006308"
+        )
+        assertThat(linkVracIntent.getStringExtra(EditIngredientActivity.EXTRA_BARCODE)).isEqualTo("2720150")
+        assertThat(linkVracIntent.getDoubleExtra(EditIngredientActivity.EXTRA_QTY, 0.0)).isEqualTo(630.0)
+        assertThat(linkVracIntent.getStringExtra(EditIngredientActivity.EXTRA_UNIT)).isEqualTo("g")
+
+        // 10. Tri intelligent & libellé du sélecteur d'ingrédients existants
+        val skyr = com.chefinventory.app.model.Ingredient(id = 1L, name = "Skyr", quantity = 1.0, supplementalInfo = "Bio")
+        val beurre = com.chefinventory.app.model.Ingredient(id = 2L, name = "Beurre", quantity = 250.0, unit = "g")
+        val ranked = OpenFoodFactsProductDetailActivity.rankExistingIngredientsForProduct(
+            ingredients = listOf(beurre, skyr),
+            product = com.chefinventory.app.model.OpenFoodFactsProduct(barcode = "123", productName = "Skyr nature"),
+            taxonomy = null
+        )
+        assertThat(ranked.map { it.id }).containsExactly(1L, 2L).inOrder()
+        assertThat(OpenFoodFactsProductDetailActivity.formatExistingIngredientChoiceLabel(skyr))
+            .isEqualTo("Skyr (1) • Bio")
+        assertThat(OpenFoodFactsProductDetailActivity.formatExistingIngredientChoiceLabel(beurre))
+            .isEqualTo("Beurre (250 g)")
     }
 }

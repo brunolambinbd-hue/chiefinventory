@@ -135,12 +135,14 @@ object OpenFoodFactsApiClient {
     internal fun defaultSearchUrl(query: String, pageSize: Int): String {
         val encoded = URLEncoder.encode(query.trim(), "UTF-8")
         val safePageSize = pageSize.coerceIn(1, 24)
-        val langs = buildSearchLangs(Locale.getDefault().language)
+        val userLang = Locale.getDefault().language.trim().lowercase(Locale.ROOT).takeIf { it.length == 2 } ?: "fr"
+        val langs = buildSearchLangs(userLang)
+        val nameFields = if (userLang == "fr") "product_name_fr,product_name" else "product_name_$userLang,product_name_fr,product_name"
         return "https://search.openfoodfacts.org/search" +
             "?q=$encoded" +
             "&langs=$langs" +
             "&page_size=$safePageSize" +
-            "&fields=code,product_name_fr,product_name,brands,quantity,image_url,image_front_url,image_front_small_url,labels,labels_tags,images,nutriscore_grade"
+            "&fields=code,$nameFields,brands,quantity,image_url,image_front_url,image_front_small_url,labels,labels_tags,images,nutriscore_grade"
     }
 
     /**
@@ -209,6 +211,8 @@ object OpenFoodFactsApiClient {
     internal fun defaultFallbackSearchUrls(query: String, pageSize: Int): List<String> {
         val encoded = URLEncoder.encode(query.trim(), "UTF-8")
         val safePageSize = pageSize.coerceIn(1, 24)
+        val userLang = Locale.getDefault().language.trim().lowercase(Locale.ROOT).takeIf { it.length == 2 } ?: "fr"
+        val nameFields = if (userLang == "fr") "product_name_fr,product_name" else "product_name_$userLang,product_name_fr,product_name"
         return SEARCH_FALLBACK_HOSTS.map { host ->
             "https://$host/cgi/search.pl" +
                 "?search_terms=$encoded" +
@@ -216,7 +220,7 @@ object OpenFoodFactsApiClient {
                 "&action=process" +
                 "&json=1" +
                 "&page_size=$safePageSize" +
-                "&fields=code,product_name_fr,product_name,brands,quantity,image_url,image_front_url,image_front_small_url,labels,labels_tags,images,nutriscore_grade"
+                "&fields=code,$nameFields,brands,quantity,image_url,image_front_url,image_front_small_url,labels,labels_tags,images,nutriscore_grade"
         }
     }
 
@@ -229,13 +233,39 @@ object OpenFoodFactsApiClient {
     }
 
     /**
+     * Extrait un champ texte multilingue Open*Facts en donnant priorité absolue à la langue active
+     * de l'utilisateur (`${baseField}_<lang>`, ex. `product_name_fr`, `product_name_it`, `product_name_en`),
+     * puis au champ générique (`baseField`), puis au repli `_fr`.
+     */
+    internal fun extractLocalizedText(
+        obj: JSONObject,
+        baseField: String,
+        preferredLang: String = Locale.getDefault().language
+    ): String? {
+        val lang = preferredLang.trim().lowercase(Locale.ROOT).takeIf { it.length == 2 }
+        if (lang != null) {
+            val localized = obj.optString("${baseField}_$lang", "").trim()
+            if (localized.isNotEmpty()) return localized
+        }
+        val generic = obj.optString(baseField, "").trim()
+        if (generic.isNotEmpty()) return generic
+        val frFallback = obj.optString("${baseField}_fr", "").trim()
+        return frFallback.ifBlank { null }
+    }
+
+    /**
      * Parse une réponse JSON de l'API Open Food Facts v2 et construit un objet [OpenFoodFactsProduct].
      *
      * @param barcode Le code-barres EAN13 du produit.
      * @param jsonString La chaîne de réponse au format JSON.
+     * @param preferredLang Langue prioritaire ISO-639-1 (par défaut la langue active de l'appareil).
      * @return L'objet [OpenFoodFactsProduct] si le produit est trouvé (`status` == 1), ou `null` sinon.
      */
-    internal fun parseProductJson(barcode: String, jsonString: String): OpenFoodFactsProduct? {
+    internal fun parseProductJson(
+        barcode: String,
+        jsonString: String,
+        preferredLang: String = Locale.getDefault().language
+    ): OpenFoodFactsProduct? {
         if (jsonString.isBlank() || barcode.isBlank()) return null
         return try {
             val root = JSONObject(jsonString)
@@ -247,10 +277,7 @@ object OpenFoodFactsApiClient {
 
             val product = root.optJSONObject("product") ?: return null
 
-            val productName = product.optString("product_name_fr", "")
-                .ifBlank { product.optString("product_name", "") }
-                .trim()
-                .ifBlank { null }
+            val productName = extractLocalizedText(product, "product_name", preferredLang)
 
             val brand = product.optString("brands", "").trim().ifBlank { null }
             val quantityStr = product.optString("quantity", "").trim().ifBlank { null }
@@ -261,10 +288,7 @@ object OpenFoodFactsApiClient {
                 .trim()
                 .ifBlank { null }
 
-            val ingredientsText = product.optString("ingredients_text_fr", "")
-                .ifBlank { product.optString("ingredients_text", "") }
-                .trim()
-                .ifBlank { null }
+            val ingredientsText = extractLocalizedText(product, "ingredients_text", preferredLang)
 
             val isOrganic = detectOrganic(product)
 
@@ -441,19 +465,13 @@ object OpenFoodFactsApiClient {
 
                 val imageUrl = extractSearchImageUrl(barcode, item) ?: continue
 
-                val productName = item.optString("product_name_fr", "")
-                    .ifBlank { item.optString("product_name", "") }
-                    .trim()
-                    .ifBlank { null }
+                val productName = extractLocalizedText(item, "product_name")
                 val brand = extractBrands(item)
                 if (productName == null && brand == null) continue
 
                 val quantityStr = item.optString("quantity", "").trim().ifBlank { null }
                 val nutriScore = item.optString("nutriscore_grade", "").trim().uppercase().ifBlank { null }
-                val ingredientsText = item.optString("ingredients_text_fr", "")
-                    .ifBlank { item.optString("ingredients_text", "") }
-                    .trim()
-                    .ifBlank { null }
+                val ingredientsText = extractLocalizedText(item, "ingredients_text")
 
                 results.add(
                     OpenFoodFactsProduct(

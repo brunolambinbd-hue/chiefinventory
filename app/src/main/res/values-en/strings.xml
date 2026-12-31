@@ -557,5 +557,9 @@
     <string name="off_detail_vrac_not_found_with_weight">In-store / bulk barcode detected (prefix %1$s • weight: %2$s g). Create the card once: future purchases of this product will be recognized automatically regardless of weight.</string>
     <string name="off_detail_vrac_not_found">In-store / bulk barcode detected (prefix %1$s). Create the card once: future purchases of this product will be recognized automatically.</string>
     <string name="off_detail_scanned_weight_format">⚖️ Scanned weight: %1$s g</string>
+    <string name="off_detail_link_existing">🔗 Link to an existing ingredient</string>
+    <string name="off_detail_link_dialog_title">Choose a pantry ingredient</string>
+    <string name="off_detail_link_search_hint">Filter by name…</string>
+    <string name="off_detail_link_empty_pantry">Your pantry is still empty.</string>
 
 </resources>

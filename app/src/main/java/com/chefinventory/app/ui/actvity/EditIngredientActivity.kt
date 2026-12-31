@@ -58,6 +58,7 @@ class EditIngredientActivity : AppCompatActivity() {
     private var selectedStockPolicy: String = StockPolicy.ON_DEMAND
     private var selectedExpirationDate: Long? = null
     private var pendingUnknownBarcode: String? = null
+    private var linkExtrasApplied: Boolean = false
 
     private val viewModel: EditIngredientViewModel by viewModels {
         val app = application as ChefInventoryApplication
@@ -100,6 +101,7 @@ class EditIngredientActivity : AppCompatActivity() {
                     currentIngredient = ingredient
                     selectedLocationId = ingredient.locationId
                     updateUI(ingredient)
+                    applyLinkExtrasToExistingIngredientOnce(extraBarcode)
                 }
             }
         } else {
@@ -565,6 +567,54 @@ class EditIngredientActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Fusionne de façon non destructive les données issues d'une association code-barres
+     * (`EXTRA_BARCODE`, contenance, Bio, photo si absente, poids vrac si stock à 0)
+     * sur une fiche ingrédient déjà existante.
+     */
+    private fun applyLinkExtrasToExistingIngredientOnce(extraBarcode: String?) {
+        if (linkExtrasApplied) return
+        linkExtrasApplied = true
+
+        if (extraBarcode != null) {
+            val updatedDescription = mergeBarcodeIntoDescription(
+                currentDescription = binding.etDescription.text?.toString().orEmpty(),
+                barcode = extraBarcode
+            )
+            binding.etDescription.setText(updatedDescription)
+        }
+
+        val extraSupplemental = intent.getStringExtra(EXTRA_SUPPLEMENTAL_INFO)?.trim().orEmpty()
+        if (extraSupplemental.isNotEmpty()) {
+            val mergedSup = mergeSupplementalInfo(
+                currentSupplementalInfo = binding.etSupplementalInfo.text?.toString().orEmpty(),
+                prefillSupplemental = extraSupplemental
+            )
+            binding.etSupplementalInfo.setText(mergedSup)
+        }
+
+        if (intent.getBooleanExtra(EXTRA_IS_ORGANIC, false)) {
+            binding.cbIsOrganic.isChecked = true
+        }
+
+        val extraImageUri = intent.getStringExtra(EXTRA_IMAGE_URI)?.trim().orEmpty()
+        if (extraImageUri.isNotEmpty() && resolveActiveImageUri().isNullOrBlank()) {
+            photoRemovedByUser = false
+            viewModel.setImageUri(extraImageUri.toUri())
+            binding.ivIngredient.isVisible = true
+            binding.btnRemovePhoto.isVisible = true
+            binding.ivIngredient.load(extraImageUri)
+        }
+
+        if (intent.hasExtra(EXTRA_QTY)) {
+            val extraQty = intent.getDoubleExtra(EXTRA_QTY, 0.0)
+            if (extraQty > 0.0) {
+                applyScannedWeightIfEmpty(extraQty)
+            }
+        }
+        updateToBuyVisibility()
+    }
+
     private fun setupExpirationDatePicker() {
         binding.etExpirationDate.setOnClickListener {
             val calendar = Calendar.getInstance()
@@ -799,7 +849,8 @@ class EditIngredientActivity : AppCompatActivity() {
          */
         fun buildBarcodePrefill(
             product: OpenFoodFactsProduct,
-            canonicalResolver: CanonicalIngredientResolver? = null
+            canonicalResolver: CanonicalIngredientResolver? = null,
+            targetLanguage: String = Locale.getDefault().language
         ): BarcodePrefill? {
             val rawName = product.productName?.trim().orEmpty()
             val primaryBrand = product.brand
@@ -816,7 +867,7 @@ class EditIngredientActivity : AppCompatActivity() {
                 if (ch.isLowerCase()) ch.titlecase(Locale.getDefault()) else ch.toString()
             }
 
-            val foreignMatch = if (rawName.isNotEmpty()) {
+            val foreignMatch = if (rawName.isNotEmpty() && targetLanguage.equals("fr", ignoreCase = true)) {
                 canonicalResolver?.resolveForeignNameToFrench(rawName)
             } else {
                 null

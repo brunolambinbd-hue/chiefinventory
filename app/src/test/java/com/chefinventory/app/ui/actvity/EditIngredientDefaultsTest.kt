@@ -458,4 +458,66 @@ class EditIngredientDefaultsTest {
             .that(vracLocal.barcode)
             .isEqualTo("2720150")
     }
+
+    @Test
+    fun testBuildBarcodePrefill_RespectsUserLanguagePriorityAndAvoidsEmmentalRapeToNavetBug() {
+        val resolver = com.chefinventory.app.utils.CanonicalIngredientResolver(
+            listOf(
+                com.chefinventory.app.model.OpenFoodFactsTaxonomy(
+                    cleanName = "emmental",
+                    canonicalId = "en:emmental",
+                    multilingualNames = "Emmentaler"
+                ),
+                com.chefinventory.app.model.OpenFoodFactsTaxonomy(
+                    cleanName = "navet",
+                    canonicalId = "en:turnip",
+                    multilingualNames = "meiraap, turnip, Rübe, naba, rape"
+                ),
+                com.chefinventory.app.model.OpenFoodFactsTaxonomy(
+                    cleanName = "lasagnes",
+                    canonicalId = "en:lasagne",
+                    multilingualNames = "lasaña"
+                )
+            )
+        )
+
+        // 1. Utilisateur FR scannant "Emmental Râpé" (Bonneterre • 400 g) -> reste "Emmental Râpé" (jamais "Navet")
+        val emmentalFr = com.chefinventory.app.model.OpenFoodFactsProduct(
+            barcode = "3396410012345",
+            productName = "Emmental Râpé",
+            brand = "Bonneterre",
+            quantityStr = "400 g"
+        )
+        val emmentalPrefill = EditIngredientActivity.buildBarcodePrefill(emmentalFr, resolver, targetLanguage = "fr")!!
+        assertWithMessage("Emmental Râpé ne doit jamais être traduit en Navet via le faux ami italien 'rape'")
+            .that(emmentalPrefill.name)
+            .isEqualTo("Emmental Râpé")
+        assertWithMessage("La marque et le poids doivent rester en info supplémentaire")
+            .that(emmentalPrefill.supplementalInfo)
+            .isEqualTo("Bonneterre • 400 g")
+
+        // 2. Utilisateur IT scannant "Rape fresche" -> priorité à l'italien (pas de traduction forcée vers le français)
+        val turnipsIt = com.chefinventory.app.model.OpenFoodFactsProduct(
+            barcode = "8001234567890",
+            productName = "Rape fresche",
+            brand = "OrtoBio",
+            quantityStr = "500 g"
+        )
+        val itPrefill = EditIngredientActivity.buildBarcodePrefill(turnipsIt, resolver, targetLanguage = "it")!!
+        assertWithMessage("Un utilisateur italien doit conserver le nom italien sans traduction forcée en français")
+            .that(itPrefill.name)
+            .isEqualTo("Rape fresche")
+
+        // 3. Utilisateur FR scannant "Lasaña integral" -> traduit en français "Lasagnes"
+        val lasagnaEs = com.chefinventory.app.model.OpenFoodFactsProduct(
+            barcode = "8015602000466",
+            productName = "Lasaña integral",
+            brand = "Barbagallo",
+            quantityStr = "250 g"
+        )
+        val frPrefill = EditIngredientActivity.buildBarcodePrefill(lasagnaEs, resolver, targetLanguage = "fr")!!
+        assertWithMessage("Un utilisateur français bénéficie toujours de la traduction canonique FR des produits étrangers")
+            .that(frPrefill.name)
+            .isEqualTo("Lasagnes")
+    }
 }
