@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Configuration externalisée de l'embellisseur d'ingrédients de recettes et de courses
+        (RecipeShoppingBeautifier). Chargée automatiquement par OcrVocabularyLoader
+        (Android R.array et tests JVM) sans fallback hardcodé.
+    -->
+
+    <!-- Préfixes d'aliments commençant par un « h » aspiré (empêche l'élision en « d' », ex. « de haricots »). -->
+    <string-array name="beautifier_aspirated_h_culinary_prefixes" translatable="false">
+        <item>haricot</item>
+        <item>hachis</item>
+        <item>hareng</item>
+        <item>homard</item>
+        <item>hollande</item>
+        <item>houblon</item>
+        <item>houmous</item>
+        <item>hummus</item>
+        <item>haddock</item>
+        <item>halloumi</item>
+        <item>harissa</item>
+        <item>hure</item>
+        <item>hérisson</item>
+        <item>herisson</item>
+    </string-array>
+
+    <!-- Articles et prépositions grammaticaux orphelins purgés lorsqu'ils subsistent seuls dans supplementalInfo. -->
+    <string-array name="beautifier_orphan_grammatical_articles" translatable="false">
+        <item>du</item>
+        <item>de la</item>
+        <item>de l\'</item>
+        <item>de l’</item>
+        <item>des</item>
+        <item>le</item>
+        <item>la</item>
+        <item>les</item>
+        <item>l\'</item>
+        <item>l’</item>
+        <item>de</item>
+        <item>d\'</item>
+        <item>d’</item>
+    </string-array>
+
+    <!-- Adjectifs de taille ou forme reconnus devant un article singulier (« grosse une » -> qty 1.0 + « grosse »). -->
+    <string-array name="beautifier_known_adjectives" translatable="false">
+        <item>petit</item>
+        <item>petite</item>
+        <item>petits</item>
+        <item>petites</item>
+        <item>gros</item>
+        <item>grosse</item>
+        <item>grosses</item>
+        <item>fin</item>
+        <item>fine</item>
+        <item>fins</item>
+        <item>fines</item>
+        <item>beau</item>
+        <item>beaux</item>
+        <item>belle</item>
+        <item>belles</item>
+    </string-array>
+
+    <!-- Unités ou fragments présents dans culinary_measurement_units à ne jamais extraire en préfixe de nom
+         (ex. « soupe de légumes », « café d'Éthiopie », « th. »). -->
+    <string-array name="beautifier_non_extractable_prefix_units" translatable="false">
+        <item>soupe</item>
+        <item>café</item>
+        <item>cafe</item>
+        <item>température</item>
+        <item>thermostat</item>
+        <item>temp.</item>
+        <item>temp</item>
+        <item>th.</item>
+        <item>th</item>
+        <item>th. exp.</item>
+        <item>t.</item>
+        <item>c.</item>
+        <item>c</item>
+    </string-array>
+
+    <!-- Unités métriques courtes (1 lettre) extraites en préfixe uniquement si une quantité positive est déjà connue. -->
+    <string-array name="beautifier_short_metric_units_requiring_quantity" translatable="false">
+        <item>g.</item>
+        <item>g</item>
+        <item>l.</item>
+        <item>l</item>
+    </string-array>
+</resources>
