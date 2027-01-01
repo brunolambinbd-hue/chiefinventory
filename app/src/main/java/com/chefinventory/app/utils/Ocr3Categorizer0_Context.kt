@@ -50,7 +50,7 @@ object Ocr3Categorizer0_Context {
             ingredientHeaders = ingrHeadersCombined,
             instructionHeaders = instrHeadersCombined,
             hardQtyRegex = Regex("^[\\d¼½¾]|[|Il!](?=[\\s\\d])|\\d+/\\d+", RegexOption.IGNORE_CASE),
-            qtyRegex = Regex("^(?:[\\d\\-*•¼½¾]|un\\b|une\\b|des\\b|du\\b|de la\\b|de l'|le\\b|la\\b|les\\b|l['’]|quelques\\b|plusieurs\\b|un\\s+peu\\b)", RegexOption.IGNORE_CASE),
+            qtyRegex = OcrRegexes.Ingredients.LEADING_QUANTITY_OR_ARTICLE,
             containsActionRegex = if (actionVerbs.isEmpty()) null else Regex("(?i)\\b(?:${actionVerbs.joinToString("|")})\\b"),
             ingredientConnectors = connectorsCombined
         )

@@ -140,8 +140,73 @@ class BarcodeConsensusTrackerTest {
         assertThat(BarcodeConsensusTracker.isInsideReticle(300, 300, 100, 200, 500, 400)).isTrue()
         assertThat(BarcodeConsensusTracker.isInsideReticle(100, 200, 100, 200, 500, 400)).isTrue()
 
-        // Hors du cadre (produit voisin sur l'étagère)
+        // Hors du cadre (produit voisin sur l'étagère : gauche, droite, haut, bas)
         assertThat(BarcodeConsensusTracker.isInsideReticle(50, 300, 100, 200, 500, 400)).isFalse()
+        assertThat(BarcodeConsensusTracker.isInsideReticle(550, 300, 100, 200, 500, 400)).isFalse()
+        assertThat(BarcodeConsensusTracker.isInsideReticle(300, 150, 100, 200, 500, 400)).isFalse()
         assertThat(BarcodeConsensusTracker.isInsideReticle(300, 450, 100, 200, 500, 400)).isFalse()
+
+        // Largeur positive mais hauteur nulle/inversée -> repli autorisé (L127)
+        assertThat(BarcodeConsensusTracker.isInsideReticle(300, 300, 100, 200, 500, 200)).isTrue()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun constructorValidation_digitExtraction_candidateStabilityAndUpcEBranches_areFullyCovered() {
+        // 1. Propriétés exposées (L12-13) et validation require(...) du constructeur (L17-19)
+        val tracker = BarcodeConsensusTracker(requiredConsecutiveReads = 2, maxGapMs = 2000L, maxBlankFramesToKeepProgress = 1)
+        assertThat(tracker.requiredConsecutiveReads).isEqualTo(2)
+        assertThat(tracker.maxGapMs).isEqualTo(2000L)
+        assertThat(tracker.maxBlankFramesToKeepProgress).isEqualTo(1)
+
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            BarcodeConsensusTracker(requiredConsecutiveReads = 0)
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            BarcodeConsensusTracker(maxGapMs = 0L)
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            BarcodeConsensusTracker(maxBlankFramesToKeepProgress = -1)
+        }
+
+        // 2. Chaînes sans chiffres dans onFrame (L61) et caractères > '9' dans extractDigits (L111)
+        val noDigits = tracker.onFrame(listOf("   ", "EAN-ABC"), nowMs = 100L)
+        assertThat(noDigits.candidateBarcode).isNull()
+        assertThat(noDigits.rejectedInvalidChecksum).isFalse()
+        assertThat(BarcodeConsensusTracker.extractDigits("EAN: 3596200056116")).isEqualTo("3596200056116")
+
+        // 3. selectBestCandidate : vide, égalité de longueur avec et sans currentCandidate (L140-145)
+        assertThat(BarcodeConsensusTracker.selectBestCandidate(emptyList(), null)).isNull()
+        assertThat(
+            BarcodeConsensusTracker.selectBestCandidate(
+                listOf("3596200056116", "5407007650477"),
+                currentCandidate = "5407007650477"
+            )
+        ).isEqualTo("5407007650477")
+        assertThat(
+            BarcodeConsensusTracker.selectBestCandidate(
+                listOf("3596200056116", "5407007650477"),
+                currentCandidate = "3017620422003"
+            )
+        ).isEqualTo("3596200056116")
+
+        // 4. isValidStandardMod10 sur longueurs < 2 (L162)
+        assertThat(BarcodeConsensusTracker.isValidStandardMod10("")).isFalse()
+        assertThat(BarcodeConsensusTracker.isValidStandardMod10("5")).isFalse()
+
+        // 5. expandUpcEToUpcA & isValidUpcE : toutes les branches (L177, L179, L189-193)
+        assertThat(BarcodeConsensusTracker.expandUpcEToUpcA("1234567")).isNull()
+        assertThat(BarcodeConsensusTracker.expandUpcEToUpcA("24252614")).isNull()
+        assertThat(BarcodeConsensusTracker.expandUpcEToUpcA("01234509")).isEqualTo("012000003459")
+        assertThat(BarcodeConsensusTracker.expandUpcEToUpcA("01234519")).isEqualTo("012100003459")
+        assertThat(BarcodeConsensusTracker.expandUpcEToUpcA("11234529")).isEqualTo("112200003459")
+        assertThat(BarcodeConsensusTracker.expandUpcEToUpcA("01234539")).isEqualTo("012300000459")
+        assertThat(BarcodeConsensusTracker.expandUpcEToUpcA("01234549")).isEqualTo("012340000059")
+        assertThat(BarcodeConsensusTracker.expandUpcEToUpcA("01234559")).isEqualTo("012345000059")
+        assertThat(BarcodeConsensusTracker.expandUpcEToUpcA("01234599")).isEqualTo("012345000099")
+        assertThat(BarcodeConsensusTracker.expandUpcEToUpcA("012345X9")).isNull()
+        assertThat(BarcodeConsensusTracker.expandUpcEToUpcA("012345/9")).isNull()
+        assertThat(BarcodeConsensusTracker.isValidUpcE("04252614")).isTrue()
+        assertThat(BarcodeConsensusTracker.isValidUpcE("24252614")).isFalse()
     }
 }

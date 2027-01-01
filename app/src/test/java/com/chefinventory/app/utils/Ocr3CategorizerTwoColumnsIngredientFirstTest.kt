@@ -199,13 +199,16 @@ class Ocr3CategorizerTwoColumnsIngredientFirstTest {
         // Test isInstructionLineCandidate & isTimeMetadataLine
         val dummyLine = OcrTextLine("dummy")
         val dummyResults = RawSections()
-        assertWithMessage("cuisson is time meta").that(Ocr3CategorizerTwoColumnsIngredientFirst.isTimeMetadataLine("cuisson 20 min", "cuisson 20 min")).isTrue()
-        assertWithMessage("préparation is time meta").that(Ocr3CategorizerTwoColumnsIngredientFirst.isTimeMetadataLine("préparation 15 min", "préparation 15 min")).isTrue()
-        assertWithMessage("preparation is time meta").that(Ocr3CategorizerTwoColumnsIngredientFirst.isTimeMetadataLine("preparation 15 min", "preparation 15 min")).isTrue()
-        assertWithMessage("time combined pattern is time meta").that(Ocr3CategorizerTwoColumnsIngredientFirst.isTimeMetadataLine("15 min + 20 min de cuisson", "15 min + 20 min de cuisson")).isTrue()
-        assertWithMessage("time prefix pattern is time meta").that(Ocr3CategorizerTwoColumnsIngredientFirst.isTimeMetadataLine("Repos : 15 min", "repos : 15 min")).isTrue()
-        assertWithMessage("time suffix pattern is time meta").that(Ocr3CategorizerTwoColumnsIngredientFirst.isTimeMetadataLine("15 min de repos", "15 min de repos")).isTrue()
-        assertWithMessage("non time line is false").that(Ocr3CategorizerTwoColumnsIngredientFirst.isTimeMetadataLine("200 g de farine", "200 g de farine")).isFalse()
+        val timeKeywords = listOf("   ") + vocabulary.timeHeaderKeywords
+        assertWithMessage("cuisson is time meta").that(Ocr3CategorizerTwoColumnsIngredientFirst.isTimeMetadataLine("cuisson 20 min", "cuisson 20 min", timeKeywords)).isTrue()
+        assertWithMessage("préparation is time meta").that(Ocr3CategorizerTwoColumnsIngredientFirst.isTimeMetadataLine("préparation 15 min", "préparation 15 min", timeKeywords)).isTrue()
+        assertWithMessage("preparation is time meta").that(Ocr3CategorizerTwoColumnsIngredientFirst.isTimeMetadataLine("preparation 15 min", "preparation 15 min", timeKeywords)).isTrue()
+        assertWithMessage("repos is time meta").that(Ocr3CategorizerTwoColumnsIngredientFirst.isTimeMetadataLine("Repos : 15 min", "repos : 15 min", timeKeywords)).isTrue()
+        assertWithMessage("time combined pattern is time meta").that(Ocr3CategorizerTwoColumnsIngredientFirst.isTimeMetadataLine("15 min + 20 min de cuisson", "15 min + 20 min de cuisson", timeKeywords)).isTrue()
+        assertWithMessage("time prefix pattern is time meta").that(Ocr3CategorizerTwoColumnsIngredientFirst.isTimeMetadataLine("Prép. : 15 min", "prép. : 15 min", timeKeywords)).isTrue()
+        assertWithMessage("time suffix pattern is time meta").that(Ocr3CategorizerTwoColumnsIngredientFirst.isTimeMetadataLine("15 min de prép.", "15 min de prép.", timeKeywords)).isTrue()
+        assertWithMessage("reposer must not match whole-word repos").that(Ocr3CategorizerTwoColumnsIngredientFirst.isTimeMetadataLine("Laissez reposer la pâte", "laissez reposer la pâte", timeKeywords)).isFalse()
+        assertWithMessage("non time line is false").that(Ocr3CategorizerTwoColumnsIngredientFirst.isTimeMetadataLine("200 g de farine", "200 g de farine", timeKeywords)).isFalse()
 
         assertWithMessage("short non-start action is false").that(Ocr3CategorizerTwoColumnsIngredientFirst.isInstructionLineCandidate("servir chaud", dummyResults, vocabulary, dummyLine)).isFalse()
         assertWithMessage("long action is true").that(Ocr3CategorizerTwoColumnsIngredientFirst.isInstructionLineCandidate("Coupez soigneusement le poulet en morceaux", dummyResults, vocabulary, dummyLine)).isTrue()
@@ -355,6 +358,7 @@ class Ocr3CategorizerTwoColumnsIngredientFirstTest {
         )
         val lines2D = listOf(
             OcrTextLine("A.", top = 420, left = 100),
+            OcrTextLine("Pour 4 personnes", top = 430, left = 100),
             OcrTextLine("Instructions:.", top = 440, left = 100),
             OcrTextLine("Tableau glucides_custom", top = 460, left = 100),
             OcrTextLine("###", top = 480, left = 100),
@@ -371,5 +375,20 @@ class Ocr3CategorizerTwoColumnsIngredientFirstTest {
         assertWithMessage("Seule la vraie instruction doit être conservée après filtrage")
             .that(extracted)
             .containsExactly("Mélangez la préparation doucement.")
+
+        // Ligne 2D blanche dans extractIngredientCandidates -> filtrée par cleanText.isEmpty() (L179)
+        val ingredientCandidates = Ocr3CategorizerTwoColumnsIngredientFirst.extractIngredientCandidates(
+            lines2D = listOf(
+                OcrTextLine("   ", top = 100, left = 50),
+                OcrTextLine("200 g de farine", top = 140, left = 50)
+            ),
+            col1InstructionTopLimit = 400,
+            col2InstructionTopLimit = 400,
+            vocabulary = customVocab,
+            results = RawSections()
+        )
+        assertWithMessage("Les lignes blanches doivent être ignorées parmi les candidats ingrédients")
+            .that(ingredientCandidates.map { it.text })
+            .containsExactly("200 g de farine")
     }
 }

@@ -424,6 +424,35 @@ class RecipeOcrParserTest {
         // 3. Line 58: parse(visionText: Text, vocabulary: OcrVocabulary, bitmap: Bitmap?)
         val res3 = RecipeOcrParser.parse(mockVisionText, vocabulary, bitmap = null)
         assertThat(res3).isNotNull()
+
+        // 4. Line 55: parse(visionText: Text, res: Resources, bitmap: Bitmap?, offTaxonomyList: List<String>)
+        val res4 = RecipeOcrParser.parse(mockVisionText, context.resources, bitmap = null, offTaxonomyList = emptyList())
+        assertThat(res4).isNotNull()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testRenameNutriScoreDebugFile_AbsentPresentAndExceptionBranches() {
+        val tempDir = java.nio.file.Files.createTempDirectory("nutriscore_rename_test").toFile()
+        try {
+            // 1. Fichier absent -> aucune création ni exception (exists() == false)
+            RecipeOcrParser.renameNutriScoreDebugFile("Tarte à l'oignon") { tempDir }
+            assertThat(tempDir.listFiles()).isEmpty()
+
+            // 2. Fichier présent -> renommé avec slug normalisé (exists() == true)
+            val oldFile = java.io.File(tempDir, "nutriscore_scanned_recipe.png")
+            oldFile.writeText("png-stub")
+            RecipeOcrParser.renameNutriScoreDebugFile("Tarte à l'oignon") { tempDir }
+            assertThat(oldFile.exists()).isFalse()
+            assertThat(java.io.File(tempDir, "nutriscore_tarte_a_l_oignon.png").exists()).isTrue()
+
+            // 3. Erreur d'accès disque -> attrapée sans propager d'exception (catch)
+            RecipeOcrParser.renameNutriScoreDebugFile("Tarte aux pommes") {
+                throw SecurityException("Storage permission denied")
+            }
+        } finally {
+            tempDir.deleteRecursively()
+        }
     }
 
     @Test

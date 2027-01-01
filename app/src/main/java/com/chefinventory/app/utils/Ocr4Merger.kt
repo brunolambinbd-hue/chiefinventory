@@ -14,6 +14,11 @@ import com.parabd.lib.traceability.utils.LogManager
 @Suppress("FoldInitializerAndIfNull", "kotlin:S6529")
 object Ocr4Merger {
     private const val TAG = "Ocr4Merger"
+    private val RANGE_CONNECTOR_SUFFIXES = listOf(" ou", " à", " a", "-")
+    private val SALT_PREPOSITION_PREFIXES = listOf("de ", "d'")
+    private val PEPPER_PREPOSITION_PREFIXES = listOf("de ", "du ", "d'")
+    private val LINKING_PREPOSITION_PREFIXES = listOf("de ", "d'", "du ", "des ")
+    private val HYPHEN_STANDALONE_CONJUNCTIONS = setOf("et", "ou")
 
     /**
      * Fusionne les lignes d'ingrédients tronquées et scinde ensuite les lignes combinées.
@@ -57,25 +62,29 @@ object Ocr4Merger {
             val prevIsHanging = isHanging(current, customConnectors)
             val nextStartsWithConnector = startsWithConnector(normalizedLine, customConnectors)
             val nextIsModifier = isOrphanModifier(normalizedLine, preparationModifiers)
-            val prevEndsWithPunctuation = current.trim().lastOrNull()?.let { it == ',' || it == '.' } ?: false
+            val prevEndsWithPunctuation = current.trimEnd().endsWith(".")
             val prevWasHyphenated = prevOriginalLine.trimEnd().endsWith("-")
 
             val hasUnclosedParen = current.count { it == '(' } > current.count { it == ')' }
-            val prevEndsWithRangeConnector = current.lowercase().trimEnd().let { it.endsWith(" ou") || it.endsWith(" à") || it.endsWith(" a") || it.endsWith(" -") || it.endsWith("-") }
+            val currentLowerTrimmed = current.lowercase().trim()
+            val normalizedLower = normalizedLine.lowercase()
+            val prevEndsWithRangeConnector = RANGE_CONNECTOR_SUFFIXES.any { currentLowerTrimmed.endsWith(it) }
             val vocab = OcrVocabularyLoader.loadFromProjectResources()
             val isCurrentSubHeader = IngredientParser.isIngredientSubHeader(current, vocab)
             val isNextSubHeader = IngredientParser.isIngredientSubHeader(normalizedLine, vocab)
             val activeSaltOrigins = saltOrigins.ifEmpty { vocab.saltVarietyOrigins }
             val activePepperOrigins = pepperOrigins.ifEmpty { vocab.pepperDeOriginItems }
-            val isSeasoningMerge = (current.lowercase().trim().endsWith("poivre") && Ocr4MergerSeasoningHelper.isPepperWithPrepositionOrigin(normalizedLine, activePepperOrigins)) ||
-                    (current.lowercase().trim().endsWith("sel") && Ocr4MergerSeasoningHelper.isSaltWithPrepositionOrigin(normalizedLine, activeSaltOrigins))
-            val isInvalidSaltMerge = current.lowercase().trim().endsWith("sel") &&
-                    (normalizedLine.lowercase().startsWith("de ") || normalizedLine.lowercase().startsWith("d'")) &&
+            val endsWithPepper = currentLowerTrimmed.endsWith(Ocr4MergerSeasoningHelper.SEASONING_PEPPER)
+            val endsWithSalt = currentLowerTrimmed.endsWith(Ocr4MergerSeasoningHelper.SEASONING_SALT)
+            val isSeasoningMerge = (endsWithPepper && Ocr4MergerSeasoningHelper.isPepperWithPrepositionOrigin(normalizedLine, activePepperOrigins)) ||
+                    (endsWithSalt && Ocr4MergerSeasoningHelper.isSaltWithPrepositionOrigin(normalizedLine, activeSaltOrigins))
+            val isInvalidSaltMerge = endsWithSalt &&
+                    SALT_PREPOSITION_PREFIXES.any { normalizedLower.startsWith(it) } &&
                     !isSeasoningMerge
-            val isInvalidPepperMerge = current.lowercase().trim().endsWith("poivre") &&
-                    (normalizedLine.lowercase().startsWith("de ") || normalizedLine.lowercase().startsWith("du ") || normalizedLine.lowercase().startsWith("d'")) &&
+            val isInvalidPepperMerge = endsWithPepper &&
+                    PEPPER_PREPOSITION_PREFIXES.any { normalizedLower.startsWith(it) } &&
                     !isSeasoningMerge
-            val nextStartsWithPreposition = normalizedLine.lowercase().let { it.startsWith("de ") || it.startsWith("d'") || it.startsWith("du ") || it.startsWith("des ") }
+            val nextStartsWithPreposition = LINKING_PREPOSITION_PREFIXES.any { normalizedLower.startsWith(it) }
             val nextIsComplement = isSeasoningMerge || mandatoryComplements.any { it.trim().equals(normalizedLine, ignoreCase = true) }
             val allowMerge = isSeasoningMerge || (!isCurrentSubHeader && !isNextSubHeader && !isInvalidSaltMerge && !isInvalidPepperMerge && (!isNewStart && (!isNextCommonIngredient || prevIsHanging || nextStartsWithPreposition || nextIsComplement) || hasUnclosedParen || prevEndsWithRangeConnector) && !prevEndsWithPunctuation && (prevIsHanging || nextStartsWithConnector || prevWasHyphenated || nextIsModifier || nextIsComplement || prevEndsWithRangeConnector))
 
@@ -88,17 +97,17 @@ object Ocr4Merger {
                         currentClean.lastOrNull()
                     }
 
-                    val endsWithLetter = charBeforeDash?.let { Regex("\\p{L}").matches(it.toString()) } ?: false
-                    val startsWithLetter = normalizedLine.firstOrNull()?.let { Regex("\\p{L}").matches(it.toString()) } ?: false
+                    val endsWithLetter = charBeforeDash?.isLetter() == true
+                    val startsWithLetter = normalizedLine[0].isLetter()
 
-                    val rawLastWord = currentClean.dropLast(1).trim().split(Regex("\\s+")).lastOrNull()?.lowercase() ?: ""
-                    val baseWord = rawLastWord.replace(Regex("^[^\\p{L}]+"), "").trim()
-                    val nextWord = normalizedLine.trim().split(Regex("\\s+")).firstOrNull()?.lowercase()?.removeSuffix(".")?.removeSuffix(",")?.replace(Regex("[^\\p{L}] +$"), "") ?: ""
+                    val rawLastWord = currentClean.dropLast(1).trim().split(TextNormalizer.MULTI_SPACES).last().lowercase()
+                    val baseWord = rawLastWord.replace(OcrRegexes.Titles.NON_LETTER_PREFIX, "").trim()
+                    val nextWord = normalizedLine.trim().split(TextNormalizer.MULTI_SPACES).first().lowercase().removeSuffix(".").removeSuffix(",").replace(Regex("[^\\p{L}] +$"), "")
 
                     val candidateHyphenatedWord = "${baseWord}-${nextWord}".lowercase().trim()
                     val isRealCompoundWord = vocab.standaloneHyphenatedWords.any { it.trim().equals(candidateHyphenatedWord, ignoreCase = true) }
                     val isHyphenatedPrefix = baseWord in vocab.hyphenatedPrefixes.map { it.lowercase().trim() }.toSet()
-                    val isStandaloneWordHyphenated = isRealCompoundWord || isHyphenatedPrefix || baseWord in setOf("et", "ou")
+                    val isStandaloneWordHyphenated = isRealCompoundWord || isHyphenatedPrefix || baseWord in HYPHEN_STANDALONE_CONJUNCTIONS
 
                     if (isHyphenatedPrefix || isRealCompoundWord) {
                         val base = if (currentClean.endsWith("-")) currentClean.dropLast(1) else currentClean
@@ -108,7 +117,7 @@ object Ocr4Merger {
                         current = base.trim() + normalizedLine.trim()
                     } else {
                         val base = current.trimEnd()
-                        current = if (base.endsWith(" -") || base.endsWith("- ") || hasUnclosedParen) {
+                        current = if (base.endsWith(" -") || hasUnclosedParen) {
                             val cleanBase = if (base.endsWith(" -")) base else if (base.endsWith("-")) base.dropLast(1).trimEnd() + " -" else base
                             "$cleanBase ${normalizedLine.trim()}"
                         } else if (base.endsWith("-")) {
@@ -118,7 +127,7 @@ object Ocr4Merger {
                         }
                     }
                 } else {
-                    val lineToAdd = if (nextStartsWithConnector) normalizedLine.replaceFirstChar { it.lowercase() } else normalizedLine
+                    val lineToAdd = if (nextStartsWithConnector) normalizedLine[0].lowercase() + normalizedLine.substring(1) else normalizedLine
                     current = "${current.trim()} ${lineToAdd.trim()}"
                 }
             } else {
@@ -168,7 +177,7 @@ object Ocr4Merger {
             if (normalizedLine.isEmpty()) continue
 
             val prevWasHyphenated = prevOriginalLine.trimEnd().endsWith("-")
-            val trailingWord = currentBlock.trimEnd().lowercase().split(Regex("\\s+")).lastOrNull()?.removeSuffix(".")?.removeSuffix(",") ?: ""
+            val trailingWord = currentBlock.trimEnd().lowercase().split(TextNormalizer.MULTI_SPACES).last().removeSuffix(".").removeSuffix(",")
             val endsWithParasiteArticle = trailingWord in articlesAndConnectors
 
             val isAbbreviationDot = vocab.culinaryMeasurementUnits.any { unit ->
@@ -177,8 +186,9 @@ object Ocr4Merger {
 
             val transitiveActionVerbs = vocab.stepActionKeywords.map { it.trim().lowercase() }.toSet()
             val isTransitiveActionVerb = trailingWord in transitiveActionVerbs
-            val nextStartsWithLowercaseOrDeterminer = normalizedLine.trim().firstOrNull()?.isLowerCase() == true || 
-                normalizedLine.trim().lowercase().split(Regex("\\s+")).firstOrNull() in articlesAndConnectors
+            val normalizedTrimmed = normalizedLine.trim()
+            val nextStartsWithLowercaseOrDeterminer = normalizedTrimmed[0].isLowerCase() ||
+                normalizedTrimmed.lowercase().split(TextNormalizer.MULTI_SPACES).first() in articlesAndConnectors
 
             val isTransitiveVerbParasiteDot = currentBlock.trimEnd().endsWith(".") && isTransitiveActionVerb && nextStartsWithLowercaseOrDeterminer
             val endsWithParasiteDot = (endsWithParasiteArticle && currentBlock.trimEnd().endsWith(".")) || isTransitiveVerbParasiteDot
@@ -191,10 +201,12 @@ object Ocr4Merger {
                     val lc = conj.trim().lowercase()
                     lowerClean.endsWith(" $lc") || lowerClean.endsWith(" $lc-")
                 }
-                matchesConj || lowerClean.endsWith(",") || endsWithParasiteArticle
+                matchesConj || endsWithParasiteArticle
             }
-            val hasExplicitStepMarker = Regex("^\\s*(?:[•\\-*]|\\d{1,2}\\s*[.)\\-]\\s*)").containsMatchIn(line) || Regex("^\\s*(?:[•\\-*]|\\d{1,2}\\s*[.)\\-]\\s*)").containsMatchIn(normalizedLine)
-            val lineStartsWithConjunction = Regex("(?i)^\\s*(?:et|ou)\\b").containsMatchIn(line) || Regex("(?i)^\\s*(?:et|ou)\\b").containsMatchIn(normalizedLine)
+            val hasExplicitStepMarker = OcrRegexes.Beautifier.EXPLICIT_STEP_MARKER.containsMatchIn(line) ||
+                OcrRegexes.Beautifier.EXPLICIT_STEP_MARKER.containsMatchIn(normalizedLine)
+            val lineStartsWithConjunction = OcrRegexes.Beautifier.LEADING_CONJUNCTION.containsMatchIn(line) ||
+                OcrRegexes.Beautifier.LEADING_CONJUNCTION.containsMatchIn(normalizedLine)
             val currentHasUnclosedParenthesis = currentBlock.count { it == '(' } > currentBlock.count { it == ')' }
             val isNextStep = !currentHasUnclosedParenthesis && !isAbbreviationDot && !prevWasHyphenated && (hasExplicitStepMarker || currentEndsWithPeriod || (!currentEndsWithConjunction && !lineStartsWithConjunction && (isNewStep(line, vocab) || isNewStep(normalizedLine, vocab))))
 
@@ -207,11 +219,11 @@ object Ocr4Merger {
                         blockClean.lastOrNull()
                     }
 
-                    val endsWithLetter = charBeforeDash?.let { Regex("\\p{L}").matches(it.toString()) } ?: false
-                    val startsWithLetter = normalizedLine.firstOrNull()?.let { Regex("\\p{L}").matches(it.toString()) } ?: false
+                    val endsWithLetter = charBeforeDash?.isLetter() == true
+                    val startsWithLetter = normalizedLine[0].isLetter()
 
-                    val baseWord = blockClean.dropLast(1).trim().split(Regex("\\s+")).lastOrNull()?.lowercase() ?: ""
-                    val nextWord = normalizedLine.trim().split(Regex("\\s+")).firstOrNull()?.lowercase()?.removeSuffix(".")?.removeSuffix(",") ?: ""
+                    val baseWord = blockClean.dropLast(1).trim().split(TextNormalizer.MULTI_SPACES).last().lowercase()
+                    val nextWord = normalizedLine.trim().split(TextNormalizer.MULTI_SPACES).first().lowercase().removeSuffix(".").removeSuffix(",")
 
                     val isImperativeVerbEz = baseWord.endsWith("ez") || vocab.stepActionKeywords.any { it.lowercase().endsWith(baseWord) && baseWord.length >= 3 }
                     val isPronounClitic = nextWord in vocab.imperativePronounClitics.map { it.trim().lowercase() }.toSet()
@@ -219,7 +231,7 @@ object Ocr4Merger {
                     val candidateHyphenatedWord = "${baseWord}-${nextWord}".lowercase().trim()
                     val isRealCompoundWord = vocab.standaloneHyphenatedWords.any { it.trim().equals(candidateHyphenatedWord, ignoreCase = true) }
                     val isHyphenatedPrefix = baseWord in vocab.hyphenatedPrefixes.map { it.lowercase().trim() }.toSet()
-                    val isStandaloneWordHyphenated = isRealCompoundWord || isHyphenatedPrefix || baseWord in setOf("et", "ou")
+                    val isStandaloneWordHyphenated = isRealCompoundWord || isHyphenatedPrefix || baseWord in HYPHEN_STANDALONE_CONJUNCTIONS
 
                     if (isImperativeVerbEz && isPronounClitic) {
                         val base = if (blockClean.endsWith("-")) blockClean else "$blockClean-"
@@ -248,7 +260,7 @@ object Ocr4Merger {
                     }
                     val endsWithConjunctionDot = matchesConjDot || blockClean.endsWith(",.") || (endsWithParasiteArticle && blockClean.endsWith(".")) || isTransitiveVerbParasiteDot || isAbbreviationDot
                     val base = if (endsWithConjunctionDot && !isAbbreviationDot) blockClean.dropLast(1).trimEnd() else blockClean
-                    val nextText = if (endsWithConjunctionDot && normalizedLine.isNotEmpty() && normalizedLine[0].isUpperCase()) {
+                    val nextText = if (endsWithConjunctionDot && normalizedLine[0].isUpperCase()) {
                         normalizedLine[0].lowercase() + normalizedLine.substring(1)
                     } else {
                         normalizedLine
@@ -300,17 +312,17 @@ object Ocr4Merger {
         if (hasUnclosedParenthesis || endsWithHyphen) return true
 
         val parsed = IngredientParser.parse(text, vocab.culinaryMeasurementUnits)
-        if (parsed.quantity != null && (parsed.name.isBlank() || parsed.name.matches(Regex("(?i)^(?:[àa]|soupe|café|c\\.?|c\\.?\\s*[àa]|c\\.?\\s*[àa]\\s*(?:soupe|café)|g|kg|cl|ml|l)$")))) {
+        if (parsed.quantity != null && (parsed.name.isBlank() || parsed.name.matches(OcrRegexes.Ingredients.HANGING_UNIT_ONLY_NAME))) {
             return true
         }
 
         val connectors = if (customConnectors.isNotEmpty()) customConnectors else vocab.ingredientConnectors
         val endsWithConnector = connectors.any { lower.endsWith(" $it") || (it.endsWith("'") && lower.endsWith(it)) || lower == it }
 
-        val trailingWord = lower.split(Regex("\\s+")).lastOrNull()?.removeSuffix(".")?.removeSuffix(",") ?: ""
+        val trailingWord = lower.split(TextNormalizer.MULTI_SPACES).last().removeSuffix(".").removeSuffix(",")
         val isTrailingNumber = vocab.orphanNounNumberWords.any { it.equals(trailingWord, ignoreCase = true) } ||
-            trailingWord.matches(Regex("\\d+(?:/\\d+)?"))
-        val isMultiWordLine = lower.split(Regex("\\s+")).size >= 2
+            trailingWord.matches(OcrRegexes.Quantities.NUMBER_OR_FRACTION)
+        val isMultiWordLine = lower.split(TextNormalizer.MULTI_SPACES).size >= 2
         val endsWithNumberWord = isTrailingNumber && isMultiWordLine
 
         val hangingNouns = (vocab.mandatoryComplementIngredients + vocab.culinaryMeasurementUnits).map { it.lowercase().trim() }
@@ -341,11 +353,11 @@ object Ocr4Merger {
     private fun isOrphanModifier(text: String, preparationModifiers: List<String>): Boolean {
         val lower = text.lowercase().trim()
         if (lower.startsWith(",") || lower.startsWith("(")) return true
-        val wordsCount = lower.split(Regex("\\s+")).size
+        val wordsCount = lower.split(TextNormalizer.MULTI_SPACES).size
         if (wordsCount > 5) return false
-        val cleanStart = java.text.Normalizer.normalize(lower.replace(Regex("^[^\\p{L}]+"), ""), java.text.Normalizer.Form.NFC)
+        val cleanStart = java.text.Normalizer.normalize(lower.replace(OcrRegexes.Titles.NON_LETTER_PREFIX, ""), java.text.Normalizer.Form.NFC)
 
-        val isPastParticipleQualifier = cleanStart.split(Regex("[\\s-]+")).all { word ->
+        val isPastParticipleQualifier = cleanStart.split(TextNormalizer.WHITESPACE_OR_HYPHEN).all { word ->
             val w = word.trim()
             w.endsWith("é") || w.endsWith("ée") || w.endsWith("és") || w.endsWith("ées") ||
             w.endsWith("i") || w.endsWith("is") || w.endsWith("ie") || w.endsWith("ies")
@@ -365,7 +377,7 @@ object Ocr4Merger {
      * @return `true` si la ligne commence par une quantité ou un article, `false` sinon.
      */
     private fun startsWithQuantity(line: String): Boolean {
-        return Regex("^(?:[\\d¼½¾]|un\\b|une\\b|des\\b|du\\b|de la\\b|de l'|le\\b|la\\b|les\\b|l['’]|quelques\\b|plusieurs\\b|un peu\\b|•|\\-|\\*)", RegexOption.IGNORE_CASE).containsMatchIn(line)
+        return OcrRegexes.Ingredients.LEADING_QUANTITY_OR_ARTICLE.containsMatchIn(line)
     }
 
     /**

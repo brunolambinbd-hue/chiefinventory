@@ -36,7 +36,7 @@ object Ocr5BeautifierIngredientVarietyMerger {
         val activeQualifiers = qualifiers.ifEmpty { vocab.ingredientVarietyQualifiers }
 
         val lower = text.lowercase().trim()
-        val clean = lower.replace(Regex("^[^\\p{L}]+"), "").trim()
+        val clean = lower.replace(OcrRegexes.Titles.NON_LETTER_PREFIX, "").trim()
         return activeQualifiers.any { qual ->
             val lowerQual = qual.lowercase().trim()
             clean.equals(lowerQual, ignoreCase = true) || clean.startsWith("$lowerQual ")

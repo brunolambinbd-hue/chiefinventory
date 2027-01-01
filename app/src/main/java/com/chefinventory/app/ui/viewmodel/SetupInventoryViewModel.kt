@@ -116,7 +116,7 @@ class SetupInventoryViewModel(
      */
     fun importExternalXml(inputStream: InputStream): Job = viewModelScope.launch(ioDispatcher) {
         try {
-            val loadResult = inputStream.use { StandardCatalogLoader.loadFromInputStreamWithDiagnostics(it) }
+            val loadResult = StandardCatalogLoader.loadFromInputStreamWithDiagnostics(inputStream)
             if (loadResult.errorMessage != null) {
                 _xmlImportResult.postValue(XmlImportResult(errorMessage = loadResult.errorMessage))
                 return@launch

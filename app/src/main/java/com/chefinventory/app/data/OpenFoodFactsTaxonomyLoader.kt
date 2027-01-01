@@ -323,10 +323,11 @@ object OpenFoodFactsTaxonomyLoader {
      */
     internal fun saveStoredSeedVersion(context: Context, version: Int) {
         try {
-            context.getSharedPreferences(TAXONOMY_SEED_PREFS_NAME, Context.MODE_PRIVATE)
-                ?.edit()
-                ?.putInt(KEY_TAXONOMY_SEED_VERSION, version)
-                ?.apply()
+            val prefs = context.getSharedPreferences(TAXONOMY_SEED_PREFS_NAME, Context.MODE_PRIVATE)
+                ?: return
+            val editor = prefs.edit()
+            editor.putInt(KEY_TAXONOMY_SEED_VERSION, version)
+            editor.apply()
         } catch (_: Exception) {
             // Toléré dans les tests unitaires à Context mocké minimal
         }

@@ -130,5 +130,19 @@ class IngredientViewModelTest {
         verify(mockIngrRepo).update(captor.capture())
         assertThat(captor.lastValue.quantity).isEqualTo(1.0)
         assertThat(captor.lastValue.toBuy).isFalse()
+
+        // Décrément vers 0.0 d'un article déjà marqué toBuy = true -> préserve toBuy = true
+        val flaggedNullQty = Ingredient(
+            id = 6L,
+            name = "Crème fraîche",
+            quantity = null,
+            unit = "pot",
+            stockPolicy = com.chefinventory.app.model.StockPolicy.ON_DEMAND,
+            toBuy = true
+        )
+        viewModel.adjustQuantity(flaggedNullQty, -1).join()
+        verify(mockIngrRepo, org.mockito.kotlin.times(2)).update(captor.capture())
+        assertThat(captor.lastValue.quantity).isEqualTo(0.0)
+        assertThat(captor.lastValue.toBuy).isTrue()
     }
 }

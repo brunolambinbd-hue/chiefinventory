@@ -530,4 +530,78 @@ class MatchRecipeInventoryEngineTypeBTest {
         assertThat(com.chefinventory.app.ui.actvity.EditRecipeActivity.formatIngredientForDisplay(legacyPanisse))
             .isEqualTo("240 g de farine de pois chiches")
     }
+
+    @Test
+    @CoveredRequirement("4.6.1.1")
+    fun testInternalHelpersAndRemainingBranches_Intensive() {
+        // 1. formatQuantity
+        assertThat(MatchRecipeInventoryEngine.formatQuantity(null)).isEmpty()
+        assertThat(MatchRecipeInventoryEngine.formatQuantity(2.0)).isEqualTo("2")
+        assertThat(MatchRecipeInventoryEngine.formatQuantity(1.5)).isEqualTo("1.5")
+
+        // 2. formatSupplementalInfo (null, blanc -> L123, texte trimmé)
+        assertThat(MatchRecipeInventoryEngine.formatSupplementalInfo(null)).isEmpty()
+        assertThat(MatchRecipeInventoryEngine.formatSupplementalInfo("   ")).isEmpty()
+        assertThat(MatchRecipeInventoryEngine.formatSupplementalInfo("  frais  ")).isEqualTo(" (frais)")
+
+        // 3. prepareMatchText avec mot de tête préparé au pluriel (L175 : headToken !in set mais headStemCandidate in set)
+        val pluralPrepared = MatchRecipeInventoryEngine.prepareMatchText("sauces tomate", setOf("sauce"))
+        assertThat(pluralPrepared.preparedHeadStem).isEqualTo("sauce")
+
+        // 4. resolvePreparedHeadWords (null vs vocab chargé -> L229 & L293)
+        val vocab = MatchRecipeInventoryEngine.loadVocabSafely()
+        assertThat(MatchRecipeInventoryEngine.resolvePreparedHeadWords(null)).isEmpty()
+        assertThat(MatchRecipeInventoryEngine.resolvePreparedHeadWords(vocab)).isNotEmpty()
+
+        // 5. isSubHeaderIngredient avec unit non nul mais blanc (L278)
+        assertThat(
+            MatchRecipeInventoryEngine.isSubHeaderIngredient(
+                RecipeIngredient(recipeId = 92L, ingredientName = "Génoise :", quantityRequired = null, unit = "   "),
+                vocab
+            )
+        ).isTrue()
+
+        // 6. evaluateSingleIngredientPresence (nom blanc, assaisonnement, canonique + repli nonCanonicalPantry, repli texte)
+        val unitPattern = MatchRecipeInventoryEngine.resolveUnitPrefixPattern(vocab)
+        val preparedHeads = MatchRecipeInventoryEngine.resolvePreparedHeadWords(vocab)
+        val pantryCarrot = MatchRecipeInventoryEngine.prepareMatchText("carotte", preparedHeads)
+        assertThat(
+            MatchRecipeInventoryEngine.evaluateSingleIngredientPresence(
+                rawIngredientName = "   ",
+                unitPattern = unitPattern,
+                preparedHeadWords = preparedHeads,
+                hasSeasoningInPantry = true,
+                canonicalResolver = null,
+                canonicalIndex = null,
+                allPreparedPantry = listOf(pantryCarrot),
+                nonCanonicalPantry = emptyList()
+            )
+        ).isFalse()
+
+        assertThat(
+            MatchRecipeInventoryEngine.evaluateSingleIngredientPresence(
+                rawIngredientName = "sel fin",
+                unitPattern = unitPattern,
+                preparedHeadWords = preparedHeads,
+                hasSeasoningInPantry = true,
+                canonicalResolver = null,
+                canonicalIndex = null,
+                allPreparedPantry = emptyList(),
+                nonCanonicalPantry = emptyList()
+            )
+        ).isTrue()
+
+        assertThat(
+            MatchRecipeInventoryEngine.evaluateSingleIngredientPresence(
+                rawIngredientName = "carottes",
+                unitPattern = unitPattern,
+                preparedHeadWords = preparedHeads,
+                hasSeasoningInPantry = false,
+                canonicalResolver = null,
+                canonicalIndex = null,
+                allPreparedPantry = listOf(pantryCarrot),
+                nonCanonicalPantry = emptyList()
+            )
+        ).isTrue()
+    }
 }

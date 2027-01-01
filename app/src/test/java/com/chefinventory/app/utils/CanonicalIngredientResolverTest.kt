@@ -649,4 +649,63 @@ class CanonicalIngredientResolverTest {
         assertThat(resolver.resolveForeignNameToFrench("Jacqmotte Koffie Moka 500GR")?.frenchCanonicalName).isEqualTo("café")
         assertThat(resolver.resolveForeignNameToFrench("Rape fresche")?.frenchCanonicalName).isEqualTo("navet")
     }
+
+    @Test
+    fun testInternalFrenchLengthAccentTokenizationAndForeignAccentGuard_Intensive() {
+        val taxonomy = listOf(
+            OpenFoodFactsTaxonomy(
+                cleanName = "tomate",
+                synonyms = "tomates cerises",
+                multilingualNames = "pomodori",
+                canonicalId = "en:tomato"
+            ),
+            OpenFoodFactsTaxonomy(
+                cleanName = "navet",
+                multilingualNames = "rape, rapes",
+                canonicalId = "en:turnip"
+            ),
+            OpenFoodFactsTaxonomy(
+                cleanName = "pâte feuilletée",
+                multilingualNames = "blätterteig, blätterteigs",
+                canonicalId = "en:puff-pastry"
+            ),
+            OpenFoodFactsTaxonomy(
+                cleanName = "épinard",
+                multilingualNames = "spätzles",
+                canonicalId = "en:spatzle"
+            )
+        )
+        // Vocabulaire contenant volontairement des entrées blanches pour couvrir les filtres isNotEmpty() (L30, L35, L38, L467)
+        val customVocab = OcrVocabulary(
+            canonicalPreparedHeadWords = listOf("   ", "soupe"),
+            canonicalStrippedNoiseTokens = listOf("   ", "bio"),
+            canonicalIgnoredSingleExtraTokens = listOf("   ", "rouge"),
+            canonicalBroadNonSubstitutableParents = listOf("   ", "en:food")
+        )
+        val resolver = CanonicalIngredientResolver(taxonomy, customVocab)
+
+        // 1. findLongestFrenchCanonicalLength : vide, match 2 mots, match singulier, aucun match
+        assertThat(resolver.findLongestFrenchCanonicalLength(emptyList())).isEqualTo(0)
+        assertThat(resolver.findLongestFrenchCanonicalLength(listOf("pate", "feuilletee", "bio"))).isEqualTo(2)
+        assertThat(resolver.findLongestFrenchCanonicalLength(listOf("tomates"))).isEqualTo(1)
+        assertThat(resolver.findLongestFrenchCanonicalLength(listOf("inconnu"))).isEqualTo(0)
+
+        // 2. tokenizePreservingAccents : chaîne vide/ponctuation -> emptyList (L285), accents conservés
+        assertThat(resolver.tokenizePreservingAccents("   ---   ")).isEmpty()
+        assertThat(resolver.tokenizePreservingAccents("Emmental Râpé!")).containsExactly("emmental", "râpé").inOrder()
+
+        // 3. isAccentCompatibleSingleForeignToken : clé inconnue (L292-293), sans accent, exact, singulier, pluriel (L299), faux-ami
+        assertThat(resolver.isAccentCompatibleSingleForeignToken("inconnu", "inexistant")).isTrue()
+        assertThat(resolver.isAccentCompatibleSingleForeignToken("rape", "rape")).isTrue()
+        assertThat(resolver.isAccentCompatibleSingleForeignToken("blätterteig", "blatterteig")).isTrue()
+        assertThat(resolver.isAccentCompatibleSingleForeignToken("blätterteigs", "blatterteig")).isTrue()
+        assertThat(resolver.isAccentCompatibleSingleForeignToken("spätzle", "spatzles")).isTrue()
+        assertThat(resolver.isAccentCompatibleSingleForeignToken("râpé", "rape")).isFalse()
+
+        // 4. Garde rawToken == null quand une lettre non décomposable ASCII (ex. 'ß') fusionne un token accentué
+        //    (`tokenizePreservingAccents` -> 1 token) alors que `TextNormalizer.normalize` scinde en 2 tokens (L253)
+        assertThat(resolver.tokenizePreservingAccents("bioßpomodori")).hasSize(1)
+        assertThat(TextNormalizer.normalize("bioßpomodori").split(" ")).hasSize(2)
+        assertThat(resolver.resolveForeignNameToFrench("bioßpomodori")?.canonicalId).isEqualTo("en:tomato")
+    }
 }

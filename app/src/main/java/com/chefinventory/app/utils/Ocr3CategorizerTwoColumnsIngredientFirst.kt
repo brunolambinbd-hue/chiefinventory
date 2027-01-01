@@ -83,12 +83,19 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
     }
 
     /**
-     * Évalue si la ligne contient des expressions de durée ou méta-données de temps.
+     * Évalue si la ligne contient des expressions de durée ou méta-données de temps
+     * à partir des mots-clés XML (`ocr_time_header_keywords`) et des motifs de durée pré-compilés.
      */
-    internal fun isTimeMetadataLine(cleanInstLine: String, lower: String): Boolean {
-        if (lower.contains("cuisson")) return true
-        if (lower.contains("préparation")) return true
-        if (lower.contains("preparation")) return true
+    internal fun isTimeMetadataLine(
+        cleanInstLine: String,
+        lower: String,
+        timeHeaderKeywords: List<String>
+    ): Boolean {
+        val hasTimeKeyword = timeHeaderKeywords.any { keyword ->
+            val cleanKeyword = keyword.trim().lowercase()
+            cleanKeyword.isNotEmpty() && OcrRegexes.getWholeWordPattern(cleanKeyword).containsMatchIn(lower)
+        }
+        if (hasTimeKeyword) return true
         if (OcrRegexes.Metadata.TIME_PREFIX.containsMatchIn(cleanInstLine)) return true
         return OcrRegexes.Metadata.TIME_SUFFIX.containsMatchIn(cleanInstLine)
     }
@@ -106,7 +113,7 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
         val tempResults = RawSections()
         val metaCheck = RecipeMetadataParser.extractMetadata(cleanInstLine, tempResults, vocabulary, line2D.bitmap, line2D.bounds)
         if (metaCheck.isPureMetadata) return false
-        if (isTimeMetadataLine(cleanInstLine, lower)) return false
+        if (isTimeMetadataLine(cleanInstLine, lower, vocabulary.timeHeaderKeywords)) return false
 
         val instructionHeaders = vocabulary.ocr1ProtectedInstructionsHeaders.map { it.lowercase().trim() }
         if (instructionHeaders.any { lower.startsWith(it) }) return true
@@ -174,9 +181,8 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
             val metaResult = RecipeMetadataParser.extractMetadata(
                 correctedText, results, vocabulary, line2D.bitmap, line2D.bounds
             )
-            val cleanText = metaResult.remainingLine.ifBlank { correctedText }.trim()
-
-            if (metaResult.isPureMetadata || cleanText.isEmpty()) continue
+            if (metaResult.isPureMetadata) continue
+            val cleanText = metaResult.remainingLine.trim()
 
             val topLimit = if (line2D.left < splitX) col1InstructionTopLimit else col2InstructionTopLimit
             if (line2D.top >= topLimit - 30) continue
@@ -246,11 +252,11 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
             if (isHeader) continue
 
             // 2. Éliminer le bruit non-alphanumérique ou les lettres/glyphes orphelines sans quantité (ex: "OEE", "A, O", "A.", "O")
-            val cleanLetters = trimmed.replace(Regex("[^\\p{L}]"), "").trim()
+            val cleanLetters = trimmed.replace(TextNormalizer.NON_LETTER, "").trim()
             val parsed = IngredientParser.parse(trimmed, vocabulary.culinaryMeasurementUnits)
             val hasQtyOrUnit = parsed.quantity != null || parsed.unit != null
-            val isKnownIngredient = vocabulary.commonIngredientsNoQty.any { Regex("(?i)\\b${Regex.escape(it)}\\b").containsMatchIn(trimmed) } ||
-                    vocabulary.mandatoryComplementIngredients.any { Regex("(?i)\\b${Regex.escape(it)}\\b").containsMatchIn(trimmed) }
+            val isKnownIngredient = vocabulary.commonIngredientsNoQty.any { OcrRegexes.getWholeWordPattern(it).containsMatchIn(trimmed) } ||
+                    vocabulary.mandatoryComplementIngredients.any { OcrRegexes.getWholeWordPattern(it).containsMatchIn(trimmed) }
             val hasNoiseGlyph = trimmed.contains("€") || trimmed.contains("Ô") || OcrTextUtils.isNonAlphanumericNoise(trimmed)
             val isOrphanGlyph = (cleanLetters.length <= 2 && !hasQtyOrUnit && !isKnownIngredient) || (hasNoiseGlyph && !hasQtyOrUnit && !isKnownIngredient)
             if (isOrphanGlyph) continue
@@ -260,10 +266,10 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
             if (isNoise) continue
 
             // 4. Purger les scories de fin de ligne (ex: "Poivre H" -> "Poivre", "Sel S" -> "Sel", "Sel St" -> "Sel") sauf les connecteurs suspendus ("de", "d'")
-            val trailingWord = trimmed.split(Regex("\\s+")).lastOrNull()?.lowercase()?.removeSuffix(".")?.trim() ?: ""
+            val trailingWord = trimmed.split(TextNormalizer.MULTI_SPACES).last().lowercase().removeSuffix(".").trim()
             val hangingSet = vocabulary.hangingConnectors.map { it.lowercase().trim() }.toSet()
             if (trailingWord !in hangingSet) {
-                trimmed = trimmed.replace(Regex("(?i)\\s+\\b[a-z]{1,2}\\.?$"), "").trim()
+                trimmed = trimmed.replace(OcrRegexes.Ingredients.TRAILING_SHORT_OCR_NOISE, "").trim()
             }
             trimmed = Ocr3CategorizerIngredientDetector.cleanIngredientSemantics(trimmed, vocabulary.excludedOcrKeywords, vocabulary.ingredientSemanticExclusions)
             if (trimmed.isBlank()) continue
@@ -304,7 +310,7 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
             }
         }
         for (wine in wineState.detectedWineList) {
-            if (wine.isNotBlank() && wine !in results.detectedWineList) {
+            if (wine !in results.detectedWineList) {
                 results.detectedWineList.add(wine)
             }
         }
@@ -348,8 +354,10 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
             val metaResult = RecipeMetadataParser.extractMetadata(
                 correctedInst, results, vocabulary, instLine.bitmap, instLine.bounds
             )
-            val cleanInst = OcrInstructionUtils.stripSingleLeadingAlphaOrBulletPrefix(metaResult.remainingLine.ifBlank { correctedInst }).trim()
-            if (metaResult.isPureMetadata || cleanInst.isBlank()) continue
+            if (metaResult.isPureMetadata) continue
+            val cleanInst = OcrInstructionUtils.stripSingleLeadingAlphaOrBulletPrefix(
+                metaResult.remainingLine
+            ).trim()
             if (cleanInst in OcrRegexes.Beautifier.BULLET_STRINGS) continue
 
             val lower = cleanInst.lowercase().removeSuffix(":").removeSuffix(".").trim()
@@ -361,9 +369,8 @@ object Ocr3CategorizerTwoColumnsIngredientFirst {
             }
             if (isInstructionHeader) continue
 
-            // 2. Filtrer le bruit nutritionnel
-            val isNutritionLine = vocabulary.ocrNutritionTableKeywords.any { lower.contains(it.lowercase()) } ||
-                    OcrRegexes.Metadata.NUTRITION_HEADER.containsMatchIn(cleanInst)
+            // 2. Filtrer le bruit nutritionnel résiduel (les en-têtes NUTRITION_HEADER sont déjà filtrés par RecipeMetadataParser)
+            val isNutritionLine = vocabulary.ocrNutritionTableKeywords.any { lower.contains(it.lowercase()) }
             if (isNutritionLine) continue
 
             // 3. Filtrer le bruit non-alphanumérique

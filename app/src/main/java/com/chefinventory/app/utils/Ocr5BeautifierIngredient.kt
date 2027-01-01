@@ -62,7 +62,7 @@ object Ocr5BeautifierIngredient {
         }.filter { line ->
             val lower = line.lowercase().trim().removeSuffix(":").removeSuffix(".")
             val isHeaderTrash = headerTrashWords.any { header -> lower.startsWith(header) }
-            val hasMeaningfulWord = Regex("\\p{L}{3,}").containsMatchIn(line)
+            val hasMeaningfulWord = OcrRegexes.Beautifier.MEANINGFUL_WORD.containsMatchIn(line)
             line.isNotBlank() && hasMeaningfulWord && !isHeaderTrash && lower !in standaloneTrashWords
         }
     }
@@ -84,7 +84,7 @@ object Ocr5BeautifierIngredient {
         // 1. Si une unité est présente : pluraliser uniquement si l'unité est un conteneur décomptable (gousse, tranche, branche, pincée...)
         if (unit != null) {
             val containerUnits = vocab.countableContainerUnits.map { OcrLevenshteinUtils.stripAccents(it).lowercase() }.toSet()
-            val cleanUnitWord = unit.split(Regex("\\s+"))[0].trim()
+            val cleanUnitWord = unit.split(TextNormalizer.MULTI_SPACES)[0].trim()
             if (OcrLevenshteinUtils.stripAccents(cleanUnitWord).lowercase() in containerUnits) {
                 val pluralUnit = cleanUnitWord + "s"
                 val pattern = Regex("(?iu)\\b${Regex.escape(cleanUnitWord)}\\b")
@@ -97,9 +97,9 @@ object Ocr5BeautifierIngredient {
         val name = parsed.name.trim()
         if (name.isEmpty()) return cleanedLine
 
-        val parts = name.split(Regex("(?i)\\s+(?:de|d'|du|des)\\s+"))
+        val parts = name.split(OcrRegexes.Beautifier.DE_COMPLEMENT_SPLIT)
         val basePart = parts[0].trim()
-        val words = basePart.split(Regex("\\s+"))
+        val words = basePart.split(TextNormalizer.MULTI_SPACES)
         val targetWord = words.last()
 
         val lastChar = targetWord.lowercase().last()
@@ -129,8 +129,8 @@ object Ocr5BeautifierIngredient {
         val isFruitOrDessertContext = vocab.bouleLegitimateContextKeywords.any { lowerLine.contains(it.lowercase()) }
         val isMusselContext = !isFruitOrDessertContext && vocab.musselContextKeywords.any { lowerLine.contains(it.lowercase()) }
 
-        return if (isMusselContext && Regex("(?iu)\\bboules?\\b").containsMatchIn(cleanedLine)) {
-            cleanedLine.replace(Regex("(?iu)\\bboules?\\b"), "moules")
+        return if (isMusselContext && OcrRegexes.Beautifier.BOULE_WORD.containsMatchIn(cleanedLine)) {
+            cleanedLine.replace(OcrRegexes.Beautifier.BOULE_WORD, "moules")
         } else {
             cleanedLine
         }
@@ -155,7 +155,7 @@ object Ocr5BeautifierIngredient {
         standaloneTrashWords: Set<String>,
         allAdjectivesAndModifiers: Set<String>
     ): String {
-        val cleanWord = word.trim().trim('.', ',', ';', ':', '!', '?', '•', '-', '*', '(', ')', '«', '»', '"')
+        val cleanWord = TextNormalizer.trimWordPunctuation(word.trim())
         val cleanWordAccent = OcrLevenshteinUtils.stripAccents(cleanWord)
         val cleanWordSingular = cleanWordAccent.lowercase().removeSuffix("s").removeSuffix("x")
         val isAlreadyInDict = dictHashSet.contains(cleanWordAccent) || dictHashSet.contains(cleanWordSingular)
@@ -242,14 +242,14 @@ object Ocr5BeautifierIngredient {
         allAdjectivesAndModifiers: Set<String>
     ): String {
         var cleaned = clean3sIngredientScoria(line, vocab)
-        cleaned = cleaned.replace(Regex("^\\s*[.\\-,•*!;:?\\s]+"), "").trim()
-        cleaned = cleaned.replace(Regex("(?i)(?<=\\b\\p{L}{2,20}\\s)[a-zA-Z]$"), "").trim()
-        cleaned = cleaned.replace(Regex("[,:;\\s.]+$"), "").trim()
+        cleaned = cleaned.replace(OcrRegexes.Ingredients.LEADING_PUNCTUATION, "").trim()
+        cleaned = cleaned.replace(OcrRegexes.Beautifier.TRAILING_SINGLE_LETTER_AFTER_WORD, "").trim()
+        cleaned = cleaned.replace(OcrRegexes.Ingredients.TRAILING_PUNCTUATION, "").trim()
 
         val parsed = IngredientParser.parse(cleaned, vocab.culinaryMeasurementUnits)
         val name = parsed.name.trim()
         if (name.isNotEmpty()) {
-            val nameWords = name.replace(OcrRegexes.Ingredients.PARENTHESES, " ").trim().split(Regex("\\s+"))
+            val nameWords = name.replace(OcrRegexes.Ingredients.PARENTHESES, " ").trim().split(TextNormalizer.MULTI_SPACES)
             nameWords.forEach { word ->
                 cleaned = correctWordWithLevenshtein(
                     cleaned, word, fullDictionary, dictHashSet, standaloneTrashWords, allAdjectivesAndModifiers
@@ -260,13 +260,7 @@ object Ocr5BeautifierIngredient {
 
         cleaned = applyFrenchPluralIfQuantityGreaterThanOne(cleaned, parsed.quantity, vocab)
 
-        if (cleaned.isNotEmpty()) {
-            val first = cleaned[0]
-            if (first.isLowerCase()) {
-                cleaned = first.titlecase() + cleaned.substring(1)
-            }
-        }
-        return cleaned
+        return TextNormalizer.capitalizeFirstChar(cleaned)
     }
 
     /**
@@ -276,20 +270,19 @@ object Ocr5BeautifierIngredient {
     internal fun clean3sIngredientScoria(line: String, vocab: OcrVocabulary? = null): String {
         var cleaned = line.trim()
         // Purge d'un bloc final en MAJUSCULES terminé par '*' (ex: "FONDUE EE *", "poivre du moulin FONDUE EE *")
-        cleaned = cleaned.replace(Regex("(?:^|\\s+)[\\p{Lu}]{2,}(?:\\s+[\\p{Lu}]{1,})*\\s*\\*\\s*$"), "").trim()
-        val hangingSet = if (vocab != null) {
-            vocab.hangingConnectors.map { it.lowercase().trim() }.toSet()
-        } else {
-            setOf("de", "du", "d'", "des", "au", "aux", "en", "à", "a")
-        }
-        val trailingWord = cleaned.split(Regex("\\s+")).last().lowercase().removeSuffix(".").trim()
+        cleaned = cleaned.replace(OcrRegexes.Beautifier.TRAILING_UPPERCASE_STAR_BLOCK, "").trim()
+        val activeVocab = vocab ?: OcrVocabularyLoader.loadFromProjectResources()
+        val hangingSet = activeVocab.hangingConnectors
+            .flatMap { listOf(it.lowercase().trim(), TextNormalizer.stripAccents(it)) }
+            .toSet()
+        val trailingWord = cleaned.split(TextNormalizer.MULTI_SPACES).last().lowercase().removeSuffix(".").trim()
 
         if (trailingWord !in hangingSet) {
-            cleaned = cleaned.replace(Regex("(?i)\\s+\\b(?:3s|s3|S3|3S|3|[a-z]{1,2})\\.?$"), "").trim()
+            cleaned = cleaned.replace(OcrRegexes.Beautifier.TRAILING_3S_OR_SHORT_NOISE, "").trim()
         } else {
-            cleaned = cleaned.replace(Regex("(?i)\\s+\\b(?:3s|s3|S3|3S|3)\\b$"), "").trim()
+            cleaned = cleaned.replace(OcrRegexes.Beautifier.TRAILING_3S_ONLY_NOISE, "").trim()
         }
-        cleaned = cleaned.replace(Regex("(?i)^[•*\\-\\s]*3s\\s+(?=[\\p{L}])"), "3 ").trim()
+        cleaned = cleaned.replace(OcrRegexes.Beautifier.LEADING_3S_QUANTITY_NOISE, "3 ").trim()
         return cleaned
     }
 }

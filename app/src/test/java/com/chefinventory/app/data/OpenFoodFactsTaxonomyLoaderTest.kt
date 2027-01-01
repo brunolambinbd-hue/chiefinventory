@@ -542,8 +542,27 @@ class OpenFoodFactsTaxonomyLoaderTest {
         OpenFoodFactsTaxonomyLoader.invalidateTaxonomyCaches(throwingContext)
 
         val nullAssetsContext = mock<Context>()
+        OpenFoodFactsTaxonomyLoader.saveStoredSeedVersion(nullAssetsContext, 2)
         assertThat(OpenFoodFactsTaxonomyLoader.loadOverridesFromAssets(nullAssetsContext))
             .isEqualTo(OpenFoodFactsTaxonomyLoader.TaxonomyOverrides())
+
+        // Flux d'overlay qui échoue pendant la lecture à l'intérieur de stream.use -> fermeture garantie + repli vide
+        var streamClosed = false
+        val failingStream = object : java.io.InputStream() {
+            override fun read(): Int = throw IOException("Simulated overrides read failure")
+            override fun close() {
+                streamClosed = true
+            }
+        }
+        val failingStreamContext = mock<Context>()
+        val failingAssets = mock<AssetManager>()
+        whenever(failingStreamContext.assets).thenReturn(failingAssets)
+        whenever(failingAssets.open(OpenFoodFactsTaxonomyLoader.OVERRIDES_ASSET_FILE_NAME))
+            .thenReturn(failingStream)
+
+        assertThat(OpenFoodFactsTaxonomyLoader.loadOverridesFromAssets(failingStreamContext))
+            .isEqualTo(OpenFoodFactsTaxonomyLoader.TaxonomyOverrides())
+        assertThat(streamClosed).isTrue()
     }
 
     /**

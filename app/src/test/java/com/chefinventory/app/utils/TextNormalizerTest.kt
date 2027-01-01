@@ -24,6 +24,24 @@ class TextNormalizerTest {
         assertThat("farine   de\t  blé".replace(TextNormalizer.MULTI_SPACES, " "))
             .isEqualTo("farine de blé")
 
+        assertThat("5407-0076 50477".replace(TextNormalizer.WHITESPACE_OR_HYPHEN, ""))
+            .isEqualTo("5407007650477")
+
+        assertThat(TextNormalizer.NON_WHITESPACE_TOKEN.findAll("  200 g  de farine ").map { it.value }.toList())
+            .containsExactly("200", "g", "de", "farine")
+            .inOrder()
+
+        assertThat("200 g d'huile-d'olive (bio)!".replace(TextNormalizer.NON_LETTER, ""))
+            .isEqualTo("gdhuiledolivebio")
+
+        assertThat("huile-d'olive bio!".split(TextNormalizer.NON_ALNUM_LOWER).filter { it.isNotEmpty() })
+            .containsExactly("huile", "d", "olive", "bio")
+            .inOrder()
+
+        assertThat("CAFE-EN_POUDRE!".split(TextNormalizer.NON_ALNUM_UPPER).filter { it.isNotEmpty() })
+            .containsExactly("CAFE", "EN", "POUDRE")
+            .inOrder()
+
         assertThat(TextNormalizer.DOUBLE_LETTER.replace("mozzarella cannelle", "$1"))
             .isEqualTo("mozarela canele")
     }
@@ -35,6 +53,8 @@ class TextNormalizerTest {
             .isSameInstanceAs(TextNormalizer.MULTI_SPACES)
         assertThat(OcrRegexes.Corrector.MULTIPLE_SPACES)
             .isSameInstanceAs(TextNormalizer.MULTI_SPACES)
+        assertThat(OcrRegexes.Metadata.FILENAME_SLUG_SEPARATOR)
+            .isSameInstanceAs(TextNormalizer.NON_ALNUM_LOWER)
     }
 
     @Test
@@ -57,5 +77,12 @@ class TextNormalizerTest {
         assertThat(TextNormalizer.foldDoubleLetters("Mozarella")).isEqualTo("mozarela")
         assertThat(TextNormalizer.foldDoubleLetters("mozzarella")).isEqualTo("mozarela")
         assertThat(TextNormalizer.foldDoubleLetters("Cannelle")).isEqualTo("canele")
+
+        assertThat(TextNormalizer.capitalizeFirstChar("")).isEmpty()
+        assertThat(TextNormalizer.capitalizeFirstChar("lait")).isEqualTo("Lait")
+        assertThat(TextNormalizer.capitalizeFirstChar("Lait")).isEqualTo("Lait")
+
+        assertThat(TextNormalizer.trimWordPunctuation("«(Nutella®),»!")).isEqualTo("Nutella")
+        assertThat(TextNormalizer.trimWordPunctuation("•-farine*")).isEqualTo("farine")
     }
 }

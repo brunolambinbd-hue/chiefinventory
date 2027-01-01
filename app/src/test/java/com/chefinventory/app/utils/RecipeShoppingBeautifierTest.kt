@@ -980,4 +980,172 @@ class RecipeShoppingBeautifierTest {
         assertThat(noName.ingredientName).isEqualTo("Prendre 200")
         assertThat(noName.quantity).isNull()
     }
+
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testLoadVocabularySafelyFallbackAndBeautifyRecipeIngredientUnitBranches() {
+        // 1. Context mocké levant une exception -> OcrVocabularyLoader bascule proprement sur le vocabulaire par défaut
+        val throwingContext = mock<android.content.Context>()
+        whenever(throwingContext.resources).thenThrow(RuntimeException("Resources unavailable"))
+
+        assertThat(RecipeShoppingBeautifier.loadVocabularySafely(throwingContext)).isNotNull()
+        assertThat(RecipeShoppingBeautifier.isSubHeaderLine("Pour la pâte :", throwingContext)).isTrue()
+        assertThat(RecipeShoppingBeautifier.isSubHeaderLine("200 g de farine", throwingContext)).isFalse()
+
+        // 2. beautifyRecipeIngredient avec quantityRequired == null et unit blanc vs non blanc (L368)
+        val blankUnit = RecipeIngredient(
+            id = 1L,
+            recipeId = 1L,
+            ingredientName = "Pour la sauce :",
+            quantityRequired = null,
+            unit = "   "
+        )
+        val beautifiedBlankUnit = RecipeShoppingBeautifier.beautifyRecipeIngredient(blankUnit)
+        assertThat(beautifiedBlankUnit.ingredientName).startsWith("Pour la sauce")
+        assertThat(beautifiedBlankUnit.supplementalInfo).isNull()
+
+        val nonBlankUnit = RecipeIngredient(
+            id = 2L,
+            recipeId = 1L,
+            ingredientName = "sel fin",
+            quantityRequired = null,
+            unit = "pincée"
+        )
+        val beautifiedNonBlankUnit = RecipeShoppingBeautifier.beautifyRecipeIngredient(nonBlankUnit)
+        assertThat(beautifiedNonBlankUnit.ingredientName).isEqualTo("sel fin")
+        assertThat(beautifiedNonBlankUnit.unit).isEqualTo("pincée")
+    }
+
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testInternalCompoundSplittingHelpers_Intensive() {
+        // 1. stripLeadingConjunction
+        assertThat(RecipeShoppingBeautifier.stripLeadingConjunction("et 75 g de beurre")).isEqualTo("75 g de beurre")
+        assertThat(RecipeShoppingBeautifier.stripLeadingConjunction("ET du sel")).isEqualTo("du sel")
+        assertThat(RecipeShoppingBeautifier.stripLeadingConjunction("farine")).isEqualTo("farine")
+
+        // 2. isNonSplittableLine (longueur > max, ": ", ". ", fourchette, "ou" hors parenthèses vs dans parenthèses)
+        assertThat(RecipeShoppingBeautifier.isNonSplittableLine("a".repeat(200))).isTrue()
+        assertThat(RecipeShoppingBeautifier.isNonSplittableLine("Pour la pâte : farine, beurre")).isTrue()
+        assertThat(RecipeShoppingBeautifier.isNonSplittableLine("Sel. Poivre")).isTrue()
+        assertThat(RecipeShoppingBeautifier.isNonSplittableLine("entre 2 et 3 tomates")).isTrue()
+        assertThat(RecipeShoppingBeautifier.isNonSplittableLine("beurre ou margarine")).isTrue()
+        assertThat(RecipeShoppingBeautifier.isNonSplittableLine("2 tomates (rouges ou jaunes), 1 oignon")).isFalse()
+
+        // 3. isDecimalComma
+        assertThat(RecipeShoppingBeautifier.isDecimalComma(",5", 0)).isFalse()
+        assertThat(RecipeShoppingBeautifier.isDecimalComma("1,5 kg", 1)).isTrue()
+        assertThat(RecipeShoppingBeautifier.isDecimalComma("sel, poivre", 3)).isFalse()
+
+        // 4. splitTopLevelCommas (virgules décimales, parenthèses imbriquées, parenthèse fermante orpheline)
+        assertThat(RecipeShoppingBeautifier.splitTopLevelCommas("1,5 kg de carottes (lavées, pelées), 2 oignons"))
+            .containsExactly("1,5 kg de carottes (lavées, pelées)", "2 oignons").inOrder()
+        assertThat(RecipeShoppingBeautifier.splitTopLevelCommas("sel), poivre"))
+            .containsExactly("sel)", "poivre").inOrder()
+
+        // 5. isModifierOrParticipleSegment, endsWithPreparationParticiple & areValidCommaSegments
+        assertThat(RecipeShoppingBeautifier.isModifierOrParticipleSegment("sans peau")).isTrue()
+        assertThat(RecipeShoppingBeautifier.isModifierOrParticipleSegment("épluchées")).isTrue()
+        assertThat(RecipeShoppingBeautifier.isModifierOrParticipleSegment("2 oignons")).isFalse()
+        assertThat(RecipeShoppingBeautifier.endsWithPreparationParticiple("3 tomates épluchées")).isTrue()
+        assertThat(RecipeShoppingBeautifier.endsWithPreparationParticiple("3 tomates")).isFalse()
+        assertThat(RecipeShoppingBeautifier.areValidCommaSegments(listOf("1 carpe", "écaillée"))).isFalse()
+        assertThat(RecipeShoppingBeautifier.areValidCommaSegments(listOf("du sel", "du poivre"))).isTrue()
+
+        // 6. findTopLevelEtIndex & splitTopLevelEt
+        assertThat(RecipeShoppingBeautifier.findTopLevelEtIndex("tomates (pelées et épépinées) et oignons")).isEqualTo(29)
+        assertThat(RecipeShoppingBeautifier.findTopLevelEtIndex("tomates (pelées et épépinées)")).isEqualTo(-1)
+        assertThat(RecipeShoppingBeautifier.splitTopLevelEt("sel")).containsExactly("sel")
+        assertThat(RecipeShoppingBeautifier.splitTopLevelEt("sel et poivre")).containsExactly("sel", "poivre").inOrder()
+        assertThat(RecipeShoppingBeautifier.splitTopLevelEt("tomates épluchées et épépinées"))
+            .containsExactly("tomates épluchées et épépinées")
+        assertThat(RecipeShoppingBeautifier.splitTopLevelEt("200 g de farine et sucre"))
+            .containsExactly("200 g de farine et sucre")
+        assertThat(RecipeShoppingBeautifier.splitTopLevelEt("200 g de farine et 100 g de sucre"))
+            .containsExactly("200 g de farine", "100 g de sucre").inOrder()
+    }
+
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testInternalFieldBeautificationHelpers_Intensive() {
+        // 1. cleanNameText & normalizeOptionalText
+        assertThat(RecipeShoppingBeautifier.cleanNameText("  farine   de blé... ")).isEqualTo("farine de blé")
+        assertThat(RecipeShoppingBeautifier.normalizeOptionalText(null)).isNull()
+        assertThat(RecipeShoppingBeautifier.normalizeOptionalText("   ")).isNull()
+        assertThat(RecipeShoppingBeautifier.normalizeOptionalText("  très   fin ")).isEqualTo("très fin")
+
+        // 2. resolveSupplementalInfo (locution préservée, article singulier, orphelin, adjectif+article, article+qualificatif, normal)
+        assertThat(RecipeShoppingBeautifier.resolveSupplementalInfo("un peu de", null)).isEqualTo(null to "un peu de")
+        assertThat(RecipeShoppingBeautifier.resolveSupplementalInfo("une", null)).isEqualTo(1.0 to null)
+        assertThat(RecipeShoppingBeautifier.resolveSupplementalInfo("une", 2.0)).isEqualTo(2.0 to null)
+        assertThat(RecipeShoppingBeautifier.resolveSupplementalInfo("du", null)).isEqualTo(null to null)
+        assertThat(RecipeShoppingBeautifier.resolveSupplementalInfo("grosse une bio", null)).isEqualTo(1.0 to "grosse bio")
+        assertThat(RecipeShoppingBeautifier.resolveSupplementalInfo("grosse une", 3.0)).isEqualTo(3.0 to "grosse")
+        assertThat(RecipeShoppingBeautifier.resolveSupplementalInfo("une belle", null)).isEqualTo(1.0 to "belle")
+        assertThat(RecipeShoppingBeautifier.resolveSupplementalInfo("frais", null)).isEqualTo(null to "frais")
+
+        // 3. promoteLeadingSingularArticle
+        assertThat(RecipeShoppingBeautifier.promoteLeadingSingularArticle("un peu de sucre")).isNull()
+        assertThat(RecipeShoppingBeautifier.promoteLeadingSingularArticle("sucre")).isNull()
+        assertThat(RecipeShoppingBeautifier.promoteLeadingSingularArticle("une pomme")).isEqualTo("pomme")
+
+        // 4. extractLeadingApproximation & extractLeadingActionVerb
+        val approx = RecipeShoppingBeautifier.extractLeadingApproximation("Environ 500 g de tomates", null, listOf("g"))
+        assertThat(approx?.quantity).isEqualTo(500.0)
+        assertThat(approx?.unit).isEqualTo("g")
+        assertThat(approx?.ingredientName).isEqualTo("tomates")
+        assertThat(approx?.supplementalInfo).isEqualTo("Environ")
+        assertThat(RecipeShoppingBeautifier.extractLeadingApproximation("tomates", null, listOf("g"))).isNull()
+
+        val verb = RecipeShoppingBeautifier.extractLeadingActionVerb("Ajouter 200 g de farine", null, listOf("g"))
+        assertThat(verb?.quantity).isEqualTo(200.0)
+        assertThat(verb?.ingredientName).isEqualTo("farine")
+        assertThat(RecipeShoppingBeautifier.extractLeadingActionVerb("farine", null, listOf("g"))).isNull()
+
+        // 5. mergeSupplementalParts (dédoublonnage insensible à la casse)
+        assertThat(RecipeShoppingBeautifier.mergeSupplementalParts("Environ", "grosses", "bio"))
+            .isEqualTo("Environ grosses bio")
+        assertThat(RecipeShoppingBeautifier.mergeSupplementalParts("Environ", "environ", "ENVIRON"))
+            .isEqualTo("Environ")
+        assertThat(RecipeShoppingBeautifier.mergeSupplementalParts("Environ", null, null))
+            .isEqualTo("Environ")
+
+        // 6. extractLeadingUnitWithPreposition
+        assertThat(RecipeShoppingBeautifier.extractLeadingUnitWithPreposition("bouquet de persil", listOf("bouquet", "g"), false))
+            .isEqualTo("bouquet" to "persil")
+        assertThat(RecipeShoppingBeautifier.extractLeadingUnitWithPreposition("g de sel", listOf("g"), false)).isNull()
+        assertThat(RecipeShoppingBeautifier.extractLeadingUnitWithPreposition("g de sel", listOf("g"), true))
+            .isEqualTo("g" to "sel")
+        assertThat(RecipeShoppingBeautifier.extractLeadingUnitWithPreposition("bouquet garni", listOf("bouquet"), false)).isNull()
+
+        // 7. extractTrailingReducedToPowder
+        assertThat(RecipeShoppingBeautifier.extractTrailingReducedToPowder("menthe séchée et réduite en poudre", null))
+            .isEqualTo("menthe séchée" to "réduite en poudre")
+        assertThat(RecipeShoppingBeautifier.extractTrailingReducedToPowder("menthe séchée et réduite en poudre", "bio"))
+            .isEqualTo("menthe séchée" to "bio, réduite en poudre")
+        assertThat(RecipeShoppingBeautifier.extractTrailingReducedToPowder("menthe séchée et réduite en poudre", "réduite en poudre"))
+            .isEqualTo("menthe séchée" to "réduite en poudre")
+        assertThat(RecipeShoppingBeautifier.extractTrailingReducedToPowder(", réduite en poudre", null))
+            .isEqualTo(", réduite en poudre" to null)
+        assertThat(RecipeShoppingBeautifier.extractTrailingReducedToPowder("menthe fraîche", "bio"))
+            .isEqualTo("menthe fraîche" to "bio")
+
+        // 8. resolveBeautifierRules : cache par référence OcrVocabulary et invalidation via clearCache()
+        RecipeShoppingBeautifier.clearCache()
+        val vocabA = OcrVocabulary(
+            beautifierAspiratedHCulinaryPrefixes = listOf("haricot"),
+            beautifierOrphanGrammaticalArticles = listOf("du"),
+            beautifierKnownAdjectives = listOf("grosse"),
+            beautifierNonExtractablePrefixUnits = listOf("soupe"),
+            beautifierShortMetricUnitsRequiringQuantity = listOf("g")
+        )
+        val vocabB = vocabA.copy(beautifierKnownAdjectives = listOf("petit"))
+        val rulesA1 = RecipeShoppingBeautifier.resolveBeautifierRules(vocabA)
+        val rulesA2 = RecipeShoppingBeautifier.resolveBeautifierRules(vocabA)
+        val rulesB = RecipeShoppingBeautifier.resolveBeautifierRules(vocabB)
+        assertThat(rulesA2).isSameInstanceAs(rulesA1)
+        assertThat(rulesB).isNotSameInstanceAs(rulesA1)
+        assertThat(rulesB.knownAdjectives).containsExactly("petit")
+        RecipeShoppingBeautifier.clearCache()
+    }
 }

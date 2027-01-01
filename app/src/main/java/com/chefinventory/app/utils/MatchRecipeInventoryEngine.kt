@@ -108,7 +108,7 @@ public object MatchRecipeInventoryEngine {
      * @param qty The quantity value, or null if unspecified.
      * @return The formatted quantity string.
      */
-    private fun formatQuantity(qty: Double?): String {
+    internal fun formatQuantity(qty: Double?): String {
         if (qty == null) return ""
         return if (qty % 1.0 == 0.0) qty.toInt().toString() else qty.toString()
     }
@@ -119,7 +119,7 @@ public object MatchRecipeInventoryEngine {
      * @param info The supplemental info string, or null if unspecified.
      * @return The formatted supplemental info string.
      */
-    private fun formatSupplementalInfo(info: String?): String {
+    internal fun formatSupplementalInfo(info: String?): String {
         if (info == null || info.isBlank()) return ""
         return " (${info.trim()})"
     }
@@ -210,6 +210,12 @@ public object MatchRecipeInventoryEngine {
         return pantry.foldedName.contains(req.foldedName) || req.foldedName.contains(pantry.foldedName)
     }
 
+    internal fun resolvePreparedHeadWords(vocab: OcrVocabulary?): Set<String> {
+        return CanonicalIngredientResolver.buildPreparedHeadStemSet(
+            vocab?.canonicalPreparedHeadWords.orEmpty()
+        )
+    }
+
     /**
      * Evaluates whether a single pantry item name satisfies a required recipe ingredient name.
      *
@@ -225,9 +231,7 @@ public object MatchRecipeInventoryEngine {
     ): Boolean {
         val vocab = loadVocabSafely()
         val unitPattern = resolveUnitPrefixPattern(vocab)
-        val preparedHeadWords = CanonicalIngredientResolver.buildPreparedHeadStemSet(
-            vocab?.canonicalPreparedHeadWords.orEmpty()
-        )
+        val preparedHeadWords = resolvePreparedHeadWords(vocab)
         val cleanReq = cleanNameForMatching(recipeIngredientName, unitPattern)
         val cleanPantry = cleanNameForMatching(pantryName, unitPattern)
         if (cleanReq.isBlank() || cleanPantry.isBlank()) {
@@ -289,9 +293,7 @@ public object MatchRecipeInventoryEngine {
     ): List<RecipeMatchResult> {
         val vocab = loadVocabSafely()
         val unitPattern = resolveUnitPrefixPattern(vocab)
-        val preparedHeadWords = CanonicalIngredientResolver.buildPreparedHeadStemSet(
-            vocab?.canonicalPreparedHeadWords.orEmpty()
-        )
+        val preparedHeadWords = resolvePreparedHeadWords(vocab)
         val allPreparedPantry = ArrayList<PreparedMatchText>()
         val nonCanonicalPantry = ArrayList<PreparedMatchText>()
         val pantryCanonicalMatches = ArrayList<CanonicalMatch>()
@@ -393,7 +395,7 @@ public object MatchRecipeInventoryEngine {
      * @param nonCanonicalPantry Available pantry items without a canonical taxonomy match.
      * @return `true` if the ingredient is considered available in stock.
      */
-    private fun evaluateSingleIngredientPresence(
+    internal fun evaluateSingleIngredientPresence(
         rawIngredientName: String,
         unitPattern: Regex,
         preparedHeadWords: Set<String>,

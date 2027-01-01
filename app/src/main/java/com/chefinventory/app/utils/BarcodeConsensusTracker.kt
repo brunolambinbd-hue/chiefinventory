@@ -137,7 +137,12 @@ class BarcodeConsensusTracker(
          */
         fun selectBestCandidate(validCandidates: List<String>, currentCandidate: String?): String? {
             if (validCandidates.isEmpty()) return null
-            val maxLength = validCandidates.maxOf { it.length }
+            var maxLength = 0
+            for (candidate in validCandidates) {
+                if (candidate.length > maxLength) {
+                    maxLength = candidate.length
+                }
+            }
             val longest = validCandidates.filter { it.length == maxLength }
             if (currentCandidate != null && currentCandidate in longest) {
                 return currentCandidate
@@ -194,7 +199,7 @@ class BarcodeConsensusTracker(
             }
         }
 
-        private fun isValidUpcE(digits: String): Boolean {
+        internal fun isValidUpcE(digits: String): Boolean {
             val expanded = expandUpcEToUpcA(digits) ?: return false
             return isValidStandardMod10(expanded)
         }

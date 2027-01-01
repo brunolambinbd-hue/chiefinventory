@@ -84,68 +84,6 @@ class RecipeShoppingBeautifier(
         private const val MAX_COMPOUND_LINE_LENGTH = 110
         private const val TRAILING_PUNCTUATION_CHARS = ",;.…"
 
-        private val MULTI_WHITESPACE_REGEX = Regex("\\s+")
-        private val CUILLER_WORD_REGEX = Regex("(?<!\\p{L})([Cc])uiller(s?)(?!\\p{L})")
-        private val CUILLERE_A_UNACCENTED_REGEX = Regex(
-            "(?<!\\p{L})([Cc](?:uill(?:ère|erée)s?|\\.))(\\s+)[Aa](\\s+(?:soupe|caf[ée]|th[ée]|dessert)(?!\\p{L}))"
-        )
-        private val OEUF_WORD_REGEX = Regex("(?<!\\p{L})(?:[Oo]e|[Œœ])uf(s?)(?!\\p{L})")
-        private val TRAILING_ELLIPSIS_REGEX = Regex("(?:\\s*(?:\\.{2,}|…))+$")
-        private val TRAILING_REDUCED_TO_POWDER_REGEX = Regex(
-            "(?:,\\s*|\\s+et\\s+|\\s+)(r[eé]duite?s?\\s+en\\s+poudre)$",
-            RegexOption.IGNORE_CASE
-        )
-        private val LEADING_ACTION_VERB_PREFIX_REGEX = Regex(
-            "^(?:prendre|prenez|pr[ée]voir|pr[ée]voyez|compter|comptez|utiliser|utilisez|acheter|achetez|ajouter|ajoutez)\\s+(?:([ée]ventuellement)\\s+)?(?=\\d|un\\b|une\\b|des\\b|du\\b|de\\b|d['’])",
-            RegexOption.IGNORE_CASE
-        )
-        private val LEADING_CONJUNCTION_ET_REGEX = Regex("^et\\s+", RegexOption.IGNORE_CASE)
-        private val ALTERNATIVE_OU_REGEX = Regex("\\b(?:et/ou|ou)\\b", RegexOption.IGNORE_CASE)
-        private val QUANTIFIED_SEGMENT_START_REGEX = Regex(
-            "^(?:\\d|un\\s+peu\\b|une?\\s+pinc[ée]e?\\b|quelques\\b|plusieurs\\b|environ\\b|env\\.?\\s*\\d|[±~]\\s*\\d|à\\s+peu\\s+près\\b)",
-            RegexOption.IGNORE_CASE
-        )
-        private val STANDALONE_QTY_OR_ARTICLE_START_REGEX = Regex(
-            "^(?:\\d|un\\s+|une\\s+|des\\s+|du\\s+|de\\s+la\\s+|de\\s+l['’])",
-            RegexOption.IGNORE_CASE
-        )
-        private val MODIFIER_SEGMENT_PREFIX_REGEX = Regex(
-            "^(?:(?:sans|avec|non|bien|très|tres|plus|puis|soit|dont|comme|surtout|seulement|idéalement|idealement|préférablement|preferablement|selon|pour|en|de(?!\\s+(?:la\\b|l['’])))\\s+|d['’])",
-            RegexOption.IGNORE_CASE
-        )
-        private val PREPARATION_PARTICIPLE_REGEX = Regex(
-            "^(?:épluché|epluche|pelé|pele|coupé|coupe|haché|hache|lavé|lave|égoutté|egoutte|dénoyauté|denoyaute|ébouillanté|ebouillante|écaillé|ecaille|vidé|vide|désossé|desosse|râpé|rape|mixé|mixe|battu|fondu|grillé|grille|émincé|emince|écrasé|ecrase|dessalé|dessale|moulu|concassé|concasse|grossièrement|grossierement|finement|légèrement|legerement|frais|fraîche|fraiche|fraîches|fraiches|sec|sèche|seche|secs|sèches|seches|épais|epais|épaisse|epaisse)[es]*(?=$|[\\s,;.)])",
-            RegexOption.IGNORE_CASE
-        )
-        private val NON_SPLITTABLE_RANGE_OR_NOTE_REGEX = Regex(
-            "^(?:entre\\s+\\d|(?:suivant|selon)\\s+)",
-            RegexOption.IGNORE_CASE
-        )
-        private val PARENTHESES_BLOCK_REGEX = Regex("\\([^)]*\\)")
-        private val LEADING_PREPOSITION_REGEX = Regex(
-            "^(?:de\\s+la\\s+|de\\s+l['’]\\s*|du\\s+|des\\s+|de\\s+|d['’]\\s*)",
-            RegexOption.IGNORE_CASE
-        )
-        private val EXISTING_UNIT_PREPOSITION_REGEX = Regex(
-            "^(?:de\\s+|d['’]|du\\s+|des\\s+|à\\s+|a\\s+|ou\\s+|[(\"«])",
-            RegexOption.IGNORE_CASE
-        )
-        private val ASPIRATED_H_CULINARY_PREFIXES = listOf(
-            "haricot",
-            "hachis",
-            "hareng",
-            "homard",
-            "hollande",
-            "houblon",
-            "houmous",
-            "hummus",
-            "haddock",
-            "halloumi",
-            "harissa",
-            "hure",
-            "hérisson",
-            "herisson"
-        )
         private val ELISION_VOWEL_CHARS = setOf(
             'a', 'e', 'i', 'o', 'u',
             'à', 'â', 'ä', 'é', 'è', 'ê', 'ë', 'î', 'ï', 'ô', 'ö', 'ù', 'û', 'ü',
@@ -154,81 +92,47 @@ class RecipeShoppingBeautifier(
 
         private val SINGULAR_ARTICLES = setOf("un", "une")
 
-        private val ORPHAN_GRAMMATICAL_ARTICLES = setOf(
-            "du",
-            "de la",
-            "de l'",
-            "de l’",
-            "des",
-            "le",
-            "la",
-            "les",
-            "l'",
-            "l’",
-            "de",
-            "d'",
-            "d’"
-        )
-
-        private val KNOWN_ADJECTIVES = setOf(
-            "petit",
-            "petite",
-            "petits",
-            "petites",
-            "gros",
-            "grosse",
-            "grosses",
-            "fin",
-            "fine",
-            "fins",
-            "fines",
-            "beau",
-            "beaux",
-            "belle",
-            "belles"
-        )
-
-        /**
-         * Unités ou fragments OCR présents dans `culinary_measurement_units` qui ne doivent jamais
-         * être extraits en tant que préfixe de nom (ex. `"soupe de légumes"`, `"café d'Éthiopie"`).
-         * Les unités homonymes contextuelles (`noix`, `noisette`, `noisettes`) sont filtrées finement
-         * via [IngredientParser.isContextualFoodUnitValid].
-         */
-        private val NON_EXTRACTABLE_PREFIX_UNITS = setOf(
-            "soupe",
-            "café",
-            "cafe",
-            "température",
-            "thermostat",
-            "temp.",
-            "temp",
-            "th.",
-            "th",
-            "th. exp.",
-            "t.",
-            "c.",
-            "c"
-        )
-
-        /**
-         * Unités métriques courtes (1 lettre) autorisées en extraction de préfixe uniquement
-         * lorsqu'une quantité numérique positive est déjà connue (ex. `500` + `"g de bœuf haché"`).
-         */
-        private val SHORT_METRIC_UNITS_REQUIRING_QUANTITY = setOf(
-            "g.",
-            "g",
-            "l.",
-            "l"
+        internal class BeautifierRules(
+            val aspiratedHCulinaryPrefixes: List<String>,
+            val orphanGrammaticalArticles: Set<String>,
+            val knownAdjectives: Set<String>,
+            val nonExtractablePrefixUnits: Set<String>,
+            val shortMetricUnitsRequiringQuantity: Set<String>
         )
 
         @Volatile
         private var cachedResourceUnits: List<String>? = null
 
+        @Volatile
+        private var cachedRulesVocabRef: OcrVocabulary? = null
+
+        @Volatile
+        private var cachedRules: BeautifierRules? = null
+
         /**
-         * Réinitialise le cache mémoire des unités chargées (utile pour l'isolation des tests).
+         * Réinitialise les caches mémoire (unités et règles XML dérivées), utile pour l'isolation des tests.
          */
         fun clearCache() {
             cachedResourceUnits = null
+            cachedRulesVocabRef = null
+            cachedRules = null
+        }
+
+        internal fun resolveBeautifierRules(vocab: OcrVocabulary): BeautifierRules {
+            val existing = cachedRules
+            if (existing != null && cachedRulesVocabRef === vocab) {
+                return existing
+            }
+            val built = BeautifierRules(
+                aspiratedHCulinaryPrefixes = vocab.beautifierAspiratedHCulinaryPrefixes,
+                orphanGrammaticalArticles = vocab.beautifierOrphanGrammaticalArticles.toSet(),
+                knownAdjectives = vocab.beautifierKnownAdjectives.toSet(),
+                nonExtractablePrefixUnits = vocab.beautifierNonExtractablePrefixUnits.toSet(),
+                shortMetricUnitsRequiringQuantity = vocab.beautifierShortMetricUnitsRequiringQuantity.toSet()
+            )
+            cachedRulesVocabRef = vocab
+            cachedRules = built
+            return built
         }
 
         /**
@@ -265,16 +169,16 @@ class RecipeShoppingBeautifier(
          * @param context Contexte Android optionnel.
          * @return Le [OcrVocabulary] chargé ou `null`.
          */
-        internal fun loadVocabularySafely(context: Context?): OcrVocabulary? {
-            return try {
-                if (context != null) {
-                    OcrVocabularyLoader.loadFromContext(context)
-                } else {
-                    OcrVocabularyLoader.loadFromProjectResources()
-                }
-            } catch (_: Exception) {
-                null
+        internal fun loadVocabularySafely(context: Context?): OcrVocabulary {
+            return if (context != null) {
+                OcrVocabularyLoader.loadFromContext(context)
+            } else {
+                OcrVocabularyLoader.loadFromProjectResources()
             }
+        }
+
+        internal fun isSubHeaderLine(line: String, context: Context?): Boolean {
+            return IngredientParser.isIngredientSubHeader(line, loadVocabularySafely(context))
         }
 
         /**
@@ -296,15 +200,16 @@ class RecipeShoppingBeautifier(
 
             val lowerUnit = trimmedUnit.lowercase(Locale.FRENCH)
             if (lowerUnit.endsWith(" de") || lowerUnit.endsWith(" d'") || lowerUnit.endsWith(" d’") ||
-                EXISTING_UNIT_PREPOSITION_REGEX.containsMatchIn(trimmedName)
+                RecipeShoppingRegexes.EXISTING_UNIT_PREPOSITION.containsMatchIn(trimmedName)
             ) {
                 return "$trimmedUnit $trimmedName"
             }
 
             val lowerName = trimmedName.lowercase(Locale.FRENCH)
             val firstChar = lowerName.first()
+            val rules = resolveBeautifierRules(loadVocabularySafely(null))
             val useElision = firstChar in ELISION_VOWEL_CHARS ||
-                (firstChar == 'h' && ASPIRATED_H_CULINARY_PREFIXES.none { lowerName.startsWith(it) })
+                (firstChar == 'h' && rules.aspiratedHCulinaryPrefixes.none { lowerName.startsWith(it) })
 
             return if (useElision) {
                 "$trimmedUnit d'$trimmedName"
@@ -366,8 +271,7 @@ class RecipeShoppingBeautifier(
             culinaryUnits: List<String> = loadCulinaryUnits(null)
         ): RecipeIngredient {
             if (ingredient.quantityRequired == null && ingredient.unit.isNullOrBlank()) {
-                val vocab = loadVocabularySafely(null)
-                if (vocab != null && IngredientParser.isIngredientSubHeader(ingredient.ingredientName, vocab)) {
+                if (isSubHeaderLine(ingredient.ingredientName, null)) {
                     return ingredient.copy(
                         ingredientName = IngredientParser.normalizeSubHeaderForStorage(ingredient.ingredientName),
                         supplementalInfo = null
@@ -407,8 +311,7 @@ class RecipeShoppingBeautifier(
             culinaryUnits: List<String> = loadCulinaryUnits(context)
         ): RecipeIngredient {
             val normalizedLine = beautifyWikiText(rawLine)
-            val vocab = loadVocabularySafely(context)
-            if (vocab != null && IngredientParser.isIngredientSubHeader(normalizedLine, vocab)) {
+            if (isSubHeaderLine(normalizedLine, context)) {
                 return RecipeIngredient(
                     recipeId = recipeId,
                     ingredientName = IngredientParser.normalizeSubHeaderForStorage(normalizedLine),
@@ -453,8 +356,7 @@ class RecipeShoppingBeautifier(
             culinaryUnits: List<String> = loadCulinaryUnits(context)
         ): List<RecipeIngredient> {
             val normalizedLine = beautifyWikiText(rawLine)
-            val vocab = loadVocabularySafely(context)
-            if (vocab != null && IngredientParser.isIngredientSubHeader(normalizedLine, vocab)) {
+            if (isSubHeaderLine(normalizedLine, context)) {
                 return listOf(
                     RecipeIngredient(
                         recipeId = recipeId,
@@ -517,8 +419,8 @@ class RecipeShoppingBeautifier(
          * @param text Ligne déjà trimmée.
          * @return Ligne sans `"et "` initial.
          */
-        private fun stripLeadingConjunction(text: String): String {
-            return LEADING_CONJUNCTION_ET_REGEX.replaceFirst(text, "").trim()
+        internal fun stripLeadingConjunction(text: String): String {
+            return RecipeShoppingRegexes.LEADING_CONJUNCTION_ET.replaceFirst(text, "").trim()
         }
 
         /**
@@ -528,15 +430,15 @@ class RecipeShoppingBeautifier(
          * @param line Ligne nettoyée.
          * @return `true` si la ligne doit rester d'un seul bloc.
          */
-        private fun isNonSplittableLine(line: String): Boolean {
+        internal fun isNonSplittableLine(line: String): Boolean {
             if (line.length > MAX_COMPOUND_LINE_LENGTH) {
                 return true
             }
-            if (line.contains(": ") || line.contains(". ") || NON_SPLITTABLE_RANGE_OR_NOTE_REGEX.containsMatchIn(line)) {
+            if (line.contains(": ") || line.contains(". ") || RecipeShoppingRegexes.NON_SPLITTABLE_RANGE_OR_NOTE.containsMatchIn(line)) {
                 return true
             }
-            val topLevelOnly = PARENTHESES_BLOCK_REGEX.replace(line, " ")
-            return ALTERNATIVE_OU_REGEX.containsMatchIn(topLevelOnly)
+            val topLevelOnly = RecipeShoppingRegexes.PARENTHESES_BLOCK.replace(line, " ")
+            return RecipeShoppingRegexes.ALTERNATIVE_OU.containsMatchIn(topLevelOnly)
         }
 
         /**
@@ -545,7 +447,7 @@ class RecipeShoppingBeautifier(
          * @param text Texte source.
          * @return Liste des segments trimmés non vides.
          */
-        private fun splitTopLevelCommas(text: String): List<String> {
+        internal fun splitTopLevelCommas(text: String): List<String> {
             val parts = mutableListOf<String>()
             val current = StringBuilder()
             var depth = 0
@@ -581,7 +483,7 @@ class RecipeShoppingBeautifier(
          * @param index Position de la virgule.
          * @return `true` si précédée et suivie d'un chiffre.
          */
-        private fun isDecimalComma(text: String, index: Int): Boolean {
+        internal fun isDecimalComma(text: String, index: Int): Boolean {
             if (index == 0) {
                 return false
             }
@@ -595,7 +497,7 @@ class RecipeShoppingBeautifier(
          * @param segments Segments candidats (`size > 1`).
          * @return `true` si tous les segments secondaires sont sûrs à découper.
          */
-        private fun areValidCommaSegments(segments: List<String>): Boolean {
+        internal fun areValidCommaSegments(segments: List<String>): Boolean {
             for (i in 1 until segments.size) {
                 if (isModifierOrParticipleSegment(segments[i])) {
                     return false
@@ -611,7 +513,7 @@ class RecipeShoppingBeautifier(
          * @param segment Segment candidat trimmé.
          * @return Liste de 1 ou 2 segments résultants.
          */
-        private fun splitTopLevelEt(segment: String): List<String> {
+        internal fun splitTopLevelEt(segment: String): List<String> {
             val splitIndex = findTopLevelEtIndex(segment)
             if (splitIndex < 0) {
                 return listOf(segment)
@@ -621,8 +523,8 @@ class RecipeShoppingBeautifier(
             if (isModifierOrParticipleSegment(right) || endsWithPreparationParticiple(left)) {
                 return listOf(segment)
             }
-            if (QUANTIFIED_SEGMENT_START_REGEX.containsMatchIn(left) &&
-                !STANDALONE_QTY_OR_ARTICLE_START_REGEX.containsMatchIn(right)
+            if (RecipeShoppingRegexes.QUANTIFIED_SEGMENT_START.containsMatchIn(left) &&
+                !RecipeShoppingRegexes.STANDALONE_QTY_OR_ARTICLE_START.containsMatchIn(right)
             ) {
                 return listOf(segment)
             }
@@ -635,7 +537,7 @@ class RecipeShoppingBeautifier(
          * @param text Texte à parcourir.
          * @return L'index de l'espace précédant `"et "` ou `-1` si absent.
          */
-        private fun findTopLevelEtIndex(text: String): Int {
+        internal fun findTopLevelEtIndex(text: String): Int {
             var depth = 0
             val lower = text.lowercase(Locale.ROOT)
             for (i in lower.indices) {
@@ -658,11 +560,11 @@ class RecipeShoppingBeautifier(
          * @param segment Segment trimmé.
          * @return `true` si le segment décrit le précédent plutôt qu'un nouvel ingrédient.
          */
-        private fun isModifierOrParticipleSegment(segment: String): Boolean {
-            if (MODIFIER_SEGMENT_PREFIX_REGEX.containsMatchIn(segment)) {
+        internal fun isModifierOrParticipleSegment(segment: String): Boolean {
+            if (RecipeShoppingRegexes.MODIFIER_SEGMENT_PREFIX.containsMatchIn(segment)) {
                 return true
             }
-            return PREPARATION_PARTICIPLE_REGEX.containsMatchIn(segment)
+            return RecipeShoppingRegexes.PREPARATION_PARTICIPLE.containsMatchIn(segment)
         }
 
         /**
@@ -672,9 +574,9 @@ class RecipeShoppingBeautifier(
          * @param segment Segment de gauche avant `" et "`.
          * @return `true` si le dernier token est un participe de préparation.
          */
-        private fun endsWithPreparationParticiple(segment: String): Boolean {
+        internal fun endsWithPreparationParticiple(segment: String): Boolean {
             val lastToken = segment.substringAfterLast(' ').trim()
-            return PREPARATION_PARTICIPLE_REGEX.containsMatchIn(lastToken)
+            return RecipeShoppingRegexes.PREPARATION_PARTICIPLE.containsMatchIn(lastToken)
         }
 
         /**
@@ -773,13 +675,13 @@ class RecipeShoppingBeautifier(
          */
         @SatisfiesRequirement("4.5.1.2")
         fun beautifyWikiText(rawText: String): String {
-            val normalizedCuiller = CUILLER_WORD_REGEX.replace(rawText.trim()) { match ->
+            val normalizedCuiller = RecipeShoppingRegexes.CUILLER_WORD.replace(rawText.trim()) { match ->
                 "${match.groupValues[1]}uillère${match.groupValues[2]}"
             }
-            val normalizedCuillereAccent = CUILLERE_A_UNACCENTED_REGEX.replace(normalizedCuiller) { match ->
+            val normalizedCuillereAccent = RecipeShoppingRegexes.CUILLERE_A_UNACCENTED.replace(normalizedCuiller) { match ->
                 "${match.groupValues[1]}${match.groupValues[2]}à${match.groupValues[3]}"
             }
-            val normalizedOeuf = OEUF_WORD_REGEX.replace(normalizedCuillereAccent) { match ->
+            val normalizedOeuf = RecipeShoppingRegexes.OEUF_WORD.replace(normalizedCuillereAccent) { match ->
                 val firstChar = match.value.first()
                 val startsUpper = firstChar == 'O' || firstChar == 'Œ'
                 val prefix = normalizedCuillereAccent.substring(0, match.range.first).trimEnd()
@@ -787,7 +689,7 @@ class RecipeShoppingBeautifier(
                 val ligature = if (startsUpper && isSentenceStart) "Œ" else "œ"
                 "${ligature}uf${match.groupValues[1]}"
             }
-            return TRAILING_ELLIPSIS_REGEX.replace(normalizedOeuf, "").trim()
+            return RecipeShoppingRegexes.TRAILING_ELLIPSIS.replace(normalizedOeuf, "").trim()
         }
 
         /**
@@ -796,8 +698,8 @@ class RecipeShoppingBeautifier(
          * @param rawName Nom brut à normaliser.
          * @return Nom nettoyé.
          */
-        private fun cleanNameText(rawName: String): String {
-            val collapsed = MULTI_WHITESPACE_REGEX.replace(beautifyWikiText(rawName), " ")
+        internal fun cleanNameText(rawName: String): String {
+            val collapsed = TextNormalizer.MULTI_SPACES.replace(beautifyWikiText(rawName), " ")
             return collapsed.trimEnd { ch -> ch in TRAILING_PUNCTUATION_CHARS }.trim()
         }
 
@@ -808,11 +710,11 @@ class RecipeShoppingBeautifier(
          * @param value Valeur optionnelle à normaliser.
          * @return Chaîne normalisée non vide ou `null`.
          */
-        private fun normalizeOptionalText(value: String?): String? {
+        internal fun normalizeOptionalText(value: String?): String? {
             if (value == null) {
                 return null
             }
-            val collapsed = MULTI_WHITESPACE_REGEX.replace(beautifyWikiText(value), " ").trim()
+            val collapsed = TextNormalizer.MULTI_SPACES.replace(beautifyWikiText(value), " ").trim()
             return if (collapsed.isNotEmpty()) {
                 collapsed
             } else {
@@ -828,7 +730,7 @@ class RecipeShoppingBeautifier(
          * @param currentQty Quantité numérique actuelle ou `null`.
          * @return Paire `(nouvelleQuantité, nouvelleInfo)`.
          */
-        private fun resolveSupplementalInfo(info: String, currentQty: Double?): Pair<Double?, String?> {
+        internal fun resolveSupplementalInfo(info: String, currentQty: Double?): Pair<Double?, String?> {
             val lower = info.lowercase(Locale.ROOT)
             if (OcrRegexes.Ingredients.PRESERVED_UN_PHRASE.containsMatchIn(lower)) {
                 return currentQty to info
@@ -841,7 +743,8 @@ class RecipeShoppingBeautifier(
                 }
                 return promotedQty to null
             }
-            if (lower in ORPHAN_GRAMMATICAL_ARTICLES) {
+            val rules = resolveBeautifierRules(loadVocabularySafely(null))
+            if (lower in rules.orphanGrammaticalArticles) {
                 return currentQty to null
             }
 
@@ -849,7 +752,7 @@ class RecipeShoppingBeautifier(
             if (tokens.size >= MIN_ADJECTIVE_ARTICLE_TOKENS) {
                 val firstLower = tokens[0].lowercase(Locale.ROOT)
                 val secondLower = tokens[1].lowercase(Locale.ROOT)
-                if (firstLower in KNOWN_ADJECTIVES && secondLower in SINGULAR_ARTICLES) {
+                if (firstLower in rules.knownAdjectives && secondLower in SINGULAR_ARTICLES) {
                     val promotedQty = if (currentQty != null) {
                         currentQty
                     } else {
@@ -872,7 +775,7 @@ class RecipeShoppingBeautifier(
          * @param name Nom d'ingrédient nettoyé.
          * @return Le nom sans son préfixe `un`/`une` si applicable, sinon `null`.
          */
-        private fun promoteLeadingSingularArticle(name: String): String? {
+        internal fun promoteLeadingSingularArticle(name: String): String? {
             if (OcrRegexes.Ingredients.PRESERVED_UN_PHRASE.containsMatchIn(name)) {
                 return null
             }
@@ -893,7 +796,7 @@ class RecipeShoppingBeautifier(
          * @param culinaryUnits Unités culinaires autorisées (*Longest Match First*).
          * @return Un [BeautifiedIngredientFields] si une quantité positive et un nom non vide sont extraits, sinon `null`.
          */
-        private fun extractLeadingApproximation(
+        internal fun extractLeadingApproximation(
             name: String,
             currentInfo: String?,
             culinaryUnits: List<String>
@@ -932,12 +835,12 @@ class RecipeShoppingBeautifier(
          * @param culinaryUnits Unités culinaires autorisées (*Longest Match First*).
          * @return Un [BeautifiedIngredientFields] structuré si le préfixe est présent et suivi d'un nom non vide, sinon `null`.
          */
-        private fun extractLeadingActionVerb(
+        internal fun extractLeadingActionVerb(
             name: String,
             currentInfo: String?,
             culinaryUnits: List<String>
         ): BeautifiedIngredientFields? {
-            val match = LEADING_ACTION_VERB_PREFIX_REGEX.find(name) ?: return null
+            val match = RecipeShoppingRegexes.LEADING_ACTION_VERB_PREFIX.find(name) ?: return null
             val optionalAdverb = match.groupValues[1].trim().takeIf { it.isNotEmpty() }
             val remainder = name.substring(match.range.last + 1).trim()
             val parsed = IngredientParser.parse(remainder, culinaryUnits)
@@ -967,7 +870,7 @@ class RecipeShoppingBeautifier(
          * @param currentInfo Information complémentaire déjà présente (ex. parenthèses), ou `null`.
          * @return La chaîne assemblée prête pour `supplementalInfo`.
          */
-        private fun mergeSupplementalParts(
+        internal fun mergeSupplementalParts(
             approxToken: String,
             parsedInfo: String?,
             currentInfo: String?
@@ -991,19 +894,20 @@ class RecipeShoppingBeautifier(
          * @param culinaryUnits Unités culinaires ordonnées (*Longest Match First*).
          * @return Paire `(unitéExtraite, nomRestant)` si correspondance valide, sinon `null`.
          */
-        private fun extractLeadingUnitWithPreposition(
+        internal fun extractLeadingUnitWithPreposition(
             name: String,
             culinaryUnits: List<String>,
             hasQuantity: Boolean
         ): Pair<String, String>? {
+            val rules = resolveBeautifierRules(loadVocabularySafely(null))
             val lowerName = name.lowercase(Locale.ROOT)
             for (rawUnit in culinaryUnits) {
                 val candidate = rawUnit.trim()
                 val lowerUnit = candidate.lowercase(Locale.ROOT)
-                if (lowerUnit.isEmpty() || lowerUnit in NON_EXTRACTABLE_PREFIX_UNITS) {
+                if (lowerUnit.isEmpty() || lowerUnit in rules.nonExtractablePrefixUnits) {
                     continue
                 }
-                if (!hasQuantity && lowerUnit in SHORT_METRIC_UNITS_REQUIRING_QUANTITY) {
+                if (!hasQuantity && lowerUnit in rules.shortMetricUnitsRequiringQuantity) {
                     continue
                 }
                 if (!lowerName.startsWith(lowerUnit)) {
@@ -1014,7 +918,7 @@ class RecipeShoppingBeautifier(
                     continue
                 }
                 val trimmedAfterUnit = afterUnit.trimStart()
-                val prepMatch = LEADING_PREPOSITION_REGEX.find(trimmedAfterUnit)
+                val prepMatch = RecipeShoppingRegexes.LEADING_PREPOSITION.find(trimmedAfterUnit)
                 if (prepMatch == null) {
                     continue
                 }
@@ -1038,11 +942,11 @@ class RecipeShoppingBeautifier(
          * @param currentInfo Information complémentaire existante ou `null`.
          * @return Paire `(nomNettoyé, infoFusionnée)`.
          */
-        private fun extractTrailingReducedToPowder(
+        internal fun extractTrailingReducedToPowder(
             name: String,
             currentInfo: String?
         ): Pair<String, String?> {
-            val match = TRAILING_REDUCED_TO_POWDER_REGEX.find(name) ?: return name to currentInfo
+            val match = RecipeShoppingRegexes.TRAILING_REDUCED_TO_POWDER.find(name) ?: return name to currentInfo
             val baseName = name.substring(0, match.range.first).trimEnd(',', ' ').trim()
             if (baseName.isEmpty()) {
                 return name to currentInfo

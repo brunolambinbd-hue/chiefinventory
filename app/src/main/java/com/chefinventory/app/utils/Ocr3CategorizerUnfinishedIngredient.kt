@@ -53,7 +53,7 @@ object Ocr3CategorizerUnfinishedIngredient {
             parsedLast.name.split(Regex("[\\s,.'’()\\-*•/0-9]+")).any { word ->
                 val cleanWord = word.lowercase()
                     .replace(Regex("^(?:d['’]|l['’]|de|du|des|le|la|les)"), "")
-                    .replace(Regex("[^\\p{L}]"), "")
+                    .replace(TextNormalizer.NON_LETTER, "")
                 cleanWord.length >= 3 &&
                 units.none { unit -> unit.equals(cleanWord, ignoreCase = true) } &&
                 vocabulary.ingredientPreparationModifiers.none { mod -> mod.equals(cleanWord, ignoreCase = true) }

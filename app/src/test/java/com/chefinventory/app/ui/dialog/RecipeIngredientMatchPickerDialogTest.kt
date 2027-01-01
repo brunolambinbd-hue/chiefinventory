@@ -264,4 +264,42 @@ class RecipeIngredientMatchPickerDialogTest {
         missingCreateDialog.listView.performItemClick(missingCreateDialog.listView.getChildAt(1), 1, missingCreateDialog.listView.adapter.getItemId(1))
         assertThat(launched.last().getStringExtra(EditIngredientActivity.EXTRA_PREFILLED_NAME)).isEqualTo("Safran")
     }
+
+    @Test
+    fun testFormatMatchChoiceLabel_NullOrBlankUnitAndDefaultLaunchIntent() {
+        val activity = buildHostActivity()
+
+        // 1. formatMatchChoiceLabel avec unit == null et unit blank avec qty > 0.0 (L64-65)
+        val eggsNullUnit = Ingredient(id = 51L, name = "Œufs", quantity = 3.0, unit = null, stockPolicy = StockPolicy.PERMANENT)
+        val applesBlankUnit = Ingredient(id = 52L, name = "Pommes", quantity = 2.0, unit = "   ", stockPolicy = StockPolicy.ON_DEMAND)
+
+        val eggsLabel = RecipeIngredientMatchPickerDialog.formatMatchChoiceLabel(activity, eggsNullUnit)
+        val applesLabel = RecipeIngredientMatchPickerDialog.formatMatchChoiceLabel(activity, applesBlankUnit)
+        assertThat(eggsLabel).contains("Œufs")
+        assertThat(eggsLabel).contains("3")
+        assertThat(applesLabel).contains("Pommes")
+        assertThat(applesLabel).contains("2")
+
+        // 2. launchIntent par défaut avec Activity (pas de FLAG_ACTIVITY_NEW_TASK) (L119-124)
+        RecipeIngredientMatchPickerDialog.handleIngredientClick(
+            context = activity,
+            targetWord = "safran",
+            match = IngredientStockMatch.Missing("Safran")
+        )
+        val activityStarted = org.robolectric.Shadows.shadowOf(activity).nextStartedActivity
+        assertThat(activityStarted).isNotNull()
+        assertThat(activityStarted.flags and Intent.FLAG_ACTIVITY_NEW_TASK).isEqualTo(0)
+        assertThat(activityStarted.getStringExtra(EditIngredientActivity.EXTRA_PREFILLED_NAME)).isEqualTo("Safran")
+
+        // 3. launchIntent par défaut avec ApplicationContext (ajoute FLAG_ACTIVITY_NEW_TASK) (L120-121)
+        val appContext = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        RecipeIngredientMatchPickerDialog.handleIngredientClick(
+            context = appContext,
+            targetWord = "safran",
+            match = IngredientStockMatch.Missing("Safran")
+        )
+        val appStarted = org.robolectric.Shadows.shadowOf(appContext).nextStartedActivity
+        assertThat(appStarted).isNotNull()
+        assertThat(appStarted.flags and Intent.FLAG_ACTIVITY_NEW_TASK).isEqualTo(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
 }

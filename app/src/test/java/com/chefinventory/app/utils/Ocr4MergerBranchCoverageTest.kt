@@ -399,4 +399,61 @@ class Ocr4MergerBranchCoverageTest {
         assertThat(Ocr4Merger.mergeInstructions(listOf("Préchauffez 180+-", "200 degrés.")))
             .containsExactly("Préchauffez 180 200 degrés.")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testRemainingAllowMergeInstructionAndIsHangingBranches() {
+        // 1. allowMerge (L80) : prevEndsWithRangeConnector (' a') sans prevIsHanging +
+        //    isNextCommonIngredient avec nextStartsWithPreposition / nextIsComplement
+        val mergedRangeA = Ocr4Merger.mergeIngredients(
+            rawIngredients = listOf("100 g a", "200 g de farine"),
+            preparationModifiers = emptyList(),
+            commonIngredients = emptyList()
+        )
+        assertThat(mergedRangeA.any { it.contains("100 g a 200 g") }).isTrue()
+
+        val mergedCommonPrep = Ocr4Merger.mergeIngredients(
+            rawIngredients = listOf("beurre", "de sel"),
+            preparationModifiers = emptyList(),
+            commonIngredients = listOf("de sel")
+        )
+        assertThat(mergedCommonPrep).containsExactly("beurre de sel")
+
+        val mergedCommonComplement = Ocr4Merger.mergeIngredients(
+            rawIngredients = listOf("caramel", "guérande"),
+            preparationModifiers = emptyList(),
+            commonIngredients = listOf("guérande"),
+            mandatoryComplements = listOf("guérande")
+        )
+        assertThat(mergedCommonComplement).containsExactly("caramel", "guérande").inOrder()
+
+        // 2. mergeInstructions (L194, L199, L249) : virgule, article avec/sans point,
+        //    conjonction avec point, verbe transitif avec point, abréviation et isNewStep sur normalizedLine
+        val mergedInst = Ocr4Merger.mergeInstructions(
+            listOf(
+                "Faites cuire,",
+                "puis servez.",
+                "Versez dans le.",
+                "Saladier.",
+                "Faites cuire et.",
+                "Servez chaud.",
+                "Ajoutez,.",
+                "Le sel.",
+                "Ajoutez.",
+                "le sel.",
+                "Faites chauffer le plat",
+                "10 € Coupez les tomates."
+            )
+        )
+        assertThat(mergedInst.any { it.contains("Faites cuire puis servez.") }).isTrue()
+        assertThat(mergedInst.any { it.contains("Versez dans le saladier.") }).isTrue()
+        assertThat(mergedInst).contains("Coupez les tomates.")
+
+        // 3. isHanging (L309) : connecteur avec apostrophe ('d\'') match/non-match et égalité exacte (lower == it)
+        assertThat(Ocr4Merger.isHanging("jus d'", customConnectors = listOf("d'"))).isTrue()
+        assertThat(Ocr4Merger.isHanging("jus-d'", customConnectors = listOf("d'"))).isTrue()
+        assertThat(Ocr4Merger.isHanging("jus de", customConnectors = listOf("d'"))).isFalse()
+        assertThat(Ocr4Merger.isHanging("avec", customConnectors = listOf("avec"))).isTrue()
+        assertThat(Ocr4Merger.isHanging("myconn", customConnectors = listOf("myconn"))).isTrue()
+    }
 }

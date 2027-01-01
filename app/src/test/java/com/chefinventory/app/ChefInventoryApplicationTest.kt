@@ -229,4 +229,68 @@ class ChefInventoryApplicationTest {
 
         app.clearTaxonomyCaches()
     }
+
+    @Test
+    @CoveredRequirement("4.6.1.1")
+    fun testTaxonomyCleanNamesConcurrencyNullSeederAndDefaultArgs() = kotlinx.coroutines.test.runTest {
+        val app = ApplicationProvider.getApplicationContext<ChefInventoryApplication>()
+        app.clearTaxonomyCaches()
+
+        val mockDao = mock<com.chefinventory.app.dao.OpenFoodFactsDao>()
+        var daoCalls = 0
+        val sampleTaxonomy = listOf(
+            com.chefinventory.app.model.OpenFoodFactsTaxonomy(
+                cleanName = "tomates",
+                synonyms = "tomate fraîche",
+                canonicalId = "en:tomato"
+            )
+        )
+        org.mockito.kotlin.whenever(mockDao.getAllCleanNames()).thenReturn(listOf("tomates"))
+        org.mockito.kotlin.whenever(mockDao.getAllTaxonomyItems()).thenAnswer {
+            daoCalls++
+            sampleTaxonomy
+        }
+
+        // 1. Concurrence sur taxonomyCleanNamesMutex.withLock -> 2e coroutine prend return@withLock cached (L111-112)
+        val enteredLock = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val releaseFirst = kotlinx.coroutines.CompletableDeferred<Unit>()
+
+        val firstDeferred = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            app.getOrLoadTaxonomyCleanNames(mockDao) {
+                enteredLock.complete(Unit)
+                releaseFirst.await()
+            }
+        }
+        enteredLock.await()
+
+        val secondDeferred = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            app.getOrLoadTaxonomyCleanNames(mockDao, ensureTaxonomySeeded = null)
+        }
+
+        releaseFirst.complete(Unit)
+        val firstResult = firstDeferred.await()
+        val secondResult = secondDeferred.await()
+
+        assertThat(firstResult).containsAtLeast("tomates", "tomate fraîche")
+        assertThat(secondResult).isSameInstanceAs(firstResult)
+        assertThat(daoCalls).isEqualTo(1)
+
+        // 2. Appel avec ensureTaxonomySeeded == null sur cache vidé (L115)
+        app.clearTaxonomyCaches()
+        val loadedWithoutSeeder = app.getOrLoadTaxonomyCleanNames(mockDao, ensureTaxonomySeeded = null)
+        assertThat(loadedWithoutSeeder).contains("tomates")
+        assertThat(daoCalls).isEqualTo(2)
+
+        // 3. Appel avec les paramètres par défaut (database + OpenFoodFactsTaxonomyLoader.seedTaxonomyIfEmpty, L99-103)
+        app.clearTaxonomyCaches()
+        try {
+            val defaultNames = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                app.getOrLoadTaxonomyCleanNames()
+            }
+            assertThat(defaultNames).isNotEmpty()
+        } finally {
+            app.clearTaxonomyCaches()
+            com.chefinventory.app.data.AppDatabase.closeInstance()
+        }
+    }
 }

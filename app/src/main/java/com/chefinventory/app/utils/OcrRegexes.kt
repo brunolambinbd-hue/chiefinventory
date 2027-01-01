@@ -46,6 +46,9 @@ object OcrRegexes {
          */
         val FRACTION: Regex = Regex("(\\d+)/(\\d+)")
 
+        /** Détecte un nombre entier ou une fraction simple (`"2"`, `"1/2"`). */
+        val NUMBER_OR_FRACTION: Regex = Regex("\\d+(?:/\\d+)?")
+
         /**
          * Extrait la quantité numérique au début d'une ligne d'ingrédient et isole le reste de la chaîne.
          *
@@ -249,11 +252,52 @@ object OcrRegexes {
         /** Motif de détection des espaces multiples internes (délègue à [TextNormalizer.MULTI_SPACES]). */
         val MULTI_SPACES: Regex = TextNormalizer.MULTI_SPACES
 
+        /**
+         * Détecte un préfixe d'unité de type cuillère/tasse précédant immédiatement `CAFE` ou `SOUPE`
+         * dans une ligne normalisée en majuscules sans accents (ex. `"CUILLERE A "`, `"CUIL. A "`, `"C. A "`).
+         */
+        val UNIT_A_PREFIX: Regex = Regex("(?:CUILLERE?E?S?|CUILLERS?|CUIL\\.?|TASSES?|C\\.?)\\s+A\\s+$")
+
+        /**
+         * Détecte un préfixe de négation `"non "` immédiatement avant un mot candidat ingrédient
+         * (ex. `"non sucré"`, `"non salé"`) afin d'éviter un faux lien cliquable.
+         */
+        val NON_NEGATION_PREFIX: Regex = Regex("(?i)(?:^|\\s)non\\s+$")
+
+        /**
+         * Détecte le début d'un avertissement éditorial `"Attention : ..."` dans une ligne d'ingrédient
+         * afin de tronquer la recherche de liens d'ingrédients avant le texte d'avertissement.
+         */
+        val ATTENTION_DISCLAIMER: Regex = Regex("(?i)\\battention\\s*:")
+
         /** Motif de décapage de la ponctuation, puces et symboles en début de nom d'ingrédient. */
         val LEADING_PUNCTUATION: Regex = Regex("^[.\\-,•*!;:?\\s]+")
 
         /** Motif de suppression des lettres parasites isolées en fin de nom d'ingrédient. */
         val TRAILING_ISOLATED_LETTER_NOISE: Regex = Regex("\\s+[b-fB-Fh-kH-Km-zM-Z]$")
+
+        /** Motif de purge des scories OCR courtes (1 à 2 lettres ASCII + point optionnel) en fin de ligne d'ingrédient (ex. `"Poivre H"`, `"Sel St."`). */
+        val TRAILING_SHORT_OCR_NOISE: Regex = Regex("(?i)\\s+\\b[a-z]{1,2}\\.?$")
+
+        /** Capture un sous-en-tête d'ingrédients de style wiki entouré de `=== ... ===`. */
+        val SUB_HEADER_WIKI: Regex = Regex("^={2,}\\s*(.+?)\\s*={2,}$")
+
+        /** Détecte une quantité chiffrée ou fraction Unicode en tête d'une ligne candidate sous-en-tête. */
+        val SUB_HEADER_LEADING_QUANTITY: Regex = Regex("^(?:\\d|[½¼¾⅓⅔⅛])")
+
+        /** Détecte un sous-en-tête d'ingrédients normalisé débutant par `"pour la/le/les/l'"`. */
+        val SUB_HEADER_POUR_ARTICLE: Regex = Regex("^pour\\s+(?:la\\s+|le\\s+|les\\s+|l')")
+
+        /** Détecte le début d'une ligne d'ingrédient par quantité, fraction, puce typographique ou article/quantificateur. */
+        val LEADING_QUANTITY_OR_ARTICLE: Regex = Regex(
+            "^(?:[\\d\\-*•¼½¾]|un\\b|une\\b|des\\b|du\\b|de la\\b|de l'|le\\b|la\\b|les\\b|l['’]|quelques\\b|plusieurs\\b|un\\s+peu\\b)",
+            RegexOption.IGNORE_CASE
+        )
+
+        /** Détecte un reste de nom réduit à une unité/préposition suspendue après une quantité (`"c. à soupe"`, `"g"`, `"à"`). */
+        val HANGING_UNIT_ONLY_NAME: Regex = Regex(
+            "(?i)^(?:[àa]|soupe|café|c\\.?|c\\.?\\s*[àa]|c\\.?\\s*[àa]\\s*(?:soupe|café)|g|kg|cl|ml|l)$"
+        )
 
         /** Motif de décapage de la ponctuation terminale résiduelle. */
         val TRAILING_PUNCTUATION: Regex = Regex("[,:;\\s.]+$")
@@ -514,8 +558,8 @@ object OcrRegexes {
         /** Supprime tout caractère qui n'est pas une lettre de grade Nutri-Score (A à E). */
         val NUTRI_SCORE_NON_GRADE_CHARS: Regex = Regex("[^a-eA-E]")
 
-        /** Remplace toute séquence de caractères hors `[a-z0-9]` (espaces, apostrophes, ponctuation, `_`) par un unique `_`. */
-        val FILENAME_SLUG_SEPARATOR: Regex = Regex("[^a-z0-9]+")
+        /** Remplace toute séquence de caractères hors `[a-z0-9]` (espaces, apostrophes, ponctuation, `_`) par un unique `_` (délègue à [TextNormalizer.NON_ALNUM_LOWER]). */
+        val FILENAME_SLUG_SEPARATOR: Regex = TextNormalizer.NON_ALNUM_LOWER
 
         /** Valide qu'une chaîne est constituée uniquement de lettres de grade Nutri-Score (A à E) et de séparateurs. */
         val NUTRI_SCORE_GRADE_LETTERS_ONLY: Regex = Regex("(?i)^[a-e\\s,.\\-*•:_]+$")
@@ -575,6 +619,42 @@ object OcrRegexes {
 
         /** Nettoie les commentaires entre crochets en fin de mot-clé (ex: "mot [note]"). */
         val BRACKET_COMMENT: Regex = Regex("\\s+\\[[^\\]]+\\]$")
+
+        /** Vérifie qu'une ligne d'ingrédient contient au moins un mot alphabétique de 3 lettres ou plus. */
+        val MEANINGFUL_WORD: Regex = Regex("\\p{L}{3,}")
+
+        /** Découpe un nom d'ingrédient avant son complément en `de`/`d'`/`du`/`des` pour l'accord du pluriel. */
+        val DE_COMPLEMENT_SPLIT: Regex = Regex("(?i)\\s+(?:de|d'|du|des)\\s+")
+
+        /** Détecte le mot entier `"boule"` ou `"boules"` pour la désambiguïsation contextuelle moules/boules. */
+        val BOULE_WORD: Regex = Regex("(?iu)\\bboules?\\b")
+
+        /** Purge une lettre ASCII isolée en fin de ligne après un mot alphabétique (ex: `"Poivre H"`). */
+        val TRAILING_SINGLE_LETTER_AFTER_WORD: Regex = Regex("(?i)(?<=\\b\\p{L}{2,20}\\s)[a-zA-Z]$")
+
+        /** Purge un bloc final en MAJUSCULES terminé par `*` (ex: `"poivre du moulin FONDUE EE *"`). */
+        val TRAILING_UPPERCASE_STAR_BLOCK: Regex = Regex("(?:^|\\s+)[\\p{Lu}]{2,}(?:\\s+[\\p{Lu}]{1,})*\\s*\\*\\s*$")
+
+        /** Purge les pictogrammes OCR `3s`/`s3`/`3` ou scories de 1 à 2 lettres en fin de ligne d'ingrédient. */
+        val TRAILING_3S_OR_SHORT_NOISE: Regex = Regex("(?i)\\s+\\b(?:3s|s3|3|[a-z]{1,2})\\.?$")
+
+        /** Purge uniquement les pictogrammes OCR `3s`/`s3`/`3` en fin de ligne lorsque le dernier mot est un connecteur suspendu. */
+        val TRAILING_3S_ONLY_NOISE: Regex = Regex("(?i)\\s+\\b(?:3s|s3|3)\\b$")
+
+        /** Répare le pictogramme OCR `3s` en début de ligne devant un mot alphabétique (`"3s tomates"` → `"3 tomates"`). */
+        val LEADING_3S_QUANTITY_NOISE: Regex = Regex("(?i)^[•*\\-\\s]*3s\\s+(?=[\\p{L}])")
+
+        /** Remplace tout caractère hors lettre Unicode, chiffre Unicode et espace (comparaison fuite vin/instructions). */
+        val NON_ALNUM_UNICODE_OR_SPACE: Regex = Regex("[^\\p{L}\\p{N}\\s]")
+
+        /** Détecte un trait d'union résiduel en fin de mot dans une consigne (ex: `"blanche-"`). */
+        val TRAILING_IMPOSSIBLE_HYPHEN: Regex = Regex("(?i)\\b(\\p{L}{2,})-+(?=\\s+|[,.;:!?]|$)")
+
+        /** Détecte un marqueur explicite d'étape en tête de ligne (puce `•`, `-`, `*` ou numéro `1.`, `2)`, `3-`). */
+        val EXPLICIT_STEP_MARKER: Regex = Regex("^\\s*(?:[•\\-*]|\\d{1,2}\\s*[.)\\-]\\s*)")
+
+        /** Détecte une conjonction de coordination (`et`, `ou`) en tout début de ligne d'instruction. */
+        val LEADING_CONJUNCTION: Regex = Regex("(?i)^\\s*(?:et|ou)\\b")
     }
 
 
@@ -669,57 +749,73 @@ object OcrRegexes {
         /** Supprime tout caractère qui n'est ni une lettre Unicode ni un espace. */
         val NON_LETTER_OR_SPACE: Regex = Regex("[^\\p{L}\\s]")
 
-        private val NON_UNIT_FOOD_WORDS: Set<String> = setOf("soupe", "café", "cafe", "noix", "noisette", "noisettes")
+        /** Motif neutre ne correspondant à rien lorsqu'aucune unité ni connecteur n'est fourni. */
+        private val MATCH_NOTHING: Regex = Regex("\\b\\B")
 
-        private val DEFAULT_UNIT_PREFIX_WORDS: List<String> = listOf(
-            "cuillerées à soupe", "cuillerée à soupe", "cuillerées à café", "cuillerée à café",
-            "cuillères à soupe", "cuillère à soupe", "cuillères à café", "cuillère à café",
-            "cuillers à soupe", "cuiller à soupe", "cuillers à café", "cuiller à café",
-            "tasses à café", "tasse à café", "tasses", "tasse",
-            "c. à soupe", "c. à café", "c à soupe", "c à café",
-            "cuillerées", "cuillerée", "cuillères", "cuillère", "cuillere", "cuillers", "cuiller",
-            "g", "kg", "cl", "ml", "l", "sachet", "sachets", "pot", "pots", "bocal", "bocaux",
-            "boîte", "boite", "boîtes", "ravier", "raviers", "tranche", "tranches",
-            "paquet", "paquets", "flacon", "flacons", "botte", "bottes", "bouteille", "bouteilles",
-            "de", "du", "des", "d'", "au", "aux", "à", "a", "en", "pour"
-        )
+        @Volatile
+        private var cachedDefaultVocabRef: OcrVocabulary? = null
+
+        @Volatile
+        private var cachedDefaultPattern: Regex? = null
 
         /**
-         * Motif pré-compilé par défaut supprimant les préfixes d'unités culinaires et connecteurs
-         * sans jamais supprimer les mots-têtes alimentaires (`soupe`, `café`, `noix`, `noisette(s)`).
+         * Motif compilé à partir du vocabulaire XML par défaut ([OcrVocabularyLoader.loadFromProjectResources]),
+         * mis en cache tant que l'instance du vocabulaire par défaut reste inchangée.
          */
-        val DEFAULT_UNIT_PREFIX_PATTERN: Regex = compileUnitPrefixPattern(DEFAULT_UNIT_PREFIX_WORDS)
+        val DEFAULT_UNIT_PREFIX_PATTERN: Regex
+            get() {
+                val defaultVocab = OcrVocabularyLoader.loadFromProjectResources()
+                val existing = cachedDefaultPattern
+                if (existing != null && cachedDefaultVocabRef === defaultVocab) {
+                    return existing
+                }
+                val compiled = compileFromVocabulary(defaultVocab)
+                cachedDefaultVocabRef = defaultVocab
+                cachedDefaultPattern = compiled
+                return compiled
+            }
 
         /**
          * Retourne un motif pré-compilé de suppression des unités culinaires et connecteurs.
          * Réutilise directement [DEFAULT_UNIT_PREFIX_PATTERN] lorsque [vocab] est absent ou vide.
          *
-         * @param vocab Vocabulaire OCR optionnel contenant des unités et connecteurs additionnels.
+         * @param vocab Vocabulaire OCR optionnel contenant les unités, connecteurs et homonymes alimentaires.
          * @return Expression régulière compilée prête à l'emploi.
          */
         fun buildUnitPrefixPattern(vocab: OcrVocabulary?): Regex {
-            if (vocab == null) {
+            if (vocab == null || (vocab.culinaryMeasurementUnits.isEmpty() && vocab.ingredientConnectors.isEmpty())) {
                 return DEFAULT_UNIT_PREFIX_PATTERN
             }
-            val loadedUnits = vocab.culinaryMeasurementUnits
-            val loadedConnectors = vocab.ingredientConnectors
-            if (loadedUnits.isEmpty() && loadedConnectors.isEmpty()) {
-                return DEFAULT_UNIT_PREFIX_PATTERN
-            }
-            return compileUnitPrefixPattern(loadedUnits + loadedConnectors + DEFAULT_UNIT_PREFIX_WORDS)
+            return compileFromVocabulary(vocab)
         }
 
         /**
-         * Compile une expression régulière insensible à la casse correspondant aux mots fournis,
-         * triés du plus long au plus court en excluant les entrées vides et les mots alimentaires.
+         * Compile une expression régulière insensible à la casse à partir des unités, connecteurs
+         * et exclusions alimentaires de [vocab], en incluant automatiquement les variantes désaccentuées
+         * (`à` → `a`, `boîte` → `boite`, `cuillère` → `cuillere`).
          *
-         * @param words Liste brute d'unités et connecteurs à inclure.
-         * @return L'expression régulière compilée.
+         * @param vocab Vocabulaire OCR source.
+         * @return L'expression régulière compilée, ou [MATCH_NOTHING] si aucun terme valide n'est présent.
          */
-        private fun compileUnitPrefixPattern(words: List<String>): Regex {
-            val patternBody = words
-                .distinct()
-                .filter { it.isNotBlank() && it.trim().lowercase() !in NON_UNIT_FOOD_WORDS }
+        internal fun compileFromVocabulary(vocab: OcrVocabulary): Regex {
+            val excludedFoodWords = (vocab.contextualFoodUnits + vocab.spoonOrCupFoodUnits)
+                .map { TextNormalizer.stripAccents(it) }
+                .filter { it.isNotEmpty() }
+                .toSet()
+            val rawWords = vocab.culinaryMeasurementUnits + vocab.ingredientConnectors
+            val expandedWords = LinkedHashSet<String>()
+            for (word in rawWords) {
+                val lower = word.trim().lowercase()
+                if (lower.isEmpty()) continue
+                val stripped = TextNormalizer.stripAccents(lower)
+                if (stripped in excludedFoodWords) continue
+                expandedWords.add(lower)
+                expandedWords.add(stripped)
+            }
+            if (expandedWords.isEmpty()) {
+                return MATCH_NOTHING
+            }
+            val patternBody = expandedWords
                 .sortedByDescending { it.length }
                 .joinToString("|") { Regex.escape(it) }
             return Regex("(?i)\\b($patternBody)\\b")

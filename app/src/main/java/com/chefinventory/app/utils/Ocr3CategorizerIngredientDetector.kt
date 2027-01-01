@@ -76,7 +76,7 @@ object Ocr3CategorizerIngredientDetector {
 
         val words = cleaned.split(Regex("\\s+"))
         if (words.size == 1) {
-            val cleanWord = words[0].lowercase().replace(Regex("[^\\p{L}]"), "")
+            val cleanWord = words[0].lowercase().replace(TextNormalizer.NON_LETTER, "")
             if (activeArticles.any { it.equals(cleanWord, ignoreCase = true) }) {
                 return ""
             }

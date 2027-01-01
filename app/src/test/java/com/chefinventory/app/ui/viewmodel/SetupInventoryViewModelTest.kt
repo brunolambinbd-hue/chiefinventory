@@ -404,11 +404,24 @@ class SetupInventoryViewModelTest {
         viewModel.importExternalXml(failingStreamWithMessage).join()
         assertThat(viewModel.xmlImportResult.value?.errorMessage).isEqualTo("Flux illisible")
 
-        // 4. Exception I/O avec message nul -> message de repli par défaut (ligne 136)
+        // 4. Exception I/O avec message nul -> message de repli par défaut via StandardCatalogLoader
         val failingStreamNullMessage = object : java.io.InputStream() {
             override fun read(): Int = throw java.io.IOException(null as String?)
         }
         viewModel.importExternalXml(failingStreamNullMessage).join()
+        assertThat(viewModel.xmlImportResult.value?.errorMessage)
+            .isEqualTo("Erreur lors de la lecture du fichier XML.")
+
+        // 5. Exception Room/DAO après parsing XML réussi -> couvre le catch de importExternalXml (L165-167, message présent & nul)
+        whenever(mockIngrDao.getAllSync()).thenThrow(
+            RuntimeException("Erreur base de données"),
+            RuntimeException(null as String?)
+        )
+        viewModel.importExternalXml(permanentXml.byteInputStream(Charsets.UTF_8)).join()
+        assertThat(viewModel.xmlImportResult.value?.errorMessage)
+            .isEqualTo("Erreur base de données")
+
+        viewModel.importExternalXml(permanentXml.byteInputStream(Charsets.UTF_8)).join()
         assertThat(viewModel.xmlImportResult.value?.errorMessage)
             .isEqualTo("Erreur lors de la lecture du fichier XML.")
     }

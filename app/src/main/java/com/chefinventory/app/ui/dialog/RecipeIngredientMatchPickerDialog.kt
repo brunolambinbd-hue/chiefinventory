@@ -11,7 +11,6 @@ import com.chefinventory.app.model.effectiveQuantity
 import com.chefinventory.app.ui.actvity.EditIngredientActivity
 import com.chefinventory.app.utils.IngredientStockMatch
 import com.chefinventory.app.utils.RecipeShoppingPlanner
-import java.util.Locale
 
 /**
  * Routeur de clic intelligent (Volet 2.1 + D3b + Phase 1 achats directs) pour les ingrédients cliquables
@@ -112,9 +111,7 @@ object RecipeIngredientMatchPickerDialog {
         context: Context,
         targetWord: String,
         match: IngredientStockMatch,
-        suggestedNameForNew: String = targetWord.trim().replaceFirstChar { ch ->
-            if (ch.isLowerCase()) ch.titlecase(Locale.getDefault()) else ch.toString()
-        },
+        suggestedNameForNew: String = com.chefinventory.app.utils.TextNormalizer.capitalizeFirstChar(targetWord.trim()),
         onAddToShoppingList: ((chosenIngredient: Ingredient?) -> Unit)? = null,
         launchIntent: (Intent) -> Unit = { intent ->
             if (context !is Activity) {

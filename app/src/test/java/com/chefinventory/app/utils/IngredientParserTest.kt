@@ -1600,10 +1600,10 @@ class IngredientParserTest {
                 .map { line.substring(it.first, it.last).trim() }
 
         // 1. Liaison au/aux : gelée au madère, moutarde au poivre, mousse au chocolat + garde-fous cuisson
-        assertThat(IngredientParser.extendAuCompoundEndNormalized(" au madere", 5, setOf("FRAIS"))).isEqualTo(15)
-        assertThat(IngredientParser.extendAuCompoundEndNormalized(" aux herbes", 6, setOf("FRAIS"))).isEqualTo(17)
-        assertThat(IngredientParser.extendAuCompoundEndNormalized(" au four", 5, setOf("FRAIS"))).isEqualTo(5)
-        assertThat(IngredientParser.extendAuCompoundEndNormalized(" au frais", 5, setOf("FRAIS"))).isEqualTo(5)
+        assertThat(IngredientParser.extendAuCompoundEndNormalized(" au madere", 5, setOf("FRAIS", "FOUR"))).isEqualTo(15)
+        assertThat(IngredientParser.extendAuCompoundEndNormalized(" aux herbes", 6, setOf("FRAIS", "FOUR"))).isEqualTo(17)
+        assertThat(IngredientParser.extendAuCompoundEndNormalized(" au four", 5, setOf("FRAIS", "FOUR"))).isEqualTo(5)
+        assertThat(IngredientParser.extendAuCompoundEndNormalized(" au frais", 5, setOf("FRAIS", "FOUR"))).isEqualTo(5)
         assertThat(IngredientParser.extendAuCompoundEndNormalized(" au de", 5, emptySet())).isEqualTo(5)
         assertThat(IngredientParser.extendAuCompoundEndNormalized(" de groseille", 5, emptySet())).isEqualTo(5)
 
@@ -1616,8 +1616,10 @@ class IngredientParserTest {
 
         // 2. Concassé de tomates en tête vs modificateur concassé(es) en suffixe
         assertThat(
-            IngredientParser.findNominalizedDeCompoundSpans("concasse de qualite", 0, emptySet(), 19)
+            IngredientParser.findNominalizedDeCompoundSpans("concasse de qualite", 0, setOf("QUALITE"), 19)
         ).isEmpty()
+        assertThat(spansOf("400 g de concassé de qualité")).doesNotContain("concassé de qualité")
+        assertThat(spansOf("200 ml d'huile de cuisson")).containsExactly("huile")
         assertThat(spansOf("400 g de concassé de tomates")).containsExactly("concassé de tomates")
         assertThat(spansOf("1 dose de concassé de tomates")).containsExactly("concassé de tomates")
         assertThat(spansOf("400 g de tomates concassées")).containsExactly("tomates")
@@ -2221,5 +2223,126 @@ class IngredientParserTest {
         // 3. Mention allergène "Attention : peut contenir du gluten !" jamais cliquable
         assertThat(spansOf("Glace au caramel Attention: peut contenir du gluten !")).containsExactly("Glace au caramel")
         assertThat(spansOf("150 g de chocolat noir à 70% Attention : peut contenir du gluten !")).containsExactly("chocolat noir")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testRemainingBranchCoverage_VocabBlankEntriesFallbacksParentheticalsAndSubHeaders() {
+        IngredientParser.clearCoreSpanIndexCache()
+
+        // 1. Entrées blanches / courtes dans OcrVocabulary (L252, L256, L260, L679, L684, L721, L726, L767)
+        val vocabWithBlanks = OcrVocabulary(
+            contextualFoodUnits = listOf("   ", "noix"),
+            spoonOrCupFoodUnits = listOf("   ", "café", "soupe"),
+            noixCompoundFoodComplements = listOf("   ", "muscade"),
+            nonIngredientSpanExclusions = listOf("   ", "casserole"),
+            compoundIngredientAuBases = listOf("   ", "gelée"),
+            compoundNonComplementContextWords = listOf("   ", "four"),
+            stepActionKeywords = listOf("ok", "couper", "faire revenir"),
+            ingredientSubHeaderKeywords = listOf("glace")
+        )
+        val rules = IngredientParser.resolveFoodUnitRules(vocabWithBlanks)
+        assertThat(rules.contextualFoodUnits).containsExactly("noix")
+        assertThat(rules.noixCompoundFoodComplements).containsExactly("MUSCADE")
+        val index = IngredientParser.getOrBuildCoreSpanIndex(vocabWithBlanks, listOf("sucre", "tomates cerises"))
+        assertThat(index.nonIngredientExclusions).containsExactly("CASSEROLE")
+        assertThat(index.auCompoundBases).containsExactly("GELEE")
+        assertThat(index.actionVerbs).containsExactly("COUPER")
+
+        // 2. findWordByWordFallbackSpans : rejet cuillère à café (L512)
+        val fallbackSpans = mutableListOf<IntRange>()
+        IngredientParser.findWordByWordFallbackSpans(
+            line = "1 cuillère à café de sucre",
+            name = "sucre",
+            nameStartInLine = 0,
+            fullDict = listOf("café", "sucre"),
+            ignoreModifiers = setOf("CUILLERE"),
+            spans = fallbackSpans
+        )
+        assertThat(fallbackSpans.map { "1 cuillère à café de sucre".substring(it.first, it.last) })
+            .containsExactly("sucre")
+
+        // 3. filterParentheticalSpans : span après bloc parenthésé (L960)
+        val filteredAfterParen = IngredientParser.filterParentheticalSpans(
+            "(optionnel) farine",
+            listOf(IntRange(12, 18))
+        )
+        assertThat(filteredAfterParen).containsExactly(IntRange(12, 18))
+
+        // 4. findWordByWordFallbackSpansNormalized : filtre complet (L1079), exclusion sans accent (L1086),
+        //    nom introuvable dans line (L1092) et préfixe espaces avant 'café' (L1334)
+        val spansAllFiltered = mutableListOf<IntRange>()
+        IngredientParser.findWordByWordFallbackSpansNormalized(
+            line = "123 sans gluten frais M.G. casserole",
+            name = "123 sans gluten frais M.G. casserole",
+            nameStartInLine = 0,
+            normalizedDictItems = emptyList(),
+            ignoreModifiers = setOf("SANS", "FRAIS"),
+            spans = spansAllFiltered,
+            nonIngredientExclusions = setOf("CASSEROLE")
+        )
+        assertThat(spansAllFiltered).isEmpty()
+
+        val spansAccentExcluded = mutableListOf<IntRange>()
+        IngredientParser.findWordByWordFallbackSpansNormalized(
+            line = "poele",
+            name = "poele",
+            nameStartInLine = 0,
+            normalizedDictItems = listOf("POELE"),
+            ignoreModifiers = setOf("POELE"),
+            spans = spansAccentExcluded,
+            nonIngredientExclusionsExact = setOf("poêle"),
+            nonIngredientExclusions = setOf("POELE")
+        )
+        assertThat(spansAccentExcluded).isEmpty()
+
+        val spansNameNotInLine = mutableListOf<IntRange>()
+        IngredientParser.findWordByWordFallbackSpansNormalized(
+            line = "200 g de farine",
+            name = "sucre",
+            nameStartInLine = 0,
+            normalizedDictItems = listOf("SUCRE"),
+            ignoreModifiers = setOf("SUCRE"),
+            spans = spansNameNotInLine
+        )
+        assertThat(spansNameNotInLine).isEmpty()
+
+        val spansLeadingSpacesCafe = mutableListOf<IntRange>()
+        IngredientParser.findWordByWordFallbackSpansNormalized(
+            line = "   café",
+            name = "café",
+            nameStartInLine = 0,
+            normalizedDictItems = listOf("CAFE"),
+            ignoreModifiers = emptySet(),
+            spans = spansLeadingSpacesCafe
+        )
+        assertThat(spansLeadingSpacesCafe).containsExactly(IntRange(3, 7))
+
+        // 5. findCoreIngredientSpansWithIndex : parsedNameIdx < 0 (espaces multiples -> L1197)
+        //    et garde-fou 'ß' -> 'SS' avec start >= effectiveLine.length (L1231, L1234)
+        val multiSpaceLine = "200 g de tomates   cerises"
+        val multiSpaceSpans = IngredientParser.findCoreIngredientSpansWithIndex(multiSpaceLine, index)
+        assertThat(multiSpaceSpans).isNotEmpty()
+
+        val sharpSLine = "ßßßßßßß sucre"
+        val sharpSSpans = IngredientParser.findCoreIngredientSpansWithIndex(sharpSLine, index)
+        for (span in sharpSSpans) {
+            assertThat(span.first).isAtMost(span.last)
+            assertThat(span.last).isAtMost(sharpSLine.length)
+        }
+
+        // 6. extractPositionalParenthetical : ponctuation terminale '.', ',', ';' (L1384)
+        assertThat(IngredientParser.extractPositionalParenthetical("farine (tamisée).")).isEqualTo("farine" to "tamisée")
+        assertThat(IngredientParser.extractPositionalParenthetical("farine (tamisée),")).isEqualTo("farine" to "tamisée")
+        assertThat(IngredientParser.extractPositionalParenthetical("farine (tamisée);")).isEqualTo("farine" to "tamisée")
+
+        // 7. isIngredientSubHeaderNormalized & containsWholeSubHeaderKeyword :
+        //    wiki vide '==   ==' (L1462), mot-clé collé à gauche 'surglace :' (L1490/L1493) et à droite 'glaces :' (L1493)
+        assertThat(IngredientParser.isIngredientSubHeader("==   ==", vocabWithBlanks)).isFalse()
+        assertThat(IngredientParser.isIngredientSubHeader("surglace :", vocabWithBlanks)).isFalse()
+        assertThat(IngredientParser.isIngredientSubHeader("glaces :", vocabWithBlanks)).isFalse()
+        assertThat(IngredientParser.isIngredientSubHeader("glace :", vocabWithBlanks)).isTrue()
+
+        IngredientParser.clearCoreSpanIndexCache()
     }
 }

@@ -15,7 +15,6 @@ import com.chefinventory.app.utils.MissingShoppingCandidate
 import com.chefinventory.app.utils.OcrVocabularyLoader
 import com.chefinventory.app.utils.RecipeShoppingPlan
 import com.chefinventory.app.utils.RecipeShoppingPlanner
-import java.util.Locale
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -166,8 +165,8 @@ object AddRecipeMissingToShoppingDialog {
 
                     val ambiguousQueue = selected.mapNotNull { req ->
                         val key = RecipeShoppingPlanner.normalizeKey(req.ingredientName)
-                        val candidate = candidatesByKey[key]
-                        if (candidate != null && candidate.matchingVariantIngredients.size > 1) {
+                        val candidate = candidatesByKey.getValue(key)
+                        if (candidate.matchingVariantIngredients.size > 1) {
                             key to candidate
                         } else {
                             null
@@ -222,11 +221,14 @@ object AddRecipeMissingToShoppingDialog {
         }
     }
 
+    internal fun capitalizeFirstChar(text: String): String =
+        com.chefinventory.app.utils.TextNormalizer.capitalizeFirstChar(text)
+
     /**
      * Enchaîne un sélecteur [AlertDialog] pour chaque ingrédient sélectionné disposant de plusieurs
      * variantes `ON_DEMAND`/`GARDEN` à `0`, puis invoque [onAllResolved] une fois tous les choix faits.
      */
-    private fun resolveVariantsSequentially(
+    internal fun resolveVariantsSequentially(
         context: Context,
         queue: List<Pair<String, MissingShoppingCandidate>>,
         index: Int,
@@ -240,9 +242,7 @@ object AddRecipeMissingToShoppingDialog {
         val (key, candidate) = queue[index]
         val variants = candidate.matchingVariantIngredients
         val rawName = candidate.recipeIngredient.ingredientName.trim()
-        val displayTitleName = rawName.replaceFirstChar { ch ->
-            if (ch.isLowerCase()) ch.titlecase(Locale.getDefault()) else ch.toString()
-        }
+        val displayTitleName = capitalizeFirstChar(rawName)
         val labels = Array(variants.size + 1) { idx ->
             if (idx < variants.size) {
                 RecipeIngredientMatchPickerDialog.formatBuyVariantLabel(context, variants[idx])

@@ -463,4 +463,65 @@ class OcrIngredientSpannableFormatterTest {
             )
             .inOrder()
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testClickRoutingFallbacksAndOpenEditIngredientActivity() {
+        val app = context as android.app.Application
+        val shadowApp = org.robolectric.Shadows.shadowOf(app)
+
+        // 1. onIngredientMatchClick != null mais stockResolver == null (stockMatch == null -> L131) -> repli sur onIngredientClick
+        var matchCallbackCalled = false
+        var simpleCallbackWord: String? = null
+        val spannableNoResolver = OcrIngredientSpannableFormatter.formatIngredientHyperlinks(
+            context = context,
+            fullText = "25 cl de lait",
+            vocabulary = vocabulary,
+            offTaxonomyList = listOf("lait"),
+            stockResolver = null,
+            onIngredientMatchClick = { _, _, _ -> matchCallbackCalled = true },
+            onIngredientClick = { word -> simpleCallbackWord = word }
+        )
+        val span1 = spannableNoResolver.getSpans(0, spannableNoResolver.length, android.text.style.ClickableSpan::class.java).first()
+        span1.onClick(android.view.View(context))
+        assertWithMessage("onIngredientMatchClick ne doit pas être invoqué sans stockMatch").that(matchCallbackCalled).isFalse()
+        assertWithMessage("onIngredientClick doit prendre le relais").that(simpleCallbackWord).isEqualTo("lait")
+
+        // 2. stockResolver != null sans callbacks (L135-140) -> délègue à RecipeIngredientMatchPickerDialog.handleIngredientClick
+        val milk = com.chefinventory.app.model.Ingredient(
+            id = 2L,
+            name = "Lait",
+            quantity = 1.0,
+            stockPolicy = com.chefinventory.app.model.StockPolicy.PERMANENT
+        )
+        val stockResolver = RecipeIngredientStockResolver(listOf(milk), canonicalResolver = null, vocabulary = vocabulary)
+        val spannableAutoRoute = OcrIngredientSpannableFormatter.formatIngredientHyperlinks(
+            context = context,
+            fullText = "25 cl de lait",
+            vocabulary = vocabulary,
+            offTaxonomyList = listOf("lait"),
+            stockResolver = stockResolver
+        )
+        val span2 = spannableAutoRoute.getSpans(0, spannableAutoRoute.length, android.text.style.ClickableSpan::class.java).first()
+        span2.onClick(android.view.View(context))
+        val routedIntent = shadowApp.nextStartedActivity
+        assertWithMessage("Le clic doit ouvrir EditIngredientActivity via handleIngredientClick").that(routedIntent).isNotNull()
+        assertWithMessage("EXTRA_INGREDIENT_ID doit correspondre à la fiche Lait (id=2)")
+            .that(routedIntent.getLongExtra(com.chefinventory.app.ui.actvity.EditIngredientActivity.EXTRA_INGREDIENT_ID, -1L))
+            .isEqualTo(2L)
+
+        // 3. Appel direct de openEditIngredientActivity (L173)
+        OcrIngredientSpannableFormatter.openEditIngredientActivity(context, "Safran")
+        val directIntent = shadowApp.nextStartedActivity
+        assertWithMessage("openEditIngredientActivity doit démarrer EditIngredientActivity").that(directIntent).isNotNull()
+        assertWithMessage("Composant attendu : EditIngredientActivity")
+            .that(directIntent.component?.className)
+            .isEqualTo(com.chefinventory.app.ui.actvity.EditIngredientActivity::class.java.name)
+        assertWithMessage("EXTRA_PREFILLED_NAME doit contenir 'Safran'")
+            .that(directIntent.getStringExtra(com.chefinventory.app.ui.actvity.EditIngredientActivity.EXTRA_PREFILLED_NAME))
+            .isEqualTo("Safran")
+        assertWithMessage("FLAG_ACTIVITY_NEW_TASK doit être positionné")
+            .that(directIntent.flags and android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            .isEqualTo(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
 }

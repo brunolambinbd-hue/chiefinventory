@@ -65,6 +65,55 @@
         <item>lait</item>
     </string-array>
 
+    <!-- Bases culinaires acceptant une liaison en « au / aux / à la / à l' »
+         (ex. « gelée au madère », « moutarde au poivre », « glace au caramel »),
+         à l'exclusion des plats ou viandes afin de ne jamais capturer un mode de cuisson. -->
+    <string-array name="compound_ingredient_au_bases" translatable="false">
+        <item>gelée</item>
+        <item>sauce</item>
+        <item>mousse</item>
+        <item>moutarde</item>
+        <item>sirop</item>
+        <item>crème</item>
+        <item>beurre</item>
+        <item>bouillon</item>
+        <item>vinaigre</item>
+        <item>huile</item>
+        <item>liqueur</item>
+        <item>infusion</item>
+        <item>tisane</item>
+        <item>glace</item>
+    </string-array>
+
+    <!-- Mots de contexte, modes de cuisson ou quantificateurs exclus comme compléments
+         d'un ingrédient composé en « de / au » (ex. « gelée au four », « concassé de qualité »). -->
+    <string-array name="compound_non_complement_context_words" translatable="false">
+        <item>cuisson</item>
+        <item>qualité</item>
+        <item>choix</item>
+        <item>friture</item>
+        <item>table</item>
+        <item>source</item>
+        <item>pour</item>
+        <item>avec</item>
+        <item>sans</item>
+        <item>dans</item>
+        <item>sur</item>
+        <item>four</item>
+        <item>poêle</item>
+        <item>grill</item>
+        <item>barbecue</item>
+        <item>bain</item>
+        <item>feu</item>
+        <item>micro</item>
+        <item>demi</item>
+        <item>deux</item>
+        <item>trois</item>
+        <item>quatre</item>
+        <item>cinq</item>
+        <item>quelques</item>
+    </string-array>
+
     <!-- Connecteurs, prépositions et unités de liaison pour le découpage des ingrédients combinés -->
     <string-array name="ingredient_splitter_connectors">
 <item>moyennes</item>

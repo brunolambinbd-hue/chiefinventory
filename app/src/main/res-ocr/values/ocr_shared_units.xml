@@ -68,6 +68,8 @@
         <item>thermostat</item>
         <item>c. à soupe</item>
         <item>c. à café</item>
+        <item>c à soupe</item>
+        <item>c à café</item>
         <item>cuillerées</item>
         <item>cuillerees</item>
         <item>cuillerée</item>
@@ -100,6 +102,8 @@
         <item>sachet</item>
         <item>paquets</item>
         <item>paquet</item>
+        <item>flacons</item>
+        <item>flacon</item>
         <item>th. exp.</item>
         <item>c. à s.</item>
         <item>c. à c.</item>
@@ -198,6 +202,54 @@
         <item>pot</item>
         <item>pointe</item>
         <item>filet</item>
+    </string-array>
+
+    <!-- Unités de masse et de volume non décomptables (utilisées par RecipeShoppingPlanner pour éviter d'acheter "1 g" ou "1 ml") -->
+    <string-array name="non_countable_mass_or_volume_units" translatable="false">
+        <item>g</item>
+        <item>g.</item>
+        <item>gr</item>
+        <item>gr.</item>
+        <item>kg</item>
+        <item>kg.</item>
+        <item>mg</item>
+        <item>ml</item>
+        <item>cl</item>
+        <item>dl</item>
+        <item>l</item>
+        <item>l.</item>
+        <item>oz</item>
+        <item>lb</item>
+        <item>lbs</item>
+    </string-array>
+
+    <!-- Unités culinaires homonymes d'aliments courants : reconnues comme unité uniquement en contexte "<unité> de/d' <aliment>" -->
+    <string-array name="contextual_food_units" translatable="false">
+        <item>noisette</item>
+        <item>noisettes</item>
+        <item>noix</item>
+    </string-array>
+
+    <!-- Aliments présents dans culinary_measurement_units comme fragments d'unités composées ("cuillère à café", "cuillère à soupe") -->
+    <string-array name="spoon_or_cup_food_units" translatable="false">
+        <item>café</item>
+        <item>cafe</item>
+        <item>soupe</item>
+    </string-array>
+
+    <!-- Compléments botaniques ou culinaires formant un aliment composé figé avec "noix de ..." (jamais une unité de mesure) -->
+    <string-array name="noix_compound_food_complements" translatable="false">
+        <item>muscade</item>
+        <item>coco</item>
+        <item>pécan</item>
+        <item>cajou</item>
+        <item>macadamia</item>
+        <item>saint-jacques</item>
+        <item>st-jacques</item>
+        <item>veau</item>
+        <item>jambon</item>
+        <item>entrecôte</item>
+        <item>joue</item>
     </string-array>
 
     <!-- Mots de remplissage/découpe d'ingrédients exclus lors de l'extraction de mots-clés -->

@@ -78,7 +78,7 @@ object Ocr3NarrativeIngredientExtractor {
         val stopWords = narrativeStopWords.map { it.lowercase().trim() }.toSet()
 
         val cleanNameWords = parsed.name.split(Regex("\\s+"))
-            .map { it.trim().replace(Regex("[^\\p{L}]"), "") }
+            .map { it.trim().replace(TextNormalizer.NON_LETTER, "") }
             .filter { word ->
                 val lowerWord = word.lowercase()
                 if (lowerWord.length < 2) return@filter false
@@ -144,7 +144,7 @@ object Ocr3NarrativeIngredientExtractor {
             val formattedIng = formatImpliedIngredient(parsed, actionVerbs, vocabulary.narrativeStopWords) ?: continue
 
             val cleanNameWords = parsed.name.split(Regex("\\s+"))
-                .map { it.trim().replace(Regex("[^\\p{L}]"), "") }
+                .map { it.trim().replace(TextNormalizer.NON_LETTER, "") }
                 .filter { word ->
                     val lowerWord = word.lowercase()
                     if (lowerWord.length < 2) return@filter false

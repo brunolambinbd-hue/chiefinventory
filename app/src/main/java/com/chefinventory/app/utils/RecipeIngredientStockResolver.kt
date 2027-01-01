@@ -2,7 +2,6 @@ package com.chefinventory.app.utils
 
 import com.chefinventory.app.model.Ingredient
 import com.chefinventory.app.model.StockPolicy
-import java.util.Locale
 
 /**
  * État visuel simplifié affiché pour un ingrédient cliquable dans une fiche recette :
@@ -89,36 +88,32 @@ class RecipeIngredientStockResolver(
         TEXT_FALLBACK
     }
 
-    private data class IndexedPantryItem(
+    private class IndexedPantryItem(
         val ingredient: Ingredient,
         val isInStock: Boolean,
-        val cleanName: String,
         val normalizedName: String,
-        val preparedText: MatchRecipeInventoryEngine.PreparedMatchText,
-        val canonicalMatch: CanonicalMatch?
+        val preparedText: MatchRecipeInventoryEngine.PreparedMatchText
     )
 
-    private data class RankedCandidate(
+    private class RankedCandidate(
         val item: IndexedPantryItem,
         val rank: MatchRank
     )
 
     private val unitPattern: Regex = MatchRecipeInventoryEngine.resolveUnitPrefixPattern(vocabulary)
-    private val preparedHeadWords: Set<String> = CanonicalIngredientResolver.buildPreparedHeadStemSet(
-        vocabulary?.canonicalPreparedHeadWords.orEmpty()
-    )
+    private val preparedHeadWords: Set<String> = MatchRecipeInventoryEngine.resolvePreparedHeadWords(vocabulary)
 
     private val allItems: List<IndexedPantryItem>
     private val nonCanonicalItems: List<IndexedPantryItem>
     private val byCanonicalId: Map<String, List<IndexedPantryItem>>
-    private val byAncestorId: Map<String, List<IndexedPantryItem>>
+    private val byAncestorId: Map<String, List<Pair<IndexedPantryItem, CanonicalMatch>>>
     private val cache = HashMap<String, IngredientStockMatch>()
 
     init {
         val indexed = ArrayList<IndexedPantryItem>(pantryIngredients.size)
         val nonCanonical = ArrayList<IndexedPantryItem>()
         val exactMap = HashMap<String, MutableList<IndexedPantryItem>>()
-        val ancestorMap = HashMap<String, MutableList<IndexedPantryItem>>()
+        val ancestorMap = HashMap<String, MutableList<Pair<IndexedPantryItem, CanonicalMatch>>>()
 
         for (ingredient in pantryIngredients) {
             val cleanName = MatchRecipeInventoryEngine.cleanNameForMatching(ingredient.name, unitPattern)
@@ -132,17 +127,15 @@ class RecipeIngredientStockResolver(
             val item = IndexedPantryItem(
                 ingredient = ingredient,
                 isInStock = isInStock,
-                cleanName = cleanName,
                 normalizedName = TextNormalizer.normalize(ingredient.name),
-                preparedText = prepared,
-                canonicalMatch = canonical
+                preparedText = prepared
             )
             indexed.add(item)
 
             if (canonical != null) {
                 exactMap.getOrPut(canonical.canonicalId) { mutableListOf() }.add(item)
                 for (ancestorId in canonicalResolver.collectAncestors(canonical.canonicalId)) {
-                    ancestorMap.getOrPut(ancestorId) { mutableListOf() }.add(item)
+                    ancestorMap.getOrPut(ancestorId) { mutableListOf() }.add(item to canonical)
                 }
             } else {
                 nonCanonical.add(item)
@@ -174,7 +167,7 @@ class RecipeIngredientStockResolver(
         return computed
     }
 
-    private fun computeMatch(trimmedRaw: String): IngredientStockMatch {
+    internal fun computeMatch(trimmedRaw: String): IngredientStockMatch {
         val cleanReq = MatchRecipeInventoryEngine.cleanNameForMatching(trimmedRaw, unitPattern)
         val reqCanonical = canonicalResolver?.resolve(trimmedRaw)
         if (cleanReq.isBlank()) {
@@ -186,20 +179,15 @@ class RecipeIngredientStockResolver(
         val candidatesById = LinkedHashMap<Long, RankedCandidate>()
 
         fun addCandidate(item: IndexedPantryItem, rank: MatchRank) {
-            val key = item.ingredient.id
-            val existing = candidatesById[key]
-            if (existing == null || rank.ordinal < existing.rank.ordinal) {
-                candidatesById[key] = RankedCandidate(item, rank)
-            }
+            candidatesById.putIfAbsent(item.ingredient.id, RankedCandidate(item, rank))
         }
 
         if (canonicalResolver != null && reqCanonical != null) {
             byCanonicalId[reqCanonical.canonicalId].orEmpty().forEach { item ->
                 addCandidate(item, MatchRank.EXACT_CANONICAL)
             }
-            byAncestorId[reqCanonical.canonicalId].orEmpty().forEach { item ->
-                val pantryCanonical = item.canonicalMatch
-                if (pantryCanonical != null && canonicalResolver.areMatchesEquivalent(pantryCanonical, reqCanonical)) {
+            byAncestorId[reqCanonical.canonicalId].orEmpty().forEach { (item, pantryCanonical) ->
+                if (canonicalResolver.areMatchesEquivalent(pantryCanonical, reqCanonical)) {
                     addCandidate(item, MatchRank.ANCESTOR_CANONICAL)
                 }
             }
@@ -271,15 +259,13 @@ class RecipeIngredientStockResolver(
     internal fun buildSuggestedName(rawIngredient: String, canonicalMatch: CanonicalMatch?): String {
         val cleaned = rawIngredient.replace(TextNormalizer.MULTI_SPACES, " ").trim()
         val foreignMatch = canonicalResolver?.resolveForeignNameToFrench(cleaned)
-        val base = if (foreignMatch != null && foreignMatch.frenchCanonicalName.isNotBlank()) {
+        val base = if (foreignMatch != null) {
             foreignMatch.frenchCanonicalName
         } else if (cleaned.isNotBlank()) {
             cleaned
         } else {
             canonicalMatch?.frenchCanonicalName.orEmpty()
         }
-        return base.replaceFirstChar { ch ->
-            if (ch.isLowerCase()) ch.titlecase(Locale.getDefault()) else ch.toString()
-        }
+        return TextNormalizer.capitalizeFirstChar(base)
     }
 }

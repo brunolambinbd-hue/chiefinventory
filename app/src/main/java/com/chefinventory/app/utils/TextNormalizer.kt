@@ -15,8 +15,23 @@ object TextNormalizer {
     /** Effondre toute séquence d'espaces blancs consécutifs (`\s+`) en un espace unique. */
     val MULTI_SPACES: Regex = Regex("\\s+")
 
+    /** Découpe ou supprime toute séquence d'espaces blancs ou tirets (`[\s-]+`). */
+    val WHITESPACE_OR_HYPHEN: Regex = Regex("[\\s-]+")
+
+    /** Capture chaque token contigu non blanc (`\S+`) avec ses indices de début/fin. */
+    val NON_WHITESPACE_TOKEN: Regex = Regex("\\S+")
+
+    /** Supprime tout caractère qui n'est pas une lettre Unicode (`[^\p{L}]`). */
+    val NON_LETTER: Regex = Regex("[^\\p{L}]")
+
     /** Remplace tout caractère hors `[a-z0-9]` et espaces (ponctuation, tirets, apostrophes) après décapage NFD. */
     val NON_ALNUM_SPACE: Regex = Regex("[^a-z0-9\\s]")
+
+    /** Découpe ou normalise toute séquence hors `[a-z0-9]` (tokens minuscules, slugs). */
+    val NON_ALNUM_LOWER: Regex = Regex("[^a-z0-9]+")
+
+    /** Découpe toute séquence hors `[A-Z0-9]` sur une chaîne déjà normalisée en majuscules. */
+    val NON_ALNUM_UPPER: Regex = Regex("[^A-Z0-9]+")
 
     /** Réduit les lettres minuscules consécutives identiques (`zz → z`, `ll → l`, `nn → n`) en passe de tolérance orthographique. */
     val DOUBLE_LETTER: Regex = Regex("([a-z])\\1+")
@@ -67,5 +82,27 @@ object TextNormalizer {
             return ""
         }
         return DOUBLE_LETTER.replace(normalized, "$1")
+    }
+
+    /**
+     * Caractères de ponctuation, puces, parenthèses, guillemets et symboles de marque (`®`, `™`, `©`)
+     * à écarter en bordure de mot lors de l'analyse OCR et de l'extraction de spans cliquables.
+     */
+    private val WORD_TRIM_CHARS: CharArray = charArrayOf(
+        '.', ',', ';', ':', '!', '?', '•', '-', '*', '(', ')', '®', '™', '©', '«', '»', '"'
+    )
+
+    /**
+     * Supprime en début et fin de [text] la ponctuation périphérique, les puces, parenthèses,
+     * guillemets et symboles de marque (`®`, `™`, `©`).
+     */
+    fun trimWordPunctuation(text: String): String = text.trim(*WORD_TRIM_CHARS)
+
+    /**
+     * Met en majuscule uniquement le premier caractère de [text] (ou retourne `""` si vide).
+     */
+    fun capitalizeFirstChar(text: String): String {
+        if (text.isEmpty()) return ""
+        return text[0].uppercaseChar() + text.substring(1)
     }
 }

@@ -18,6 +18,7 @@ import com.chefinventory.app.model.effectivePackSize
 import com.chefinventory.app.model.effectiveQuantity
 import com.chefinventory.app.ui.adapter.ShoppingListAdapter
 import com.chefinventory.app.utils.MatchRecipeInventoryEngine
+import com.chefinventory.app.utils.OcrVocabularyLoader
 import com.chefinventory.app.utils.RecipeShoppingBeautifier
 import com.chefinventory.app.utils.RecipeShoppingPlanner
 import kotlinx.coroutines.CoroutineDispatcher
@@ -232,6 +233,7 @@ class ShoppingListViewModel(
             return null
         }
         return withContext(ioDispatcher) {
+            OcrVocabularyLoader.loadFromContext(getApplication())
             val allIngredients = ingredientDao.getAllSync()
             val exactMatch = allIngredients.firstOrNull { it.name.trim().equals(cleanTarget, ignoreCase = true) }
             if (exactMatch != null) {

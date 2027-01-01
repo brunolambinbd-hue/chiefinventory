@@ -695,4 +695,135 @@ class RecipeShoppingPlannerTest {
         assertThat(singleResult)
             .isEqualTo(RecipeShoppingPlanner.SingleShoppingAddResult.AlreadyInPermanentRestock(flaggedMilk))
     }
+
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testResolveNonCountableMassOrVolumeUnitsAndNormalizeNonBlank() {
+        // 1. Chargement XML par défaut
+        val defaultUnits = RecipeShoppingPlanner.resolveNonCountableMassOrVolumeUnits()
+        assertThat(defaultUnits).containsAtLeast("g", "kg", "ml", "cl", "l", "oz", "lbs")
+
+        // 2. Cache par référence OcrVocabulary + filtrage des entrées blanches
+        val vocabA = OcrVocabulary(nonCountableMassOrVolumeUnits = listOf("  G ", "   ", "mL"))
+        val vocabB = OcrVocabulary(nonCountableMassOrVolumeUnits = listOf("kg"))
+        val setA1 = RecipeShoppingPlanner.resolveNonCountableMassOrVolumeUnits(vocabA)
+        val setA2 = RecipeShoppingPlanner.resolveNonCountableMassOrVolumeUnits(vocabA)
+        val setB = RecipeShoppingPlanner.resolveNonCountableMassOrVolumeUnits(vocabB)
+        assertThat(setA1).containsExactly("g", "ml")
+        assertThat(setA2).isSameInstanceAs(setA1)
+        assertThat(setB).containsExactly("kg")
+
+        // 3. normalizeNonBlank
+        assertThat(RecipeShoppingPlanner.normalizeNonBlank(null)).isNull()
+        assertThat(RecipeShoppingPlanner.normalizeNonBlank("   ")).isNull()
+        assertThat(RecipeShoppingPlanner.normalizeNonBlank("  Bio  ")).isEqualTo("Bio")
+    }
+
+    @Test
+    @CoveredRequirement("4.5.1.2")
+    fun testRemainingBranches_BlankVariantLinkedDedupAndSingleItemFallbacks() {
+        val recipe = Recipe(id = 95L, title = "Quiche")
+        val blankNamedVariant = Ingredient(
+            id = 801L,
+            name = "   ",
+            quantity = 0.0,
+            stockPolicy = StockPolicy.ON_DEMAND
+        )
+        val validVariant = Ingredient(
+            id = 802L,
+            name = "Lait entier",
+            quantity = 0.0,
+            stockPolicy = StockPolicy.ON_DEMAND
+        )
+        val permanentOutOfStock = Ingredient(
+            id = 803L,
+            name = "Beurre",
+            quantity = 0.0,
+            stockPolicy = StockPolicy.PERMANENT
+        )
+
+        // 1. buildItemsToInsert : variante avec nom blanc (repli sur cleanName, L174)
+        //    + doublon détecté par linkedIngredientId (L185-186)
+        val existingLinked = RecipeShoppingItem(
+            recipeId = 95L,
+            recipeTitle = "Quiche",
+            ingredientName = "Lait bio spécial",
+            linkedIngredientId = 801L
+        )
+        val insertedBlankName = RecipeShoppingPlanner.buildItemsToInsert(
+            recipe = recipe,
+            selectedIngredients = listOf(RecipeIngredient(recipeId = 95L, ingredientName = "lait")),
+            existingForRecipe = emptyList(),
+            chosenVariantsByKey = mapOf("lait" to blankNamedVariant)
+        )
+        assertThat(insertedBlankName).hasSize(1)
+        assertThat(insertedBlankName[0].ingredientName).isEqualTo("lait")
+        assertThat(insertedBlankName[0].linkedIngredientId).isEqualTo(801L)
+
+        val skippedByLinkedDup = RecipeShoppingPlanner.buildItemsToInsert(
+            recipe = recipe,
+            selectedIngredients = listOf(RecipeIngredient(recipeId = 95L, ingredientName = "lait")),
+            existingForRecipe = listOf(existingLinked),
+            chosenVariantsByKey = mapOf("lait" to blankNamedVariant)
+        )
+        assertThat(skippedByLinkedDup).isEmpty()
+
+        // 2. SingleShoppingAddResult.AlreadyInPermanentRestock.ingredient getter (L418)
+        val permResult = RecipeShoppingPlanner.buildSingleItemToInsert(
+            recipe = recipe,
+            rawLine = "50 g de beurre",
+            fallbackWord = "beurre",
+            chosenIngredient = permanentOutOfStock,
+            existingForRecipe = emptyList()
+        ) as RecipeShoppingPlanner.SingleShoppingAddResult.AlreadyInPermanentRestock
+        assertThat(permResult.ingredient).isEqualTo(permanentOutOfStock)
+
+        // 3. buildSingleItemToInsert : fallbackWord blanc -> repli sur parsed.ingredientName (L460)
+        val fallbackToParsed = RecipeShoppingPlanner.buildSingleItemToInsert(
+            recipe = recipe,
+            rawLine = "200 g de farine",
+            fallbackWord = "   ",
+            chosenIngredient = null,
+            existingForRecipe = emptyList(),
+            nowMillis = 5000L
+        ) as RecipeShoppingPlanner.SingleShoppingAddResult.ReadyToInsert
+        assertThat(fallbackToParsed.item.ingredientName).isEqualTo("farine")
+
+        // 4. buildSingleItemToInsert : baseName vide -> AlreadyInRecipeShoppingList (L462-463)
+        val emptyBase = RecipeShoppingPlanner.buildSingleItemToInsert(
+            recipe = recipe,
+            rawLine = "   ",
+            fallbackWord = "   ",
+            chosenIngredient = null,
+            existingForRecipe = emptyList()
+        )
+        assertThat(emptyBase).isEqualTo(RecipeShoppingPlanner.SingleShoppingAddResult.AlreadyInRecipeShoppingList)
+
+        // 5. buildSingleItemToInsert : déduplication par nom (chosenIngredient == null, L468-469)
+        //    et non-doublon avec fiche liée différente + nom différent (L468-469)
+        val existingByName = RecipeShoppingItem(
+            recipeId = 95L,
+            recipeTitle = "Quiche",
+            ingredientName = "Safran",
+            linkedIngredientId = null
+        )
+        val dupByName = RecipeShoppingPlanner.buildSingleItemToInsert(
+            recipe = recipe,
+            rawLine = "1 pincée de safran",
+            fallbackWord = "safran",
+            chosenIngredient = null,
+            existingForRecipe = listOf(existingByName)
+        )
+        assertThat(dupByName).isEqualTo(RecipeShoppingPlanner.SingleShoppingAddResult.AlreadyInRecipeShoppingList)
+
+        val notDupDifferentLinked = RecipeShoppingPlanner.buildSingleItemToInsert(
+            recipe = recipe,
+            rawLine = "25 cl de lait",
+            fallbackWord = "lait",
+            chosenIngredient = validVariant,
+            existingForRecipe = listOf(existingLinked),
+            nowMillis = 5001L
+        )
+        assertThat(notDupDifferentLinked).isInstanceOf(RecipeShoppingPlanner.SingleShoppingAddResult.ReadyToInsert::class.java)
+    }
 }

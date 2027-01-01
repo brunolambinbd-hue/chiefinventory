@@ -704,17 +704,38 @@ class OcrRegexesTest {
             .that(OcrRegexes.Matching.buildUnitPrefixPattern(OcrVocabulary()))
             .isSameInstanceAs(OcrRegexes.Matching.DEFAULT_UNIT_PREFIX_PATTERN)
 
+        // Vérifie la réactualisation du cache lorsque l'instance du vocabulaire par défaut change
+        val beforeClear = OcrRegexes.Matching.DEFAULT_UNIT_PREFIX_PATTERN
+        OcrVocabularyLoader.clearCache()
+        val afterClear = OcrRegexes.Matching.DEFAULT_UNIT_PREFIX_PATTERN
+        assertWithMessage("Le motif par défaut doit se recompiler si le cache OcrVocabularyLoader est vidé")
+            .that(afterClear.pattern)
+            .isEqualTo(beforeClear.pattern)
+
         val customVocab = OcrVocabulary(
             culinaryMeasurementUnits = listOf("pincée", "soupe", "café", "noix", "noisette", "noisettes", "   "),
-            ingredientConnectors = listOf("d’")
+            ingredientConnectors = listOf("de", "à", "d’"),
+            contextualFoodUnits = listOf("noix", "noisette", "noisettes"),
+            spoonOrCupFoodUnits = listOf("soupe", "café", "   ")
         )
         val customRegex = OcrRegexes.Matching.buildUnitPrefixPattern(customVocab)
-        assertWithMessage("Le motif personnalisé doit supprimer l'unité ajoutée 'pincée'")
-            .that("pincée de sel".replace(customRegex, " ").replace(OcrRegexes.Ingredients.MULTI_SPACES, " ").trim())
-            .isEqualTo("sel")
-        assertWithMessage("Les mots alimentaires (soupe, café, noix, noisette(s)) ne doivent jamais être supprimés")
-            .that("soupe café noix noisette noisettes".replace(customRegex, " ").replace(OcrRegexes.Ingredients.MULTI_SPACES, " ").trim())
-            .isEqualTo("soupe café noix noisette noisettes")
+        assertWithMessage("Le motif personnalisé doit supprimer l'unité ajoutée 'pincée' et sa forme sans accent 'a'")
+            .that("pincée de sel a l'ancienne".replace(customRegex, " ").replace(OcrRegexes.Ingredients.MULTI_SPACES, " ").trim())
+            .isEqualTo("sel l'ancienne")
+        assertWithMessage("Les mots alimentaires (soupe, café, cafe, noix, noisette(s)) ne doivent jamais être supprimés")
+            .that("soupe café cafe noix noisette noisettes".replace(customRegex, " ").replace(OcrRegexes.Ingredients.MULTI_SPACES, " ").trim())
+            .isEqualTo("soupe café cafe noix noisette noisettes")
+
+        // Vocabulaire ne contenant que des entrées vides ou exclues -> motif neutre ne matchant rien
+        val neutralPattern = OcrRegexes.Matching.compileFromVocabulary(
+            OcrVocabulary(
+                culinaryMeasurementUnits = listOf("   ", "café"),
+                spoonOrCupFoodUnits = listOf("café")
+            )
+        )
+        assertWithMessage("Un vocabulaire sans terme valide doit produire un motif neutre")
+            .that(neutralPattern.containsMatchIn("200 g de farine"))
+            .isFalse()
     }
 
     /**
@@ -862,5 +883,168 @@ class OcrRegexesTest {
                 .that(OcrRegexes.Metadata.SECONDARY_TIME_METADATA_LINE.containsMatchIn(line))
                 .isFalse()
         }
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testIngredientsUnitAPrefixAndMatchingXmlFoodWords() {
+        assertWithMessage("'CUILLERE A ' doit matcher UNIT_A_PREFIX")
+            .that(OcrRegexes.Ingredients.UNIT_A_PREFIX.containsMatchIn("2 CUILLERE A "))
+            .isTrue()
+        assertWithMessage("'C. A ' doit matcher UNIT_A_PREFIX")
+            .that(OcrRegexes.Ingredients.UNIT_A_PREFIX.containsMatchIn("1 C. A "))
+            .isTrue()
+        assertWithMessage("'TASSE A ' doit matcher UNIT_A_PREFIX")
+            .that(OcrRegexes.Ingredients.UNIT_A_PREFIX.containsMatchIn("1 TASSE A "))
+            .isTrue()
+        assertWithMessage("'15 CL ' ne doit pas matcher UNIT_A_PREFIX")
+            .that(OcrRegexes.Ingredients.UNIT_A_PREFIX.containsMatchIn("15 CL "))
+            .isFalse()
+
+        val customVocab = OcrVocabulary(
+            culinaryMeasurementUnits = listOf("soupe", "café", "g"),
+            contextualFoodUnits = listOf("noix"),
+            spoonOrCupFoodUnits = listOf("soupe", "café")
+        )
+        val pattern = OcrRegexes.Matching.buildUnitPrefixPattern(customVocab)
+        assertWithMessage("'g' doit être reconnu comme préfixe d'unité")
+            .that(pattern.containsMatchIn("200 g de farine"))
+            .isTrue()
+        assertWithMessage("'soupe' issu de spoonOrCupFoodUnits ne doit jamais être retiré comme unité")
+            .that(pattern.containsMatchIn("soupe"))
+            .isFalse()
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testIngredientsNonNegationPrefixAndAttentionDisclaimer() {
+        // 1. NON_NEGATION_PREFIX
+        assertWithMessage("'non ' en début de chaîne doit matcher NON_NEGATION_PREFIX")
+            .that(OcrRegexes.Ingredients.NON_NEGATION_PREFIX.containsMatchIn("non "))
+            .isTrue()
+        assertWithMessage("'cacao NON ' doit matcher NON_NEGATION_PREFIX insensiblement à la casse")
+            .that(OcrRegexes.Ingredients.NON_NEGATION_PREFIX.containsMatchIn("cacao NON "))
+            .isTrue()
+        assertWithMessage("'canon ' ne doit pas matcher NON_NEGATION_PREFIX")
+            .that(OcrRegexes.Ingredients.NON_NEGATION_PREFIX.containsMatchIn("canon "))
+            .isFalse()
+        assertWithMessage("'non' sans espace final ne doit pas matcher NON_NEGATION_PREFIX")
+            .that(OcrRegexes.Ingredients.NON_NEGATION_PREFIX.containsMatchIn("non"))
+            .isFalse()
+
+        // 2. ATTENTION_DISCLAIMER
+        val matchDisclaimer = OcrRegexes.Ingredients.ATTENTION_DISCLAIMER.find("200 g de farine Attention : ne pas trop mélanger")
+        assertWithMessage("'Attention :' doit matcher ATTENTION_DISCLAIMER")
+            .that(matchDisclaimer)
+            .isNotNull()
+        assertWithMessage("L'index de début du disclaimer doit correspondre à 'Attention :'")
+            .that(matchDisclaimer!!.range.first)
+            .isEqualTo("200 g de farine ".length)
+        assertWithMessage("'attention:' sans espace avant deux-points doit matcher")
+            .that(OcrRegexes.Ingredients.ATTENTION_DISCLAIMER.containsMatchIn("attention: allergènes"))
+            .isTrue()
+        assertWithMessage("'avec attention' sans deux-points ne doit pas matcher ATTENTION_DISCLAIMER")
+            .that(OcrRegexes.Ingredients.ATTENTION_DISCLAIMER.containsMatchIn("mélanger avec attention"))
+            .isFalse()
+
+        // 3. TRAILING_SHORT_OCR_NOISE
+        assertWithMessage("'Poivre H' doit voir la scorie finale 'H' purgée")
+            .that("Poivre H".replace(OcrRegexes.Ingredients.TRAILING_SHORT_OCR_NOISE, "").trim())
+            .isEqualTo("Poivre")
+        assertWithMessage("'Sel St.' doit voir la scorie finale 'St.' purgée")
+            .that("Sel St.".replace(OcrRegexes.Ingredients.TRAILING_SHORT_OCR_NOISE, "").trim())
+            .isEqualTo("Sel")
+        assertWithMessage("'Tomates bio' (3 lettres) ne doit pas être tronqué par TRAILING_SHORT_OCR_NOISE")
+            .that("Tomates bio".replace(OcrRegexes.Ingredients.TRAILING_SHORT_OCR_NOISE, "").trim())
+            .isEqualTo("Tomates bio")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testBeautifierCentralizedIngredientAndInstructionRegexes() {
+        assertWithMessage("MEANINGFUL_WORD doit matcher un mot >= 3 lettres")
+            .that(OcrRegexes.Beautifier.MEANINGFUL_WORD.containsMatchIn("200 g de sel")).isTrue()
+        assertWithMessage("MEANINGFUL_WORD ne doit pas matcher une ligne sans mot >= 3 lettres")
+            .that(OcrRegexes.Beautifier.MEANINGFUL_WORD.containsMatchIn("20 g")).isFalse()
+
+        assertWithMessage("DE_COMPLEMENT_SPLIT doit découper sur ' de '")
+            .that("filet de poulet".split(OcrRegexes.Beautifier.DE_COMPLEMENT_SPLIT))
+            .containsExactly("filet", "poulet").inOrder()
+
+        assertWithMessage("BOULE_WORD doit remplacer 'boules' par 'moules'")
+            .that("1 kg de boules de Zélande".replace(OcrRegexes.Beautifier.BOULE_WORD, "moules"))
+            .isEqualTo("1 kg de moules de Zélande")
+
+        assertWithMessage("TRAILING_SINGLE_LETTER_AFTER_WORD doit purger une lettre isolée finale")
+            .that("Poivre H".replace(OcrRegexes.Beautifier.TRAILING_SINGLE_LETTER_AFTER_WORD, "").trim())
+            .isEqualTo("Poivre")
+
+        assertWithMessage("TRAILING_UPPERCASE_STAR_BLOCK doit purger le bloc majuscules terminé par '*'")
+            .that("poivre du moulin FONDUE EE *".replace(OcrRegexes.Beautifier.TRAILING_UPPERCASE_STAR_BLOCK, "").trim())
+            .isEqualTo("poivre du moulin")
+
+        assertWithMessage("TRAILING_3S_OR_SHORT_NOISE doit purger '3s' final")
+            .that("Sel 3s".replace(OcrRegexes.Beautifier.TRAILING_3S_OR_SHORT_NOISE, "").trim())
+            .isEqualTo("Sel")
+        assertWithMessage("TRAILING_3S_ONLY_NOISE doit purger '3s' après un connecteur suspendu")
+            .that("200 g de 3s".replace(OcrRegexes.Beautifier.TRAILING_3S_ONLY_NOISE, "").trim())
+            .isEqualTo("200 g de")
+        assertWithMessage("LEADING_3S_QUANTITY_NOISE doit normaliser '• 3s' en '3 '")
+            .that("• 3s tomates".replace(OcrRegexes.Beautifier.LEADING_3S_QUANTITY_NOISE, "3 ").trim())
+            .isEqualTo("3 tomates")
+
+        assertWithMessage("NON_ALNUM_UNICODE_OR_SPACE doit remplacer la ponctuation en préservant lettres/chiffres Unicode")
+            .that("Château-Margaux, 2018!".replace(OcrRegexes.Beautifier.NON_ALNUM_UNICODE_OR_SPACE, " ").trim())
+            .isEqualTo("Château Margaux  2018")
+
+        assertWithMessage("TRAILING_IMPOSSIBLE_HYPHEN doit supprimer le tiret final résiduel")
+            .that(OcrRegexes.Beautifier.TRAILING_IMPOSSIBLE_HYPHEN.replace("sauce blanche- chaude", "$1"))
+            .isEqualTo("sauce blanche chaude")
+
+        // Sous-en-têtes d'ingrédients (OcrRegexes.Ingredients.SUB_HEADER_*)
+        val wikiMatch = OcrRegexes.Ingredients.SUB_HEADER_WIKI.matchEntire("=== Pour la sauce ===")
+        assertWithMessage("SUB_HEADER_WIKI doit capturer le titre interne")
+            .that(wikiMatch?.groupValues?.get(1))
+            .isEqualTo("Pour la sauce")
+        assertWithMessage("SUB_HEADER_LEADING_QUANTITY doit reconnaître un chiffre ou une fraction Unicode")
+            .that(OcrRegexes.Ingredients.SUB_HEADER_LEADING_QUANTITY.containsMatchIn("½ litre de lait"))
+            .isTrue()
+        assertWithMessage("SUB_HEADER_LEADING_QUANTITY ne doit pas matcher un titre textuel")
+            .that(OcrRegexes.Ingredients.SUB_HEADER_LEADING_QUANTITY.containsMatchIn("Pour la sauce"))
+            .isFalse()
+        assertWithMessage("SUB_HEADER_POUR_ARTICLE doit matcher 'pour la sauce' et 'pour l'appareil'")
+            .that(OcrRegexes.Ingredients.SUB_HEADER_POUR_ARTICLE.containsMatchIn("pour l'appareil"))
+            .isTrue()
+        assertWithMessage("SUB_HEADER_POUR_ARTICLE ne doit pas matcher 'sauce tomate'")
+            .that(OcrRegexes.Ingredients.SUB_HEADER_POUR_ARTICLE.containsMatchIn("sauce tomate"))
+            .isFalse()
+
+        // Motifs Ocr4Merger / Ocr3 centralisés
+        assertWithMessage("NUMBER_OR_FRACTION doit matcher '3/4' et '12'")
+            .that(OcrRegexes.Quantities.NUMBER_OR_FRACTION.matches("3/4")).isTrue()
+        assertWithMessage("NUMBER_OR_FRACTION ne doit pas matcher 'abc'")
+            .that(OcrRegexes.Quantities.NUMBER_OR_FRACTION.matches("abc")).isFalse()
+
+        assertWithMessage("LEADING_QUANTITY_OR_ARTICLE doit matcher quantité, article et puce")
+            .that(OcrRegexes.Ingredients.LEADING_QUANTITY_OR_ARTICLE.containsMatchIn("Un peu de sel")).isTrue()
+        assertWithMessage("LEADING_QUANTITY_OR_ARTICLE doit matcher une puce '•'")
+            .that(OcrRegexes.Ingredients.LEADING_QUANTITY_OR_ARTICLE.containsMatchIn("• persil")).isTrue()
+        assertWithMessage("LEADING_QUANTITY_OR_ARTICLE ne doit pas matcher un nom nu 'Farine'")
+            .that(OcrRegexes.Ingredients.LEADING_QUANTITY_OR_ARTICLE.containsMatchIn("Farine")).isFalse()
+
+        assertWithMessage("HANGING_UNIT_ONLY_NAME doit matcher 'c. à soupe'")
+            .that(OcrRegexes.Ingredients.HANGING_UNIT_ONLY_NAME.matches("c. à soupe")).isTrue()
+        assertWithMessage("HANGING_UNIT_ONLY_NAME ne doit pas matcher 'farine'")
+            .that(OcrRegexes.Ingredients.HANGING_UNIT_ONLY_NAME.matches("farine")).isFalse()
+
+        assertWithMessage("EXPLICIT_STEP_MARKER doit matcher '2. Coupez'")
+            .that(OcrRegexes.Beautifier.EXPLICIT_STEP_MARKER.containsMatchIn("2. Coupez")).isTrue()
+        assertWithMessage("EXPLICIT_STEP_MARKER ne doit pas matcher 'Coupez'")
+            .that(OcrRegexes.Beautifier.EXPLICIT_STEP_MARKER.containsMatchIn("Coupez")).isFalse()
+
+        assertWithMessage("LEADING_CONJUNCTION doit matcher 'Et servez'")
+            .that(OcrRegexes.Beautifier.LEADING_CONJUNCTION.containsMatchIn("Et servez")).isTrue()
+        assertWithMessage("LEADING_CONJUNCTION ne doit pas matcher 'Étuvez'")
+            .that(OcrRegexes.Beautifier.LEADING_CONJUNCTION.containsMatchIn("Étuvez")).isFalse()
     }
 }

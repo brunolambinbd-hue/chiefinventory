@@ -1,6 +1,7 @@
 package com.chefinventory.app.network
 
 import com.chefinventory.app.model.OpenFoodFactsProduct
+import com.chefinventory.app.utils.TextNormalizer
 import com.parabd.lib.traceability.utils.LogManager
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -33,13 +34,13 @@ object OpenFoodFactsApiClient {
         data object NetworkError : PackagingSearchResult()
     }
 
-    internal val BARCODE_FALLBACK_HOSTS: List<String> = listOf(
+    private val BARCODE_FALLBACK_HOSTS: List<String> = listOf(
         "world.openbeautyfacts.org",
         "world.openproductsfacts.org",
         "world.openpetfoodfacts.org"
     )
 
-    internal val SEARCH_FALLBACK_HOSTS: List<String> = listOf(
+    private val SEARCH_FALLBACK_HOSTS: List<String> = listOf(
         "world.openbeautyfacts.org",
         "world.openproductsfacts.org"
     )
@@ -67,12 +68,10 @@ object OpenFoodFactsApiClient {
         fallbackBaseUrlsProvider = null
     }
 
-    private val NON_ALNUM_SLUG_REGEX: Regex = Regex("[^a-z0-9]+")
     private val ORGANIC_CODE_REGEX: Regex = Regex("""\b[a-z]{2}-bio-\d+\b""")
     private val BRAND_LANG_PREFIX_REGEX: Regex = Regex("^[a-z]{2}:")
     private val WHITESPACE_REGEX: Regex = Regex("\\s+")
     private val TOKEN_SPLIT_REGEX: Regex = Regex("[\\s']+")
-    private val BARCODE_SEPARATORS_REGEX: Regex = Regex("[\\s-]+")
     private const val EAN13_LENGTH = 13
     private const val IN_STORE_PREFIX_LENGTH = 7
     private const val IN_STORE_WEIGHT_START = 7
@@ -86,7 +85,7 @@ object OpenFoodFactsApiClient {
      * @return Code-barres nettoyé prêt pour le cache Room et les appels HTTP.
      */
     fun normalizeBarcode(rawBarcode: String): String =
-        BARCODE_SEPARATORS_REGEX.replace(rawBarcode.trim(), "")
+        TextNormalizer.WHITESPACE_OR_HYPHEN.replace(rawBarcode.trim(), "")
 
     /**
      * Indique si [rawBarcode] est un code-barres interne magasin GS1 à poids ou prix variable
@@ -121,8 +120,25 @@ object OpenFoodFactsApiClient {
         if (!isInStoreVariableBarcode(clean) || !clean.startsWith("27")) {
             return null
         }
-        val grams = clean.substring(IN_STORE_WEIGHT_START, IN_STORE_WEIGHT_END).toIntOrNull() ?: return null
+        val grams = clean.substring(IN_STORE_WEIGHT_START, IN_STORE_WEIGHT_END).toInt()
         return if (grams > 0) grams.toDouble() else null
+    }
+
+    internal fun normalizeLanguageCode(rawLang: String?): String? {
+        if (rawLang == null) return null
+        val cleaned = rawLang.trim().lowercase(Locale.ROOT)
+        return if (cleaned.length == 2) cleaned else null
+    }
+
+    internal fun resolveSearchLanguage(preferredLang: String = Locale.getDefault().language): String =
+        normalizeLanguageCode(preferredLang) ?: "fr"
+
+    internal fun buildSearchNameFields(userLang: String): String {
+        return if (userLang == "fr") {
+            "product_name_fr,abbreviated_product_name_fr,generic_name_fr,product_name"
+        } else {
+            "product_name_$userLang,abbreviated_product_name_$userLang,generic_name_$userLang,product_name_fr,product_name"
+        }
     }
 
     /**
@@ -135,13 +151,9 @@ object OpenFoodFactsApiClient {
     internal fun defaultSearchUrl(query: String, pageSize: Int): String {
         val encoded = URLEncoder.encode(query.trim(), "UTF-8")
         val safePageSize = pageSize.coerceIn(1, 24)
-        val userLang = Locale.getDefault().language.trim().lowercase(Locale.ROOT).takeIf { it.length == 2 } ?: "fr"
+        val userLang = resolveSearchLanguage()
         val langs = buildSearchLangs(userLang)
-        val nameFields = if (userLang == "fr") {
-            "product_name_fr,abbreviated_product_name_fr,generic_name_fr,product_name"
-        } else {
-            "product_name_$userLang,abbreviated_product_name_$userLang,generic_name_$userLang,product_name_fr,product_name"
-        }
+        val nameFields = buildSearchNameFields(userLang)
         return "https://search.openfoodfacts.org/search" +
             "?q=$encoded" +
             "&langs=$langs" +
@@ -158,12 +170,7 @@ object OpenFoodFactsApiClient {
      * @return Liste de codes langues dédupliquée séparée par des virgules.
      */
     internal fun buildSearchLangs(preferredLanguage: String?): String {
-        val primary = if (preferredLanguage != null) {
-            val cleaned = preferredLanguage.trim().lowercase(Locale.ROOT)
-            if (cleaned.length == 2) cleaned else "fr"
-        } else {
-            "fr"
-        }
+        val primary = normalizeLanguageCode(preferredLanguage) ?: "fr"
         val ordered = LinkedHashSet<String>()
         ordered.add(primary)
         ordered.addAll(listOf("fr", "nl", "en", "de", "es", "it"))
@@ -187,7 +194,7 @@ object OpenFoodFactsApiClient {
 
         val englishName = Locale("", code).getDisplayCountry(Locale.ENGLISH).trim()
         if (englishName.equals(code, ignoreCase = true)) return null
-        val slug = NON_ALNUM_SLUG_REGEX.replace(englishName.lowercase(Locale.ROOT), "-").trim('-')
+        val slug = TextNormalizer.NON_ALNUM_LOWER.replace(englishName.lowercase(Locale.ROOT), "-").trim('-')
         return "en:$slug"
     }
 
@@ -215,12 +222,8 @@ object OpenFoodFactsApiClient {
     internal fun defaultFallbackSearchUrls(query: String, pageSize: Int): List<String> {
         val encoded = URLEncoder.encode(query.trim(), "UTF-8")
         val safePageSize = pageSize.coerceIn(1, 24)
-        val userLang = Locale.getDefault().language.trim().lowercase(Locale.ROOT).takeIf { it.length == 2 } ?: "fr"
-        val nameFields = if (userLang == "fr") {
-            "product_name_fr,abbreviated_product_name_fr,generic_name_fr,product_name"
-        } else {
-            "product_name_$userLang,abbreviated_product_name_$userLang,generic_name_$userLang,product_name_fr,product_name"
-        }
+        val userLang = resolveSearchLanguage()
+        val nameFields = buildSearchNameFields(userLang)
         return SEARCH_FALLBACK_HOSTS.map { host ->
             "https://$host/cgi/search.pl" +
                 "?search_terms=$encoded" +
@@ -250,7 +253,7 @@ object OpenFoodFactsApiClient {
         baseField: String,
         preferredLang: String = Locale.getDefault().language
     ): String? {
-        val lang = preferredLang.trim().lowercase(Locale.ROOT).takeIf { it.length == 2 }
+        val lang = normalizeLanguageCode(preferredLang)
         if (lang != null) {
             val localized = obj.optString("${baseField}_$lang", "").trim()
             if (localized.isNotEmpty()) return localized
@@ -271,7 +274,7 @@ object OpenFoodFactsApiClient {
         obj: JSONObject,
         preferredLang: String = Locale.getDefault().language
     ): String? {
-        val lang = preferredLang.trim().lowercase(Locale.ROOT).takeIf { it.length == 2 }
+        val lang = normalizeLanguageCode(preferredLang)
         if (lang != null) {
             for (field in listOf("product_name_$lang", "abbreviated_product_name_$lang", "generic_name_$lang")) {
                 val value = obj.optString(field, "").trim()
@@ -284,6 +287,15 @@ object OpenFoodFactsApiClient {
         return frFallback.ifBlank { null }
     }
 
+    internal fun extractSelectedFrontDisplayUrl(obj: JSONObject, lang: String?): String? {
+        if (lang == null) return null
+        val display = obj.optJSONObject("selected_images")
+            ?.optJSONObject("front")
+            ?.optJSONObject("display")
+            ?: return null
+        return display.optString(lang, "").trim().ifBlank { null }
+    }
+
     /**
      * Extrait l'URL de la photo packaging en donnant priorité à la face dans la langue de l'utilisateur
      * (`selected_images.front.display.<lang>`, ex. face française d'un emballage belge bilingue FR/NL),
@@ -291,18 +303,10 @@ object OpenFoodFactsApiClient {
      */
     internal fun extractLocalizedProductImageUrl(
         obj: JSONObject,
-        preferredLang: String = Locale.getDefault().language
+        preferredLang: String
     ): String? {
-        val lang = preferredLang.trim().lowercase(Locale.ROOT).takeIf { it.length == 2 }
-        if (lang != null) {
-            val localizedDisplay = obj.optJSONObject("selected_images")
-                ?.optJSONObject("front")
-                ?.optJSONObject("display")
-                ?.optString(lang, "")
-                ?.trim()
-                .orEmpty()
-            if (localizedDisplay.isNotEmpty()) return localizedDisplay
-        }
+        val localizedDisplay = extractSelectedFrontDisplayUrl(obj, normalizeLanguageCode(preferredLang))
+        if (localizedDisplay != null) return localizedDisplay
         return obj.optString("image_url", "")
             .ifBlank { obj.optString("image_front_url", "") }
             .trim()
@@ -405,7 +409,7 @@ object OpenFoodFactsApiClient {
             tag.contains("biologique")
     }
 
-    private sealed class BarcodeFetchOutcome {
+    internal sealed class BarcodeFetchOutcome {
         data class Found(val product: OpenFoodFactsProduct) : BarcodeFetchOutcome()
         data object NotFound : BarcodeFetchOutcome()
         data object NetworkError : BarcodeFetchOutcome()
@@ -429,7 +433,7 @@ object OpenFoodFactsApiClient {
         when (val primaryOutcome = executeBarcodeFetch(primaryUrl, cleanBarcode, timeoutMs)) {
             is BarcodeFetchOutcome.Found -> return primaryOutcome.product
             BarcodeFetchOutcome.NetworkError -> return null
-            BarcodeFetchOutcome.NotFound -> { /* Continue vers les bases sœurs Open*Facts */ }
+            else -> { /* BarcodeFetchOutcome.NotFound -> continue vers les bases sœurs Open*Facts */ }
         }
 
         val fallbackUrls = resolveActiveFallbackBaseUrls(cleanBarcode)
@@ -437,13 +441,13 @@ object OpenFoodFactsApiClient {
             when (val outcome = executeBarcodeFetch(fallbackUrl, cleanBarcode, timeoutMs)) {
                 is BarcodeFetchOutcome.Found -> return outcome.product
                 BarcodeFetchOutcome.NetworkError -> return null
-                BarcodeFetchOutcome.NotFound -> continue
+                else -> continue
             }
         }
         return null
     }
 
-    private fun resolveActiveFallbackBaseUrls(cleanBarcode: String): List<String> {
+    internal fun resolveActiveFallbackBaseUrls(cleanBarcode: String): List<String> {
         val customFallbacks = fallbackBaseUrlsProvider
         if (customFallbacks != null) {
             return customFallbacks(cleanBarcode)
@@ -455,7 +459,7 @@ object OpenFoodFactsApiClient {
         }
     }
 
-    private fun executeBarcodeFetch(
+    internal fun executeBarcodeFetch(
         targetUrl: String,
         cleanBarcode: String,
         timeoutMs: Int
@@ -581,16 +585,9 @@ object OpenFoodFactsApiClient {
         item: JSONObject,
         preferredLang: String = Locale.getDefault().language
     ): String? {
-        val lang = preferredLang.trim().lowercase(Locale.ROOT).takeIf { it.length == 2 }
-        if (lang != null) {
-            val localizedDisplay = item.optJSONObject("selected_images")
-                ?.optJSONObject("front")
-                ?.optJSONObject("display")
-                ?.optString(lang, "")
-                ?.trim()
-                .orEmpty()
-            if (localizedDisplay.isNotEmpty()) return localizedDisplay
-        }
+        val lang = normalizeLanguageCode(preferredLang)
+        val localizedDisplay = extractSelectedFrontDisplayUrl(item, lang)
+        if (localizedDisplay != null) return localizedDisplay
 
         val direct = item.optString("image_front_url", "")
             .ifBlank { item.optString("image_url", "") }
@@ -734,15 +731,15 @@ object OpenFoodFactsApiClient {
             }
         }
 
-        val sisterResult = searchSisterDatabases(primaryQuery, pageSize, timeoutMs)
-        if (sisterResult is PackagingSearchResult.Success && sisterResult.products.isNotEmpty()) {
-            return sisterResult
+        val sisterProducts = searchSisterDatabases(primaryQuery, pageSize, timeoutMs)
+        if (sisterProducts.isNotEmpty()) {
+            return PackagingSearchResult.Success(sisterProducts)
         }
 
         return PackagingSearchResult.Success(emptyList())
     }
 
-    private fun resolveActiveFallbackSearchUrls(query: String, pageSize: Int): List<String> {
+    internal fun resolveActiveFallbackSearchUrls(query: String, pageSize: Int): List<String> {
         val customFallbacks = fallbackSearchUrlsProvider
         if (customFallbacks != null) {
             return customFallbacks(query, pageSize)
@@ -754,14 +751,14 @@ object OpenFoodFactsApiClient {
         }
     }
 
-    private fun searchSisterDatabases(
+    internal fun searchSisterDatabases(
         query: String,
         pageSize: Int,
         timeoutMs: Int
-    ): PackagingSearchResult {
+    ): List<OpenFoodFactsProduct> {
         val fallbackUrls = resolveActiveFallbackSearchUrls(query, pageSize)
         if (fallbackUrls.isEmpty()) {
-            return PackagingSearchResult.Success(emptyList())
+            return emptyList()
         }
         val merged = LinkedHashMap<String, OpenFoodFactsProduct>()
         for (url in fallbackUrls) {
@@ -774,7 +771,7 @@ object OpenFoodFactsApiClient {
                 if (merged.size >= pageSize) break
             }
         }
-        return PackagingSearchResult.Success(merged.values.take(pageSize))
+        return merged.values.take(pageSize)
     }
 
     /**
@@ -850,7 +847,7 @@ object OpenFoodFactsApiClient {
         )
     }
 
-    private fun executeSearchUrl(
+    internal fun executeSearchUrl(
         targetUrl: String,
         queryLabel: String,
         timeoutMs: Int

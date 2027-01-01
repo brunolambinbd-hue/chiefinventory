@@ -495,12 +495,42 @@ class ShoppingListViewModelTest {
         // 2. Décochage en session -> quantité revient à 0.0 et toBuy est restauré à true pour l'article ponctuel
         viewModel.markItemBought(milk.copy(quantity = 1.0, toBuy = false), isBought = false).join()
 
+        // 3. Décochage d'un article ON_DEMAND dont originalQuantity était null -> toBuy restauré à true (L305)
+        val nullQtyItem = Ingredient(
+            id = 89L,
+            name = "Basilic frais",
+            quantity = null,
+            packSize = 1.0,
+            stockPolicy = com.chefinventory.app.model.StockPolicy.ON_DEMAND,
+            toBuy = true
+        )
+        viewModel.markItemBought(nullQtyItem, isBought = true).join()
+        viewModel.markItemBought(nullQtyItem.copy(quantity = 1.0, toBuy = false), isBought = false).join()
+
+        // 4. Décochage d'un article ON_DEMAND dont originalQuantity était > 0 -> toBuy reste false (L305)
+        val positiveOrigQtyItem = Ingredient(
+            id = 90L,
+            name = "Crème liquide",
+            quantity = 1.0,
+            packSize = 1.0,
+            stockPolicy = com.chefinventory.app.model.StockPolicy.ON_DEMAND,
+            toBuy = false
+        )
+        sessionStore.saveEntry(CheckedShoppingEntry(90L, 1.0, 2.0, 1))
+        viewModel.markItemBought(positiveOrigQtyItem.copy(quantity = 2.0), isBought = false).join()
+
         val captor = argumentCaptor<Ingredient>()
-        verify(mockIngrDao, times(2)).update(captor.capture())
-        assertThat(captor.firstValue.quantity).isEqualTo(1.0)
-        assertThat(captor.firstValue.toBuy).isFalse()
-        assertThat(captor.secondValue.quantity).isEqualTo(0.0)
-        assertThat(captor.secondValue.toBuy).isTrue()
+        verify(mockIngrDao, times(5)).update(captor.capture())
+        assertThat(captor.allValues[0].quantity).isEqualTo(1.0)
+        assertThat(captor.allValues[0].toBuy).isFalse()
+        assertThat(captor.allValues[1].quantity).isEqualTo(0.0)
+        assertThat(captor.allValues[1].toBuy).isTrue()
+        assertThat(captor.allValues[2].quantity).isEqualTo(1.0)
+        assertThat(captor.allValues[2].toBuy).isFalse()
+        assertThat(captor.allValues[3].quantity).isNull()
+        assertThat(captor.allValues[3].toBuy).isTrue()
+        assertThat(captor.allValues[4].quantity).isEqualTo(1.0)
+        assertThat(captor.allValues[4].toBuy).isFalse()
     }
 
     @Test
@@ -538,21 +568,41 @@ class ShoppingListViewModelTest {
             stockPolicy = com.chefinventory.app.model.StockPolicy.ON_DEMAND,
             toBuy = true
         )
+        // 4. Article ON_DEMAND consommé jusqu'à 0 sans toBuy = true -> !isIngredientNeedingPurchase mais qty <= 0 -> purgé (L152 & L371)
+        val consumedOnDemand = Ingredient(
+            id = 63L,
+            name = "Avocat",
+            quantity = 0.0,
+            stockPolicy = com.chefinventory.app.model.StockPolicy.ON_DEMAND,
+            toBuy = false
+        )
+        // 5. Article ON_DEMAND avec toBuy = true mais déjà en stock (qty > 0) -> ne nécessite pas d'achat (L371)
+        val stockedFlaggedOnDemand = Ingredient(
+            id = 64L,
+            name = "Burrata",
+            quantity = 1.0,
+            stockPolicy = com.chefinventory.app.model.StockPolicy.ON_DEMAND,
+            toBuy = true
+        )
 
         sessionStore.saveEntry(CheckedShoppingEntry(60L, 0.0, 1.0, 1))
         sessionStore.saveEntry(CheckedShoppingEntry(61L, 0.0, 1.0, 1))
         sessionStore.saveEntry(CheckedShoppingEntry(62L, 0.0, 1.0, 1))
+        sessionStore.saveEntry(CheckedShoppingEntry(63L, 0.0, 1.0, 1))
         whenever(mockIngrDao.getById(60L)).thenReturn(tomatoSauceHealthy)
         whenever(mockIngrDao.getById(61L)).thenReturn(raisedThresholdItem)
         whenever(mockIngrDao.getById(62L)).thenReturn(reflaggedOnDemand)
+        whenever(mockIngrDao.getById(63L)).thenReturn(consumedOnDemand)
 
         viewModel.refreshPersistedCheckedItems().join()
 
-        // Seul l'article ayant atteint son seuil reste barré ; les deux autres sont purgés du store
+        // Seul l'article ayant atteint son seuil reste barré ; les autres sont purgés du store
         assertThat(viewModel.checkedEntries.value?.keys).containsExactly(60L)
         assertThat(sessionStore.loadCheckedEntries().keys).containsExactly(60L)
         assertThat(ShoppingListViewModel.isIngredientNeedingPurchase(tomatoSauceHealthy)).isFalse()
         assertThat(ShoppingListViewModel.isIngredientNeedingPurchase(raisedThresholdItem)).isTrue()
         assertThat(ShoppingListViewModel.isIngredientNeedingPurchase(reflaggedOnDemand)).isTrue()
+        assertThat(ShoppingListViewModel.isIngredientNeedingPurchase(consumedOnDemand)).isFalse()
+        assertThat(ShoppingListViewModel.isIngredientNeedingPurchase(stockedFlaggedOnDemand)).isFalse()
     }
 }

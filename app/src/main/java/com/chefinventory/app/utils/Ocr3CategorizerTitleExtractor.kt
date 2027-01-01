@@ -118,8 +118,8 @@ object Ocr3CategorizerTitleExtractor {
                     val isColonPrefix = cleanNext.startsWith("$cleanHeader:")
                     isExact || isSpacePrefix || isParenPrefix || isColonPrefix
                 }
-                val cleanWorkingLetters = workingLine.replace(Regex("[^\\p{L}]"), "")
-                val cleanNextLetters = nextLine.replace(Regex("[^\\p{L}]"), "")
+                val cleanWorkingLetters = workingLine.replace(TextNormalizer.NON_LETTER, "")
+                val cleanNextLetters = nextLine.replace(TextNormalizer.NON_LETTER, "")
                 val hasMetadataTimeOrServings = OcrRegexes.Metadata.TIME_COMBINED.containsMatchIn(nextLine) ||
                         OcrRegexes.Metadata.TIME_PREFIX.containsMatchIn(nextLine) ||
                         OcrRegexes.Metadata.TIME_SUFFIX.containsMatchIn(nextLine) ||

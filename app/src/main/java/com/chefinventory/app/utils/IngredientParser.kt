@@ -228,62 +228,52 @@ object IngredientParser {
      */
     internal data class UnitInfo(val unit: String?, val remainingText: String)
 
-    /**
-     * Unités culinaires homonymes d'aliments courants (`noisette`/`noisettes`, `noix`) :
-     * elles ne sont reconnues comme unité de mesure qu'en contexte `<unité> de/d' <aliment>`.
-     */
-    private val CONTEXTUAL_FOOD_UNITS: Set<String> = setOf("noisette", "noisettes", "noix")
-
-    /**
-     * Noms d'aliments présents dans `culinary_measurement_units` comme fragments d'unités
-     * composées (`cuillère à café`, `cuillère à soupe`) : ils doivent rester indexés comme
-     * aliments (ex. `"15 cl café très fort"`, `"1 bol de soupe"`) et n'être ignorés qu'en
-     * contexte d'unité (`cuillère à café`, `c. à soupe`, `tasse à café`).
-     */
-    private val SPOON_OR_CUP_FOOD_UNITS: Set<String> = setOf("café", "cafe", "soupe")
-
-    private val HOMONYM_FOOD_UNITS: Set<String> = CONTEXTUAL_FOOD_UNITS + SPOON_OR_CUP_FOOD_UNITS
-
-    /**
-     * Détecte un préfixe d'unité de type cuillère/tasse précédant immédiatement `CAFE` ou `SOUPE`
-     * dans une ligne normalisée en majuscules sans accents (ex. `"CUILLERE A "`, `"CUIL. A "`, `"C. A "`).
-     */
-    private val UNIT_A_PREFIX_REGEX: Regex = Regex("(?:CUILLERE?E?S?|CUILLERS?|CUIL\\.?|TASSES?|C\\.?)\\s+A\\s+$")
-
-    /**
-     * Caractères de ponctuation, puces, parenthèses, guillemets et symboles de marque (`®`, `™`, `©`)
-     * à écarter en bordure de mot lors de l'extraction de spans cliquables.
-     */
-    private val WORD_TRIM_CHARS: CharArray = charArrayOf(
-        '.', ',', ';', ':', '!', '?', '•', '-', '*', '(', ')', '®', '™', '©', '«', '»', '"'
+    internal class FoodUnitRules(
+        val contextualFoodUnits: Set<String>,
+        val homonymFoodUnits: Set<String>,
+        val noixCompoundFoodComplements: Set<String>
     )
 
-    private val NON_WHITESPACE_TOKEN_REGEX: Regex = Regex("\\S+")
+    @Volatile
+    private var cachedFoodUnitRulesVocabRef: OcrVocabulary? = null
 
-    /**
-     * Compléments botaniques ou culinaires formant un aliment composé figé avec `"noix de ..."`
-     * (jamais une unité de mesure : ex. `noix de muscade`, `noix de coco`, `noix de pécan`),
-     * stockés en MAJUSCULES sans accents pour correspondre à [OcrLevenshteinUtils.stripAccents].
-     */
-    private val NOIX_COMPOUND_FOOD_COMPLEMENTS: Set<String> = setOf(
-        "MUSCADE",
-        "COCO",
-        "PECAN",
-        "CAJOU",
-        "MACADAMIA",
-        "SAINT-JACQUES",
-        "ST-JACQUES",
-        "VEAU",
-        "JAMBON",
-        "ENTRECOTE",
-        "JOUE"
-    )
+    @Volatile
+    private var cachedFoodUnitRules: FoodUnitRules? = null
+
+    internal fun resolveFoodUnitRules(
+        vocab: OcrVocabulary = RecipeShoppingBeautifier.loadVocabularySafely(null)
+    ): FoodUnitRules {
+        val existing = cachedFoodUnitRules
+        if (existing != null && cachedFoodUnitRulesVocabRef === vocab) {
+            return existing
+        }
+        val contextual = vocab.contextualFoodUnits
+            .map { it.trim().lowercase() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+        val spoonOrCup = vocab.spoonOrCupFoodUnits
+            .map { it.trim().lowercase() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+        val noixComplements = vocab.noixCompoundFoodComplements
+            .map { OcrLevenshteinUtils.stripAccents(it.trim()).uppercase() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+        val built = FoodUnitRules(
+            contextualFoodUnits = contextual,
+            homonymFoodUnits = contextual + spoonOrCup,
+            noixCompoundFoodComplements = noixComplements
+        )
+        cachedFoodUnitRulesVocabRef = vocab
+        cachedFoodUnitRules = built
+        return built
+    }
 
     /**
      * Vérifie si une unité candidate issue de `culinary_measurement_units` est valide dans le contexte
      * de [namePart] et [finalName].
      *
-     * Pour les unités homonymes d'aliments ([CONTEXTUAL_FOOD_UNITS] : `noisette`, `noisettes`, `noix`),
+     * Pour les unités homonymes d'aliments (`contextual_food_units` : `noisette`, `noisettes`, `noix`),
      * exige une préposition explicite `de`/`d'` suivie d'un nom d'aliment non vide, et rejette les
      * aliments composés figés en `"noix de <complément>"` (`noix de muscade`, `noix de coco`, etc.).
      *
@@ -293,8 +283,9 @@ object IngredientParser {
      * @return `true` si l'unité est valide dans ce contexte, `false` si elle désigne plutôt l'aliment.
      */
     internal fun isContextualFoodUnitValid(unit: String, namePart: String, finalName: String): Boolean {
+        val rules = resolveFoodUnitRules()
         val lowerUnit = unit.lowercase()
-        if (lowerUnit !in CONTEXTUAL_FOOD_UNITS) {
+        if (lowerUnit !in rules.contextualFoodUnits) {
             return true
         }
         if (finalName.isEmpty() || !OcrRegexes.Ingredients.DE_PREFIX.containsMatchIn(namePart)) {
@@ -304,7 +295,7 @@ object IngredientParser {
             val firstComplementWord = OcrLevenshteinUtils.stripAccents(
                 finalName.trim().substringBefore(' ')
             )
-            if (firstComplementWord in NOIX_COMPOUND_FOOD_COMPLEMENTS) {
+            if (firstComplementWord in rules.noixCompoundFoodComplements) {
                 return false
             }
         }
@@ -416,7 +407,7 @@ object IngredientParser {
 
     /**
      * Recherche un intervalle [IntRange] tolérant aux variations de pluriels (`-s` / `-x`) de
-     * [cleanItemNoPrefix] dans [lineAccent], en ignorant la ponctuation périphérique ([WORD_TRIM_CHARS])
+     * [cleanItemNoPrefix] dans [lineAccent], en ignorant la ponctuation périphérique ([TextNormalizer.trimWordPunctuation])
      * et les élisions initiales (`d'`, `l'`) tout en renvoyant les bornes exactes sans ponctuation.
      *
      * @param lineAccent La ligne d'ingrédient normalisée sans accents.
@@ -429,12 +420,12 @@ object IngredientParser {
     ): IntRange? {
         val trimmedItem = cleanItemNoPrefix.trim()
         if (trimmedItem.isEmpty()) return null
-        val lineTokens = NON_WHITESPACE_TOKEN_REGEX.findAll(lineAccent).toList()
-        val itemWords = trimmedItem.split(Regex("\\s+"))
+        val lineTokens = TextNormalizer.NON_WHITESPACE_TOKEN.findAll(lineAccent).toList()
+        val itemWords = trimmedItem.split(TextNormalizer.MULTI_SPACES)
         if (lineTokens.size < itemWords.size) return null
 
-        val maxIndex = lineTokens.size - itemWords.size
-        for (wIdx in 0..maxIndex) {
+        val windowCount = lineTokens.size - itemWords.size + 1
+        for (wIdx in 0..<windowCount) {
             var matchesAllWords = true
             var firstTrimmedStart = -1
             var lastTrimmedEnd = -1
@@ -447,14 +438,14 @@ object IngredientParser {
                     matchesAllWords = false
                     break
                 }
-                val trimmedTok = rawTok.trim(*WORD_TRIM_CHARS)
+                val trimmedTok = TextNormalizer.trimWordPunctuation(rawTok)
                 val candidateTok = if (k == 0) {
                     trimmedTok.replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE, "")
                 } else {
                     trimmedTok
                 }
                 val lw = candidateTok.lowercase().removeSuffix("s").removeSuffix("x")
-                val iw = itemWords[k].trim(*WORD_TRIM_CHARS).lowercase().removeSuffix("s").removeSuffix("x")
+                val iw = TextNormalizer.trimWordPunctuation(itemWords[k]).lowercase().removeSuffix("s").removeSuffix("x")
                 if (lw != iw) {
                     matchesAllWords = false
                     break
@@ -493,10 +484,10 @@ object IngredientParser {
         ignoreModifiers: Set<String>,
         spans: MutableList<IntRange>
     ) {
-        val words = line.split(Regex("\\s+"))
+        val words = line.split(TextNormalizer.MULTI_SPACES)
         var searchOffset = nameStartInLine
         words.forEach { word ->
-            var cleanW = word.trim().trim(*WORD_TRIM_CHARS)
+            var cleanW = TextNormalizer.trimWordPunctuation(word.trim())
             cleanW = cleanW.replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE, "").trim()
             val cleanWAccent = OcrLevenshteinUtils.stripAccents(cleanW.lowercase())
 
@@ -523,13 +514,13 @@ object IngredientParser {
         }
 
         if (spans.isEmpty()) {
-            val rawFallback = name.split(Regex("\\s+")).firstOrNull { w ->
+            val rawFallback = name.split(TextNormalizer.MULTI_SPACES).firstOrNull { w ->
                 val cleanCw = OcrLevenshteinUtils.stripAccents(w.lowercase())
                 val isSpec = OcrRegexes.Ingredients.PERCENTAGE_SPECIFIER.containsMatchIn(w) ||
                         OcrRegexes.Ingredients.FAT_OR_VOLUME_SPECIFIER.containsMatchIn(w)
                 cleanCw.length >= 3 && cleanCw !in ignoreModifiers && !isSpec
             } ?: name
-            val trimmedTarget = rawFallback.trim().trim(*WORD_TRIM_CHARS)
+            val trimmedTarget = TextNormalizer.trimWordPunctuation(rawFallback.trim())
             val cleanTarget = OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE.replaceFirst(trimmedTarget, "").trim()
             val start = line.indexOf(cleanTarget, nameStartInLine, ignoreCase = true)
             if (start >= nameStartInLine) {
@@ -601,11 +592,10 @@ object IngredientParser {
         val exactFoodWordsLower: Set<String>,
         val mandatoryBases: Set<String>,
         val alcoholicBases: Set<String>,
+        val auCompoundBases: Set<String>,
+        val compoundExcludedComplements: Set<String>,
         val entriesByFirstToken: Map<String, List<PreparedDictEntry>>
     )
-
-    private val NON_ALNUM_SPLIT_REGEX = Regex("[^a-z0-9]+")
-    private val NON_ALNUM_UPPER_SPLIT_REGEX = Regex("[^A-Z0-9]+")
 
     @Volatile
     private var cachedCoreSpanKeyVocab: OcrVocabulary? = null
@@ -623,14 +613,13 @@ object IngredientParser {
     private var cachedSubHeaderSets: Pair<Set<String>, Set<String>>? = null
 
     private const val SUB_HEADER_MAX_LENGTH = 55
-    private val SUB_HEADER_WIKI_REGEX = Regex("^={2,}\\s*(.+?)\\s*={2,}$")
-    private val SUB_HEADER_LEADING_QUANTITY_REGEX = Regex("^(?:\\d|[½¼¾⅓⅔⅛])")
-    private val SUB_HEADER_POUR_ARTICLE_REGEX = Regex("^pour\\s+(?:la\\s+|le\\s+|les\\s+|l')")
 
     internal fun clearCoreSpanIndexCache() {
         cachedCoreSpanKeyVocab = null
         cachedCoreSpanKeyOffList = null
         cachedCoreSpanIndex = null
+        cachedFoodUnitRulesVocabRef = null
+        cachedFoodUnitRules = null
         cachedSubHeaderKeyVocab = null
         cachedSubHeaderSets = null
     }
@@ -681,8 +670,9 @@ object IngredientParser {
             .filter { it.isNotEmpty() }
             .toSet()
 
+        val foodUnitRules = resolveFoodUnitRules(vocabulary)
         val nonFoodCulinaryUnits = vocabulary.culinaryMeasurementUnits
-            .filter { it.trim().lowercase() !in HOMONYM_FOOD_UNITS }
+            .filter { it.trim().lowercase() !in foodUnitRules.homonymFoodUnits }
 
         val rawModifiers = vocabulary.ingredientPreparationModifiers +
             vocabulary.ingredientPreparationSuffixModifiers +
@@ -711,6 +701,18 @@ object IngredientParser {
         val alcoholicBases = vocabulary.alcoholicBaseWords
             .map { OcrLevenshteinUtils.stripAccents(it.trim().uppercase()) }
             .toSet()
+
+        val auCompoundBases = vocabulary.compoundIngredientAuBases
+            .map { OcrLevenshteinUtils.stripAccents(it.trim()).uppercase() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+
+        val nonComplementContextWords = vocabulary.compoundNonComplementContextWords
+            .map { OcrLevenshteinUtils.stripAccents(it.trim()).uppercase() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+
+        val compoundExcludedComplements = ignoreModifiers + nonComplementContextWords
 
         val fullDict = (vocabulary.commonIngredientsNoQty + vocabulary.compoundIngredientDeBases + offTaxonomyList)
             .filter { it.isNotBlank() }
@@ -764,6 +766,8 @@ object IngredientParser {
             exactFoodWordsLower = exactFoodWordsLower,
             mandatoryBases = mandatoryBases,
             alcoholicBases = alcoholicBases,
+            auCompoundBases = auCompoundBases,
+            compoundExcludedComplements = compoundExcludedComplements,
             entriesByFirstToken = bucketMap
         )
         cachedCoreSpanKeyVocab = vocabulary
@@ -773,13 +777,13 @@ object IngredientParser {
     }
 
     private fun extractFirstTokenRoot(normalizedPhrase: String): String {
-        val rawFirst = normalizedPhrase.lowercase().split(NON_ALNUM_SPLIT_REGEX).first { it.isNotEmpty() }
+        val rawFirst = normalizedPhrase.lowercase().split(TextNormalizer.NON_ALNUM_LOWER).first { it.isNotEmpty() }
         return rawFirst.removeSuffix("s").removeSuffix("x")
     }
 
     private fun extractNormalizedTokenRoots(lineAccent: String): Set<String> {
         val roots = LinkedHashSet<String>()
-        for (tok in lineAccent.lowercase().split(NON_ALNUM_SPLIT_REGEX)) {
+        for (tok in lineAccent.lowercase().split(TextNormalizer.NON_ALNUM_LOWER)) {
             if (tok.isNotEmpty()) {
                 roots.add(tok.removeSuffix("s").removeSuffix("x"))
             }
@@ -787,48 +791,26 @@ object IngredientParser {
         return roots
     }
 
-    private val NON_COMPLEMENT_CONTEXT_WORDS: Set<String> = setOf(
-        "CUISSON", "QUALITE", "CHOIX", "FRITURE", "TABLE", "SOURCE",
-        "POUR", "AVEC", "SANS", "DANS", "SUR",
-        "FOUR", "POELE", "GRILL", "BARBECUE", "BAIN", "FEU", "MICRO",
-        "DEMI", "DEUX", "TROIS", "QUATRE", "CINQ", "QUELQUES"
-    )
-
-    /**
-     * Bases culinaires acceptant une liaison en `au`/`aux`/`à la`/`à l'` (ex. `"gelée au madère"`,
-     * `"moutarde au poivre"`, `"mousse au chocolat"`, `"infusion au jasmin"`, `"tisane à la camomille"`),
-     * à l'exclusion des plats ou viandes afin de ne jamais capturer un mode de cuisson (`"poulet au four"`).
-     */
-    private val AU_COMPOUND_BASES: Set<String> = setOf(
-        "GELEE", "SAUCE", "MOUSSE", "MOUTARDE", "SIROP", "CREME",
-        "BEURRE", "BOUILLON", "VINAIGRE", "HUILE", "LIQUEUR",
-        "INFUSION", "TISANE", "GLACE"
-    )
-
-    private val NON_NEGATION_PREFIX_REGEX: Regex = Regex("(?i)(?:^|\\s)non\\s+$")
-    private val ATTENTION_DISCLAIMER_REGEX: Regex = Regex("(?i)\\battention\\s*:")
-
     /**
      * Vérifie qu'un mot complément normalisé en majuscules sans accents est un nom alimentaire
-     * valide (longueur >= 3, absent de [ignoreModifiers] et de [NON_COMPLEMENT_CONTEXT_WORDS]).
+     * valide (longueur >= 3 et absent de [excludedComplements]).
      */
     private fun isValidCompoundComplement(
         complementWord: String,
-        ignoreModifiers: Set<String>
+        excludedComplements: Set<String>
     ): Boolean {
         return complementWord.length >= 3 &&
-            complementWord !in ignoreModifiers &&
-            complementWord !in NON_COMPLEMENT_CONTEXT_WORDS
+            complementWord !in excludedComplements
     }
 
     /**
      * Extends a mandatory compound base span (e.g. `"sirop"`, `"huile"`, `"jus"`) to include
      * its complement after `de/du/des/d'/d’` when the complement word is a valid noun
-     * (length >= 3) excluded from [ignoreModifiers] and [NON_COMPLEMENT_CONTEXT_WORDS].
+     * (length >= 3) excluded from [ignoreModifiers].
      *
      * @param remainingAfterBase Accent-stripped substring following the base word.
      * @param currentEnd Current end index of the base word in the line.
-     * @param ignoreModifiers Normalized uppercase modifiers, units, and articles to reject.
+     * @param ignoreModifiers Normalized uppercase modifiers, units, articles, and context words to reject.
      * @return Extended end index when a valid complement is matched, or [currentEnd] otherwise.
      */
     internal fun extendLiquidCompoundEndNormalized(
@@ -847,19 +829,19 @@ object IngredientParser {
     }
 
     /**
-     * Étend un span de base culinaire dédiée ([AU_COMPOUND_BASES], ex. `"gelée"`, `"moutarde"`,
-     * `"mousse"`) sur son complément introduit par `au`/`aux` (ex. `"gelée au madère"`),
+     * Étend un span de base culinaire dédiée (`compound_ingredient_au_bases`, ex. `"gelée"`, `"moutarde"`,
+     * `"mousse"`) sur son complément introduit par `au`/`aux`/`à la`/`à l'` (ex. `"gelée au madère"`),
      * en rejetant les compléments de cuisson ou modificateurs (`"four"`, `"poêle"`, etc.).
      *
      * @param remainingAfterBase Sous-chaîne sans accents suivant immédiatement le mot de base.
      * @param currentEnd Index de fin exclusif actuel du mot de base dans la ligne.
-     * @param ignoreModifiers Ensemble normalisé (majuscules sans accents) des modificateurs à ignorer.
+     * @param ignoreModifiers Ensemble normalisé (majuscules sans accents) des modificateurs et mots de contexte à ignorer.
      * @return Nouvel index de fin étendu si un complément valide est trouvé, sinon [currentEnd].
      */
     internal fun extendAuCompoundEndNormalized(
         remainingAfterBase: String,
         currentEnd: Int,
-        ignoreModifiers: Set<String> = emptySet()
+        ignoreModifiers: Set<String>
     ): Int {
         val compoundMatch = OcrRegexes.Ingredients.COMPOUND_AU_CONNECTOR.find(remainingAfterBase)
         if (compoundMatch != null) {
@@ -993,7 +975,7 @@ object IngredientParser {
      */
     internal fun matchesDictItemWholeWord(dictItemUpper: String, wordUpper: String): Boolean {
         val wordStem = wordUpper.removeSuffix("S").removeSuffix("X")
-        for (token in dictItemUpper.split(NON_ALNUM_UPPER_SPLIT_REGEX)) {
+        for (token in dictItemUpper.split(TextNormalizer.NON_ALNUM_UPPER)) {
             if (token.isEmpty()) continue
             if (token == wordUpper || token.removeSuffix("S").removeSuffix("X") == wordStem) {
                 return true
@@ -1015,10 +997,10 @@ object IngredientParser {
         nonIngredientExclusionsExact: Set<String> = emptySet(),
         actionVerbs: Set<String> = emptySet()
     ) {
-        val words = line.split(Regex("\\s+"))
+        val words = line.split(TextNormalizer.MULTI_SPACES)
         var searchOffset = nameStartInLine
         words.forEach { word ->
-            var cleanW = word.trim().trim(*WORD_TRIM_CHARS)
+            var cleanW = TextNormalizer.trimWordPunctuation(word.trim())
             cleanW = cleanW.replace(OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE, "").trim()
             val cleanWLower = cleanW.lowercase()
             val cleanWAccent = OcrLevenshteinUtils.stripAccents(cleanWLower)
@@ -1053,8 +1035,8 @@ object IngredientParser {
         }
 
         if (spans.isEmpty()) {
-            val nameTokens = name.split(Regex("\\s+")).map { w ->
-                val trimmed = w.trim().trim(*WORD_TRIM_CHARS)
+            val nameTokens = name.split(TextNormalizer.MULTI_SPACES).map { w ->
+                val trimmed = TextNormalizer.trimWordPunctuation(w.trim())
                 OcrRegexes.Ingredients.ARTICLE_PREFIX_OPTIONAL_SPACE.replaceFirst(trimmed, "").trim()
             }
             val hasActionVerb = actionVerbs.isNotEmpty() && nameTokens.any { token ->
@@ -1083,7 +1065,7 @@ object IngredientParser {
                 cleanWord.any { it.isLetter() } && !isAfterSans && !isIgnored && !isSpec && !isExcluded
             }
             if (nonIgnoredTokens.isEmpty()) {
-                val cleanNameLower = name.trim().trim(*WORD_TRIM_CHARS).lowercase()
+                val cleanNameLower = TextNormalizer.trimWordPunctuation(name.trim()).lowercase()
                 val cleanNameUpper = OcrLevenshteinUtils.stripAccents(cleanNameLower)
                 val isExactFoodEntry = cleanNameUpper.length >= 3 &&
                     cleanNameLower !in nonIngredientExclusionsExact &&
@@ -1175,8 +1157,8 @@ object IngredientParser {
         val spans = mutableListOf<IntRange>()
         val lineAccent = OcrLevenshteinUtils.stripAccents(line.lowercase()).replace('’', '\'')
 
-        val cleanNameWords = name.split(Regex("\\s+")).filter { word ->
-            val cleanWord = word.trim().trim(*WORD_TRIM_CHARS)
+        val cleanNameWords = name.split(TextNormalizer.MULTI_SPACES).filter { word ->
+            val cleanWord = TextNormalizer.trimWordPunctuation(word.trim())
             val cleanLower = cleanWord.lowercase()
             val w = OcrLevenshteinUtils.stripAccents(cleanLower)
             val isSpecifier = OcrRegexes.Ingredients.PERCENTAGE_SPECIFIER.containsMatchIn(word) ||
@@ -1200,7 +1182,7 @@ object IngredientParser {
         }
         val dictSearchStart = if (parsedNameIdx >= 0) parsedNameIdx else nameStartInLine
 
-        val disclaimerStart = ATTENTION_DISCLAIMER_REGEX.find(line)?.range?.first ?: line.length
+        val disclaimerStart = OcrRegexes.Ingredients.ATTENTION_DISCLAIMER.find(line)?.range?.first ?: line.length
         val effectiveLine = if (disclaimerStart < line.length) line.substring(0, disclaimerStart) else line
         val effectiveLineAccent = if (disclaimerStart < lineAccent.length) lineAccent.substring(0, disclaimerStart) else lineAccent
 
@@ -1232,11 +1214,10 @@ object IngredientParser {
 
             if (start >= dictSearchStart) {
                 val clampedEnd = minOf(end, effectiveLineAccent.length)
-                val rawMatchedLower = if (start < effectiveLine.length) {
-                    effectiveLine.substring(start, minOf(clampedEnd, effectiveLine.length)).lowercase()
-                } else {
-                    ""
-                }
+                val rawMatchedLower = effectiveLine.substring(
+                    start,
+                    minOf(clampedEnd, effectiveLine.length)
+                ).lowercase()
                 if (rawMatchedLower in index.ignoreModifiersExact) {
                     continue
                 }
@@ -1252,16 +1233,16 @@ object IngredientParser {
                     end = extendLiquidCompoundEndNormalized(
                         remainingAfterBase,
                         clampedEnd,
-                        ignoreModifiers
+                        index.compoundExcludedComplements
                     )
                 } else if (isBaseInSet(matchedUpper, entry.upperNoPrefix, index.alcoholicBases)) {
                     end = extendWineAppellationEnd(remainingAfterBase, clampedEnd, vocabulary)
                 }
-                if (end == clampedEnd && isBaseInSet(matchedUpper, entry.upperNoPrefix, AU_COMPOUND_BASES)) {
+                if (end == clampedEnd && isBaseInSet(matchedUpper, entry.upperNoPrefix, index.auCompoundBases)) {
                     end = extendAuCompoundEndNormalized(
                         remainingAfterBase,
                         clampedEnd,
-                        ignoreModifiers
+                        index.compoundExcludedComplements
                     )
                 }
 
@@ -1270,7 +1251,12 @@ object IngredientParser {
         }
 
         candidateSpans.addAll(
-            findNominalizedDeCompoundSpans(effectiveLineAccent, dictSearchStart, ignoreModifiers, effectiveLine.length)
+            findNominalizedDeCompoundSpans(
+                effectiveLineAccent,
+                dictSearchStart,
+                index.compoundExcludedComplements,
+                effectiveLine.length
+            )
         )
 
         if (candidateSpans.isNotEmpty()) {
@@ -1315,8 +1301,8 @@ object IngredientParser {
         if (rawMatchedLower.startsWith("sucré")) {
             return true
         }
-        val prefix = if (start <= lineAccent.length) lineAccent.substring(0, start) else lineAccent
-        return NON_NEGATION_PREFIX_REGEX.containsMatchIn(prefix)
+        val prefix = lineAccent.substring(0, start)
+        return OcrRegexes.Ingredients.NON_NEGATION_PREFIX.containsMatchIn(prefix)
     }
 
     /**
@@ -1326,12 +1312,12 @@ object IngredientParser {
      * `c. à soupe`, `tasse à café`), afin d'éviter un faux lien cliquable sur l'unité.
      */
     private fun isSpoonOrCupUnitMatch(matchedUpper: String, lineAccent: String, start: Int): Boolean {
-        val firstWord = matchedUpper.split(NON_ALNUM_UPPER_SPLIT_REGEX).firstOrNull()?.removeSuffix("S")
+        val firstWord = matchedUpper.split(TextNormalizer.NON_ALNUM_UPPER).first().removeSuffix("S")
         if (firstWord != "CAFE" && firstWord != "SOUPE") {
             return false
         }
         val prefix = if (start <= lineAccent.length) lineAccent.substring(0, start) else lineAccent
-        return UNIT_A_PREFIX_REGEX.containsMatchIn(prefix)
+        return OcrRegexes.Ingredients.UNIT_A_PREFIX.containsMatchIn(prefix)
     }
 
     /**
@@ -1439,7 +1425,7 @@ object IngredientParser {
      */
     fun normalizeSubHeaderForStorage(line: String): String {
         val trimmed = line.trim().replace(OcrRegexes.Ingredients.MULTI_SPACES, " ")
-        val wikiMatch = SUB_HEADER_WIKI_REGEX.matchEntire(trimmed)
+        val wikiMatch = OcrRegexes.Ingredients.SUB_HEADER_WIKI.matchEntire(trimmed)
         if (wikiMatch != null) {
             val inner = wikiMatch.groupValues[1].trim().removeSuffix(":").trim()
             return "$inner :"
@@ -1455,10 +1441,10 @@ object IngredientParser {
         val trimmed = line.trim()
         if (trimmed.isEmpty() || trimmed.length > SUB_HEADER_MAX_LENGTH) return false
 
-        val wikiMatch = SUB_HEADER_WIKI_REGEX.matchEntire(trimmed)
+        val wikiMatch = OcrRegexes.Ingredients.SUB_HEADER_WIKI.matchEntire(trimmed)
         val isWikiHeader = wikiMatch != null
         val rawBody = (wikiMatch?.groupValues?.get(1) ?: trimmed).trim()
-        if (rawBody.isEmpty() || SUB_HEADER_LEADING_QUANTITY_REGEX.containsMatchIn(rawBody)) return false
+        if (rawBody.isEmpty() || OcrRegexes.Ingredients.SUB_HEADER_LEADING_QUANTITY.containsMatchIn(rawBody)) return false
         if (isTimeMetadataLine(rawBody)) return false
 
         val endsWithColon = rawBody.endsWith(":")
@@ -1470,7 +1456,7 @@ object IngredientParser {
             .trim()
         if (cleanBody.isEmpty() || cleanBody.contains(':')) return false
 
-        if (SUB_HEADER_POUR_ARTICLE_REGEX.containsMatchIn(cleanBody) || cleanBody in subHeadersNormalized) {
+        if (OcrRegexes.Ingredients.SUB_HEADER_POUR_ARTICLE.containsMatchIn(cleanBody) || cleanBody in subHeadersNormalized) {
             return true
         }
         if (!endsWithColon && !isWikiHeader) {

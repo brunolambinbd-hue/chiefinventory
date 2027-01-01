@@ -5,6 +5,8 @@ package com.chefinventory.app.utils
  * "[assaisonnement] [de | du | d'] <item>".
  */
 object Ocr4MergerSeasoningHelper {
+    internal const val SEASONING_SALT = "sel"
+    internal const val SEASONING_PEPPER = "poivre"
 
     /**
      * Valide de manière générique et unifiée une tournure d'assaisonnement "[mot-clé] [de | du | d'] <item>".
@@ -42,7 +44,7 @@ object Ocr4MergerSeasoningHelper {
      * @return `true` s'il s'agit d'un sel d'origine valide, `false` sinon.
      */
     fun isSaltWithPrepositionOrigin(line: String, saltOrigins: List<String>): Boolean {
-        return isSeasoningWithPrepositionOrigin(line, "sel", saltOrigins)
+        return isSeasoningWithPrepositionOrigin(line, SEASONING_SALT, saltOrigins)
     }
 
     /**
@@ -53,6 +55,6 @@ object Ocr4MergerSeasoningHelper {
      * @return `true` s'il s'agit d'un poivre d'origine valide, `false` sinon.
      */
     fun isPepperWithPrepositionOrigin(line: String, pepperOrigins: List<String>): Boolean {
-        return isSeasoningWithPrepositionOrigin(line, "poivre", pepperOrigins)
+        return isSeasoningWithPrepositionOrigin(line, SEASONING_PEPPER, pepperOrigins)
     }
 }

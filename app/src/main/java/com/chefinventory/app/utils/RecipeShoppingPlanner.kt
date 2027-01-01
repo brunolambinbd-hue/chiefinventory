@@ -34,23 +34,27 @@ data class RecipeShoppingPlan(
  */
 object RecipeShoppingPlanner {
 
-    private val NON_COUNTABLE_MASS_OR_VOLUME_UNITS = setOf(
-        "g",
-        "g.",
-        "gr",
-        "gr.",
-        "kg",
-        "kg.",
-        "mg",
-        "ml",
-        "cl",
-        "dl",
-        "l",
-        "l.",
-        "oz",
-        "lb",
-        "lbs"
-    )
+    @Volatile
+    private var cachedUnitsVocabRef: OcrVocabulary? = null
+
+    @Volatile
+    private var cachedNonCountableUnits: Set<String>? = null
+
+    internal fun resolveNonCountableMassOrVolumeUnits(
+        vocab: OcrVocabulary = RecipeShoppingBeautifier.loadVocabularySafely(null)
+    ): Set<String> {
+        val existing = cachedNonCountableUnits
+        if (existing != null && cachedUnitsVocabRef === vocab) {
+            return existing
+        }
+        val built = vocab.nonCountableMassOrVolumeUnits
+            .map { it.trim().lowercase(Locale.ROOT) }
+            .filter { it.isNotEmpty() }
+            .toSet()
+        cachedUnitsVocabRef = vocab
+        cachedNonCountableUnits = built
+        return built
+    }
 
     private const val MIN_SINGULARIZE_TOKEN_LENGTH = 4
 
@@ -101,11 +105,8 @@ object RecipeShoppingPlanner {
                 emptyList()
             } else {
                 val stockMatch = stockResolver.resolve(beautifiedReq.ingredientName)
-                if (stockMatch is IngredientStockMatch.OutOfStockExisting) {
-                    val buyableVariants = stockMatch.allMatches.filter {
-                        !StockPolicy.requiresRestockPolicy(it.stockPolicy) && it.effectiveQuantity <= 0.0
-                    }
-                    if (buyableVariants.size > 1) buyableVariants else emptyList()
+                if (stockMatch is IngredientStockMatch.OutOfStockExisting && stockMatch.allMatches.size > 1) {
+                    stockMatch.allMatches
                 } else {
                     emptyList()
                 }
@@ -292,7 +293,7 @@ object RecipeShoppingPlanner {
             return recipeQuantity to cleanRecipeUnit
         }
         if (recipeQuantity != null && recipeQuantity > 0.0) {
-            val isMassOrVolume = cleanLinkedUnit.lowercase(Locale.ROOT) in NON_COUNTABLE_MASS_OR_VOLUME_UNITS
+            val isMassOrVolume = cleanLinkedUnit.lowercase(Locale.ROOT) in resolveNonCountableMassOrVolumeUnits()
             return if (isMassOrVolume) {
                 recipeQuantity to null
             } else {
@@ -342,7 +343,7 @@ object RecipeShoppingPlanner {
      * @param value Chaîne optionnelle.
      * @return Chaîne trimmée non vide ou `null`.
      */
-    private fun normalizeNonBlank(value: String?): String? {
+    internal fun normalizeNonBlank(value: String?): String? {
         if (value == null) {
             return null
         }
@@ -450,9 +451,7 @@ object RecipeShoppingPlanner {
         val chosenName = chosenIngredient?.name?.trim().orEmpty()
         val baseName = when {
             chosenName.isNotEmpty() -> chosenName
-            rawFallback.isNotEmpty() -> rawFallback.replaceFirstChar { ch ->
-                if (ch.isLowerCase()) ch.titlecase(Locale.getDefault()) else ch.toString()
-            }
+            rawFallback.isNotEmpty() -> TextNormalizer.capitalizeFirstChar(rawFallback)
             else -> parsed.ingredientName.trim()
         }
         if (baseName.isBlank()) {

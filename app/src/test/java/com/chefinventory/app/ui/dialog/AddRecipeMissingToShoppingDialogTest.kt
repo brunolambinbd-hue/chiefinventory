@@ -450,4 +450,58 @@ class AddRecipeMissingToShoppingDialogTest {
             controller.destroy()
         }
     }
+
+    @Test
+    fun testFormatCandidateLabel_AlreadyInListWithMultipleVariants_CapitalizeAndBuyWithoutCard() {
+        val appContext = ApplicationProvider.getApplicationContext<android.content.Context>()
+
+        // 1. formatCandidateLabel : plusieurs variantes mais déjà en liste de courses -> pas de "(2 choix)" + suffixe présent (L35)
+        val milkA = Ingredient(id = 10L, name = "Lait entier", quantity = 0.0, stockPolicy = StockPolicy.ON_DEMAND)
+        val milkB = Ingredient(id = 11L, name = "Lait demi-écrémé", quantity = 0.0, stockPolicy = StockPolicy.ON_DEMAND)
+        val candidateAlreadyInList = MissingShoppingCandidate(
+            recipeIngredient = RecipeIngredient(recipeId = 1L, ingredientName = "lait", quantityRequired = 25.0, unit = "cl"),
+            displayLabel = "25 cl de lait",
+            alreadyInStockShoppingList = true,
+            preselected = false,
+            matchingVariantIngredients = listOf(milkA, milkB)
+        )
+        val label = AddRecipeMissingToShoppingDialog.formatCandidateLabel(appContext, candidateAlreadyInList)
+        assertThat(label).doesNotContain("(2")
+        assertThat(label).contains(appContext.getString(R.string.dialog_add_missing_already_in_list_suffix))
+
+        // 2. capitalizeFirstChar : vide, minuscule, majuscule
+        assertThat(AddRecipeMissingToShoppingDialog.capitalizeFirstChar("")).isEmpty()
+        assertThat(AddRecipeMissingToShoppingDialog.capitalizeFirstChar("lait")).isEqualTo("Lait")
+        assertThat(AddRecipeMissingToShoppingDialog.capitalizeFirstChar("Lait")).isEqualTo("Lait")
+
+        // 3. resolveVariantsSequentially : clic sur la dernière option "sans fiche liée" -> accumulated[key] = null (L258)
+        val controller = Robolectric.buildActivity(MatchRecipeInventoryActivity::class.java).setup()
+        val activity: AppCompatActivity = controller.get()
+        try {
+            var resolvedMap: Map<String, Ingredient?>? = null
+            AddRecipeMissingToShoppingDialog.resolveVariantsSequentially(
+                context = activity,
+                queue = listOf("lait" to candidateAlreadyInList),
+                index = 0,
+                accumulated = LinkedHashMap(),
+                onAllResolved = { resolvedMap = it }
+            )
+            val variantDialog = ShadowAlertDialog.getLatestDialog() as AlertDialog
+            assertThat(variantDialog.isShowing).isTrue()
+            val listView = variantDialog.listView
+            val withoutCardIdx = listView.count - 1
+            listView.performItemClick(
+                listView.getChildAt(withoutCardIdx),
+                withoutCardIdx,
+                listView.adapter.getItemId(withoutCardIdx)
+            )
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+            val result = requireNotNull(resolvedMap)
+            assertThat(result.containsKey("lait")).isTrue()
+            assertThat(result["lait"]).isNull()
+        } finally {
+            controller.destroy()
+        }
+    }
 }

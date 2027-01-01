@@ -78,6 +78,7 @@ class BarcodeScannerDialogTest {
         val mockGmsScanner = mock<com.google.mlkit.vision.codescanner.GmsBarcodeScanner>()
         BarcodeScannerDialog.cameraScannerLauncher = { _, _, _ -> }
         BarcodeScannerDialog.scannerClientProvider = { _, _ -> mockGmsScanner }
+        BarcodeScannerDialog.useMultiFrameScanner = true
         BarcodeScannerDialog.databaseProvider = { mockDatabase }
         BarcodeScannerDialog.repositoryProvider = { mockOffRepo }
         BarcodeScannerDialog.activityLauncher = { _, _ -> }
@@ -89,6 +90,7 @@ class BarcodeScannerDialogTest {
         val mockGmsScanner = mock<com.google.mlkit.vision.codescanner.GmsBarcodeScanner>()
         com.chefinventory.app.network.OpenFoodFactsApiClient.resetBaseUrlProvider()
         BarcodeScannerDialog.scannerClientProvider = { _, _ -> mockGmsScanner }
+        BarcodeScannerDialog.useMultiFrameScanner = true
         BarcodeScannerDialog.databaseProvider = { mockDatabase }
         BarcodeScannerDialog.repositoryProvider = null
         BarcodeScannerDialog.activityLauncher = { _, _ -> }
@@ -528,5 +530,67 @@ class BarcodeScannerDialogTest {
         BarcodeScannerDialog.launchPreferredScanner(mockContext, scope, isEntryMode = false)
         assertThat(launchedIntent?.getStringExtra(com.chefinventory.app.ui.actvity.BarcodeScannerActivity.EXTRA_HOME_SCAN_MODE))
             .isEqualTo(com.chefinventory.app.ui.actvity.BarcodeScannerActivity.MODE_EXIT)
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testLaunchPreferredScanner_FallbackErrorsAndEntryExitBulkPrefixBranches() = runBlocking {
+        val scope = kotlinx.coroutines.CoroutineScope(testDispatcher)
+
+        // 1. Getter useMultiFrameScanner (L113) + repli GMS quand useMultiFrameScanner == false (L120)
+        assertThat(BarcodeScannerDialog.useMultiFrameScanner).isTrue()
+        val mockGmsScanner = mock<com.google.mlkit.vision.codescanner.GmsBarcodeScanner>()
+        @Suppress("UNCHECKED_CAST")
+        val mockTask = mock<com.google.android.gms.tasks.Task<com.google.mlkit.vision.barcode.common.Barcode>>()
+        whenever(mockGmsScanner.startScan()).thenReturn(mockTask)
+        whenever(mockTask.addOnSuccessListener(any())).thenReturn(mockTask)
+        whenever(mockTask.addOnFailureListener(any())).thenReturn(mockTask)
+
+        BarcodeScannerDialog.cameraScannerLauncher = null
+        BarcodeScannerDialog.useMultiFrameScanner = false
+        BarcodeScannerDialog.scannerClientProvider = { _, _ -> mockGmsScanner }
+        BarcodeScannerDialog.launchPreferredScanner(mockContext, scope, isEntryMode = true)
+        org.mockito.kotlin.verify(mockGmsScanner).startScan()
+
+        // 2. activityLauncher == null -> appel direct context.startActivity(intent) (L126)
+        BarcodeScannerDialog.useMultiFrameScanner = true
+        BarcodeScannerDialog.activityLauncher = null
+        BarcodeScannerDialog.launchPreferredScanner(mockContext, scope, isEntryMode = true)
+        org.mockito.kotlin.verify(mockContext).startActivity(any())
+
+        // 3. Exceptions dans launchPreferredScanner (message présent et message nul) -> toast d'erreur (L128-133)
+        val shownToasts = mutableListOf<String>()
+        BarcodeScannerDialog.toastShower = { _, msg, _ -> shownToasts.add(msg) }
+        BarcodeScannerDialog.activityLauncher = { _, _ -> throw RuntimeException("Viseur bloqué") }
+        BarcodeScannerDialog.launchPreferredScanner(mockContext, scope, isEntryMode = true)
+        BarcodeScannerDialog.activityLauncher = { _, _ -> throw RuntimeException(null as String?) }
+        BarcodeScannerDialog.launchPreferredScanner(mockContext, scope, isEntryMode = false)
+        assertThat(shownToasts).hasSize(2)
+
+        // 4. Exception lors du lancement de l'activité produit en Mode Entrée (L224-225)
+        BarcodeScannerDialog.databaseProvider = { mockDatabase }
+        BarcodeScannerDialog.repositoryProvider = { mockOffRepo }
+        BarcodeScannerDialog.activityLauncher = { _, _ -> throw RuntimeException("StartActivity failure") }
+        BarcodeScannerDialog.processBarcodeScan(mockContext, scope, "3017620422003", isEntryMode = true, customDatabase = mockDatabase)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        // 5. Mode Sortie avec code vrac GS1 (2720150006308 -> lookupKey = 2720150) (L236-238)
+        BarcodeScannerDialog.activityLauncher = { _, _ -> }
+        val nonMatchNullDesc = Ingredient(id = 401L, name = "Carottes", description = null, quantity = 3.0)
+        val nonMatchOtherDesc = Ingredient(id = 402L, name = "Poires", description = "EAN: 9999999", quantity = 3.0)
+        val matchByDescPrefix = Ingredient(id = 403L, name = "Pommes bio", description = "Vrac\nEAN: 2720150", quantity = 2.0, unit = "kg")
+        whenever(mockIngredientDao.getAllSync()).thenReturn(
+            listOf(nonMatchNullDesc, nonMatchOtherDesc, matchByDescPrefix)
+        )
+        BarcodeScannerDialog.processBarcodeScan(mockContext, scope, "2720150006308", isEntryMode = false, customDatabase = mockDatabase)
+        testDispatcher.scheduler.advanceUntilIdle()
+        org.mockito.kotlin.verify(mockIngredientDao).update(matchByDescPrefix.copy(quantity = 1.0))
+
+        // Match par préfixe vrac dans le nom (L237)
+        val matchByNamePrefix = Ingredient(id = 404L, name = "Pommes 2720150", description = null, quantity = 4.0, unit = "kg")
+        whenever(mockIngredientDao.getAllSync()).thenReturn(listOf(matchByNamePrefix))
+        BarcodeScannerDialog.processBarcodeScan(mockContext, scope, "2720150004809", isEntryMode = false, customDatabase = mockDatabase)
+        testDispatcher.scheduler.advanceUntilIdle()
+        org.mockito.kotlin.verify(mockIngredientDao).update(matchByNamePrefix.copy(quantity = 3.0))
     }
 }

@@ -69,7 +69,7 @@ object Ocr5BeautifierInstruction {
             val cleanLine = OcrInstructionUtils.stripSingleLeadingAlphaOrBulletPrefix(line)
             val lineWithElision = fixFrenchInstructionElisions(cleanLine, vocab, offTaxonomyList)
             val hasAction = OcrInstructionUtils.hasActionVerb(lineWithElision, stepActionKeywords)
-            val isPureNoiseInstruction = !hasAction && lineWithElision.none { it.isDigit() } && lineWithElision.replace(Regex("[^\\p{L}]"), "").length <= 4
+            val isPureNoiseInstruction = !hasAction && lineWithElision.none { it.isDigit() } && lineWithElision.replace(TextNormalizer.NON_LETTER, "").length <= 4
             if (isPureNoiseInstruction) return@mapNotNull null
 
             val startsWithActionVerb = stepActionKeywords.any { verb ->
@@ -149,10 +149,7 @@ object Ocr5BeautifierInstruction {
             current = cleanImpossibleHyphens(current, vocab)
 
             // Capitalisation initiale et ponctuation finale
-            val first = current[0]
-            if (first.isLowerCase()) {
-                current = first.titlecase() + current.substring(1)
-            }
+            current = TextNormalizer.capitalizeFirstChar(current)
 
             current = OcrTextUtils.ensureSentenceEndingPunctuation(current, vocab.sentenceEndingPunctuation)
 
@@ -162,8 +159,8 @@ object Ocr5BeautifierInstruction {
 
         val wineWords = detectedWineList.flatMap { wineLine ->
             OcrLevenshteinUtils.stripAccents(wineLine.lowercase())
-                .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
-                .split(Regex("\\s+"))
+                .replace(OcrRegexes.Beautifier.NON_ALNUM_UNICODE_OR_SPACE, " ")
+                .split(TextNormalizer.MULTI_SPACES)
                 .filter { it.length >= 4 }
         }.toSet()
 
@@ -173,8 +170,8 @@ object Ocr5BeautifierInstruction {
                 val hasAction = OcrInstructionUtils.hasActionVerb(inst, stepActionKeywords)
                 if (!hasAction) {
                     val candidateWords = OcrLevenshteinUtils.stripAccents(inst.lowercase())
-                        .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
-                        .split(Regex("\\s+"))
+                        .replace(OcrRegexes.Beautifier.NON_ALNUM_UNICODE_OR_SPACE, " ")
+                        .split(TextNormalizer.MULTI_SPACES)
                         .filter { it.length >= 4 }
 
                     val isWineLeakage = candidateWords.isNotEmpty() && candidateWords.all { cWord ->
@@ -237,9 +234,9 @@ object Ocr5BeautifierInstruction {
         val fullDictionary = (vocab.commonIngredientsNoQty + offTaxonomyList).distinct()
         if (fullDictionary.isEmpty()) return line
 
-        val words = line.split(Regex("\\s+"))
+        val words = line.split(TextNormalizer.MULTI_SPACES)
         val corrected = words.map { word ->
-            val clean = word.trim().trim('.', ',', ';', ':', '!', '?', '•', '-', '*')
+            val clean = TextNormalizer.trimWordPunctuation(word.trim())
             val lower = clean.lowercase()
             if (lower.startsWith("l") && lower.length >= 4 && !lower.startsWith("l'")) {
                 val potentialNoun = lower.substring(1)
@@ -274,7 +271,7 @@ object Ocr5BeautifierInstruction {
         val hyphenatedPrefixesSet = vocab.hyphenatedPrefixes.map { it.lowercase().trim() }.toSet()
         val cliticsSet = vocab.imperativePronounClitics.map { it.lowercase().trim() }.toSet()
 
-        return Regex("(?i)\\b(\\p{L}{2,})-+(?=\\s+|[,.;:!?]|$)").replace(text) { match ->
+        return OcrRegexes.Beautifier.TRAILING_IMPOSSIBLE_HYPHEN.replace(text) { match ->
             val baseWord = match.groupValues[1]
             val baseLower = baseWord.lowercase()
 

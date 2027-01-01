@@ -260,7 +260,7 @@ class CanonicalIngredientResolver(
         return null
     }
 
-    private fun findLongestFrenchCanonicalLength(tokens: List<String>): Int {
+    internal fun findLongestFrenchCanonicalLength(tokens: List<String>): Int {
         val maxWindow = minOf(tokens.size, 4)
         for (window in maxWindow downTo 1) {
             for (start in 0..<(tokens.size - window + 1)) {
@@ -277,7 +277,7 @@ class CanonicalIngredientResolver(
         return 0
     }
 
-    private fun tokenizePreservingAccents(rawText: String): List<String> {
+    internal fun tokenizePreservingAccents(rawText: String): List<String> {
         val cleaned = rawText
             .lowercase(Locale.ROOT)
             .replace(NON_LETTER_DIGIT_ACCENT_REGEX, " ")
@@ -285,7 +285,7 @@ class CanonicalIngredientResolver(
         return if (cleaned.isEmpty()) emptyList() else TextNormalizer.MULTI_SPACES.split(cleaned)
     }
 
-    private fun isAccentCompatibleSingleForeignToken(
+    internal fun isAccentCompatibleSingleForeignToken(
         rawTokenLower: String,
         normalizedKey: String
     ): Boolean {
@@ -392,8 +392,8 @@ class CanonicalIngredientResolver(
         if (tokens.isEmpty()) return null
         val maxWindow = minOf(tokens.size, 5)
         for (window in maxWindow downTo 1) {
-            val maxStart = if (requireHeadAnchor) 0 else tokens.size - window
-            for (start in 0..maxStart) {
+            val startLimit = if (requireHeadAnchor) 1 else tokens.size - window + 1
+            for (start in 0..<startLimit) {
                 val slice = tokens.subList(start, start + window)
                 if (window == 1 && slice[0] in ignoredSingleTokens) continue
                 val phrase = slice.joinToString(" ")

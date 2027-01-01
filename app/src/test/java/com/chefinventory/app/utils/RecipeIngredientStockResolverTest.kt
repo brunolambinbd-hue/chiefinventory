@@ -253,4 +253,50 @@ class RecipeIngredientStockResolverTest {
         val safran = stockResolver.resolve("safran")
         assertThat(safran.visualState).isEqualTo(IngredientStockVisualState.TO_BUY)
     }
+
+    @Test
+    fun testEdgeCases_DefaultArgsBlankNamesBroadAncestorRejectionNonCanonicalFallbackAndForeignSuggestion() {
+        // 1. Constructeur avec valeurs par défaut (L83) + ingrédient garde-manger au nom vidé par nettoyage (L125-126)
+        val defaultResolver = RecipeIngredientStockResolver(
+            listOf(
+                Ingredient(id = 60L, name = "200 g", quantity = 1.0),
+                Ingredient(id = 61L, name = "Farine", quantity = 1.0)
+            )
+        )
+        assertThat(defaultResolver.resolve("farine")).isInstanceOf(IngredientStockMatch.InStock::class.java)
+        // Requête non vide dont le nom nettoyé est vide (L180-181)
+        assertThat(defaultResolver.computeMatch("200 g")).isEqualTo(IngredientStockMatch.Missing("200 g"))
+        assertThat(defaultResolver.resolve("---")).isEqualTo(IngredientStockMatch.Missing("---"))
+
+        // 2. Ancêtre générique rejeté (areMatchesEquivalent == false, L202) + repli nonCanonicalItems (L207-208) + traduction étrangère (L274, L276, L279)
+        val taxonomy = listOf(
+            OpenFoodFactsTaxonomy(cleanName = "huile végétale", canonicalId = "en:vegetable-oil"),
+            OpenFoodFactsTaxonomy(cleanName = "huile d'olive", canonicalId = "en:olive-oil", parentsStr = "en:vegetable-oil"),
+            OpenFoodFactsTaxonomy(cleanName = "kalamansi", canonicalId = "en:kalamansi"),
+            OpenFoodFactsTaxonomy(cleanName = "lasagnes", canonicalId = "en:lasagne", multilingualNames = "lasaña")
+        )
+        val canonicalResolver = CanonicalIngredientResolver(taxonomy)
+        val pantry = listOf(
+            Ingredient(id = 70L, name = "Huile d'olive", quantity = 1.0),
+            // Non résolu canoniquement (double 's' + mot non filtré "maison"), mais matché par repli texte replié
+            Ingredient(id = 71L, name = "Kalamanssi maison", quantity = 2.0)
+        )
+        val stockResolver = RecipeIngredientStockResolver(pantry, canonicalResolver)
+
+        // Ancêtre en:vegetable-oil présent dans byAncestorId mais non substituable -> Missing (L202 false)
+        assertThat(stockResolver.resolve("huile végétale"))
+            .isEqualTo(IngredientStockMatch.Missing("Huile végétale"))
+
+        // Ingrédient requis canonique satisfait par nonCanonicalItems via TEXT_FALLBACK (L207-208)
+        val kalamansiMatch = stockResolver.resolve("kalamansi")
+        assertThat(kalamansiMatch).isInstanceOf(IngredientStockMatch.InStock::class.java)
+        assertThat((kalamansiMatch as IngredientStockMatch.InStock).ingredient.id).isEqualTo(71L)
+
+        // buildSuggestedName : nom étranger traduit (L274), raw blanc avec/sans canonicalMatch (L276, L279)
+        assertThat(stockResolver.buildSuggestedName("lasaña", null)).isEqualTo("Lasagnes")
+        assertThat(
+            stockResolver.buildSuggestedName("   ", CanonicalMatch("en:lasagne", "lasagnes", emptySet()))
+        ).isEqualTo("Lasagnes")
+        assertThat(stockResolver.buildSuggestedName("   ", null)).isEmpty()
+    }
 }
