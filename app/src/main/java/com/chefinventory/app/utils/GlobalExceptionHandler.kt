@@ -1,9 +1,11 @@
 package com.chefinventory.app.utils
 
 import android.content.Context
-import android.content.Intent
 import android.os.Build
+import androidx.annotation.StringRes
+import com.chefinventory.app.R
 import com.chefinventory.app.ui.actvity.CrashActivity
+import com.parabd.lib.traceability.utils.BreadcrumbManager
 import java.io.File
 import java.io.FileWriter
 import java.text.SimpleDateFormat
@@ -57,19 +59,12 @@ class GlobalExceptionHandler internal constructor(
             return
         }
 
-        val stackTrace = e.stackTraceToString()
-        val userFriendlyMessage = analyzeException(e)
-
-        val fullReport = "$userFriendlyMessage\n\n--- DÉTAILS TECHNIQUES ---\n$stackTrace"
+        val fullReport = buildCrashReport(e)
 
         writeErrorToLog(fullReport)
 
         try {
-            val intent = Intent(applicationContext, CrashActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                putExtra(CrashActivity.EXTRA_CRASH_INFO, fullReport)
-            }
-            applicationContext.startActivity(intent)
+            applicationContext.startActivity(CrashActivity.createIntent(applicationContext, fullReport))
         } catch (_: Exception) {
             defaultHandler?.uncaughtException(t, e)
             return
@@ -81,6 +76,32 @@ class GlobalExceptionHandler internal constructor(
             terminateProcess()
         }
     }
+
+    /**
+     * Construit le rapport complet de crash incluant l'analyse lisible, le journal de vol
+     * [BreadcrumbManager] (s'il est non vide) et la trace technique complète.
+     */
+    internal fun buildCrashReport(
+        e: Throwable,
+        breadcrumbs: List<String> = BreadcrumbManager.getBreadcrumbs()
+    ): String {
+        val stackTrace = e.stackTraceToString()
+        val userFriendlyMessage = analyzeException(e)
+        val flightLogHeader = safeString(R.string.crash_section_flight_log, "--- JOURNAL DE VOL (TDO) ---")
+        val technicalHeader = safeString(R.string.crash_section_technical_details, "--- DÉTAILS TECHNIQUES ---")
+        val flightLogSection = if (breadcrumbs.isNotEmpty()) {
+            "\n\n$flightLogHeader\n${breadcrumbs.joinToString("\n")}"
+        } else {
+            ""
+        }
+        return "$userFriendlyMessage$flightLogSection\n\n$technicalHeader\n$stackTrace"
+    }
+
+    private fun safeString(@StringRes resId: Int, fallback: String): String =
+        runCatching { applicationContext.getString(resId) }
+            .getOrNull()
+            ?.takeIf { it.isNotBlank() }
+            ?: fallback
 
     companion object {
         private const val CRASH_EXIT_CODE = 10
@@ -140,22 +161,47 @@ class GlobalExceptionHandler internal constructor(
         val stackTrace = e.stackTraceToString()
 
         return when {
-            stackTrace.contains("RoomOpenHelper") || stackTrace.contains("migration") -> 
-                "🏠 PROBLÈME DE BASE DE DONNÉES :\nLa structure des données a changé. Si le crash persiste, essayez de 'Vider les données' de l'application dans les paramètres Android."
-            
-            e is android.content.ActivityNotFoundException -> 
-                "🧭 ACTIVITÉ INTROUVABLE :\nL'application a essayé d'ouvrir un écran qui n'est pas déclaré dans le Manifest. Vérifiez le fichier AndroidManifest.xml."
-            
-            e is OutOfMemoryError -> 
-                "💾 MÉMOIRE SATURÉE :\nL'application n'a plus assez de mémoire vive. Cela arrive souvent lors du traitement d'images très lourdes."
-            
-            stackTrace.contains("NullPointerException") -> 
-                "🎯 ERREUR DE RÉFÉRENCE VIDE :\nL'application a tenté d'utiliser un objet qui n'existe pas encore ou qui a été supprimé."
-            
-            stackTrace.contains("IllegalArgumentException") && stackTrace.contains("addSource") ->
-                "🔄 CONFLIT DE DONNÉES (LiveData) :\nUn problème est survenu lors de la mise à jour des informations à l'écran (souvent lié aux filtres de recherche)."
+            stackTrace.contains("RoomOpenHelper") || stackTrace.contains("migration") ->
+                safeString(
+                    R.string.crash_diag_database,
+                    "🏠 PROBLÈME DE BASE DE DONNÉES :\nLa structure des données a changé. Si le crash persiste, essayez de 'Vider les données' de l'application dans les paramètres Android."
+                )
 
-            else -> "❌ ERREUR INCONNUE :\nL'application a rencontré un problème inattendu."
+            e is android.content.ActivityNotFoundException ->
+                safeString(
+                    R.string.crash_diag_activity_not_found,
+                    "🧭 ACTIVITÉ INTROUVABLE :\nL'application a essayé d'ouvrir un écran qui n'est pas déclaré dans le Manifest. Vérifiez le fichier AndroidManifest.xml."
+                )
+
+            e is OutOfMemoryError ->
+                safeString(
+                    R.string.crash_diag_out_of_memory,
+                    "💾 MÉMOIRE SATURÉE :\nL'application n'a plus assez de mémoire vive. Cela arrive souvent lors du traitement d'images très lourdes."
+                )
+
+            stackTrace.contains("NullPointerException") ->
+                safeString(
+                    R.string.crash_diag_null_pointer,
+                    "🎯 ERREUR DE RÉFÉRENCE VIDE :\nL'application a tenté d'utiliser un objet qui n'existe pas encore ou qui a été supprimé."
+                )
+
+            stackTrace.contains("NotFoundException") ||
+                stackTrace.contains(TraceMessages.Main.STARTUP_RESOURCE_CHECK_FAILED_UNEXPECTEDLY) ->
+                safeString(
+                    R.string.crash_diag_resources,
+                    "📦 RESSOURCES CORROMPUES OU MANQUANTES :\nDes ressources internes indispensables au démarrage sont inaccessibles. Essayez de réinstaller l'application."
+                )
+
+            stackTrace.contains("IllegalArgumentException") && stackTrace.contains("addSource") ->
+                safeString(
+                    R.string.crash_diag_livedata_conflict,
+                    "🔄 CONFLIT DE DONNÉES (LiveData) :\nUn problème est survenu lors de la mise à jour des informations à l'écran (souvent lié aux filtres de recherche)."
+                )
+
+            else -> safeString(
+                R.string.crash_diag_unknown,
+                "❌ ERREUR INCONNUE :\nL'application a rencontré un problème inattendu."
+            )
         }
     }
 

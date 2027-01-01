@@ -1,5 +1,6 @@
 package com.chefinventory.app.ui.actvity
 
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
@@ -12,23 +13,20 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.chefinventory.app.ChefInventoryApplication
+import com.chefinventory.app.R
 import com.chefinventory.app.databinding.ActivityRecipeCategoryListBinding
 import com.chefinventory.app.model.LocationType
 import com.chefinventory.app.ui.adapter.RecipeCategoryAdapter
 import com.chefinventory.app.ui.viewmodel.RecipeCategoryViewModel
 import com.chefinventory.app.ui.viewmodel.ViewModelFactory
+import com.chefinventory.app.utils.TraceMessages
+import com.parabd.lib.traceability.utils.LogManager
 
 /**
  * Activity listing recipe categories (Entrées, Plats, Desserts, etc.)
  * with Edge-to-Edge system bar inset handling.
  */
 class RecipeCategoryListActivity : AppCompatActivity() {
-
-    companion object {
-        /** Allows layout/inset Robolectric UI tests to skip asynchronous SQLite disk loading. */
-        @Volatile
-        internal var skipAutoLoadForTests: Boolean = false
-    }
 
     private lateinit var binding: ActivityRecipeCategoryListBinding
     private lateinit var adapter: RecipeCategoryAdapter
@@ -62,18 +60,15 @@ class RecipeCategoryListActivity : AppCompatActivity() {
 
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.title = "Type de Recettes"
+        supportActionBar?.title = getString(R.string.recipe_categories_title)
+        LogManager.i(TAG, TraceMessages.RecipeCategoryList.SCREEN_OPENED)
 
         setupRecyclerView()
-        if (!skipAutoLoadForTests) {
-            observeViewModel()
-        }
+        observeViewModel()
 
         binding.fabManageCategories.setOnClickListener {
-            val intent = Intent(this, LocationManagementActivity::class.java).apply {
-                putExtra(LocationManagementActivity.EXTRA_LOCATION_TYPE, LocationType.RECIPE.ordinal)
-            }
-            startActivity(intent)
+            LogManager.i(TAG, TraceMessages.RecipeCategoryList.OPENING_CATEGORY_MANAGEMENT)
+            startActivity(createManageCategoriesIntent(this))
         }
     }
 
@@ -82,11 +77,20 @@ class RecipeCategoryListActivity : AppCompatActivity() {
      */
     private fun setupRecyclerView() {
         adapter = RecipeCategoryAdapter { categoryInfo ->
-            val intent = Intent(this, RecipeListActivity::class.java).apply {
-                putExtra(RecipeListActivity.EXTRA_CATEGORY_ID, categoryInfo.categoryId)
-                putExtra(RecipeListActivity.EXTRA_CATEGORY_NAME, categoryInfo.categoryName)
-            }
-            startActivity(intent)
+            LogManager.i(
+                TAG,
+                TraceMessages.RecipeCategoryList.openingCategory(
+                    categoryId = categoryInfo.categoryId,
+                    categoryName = categoryInfo.categoryName
+                )
+            )
+            startActivity(
+                RecipeListActivity.createCategoryIntent(
+                    context = this,
+                    categoryId = categoryInfo.categoryId,
+                    categoryName = categoryInfo.categoryName
+                )
+            )
         }
         binding.rvRecipeCategories.layoutManager = LinearLayoutManager(this)
         binding.rvRecipeCategories.adapter = adapter
@@ -100,7 +104,6 @@ class RecipeCategoryListActivity : AppCompatActivity() {
             val isEmpty = categories.isNullOrEmpty()
             binding.rvRecipeCategories.isVisible = !isEmpty
             binding.tvEmptyCategories.isVisible = isEmpty
-
             adapter.submitList(categories)
         }
     }
@@ -117,5 +120,17 @@ class RecipeCategoryListActivity : AppCompatActivity() {
             return true
         }
         return super.onOptionsItemSelected(item)
+    }
+
+    companion object {
+        private const val TAG = "RecipeCategoryListActivity"
+
+        fun createIntent(context: Context): Intent =
+            Intent(context, RecipeCategoryListActivity::class.java)
+
+        internal fun createManageCategoriesIntent(context: Context): Intent =
+            Intent(context, LocationManagementActivity::class.java).apply {
+                putExtra(LocationManagementActivity.EXTRA_LOCATION_TYPE, LocationType.RECIPE.ordinal)
+            }
     }
 }

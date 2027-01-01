@@ -365,5 +365,19 @@ abstract class AppDatabase : RoomDatabase() {
             INSTANCE?.close()
             INSTANCE = null
         }
+
+        /**
+         * Injects an in-memory or custom [AppDatabase] instance for instrumented and unit tests,
+         * closing any previously cached singleton first.
+         */
+        @androidx.annotation.VisibleForTesting
+        internal fun setInstanceForTesting(database: AppDatabase?) {
+            synchronized(this) {
+                if (INSTANCE !== database) {
+                    INSTANCE?.close()
+                    INSTANCE = database
+                }
+            }
+        }
     }
 }

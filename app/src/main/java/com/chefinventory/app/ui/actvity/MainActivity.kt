@@ -22,9 +22,14 @@ import com.chefinventory.app.ui.adapter.ShoppingListAdapter
 import com.chefinventory.app.ui.dialog.BarcodeScannerDialog
 import com.chefinventory.app.ui.viewmodel.MainViewModel
 import com.chefinventory.app.ui.viewmodel.ViewModelFactory
+import com.chefinventory.app.utils.DiagnosticReport
 import com.chefinventory.app.utils.ResourceHealthChecker
+import com.chefinventory.app.utils.TraceMessages
 import com.chefinventory.app.utils.setOnSingleClickListener
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.navigation.NavigationView
+import com.parabd.lib.traceability.utils.LogManager
+import com.parabd.lib.traceability.utils.uException
 
 class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelectedListener {
 
@@ -51,19 +56,47 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
         checkResourcesOnStartup()
     }
 
-    private fun checkResourcesOnStartup() {
-        val report = ResourceHealthChecker.check(this)
-        if (!report.isHealthy) {
-            com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.main_ocr_incomplete_title)
-                .setMessage(R.string.main_ocr_incomplete_message)
-                .setCancelable(false)
-                .setPositiveButton(R.string.main_ocr_incomplete_action) { dialog, _ ->
-                    dialog.dismiss()
-                    ResourceDiagnosticActivity.start(this)
-                }
-                .show()
+    internal fun checkResourcesOnStartup(
+        healthCheck: () -> DiagnosticReport = { ResourceHealthChecker.check(this) }
+    ) {
+        val report = try {
+            healthCheck()
+        } catch (e: Exception) {
+            throw LogManager.uException(
+                TAG,
+                TraceMessages.Main.STARTUP_RESOURCE_CHECK_FAILED_UNEXPECTEDLY,
+                e
+            )
         }
+
+        if (report.isHealthy) {
+            LogManager.i(TAG, TraceMessages.Main.startupResourceCheckOk(report.checkedCount))
+            return
+        }
+
+        val failedResources = report.issues.joinToString(", ") { it.resourceName }
+        LogManager.u(
+            TAG,
+            TraceMessages.Main.startupResourceCheckFailed(
+                issueCount = report.issues.size,
+                checkedCount = report.checkedCount,
+                failedResources = failedResources
+            )
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.main_ocr_incomplete_title)
+            .setMessage(R.string.main_ocr_incomplete_message)
+            .setCancelable(false)
+            .setPositiveButton(R.string.main_ocr_incomplete_action) { dialog, _ ->
+                LogManager.i(TAG, TraceMessages.Main.OPENING_RESOURCE_DIAGNOSTIC)
+                dialog.dismiss()
+                ResourceDiagnosticActivity.start(this)
+            }
+            .setNegativeButton(R.string.main_ocr_incomplete_continue) { dialog, _ ->
+                LogManager.w(TAG, TraceMessages.Main.CONTINUED_DEGRADED_MODE)
+                dialog.dismiss()
+            }
+            .show()
     }
 
     private fun setupToolbarAndDrawer() {
@@ -222,6 +255,8 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
     }
 
     companion object {
+        private const val TAG = "MainActivity"
+
         /**
          * Formate le bandeau de synthèse de la liste de courses sur l'écran d'accueil en distinguant
          * un stock non encore initialisé (`totalIngredientsCount == 0`) d'un garde-manger complet.

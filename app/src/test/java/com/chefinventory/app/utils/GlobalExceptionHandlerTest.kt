@@ -3,6 +3,8 @@ package com.chefinventory.app.utils
 import android.content.Context
 import com.google.common.truth.Truth.assertThat
 import com.parabd.lib.traceability.CoveredRequirement
+import com.parabd.lib.traceability.utils.BreadcrumbManager
+import com.parabd.lib.traceability.utils.LogManager
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -23,6 +25,8 @@ class GlobalExceptionHandlerTest {
     @Before
     fun setUp() {
         savedDefaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+        BreadcrumbManager.clear()
+        LogManager.forceLoggable = false
     }
 
     /**
@@ -31,6 +35,8 @@ class GlobalExceptionHandlerTest {
     @After
     fun tearDown() {
         Thread.setDefaultUncaughtExceptionHandler(savedDefaultHandler)
+        BreadcrumbManager.clear()
+        LogManager.forceLoggable = null
     }
 
     /**
@@ -99,5 +105,45 @@ class GlobalExceptionHandlerTest {
 
         handler.uninstallIfCurrent()
         assertThat(Thread.getDefaultUncaughtExceptionHandler()).isSameInstanceAs(originalHandler)
+    }
+
+    @Test
+    @CoveredRequirement("6.1.2.9")
+    fun testBuildCrashReport_IncludesBreadcrumbsWhenPresentAndOmitsSectionWhenEmpty() {
+        val handler = GlobalExceptionHandler(mock<Context>())
+
+        // 1. Aucun breadcrumb -> pas de section JOURNAL DE VOL
+        val reportWithoutBreadcrumbs = handler.buildCrashReport(IllegalStateException("Boom"))
+        assertThat(reportWithoutBreadcrumbs).doesNotContain("--- JOURNAL DE VOL (TDO) ---")
+        assertThat(reportWithoutBreadcrumbs).contains("--- DÉTAILS TECHNIQUES ---")
+        assertThat(reportWithoutBreadcrumbs).contains("IllegalStateException: Boom")
+
+        // 2. Avec breadcrumbs enregistrés via LogManager -> section JOURNAL DE VOL incluse dans l'ordre
+        LogManager.i("TEST", "Ouverture écran accueil")
+        LogManager.w("TEST", "Fallback saisie manuelle")
+        val reportWithBreadcrumbs = handler.buildCrashReport(OutOfMemoryError("Heap full"))
+        assertThat(reportWithBreadcrumbs).contains("MÉMOIRE SATURÉE")
+        assertThat(reportWithBreadcrumbs).contains("--- JOURNAL DE VOL (TDO) ---")
+        assertThat(reportWithBreadcrumbs).contains("[EXPECTED] Ouverture écran accueil")
+        assertThat(reportWithBreadcrumbs).contains("[BRANCH_ALT] Fallback saisie manuelle")
+        assertThat(reportWithBreadcrumbs.indexOf("--- JOURNAL DE VOL (TDO) ---"))
+            .isLessThan(reportWithBreadcrumbs.indexOf("--- DÉTAILS TECHNIQUES ---"))
+    }
+
+    @Test
+    @CoveredRequirement("6.1.2.9")
+    fun testBuildCrashReport_DiagnosesStartupResourceFailureAndNotFoundException() {
+        val handler = GlobalExceptionHandler(mock<Context>())
+
+        val notFoundReport = handler.buildCrashReport(
+            android.content.res.Resources.NotFoundException("String resource ID #0x0")
+        )
+        assertThat(notFoundReport).contains("RESSOURCES CORROMPUES OU MANQUANTES")
+
+        val startupFailureReport = handler.buildCrashReport(
+            IllegalStateException("Startup resource check failed unexpectedly", RuntimeException("AssetManager broken"))
+        )
+        assertThat(startupFailureReport).contains("RESSOURCES CORROMPUES OU MANQUANTES")
+        assertThat(startupFailureReport).contains("AssetManager broken")
     }
 }

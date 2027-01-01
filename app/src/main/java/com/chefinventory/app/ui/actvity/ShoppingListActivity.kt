@@ -188,11 +188,13 @@ class ShoppingListActivity : AppCompatActivity() {
         if (rawUri == null || rawUri.isBlank()) {
             return
         }
-        val intent = Intent(this, FullScreenImageActivity::class.java).apply {
-            putExtra(FullScreenImageActivity.EXTRA_IMAGE_URI, rawUri)
-            putExtra(FullScreenImageActivity.EXTRA_TITLE, ingredient.name)
-        }
-        startActivity(intent)
+        startActivity(
+            FullScreenImageActivity.createIngredientIntent(
+                context = this,
+                ingredient = ingredient,
+                imageUri = rawUri
+            )
+        )
     }
 
     /**

@@ -13,6 +13,8 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.chefinventory.app.R
 import com.chefinventory.app.databinding.ActivityCrashBinding
+import com.chefinventory.app.utils.TraceMessages
+import com.parabd.lib.traceability.utils.LogManager
 
 class CrashActivity : AppCompatActivity() {
 
@@ -36,25 +38,63 @@ class CrashActivity : AppCompatActivity() {
             insets
         }
 
-        val crashInfo = intent.getStringExtra(EXTRA_CRASH_INFO)
-        binding.tvErrorDetails.text = crashInfo
+        val rawCrashInfo = intent.getStringExtra(EXTRA_CRASH_INFO)
+        val crashDetails = resolveCrashDetails(rawCrashInfo, getString(R.string.crash_no_details))
+        if (rawCrashInfo.isNullOrBlank()) {
+            LogManager.w(TAG, TraceMessages.Crash.MISSING_CRASH_INFO)
+        } else {
+            LogManager.i(TAG, TraceMessages.Crash.screenOpened(crashDetails.length))
+        }
+        binding.tvErrorDetails.text = crashDetails
 
         binding.btnCopy.setOnClickListener {
-            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val clip = ClipData.newPlainText(getString(R.string.crash_info), crashInfo)
-            clipboard.setPrimaryClip(clip)
-            Toast.makeText(this, getString(R.string.crash_copied_toast), Toast.LENGTH_SHORT).show()
+            copyCrashInfoToClipboard(crashDetails)
         }
 
         binding.btnRestart.setOnClickListener {
-            val intent = Intent(this, MainActivity::class.java)
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-            startActivity(intent)
+            LogManager.i(TAG, TraceMessages.Crash.RESTART_REQUESTED)
+            val restartIntent = Intent(this, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            }
+            startActivity(restartIntent)
             finish()
         }
     }
 
+    internal fun copyCrashInfoToClipboard(
+        details: String,
+        clipboardWriter: (ClipData) -> Unit = { clip ->
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(clip)
+        }
+    ) {
+        try {
+            val clip = ClipData.newPlainText(getString(R.string.crash_info), details)
+            clipboardWriter(clip)
+            LogManager.i(TAG, TraceMessages.Crash.REPORT_COPIED)
+            Toast.makeText(this, getString(R.string.crash_copied_toast), Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            LogManager.e(
+                tag = TAG,
+                prefix = TraceMessages.Crash.COPY_FAILED,
+                throwable = e,
+                fallbackMessage = TraceMessages.Crash.COPY_FALLBACK
+            )
+            Toast.makeText(this, getString(R.string.crash_copy_failed_toast), Toast.LENGTH_SHORT).show()
+        }
+    }
+
     companion object {
+        private const val TAG = "CrashActivity"
         const val EXTRA_CRASH_INFO: String = "EXTRA_CRASH_INFO"
+
+        fun createIntent(context: Context, crashInfo: String): Intent =
+            Intent(context, CrashActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                putExtra(EXTRA_CRASH_INFO, crashInfo)
+            }
+
+        internal fun resolveCrashDetails(rawInfo: String?, fallback: String): String =
+            rawInfo?.takeIf { it.isNotBlank() } ?: fallback
     }
 }

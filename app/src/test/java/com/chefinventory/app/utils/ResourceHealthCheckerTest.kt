@@ -4,6 +4,12 @@ import android.content.Context
 import android.content.res.Resources
 import com.chefinventory.app.R
 import com.google.common.truth.Truth.assertWithMessage
+import com.parabd.lib.traceability.utils.BreadcrumbManager
+import com.parabd.lib.traceability.utils.LogManager
+import com.parabd.lib.traceability.utils.TdoAssertions
+import com.parabd.lib.traceability.utils.TraceConstants
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
@@ -13,6 +19,18 @@ import org.mockito.kotlin.whenever
  * Tests unitaires pour le vérificateur d'intégrité des ressources [ResourceHealthChecker].
  */
 class ResourceHealthCheckerTest {
+
+    @Before
+    fun setUp() {
+        BreadcrumbManager.clear()
+        LogManager.forceLoggable = false
+    }
+
+    @After
+    fun tearDown() {
+        BreadcrumbManager.clear()
+        LogManager.forceLoggable = null
+    }
 
     @Test
     fun `check should report healthy when all resources are valid`() {
@@ -43,6 +61,7 @@ class ResourceHealthCheckerTest {
         assertWithMessage("La liste des anomalies de ressources doit être vide")
             .that(report.issues)
             .isEmpty()
+        TdoAssertions.assertBreadcrumbEmitted(TraceConstants.EXPECTED, "Resource health check OK")
     }
 
     @Test
@@ -62,6 +81,9 @@ class ResourceHealthCheckerTest {
         assertWithMessage("La liste des anomalies de ressources doit être renseignée")
             .that(report.issues)
             .isNotEmpty()
+        TdoAssertions.assertBreadcrumbEmitted(TraceConstants.RECOVERY, "Resource R.array.step_start_verbs inaccessible")
+        TdoAssertions.assertBreadcrumbEmitted(TraceConstants.BRANCH_ALT, "Resource R.string.ocr1_canonical_ingredients_header is blank")
+        TdoAssertions.assertBreadcrumbEmitted(TraceConstants.UNEXPECTED, "Resource health check detected")
     }
 
     @Test

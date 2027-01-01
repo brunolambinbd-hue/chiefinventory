@@ -3,44 +3,34 @@ package com.chefinventory.app.java_integration.utils
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.action.ViewActions.scrollTo
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.chefinventory.app.R
-import com.chefinventory.app.ui.actvity.EditItemActivity
+import com.chefinventory.app.testing.InMemoryDatabaseRule
+import com.chefinventory.app.ui.actvity.EditIngredientActivity
 import com.chefinventory.app.utils.ImageCaptureUtil
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Instrumented UI tests for the image capture workflow.
- *
- * This test verifies that the [ImageCaptureUtil] is correctly initialized and launched
- * from an Activity that uses it, like [EditItemActivity].
+ * Instrumented UI smoke test verifying [ImageCaptureUtil] lifecycle initialization
+ * in [EditIngredientActivity].
  */
 @RunWith(AndroidJUnit4::class)
 class ImageCaptureUtilInstrumentedTest {
 
-    /**
-     * Verifies that launching the image capture process from [EditItemActivity]
-     * does not crash the app.
-     *
-     * This test launches the activity, simulates a user click on the 'take picture' button,
-     * and confirms that the underlying [ImageCaptureUtil] was instantiated at the correct
-     * point in the lifecycle.
-     */
+    @get:Rule
+    val dbRule = InMemoryDatabaseRule(seedDefaultLocations = true)
+
     @Test
-    fun clickingTakePictureButton_inEditItemActivity_doesNotCrash() {
-        // GIVEN: The EditItemActivity is launched. Its onCreate method will correctly
-        // initialize its own instance of ImageCaptureUtil.
-        val scenario = ActivityScenario.launch(EditItemActivity::class.java)
-
-        // WHEN: We simulate a user clicking the "Take Picture" button.
-        onView(withId(R.id.btn_take_picture)).perform(click())
-
-        // THEN: The application does not crash. If it does, the test will fail.
-        // This is a simple but effective smoke test for the lifecycle integration.
-        // A more advanced test would require UI Automator to interact with the camera app.
-
-        scenario.close()
+    fun clickingTakePictureButton_inEditIngredientActivity_doesNotCrash() {
+        ActivityScenario.launch(EditIngredientActivity::class.java).use {
+            onView(withId(R.id.btn_take_picture)).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withId(R.id.btn_take_picture)).perform(click())
+        }
     }
 }

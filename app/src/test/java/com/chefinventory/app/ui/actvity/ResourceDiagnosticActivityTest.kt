@@ -66,4 +66,37 @@ class ResourceDiagnosticActivityTest {
             .that(controller.isAppearanceLightNavigationBars)
             .isTrue()
     }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun testGlobalExceptionHandlerAndResourceHealthChecker_EnglishLocalization() {
+        val enContext = ApplicationProvider.getApplicationContext<Context>()
+        val handler = com.chefinventory.app.utils.GlobalExceptionHandler(enContext)
+
+        val report = handler.buildCrashReport(
+            OutOfMemoryError("Heap exhausted"),
+            breadcrumbs = listOf("[EXPECTED] Scanner opened (mode=RESULT)")
+        )
+        assertWithMessage("Le rapport de crash en anglais doit utiliser les ressources EN")
+            .that(report)
+            .contains("OUT OF MEMORY")
+        assertWithMessage("La section journal de vol doit être localisée en EN")
+            .that(report)
+            .contains("--- FLIGHT LOG (TDO) ---")
+        assertWithMessage("La section détails techniques doit être localisée en EN")
+            .that(report)
+            .contains("--- TECHNICAL DETAILS ---")
+
+        val issues = mutableListOf<com.chefinventory.app.utils.ResourceIssue>()
+        com.chefinventory.app.utils.ResourceHealthChecker.checkArrayResource(
+            res = enContext.resources,
+            domain = enContext.getString(R.string.diag_domain_ocr_verbs),
+            name = "missing_array",
+            id = 0,
+            issues = issues
+        )
+        assertWithMessage("Le diagnostic de ressource manquante doit être localisé en EN")
+            .that(issues.single().description)
+            .isEqualTo("Resource R.array.missing_array not found or inaccessible")
+    }
 }

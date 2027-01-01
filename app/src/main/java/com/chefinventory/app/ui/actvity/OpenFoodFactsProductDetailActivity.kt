@@ -510,11 +510,13 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
             binding.ivProductImage.load(product.imageUrl)
             binding.ivProductImage.isVisible = true
             binding.ivProductImage.setOnClickListener {
-                val intent = Intent(this, FullScreenImageActivity::class.java).apply {
-                    putExtra(FullScreenImageActivity.EXTRA_IMAGE_URI, product.imageUrl)
-                    putExtra(FullScreenImageActivity.EXTRA_TITLE, product.productName ?: getString(R.string.off_detail_title))
-                }
-                startActivity(intent)
+                startActivity(
+                    FullScreenImageActivity.createOpenFoodFactsIntent(
+                        context = this,
+                        product = product,
+                        fallbackTitle = getString(R.string.off_detail_title)
+                    )
+                )
             }
         } else {
             binding.ivProductImage.isVisible = false

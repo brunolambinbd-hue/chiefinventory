@@ -261,10 +261,29 @@ class EditIngredientActivity : AppCompatActivity() {
 
     private fun openFullScreenPhoto() {
         val activeUri = resolveActiveImageUri() ?: return
-        val intent = android.content.Intent(this, FullScreenImageActivity::class.java).apply {
-            putExtra(FullScreenImageActivity.EXTRA_IMAGE_URI, activeUri)
-            putExtra(FullScreenImageActivity.EXTRA_TITLE, binding.etName.text?.toString().orEmpty())
-        }
+        val qtyVal = binding.etQuantity.text?.toString()?.trim()?.replace(",", ".")?.toDoubleOrNull()
+        val unitStr = binding.etUnit.text?.toString()?.trim()
+        val minThresholdVal = binding.etMinThreshold.text?.toString()?.trim()?.replace(",", ".")?.toDoubleOrNull()
+        val packSizeVal = binding.etPackSize.text?.toString()?.trim()?.replace(",", ".")?.toDoubleOrNull() ?: 1.0
+        val intent = FullScreenImageActivity.createProductIntent(
+            context = this,
+            imageUri = activeUri,
+            title = binding.etName.text?.toString().orEmpty(),
+            quantity = FullScreenImageActivity.formatQuantityText(qtyVal, unitStr),
+            location = binding.actvIngredientLocation.text?.toString(),
+            category = currentIngredient?.category,
+            stockPolicy = binding.actvStockPolicy.text?.toString(),
+            thresholdPack = FullScreenImageActivity.formatThresholdPackText(
+                context = this,
+                minThreshold = minThresholdVal,
+                packSize = packSizeVal,
+                unit = unitStr
+            ),
+            expiration = binding.etExpirationDate.text?.toString(),
+            isOrganic = binding.cbIsOrganic.isChecked,
+            supplementalInfo = binding.etSupplementalInfo.text?.toString(),
+            description = binding.etDescription.text?.toString()
+        )
         startActivity(intent)
     }
 

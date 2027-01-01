@@ -28,11 +28,13 @@ import com.chefinventory.app.databinding.ActivityBarcodeScannerBinding
 import com.chefinventory.app.network.OpenFoodFactsApiClient
 import com.chefinventory.app.ui.dialog.BarcodeScannerDialog
 import com.chefinventory.app.utils.BarcodeConsensusTracker
+import com.chefinventory.app.utils.TraceMessages
 import com.google.mlkit.vision.barcode.BarcodeScanner
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.parabd.lib.traceability.utils.LogManager
+import com.parabd.lib.traceability.utils.uException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -56,20 +58,28 @@ class BarcodeScannerActivity : AppCompatActivity() {
     )
 
     internal lateinit var binding: ActivityBarcodeScannerBinding
-    internal val consensusTracker = BarcodeConsensusTracker()
+    private val consensusTracker = BarcodeConsensusTracker()
 
     private var cameraController: LifecycleCameraController? = null
     private var barcodeScanner: BarcodeScanner? = null
     internal var isTorchEnabled: Boolean = false
+        private set
     private var hasDeliveredResult: Boolean = false
+    private var hasLoggedAnalyzerError: Boolean = false
     private var homeScanMode: String? = null
 
     private val cameraPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
+        onCameraPermissionResult(granted)
+    }
+
+    internal fun onCameraPermissionResult(granted: Boolean) {
         if (granted) {
+            LogManager.i(TAG, TraceMessages.BarcodeScanner.CAMERA_PERMISSION_GRANTED)
             startCamera()
         } else {
+            LogManager.w(TAG, TraceMessages.BarcodeScanner.CAMERA_PERMISSION_DENIED)
             Toast.makeText(
                 this,
                 getString(R.string.toast_camera_permission_denied),
@@ -83,7 +93,8 @@ class BarcodeScannerActivity : AppCompatActivity() {
         binding = ActivityBarcodeScannerBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        homeScanMode = intent.getStringExtra(EXTRA_HOME_SCAN_MODE)
+        homeScanMode = validateHomeScanMode(intent.getStringExtra(EXTRA_HOME_SCAN_MODE))
+        LogManager.i(TAG, TraceMessages.BarcodeScanner.scannerOpened(homeScanMode))
         setupHeaderTitle()
         setupControls()
         updateConfidenceUi(
@@ -110,6 +121,7 @@ class BarcodeScannerActivity : AppCompatActivity() {
 
     private fun setupControls() {
         binding.btnCloseScanner.setOnClickListener {
+            LogManager.i(TAG, TraceMessages.BarcodeScanner.SCANNER_CLOSED_BY_USER)
             setResult(RESULT_CANCELED)
             finish()
         }
@@ -125,7 +137,13 @@ class BarcodeScannerActivity : AppCompatActivity() {
 
     internal fun toggleTorch() {
         isTorchEnabled = !isTorchEnabled
-        cameraController?.enableTorch(isTorchEnabled)
+        val controller = cameraController
+        if (controller != null) {
+            controller.enableTorch(isTorchEnabled)
+            LogManager.d(TAG, TraceMessages.BarcodeScanner.torchToggled(isTorchEnabled))
+        } else {
+            LogManager.w(TAG, TraceMessages.BarcodeScanner.TORCH_TOGGLE_WITHOUT_CONTROLLER)
+        }
         updateTorchButtonLabel(isTorchEnabled)
     }
 
@@ -145,61 +163,87 @@ class BarcodeScannerActivity : AppCompatActivity() {
         }
     }
 
-    private fun startCamera() {
+    internal fun startCamera(cameraStarter: () -> Unit = ::bindCameraUseCases) {
         try {
-            val options = BarcodeScannerOptions.Builder()
-                .setBarcodeFormats(
-                    Barcode.FORMAT_EAN_13,
-                    Barcode.FORMAT_EAN_8,
-                    Barcode.FORMAT_UPC_A,
-                    Barcode.FORMAT_UPC_E
-                )
-                .build()
-
-            val scanner = BarcodeScanning.getClient(options)
-            barcodeScanner = scanner
-
-            val mainExecutor = ContextCompat.getMainExecutor(this)
-            val controller = LifecycleCameraController(this).apply {
-                cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
-                setEnabledUseCases(CameraController.IMAGE_ANALYSIS)
-                torchState.observe(this@BarcodeScannerActivity) { state ->
-                    isTorchEnabled = (state == TorchState.ON)
-                    updateTorchButtonLabel(isTorchEnabled)
-                }
-            }
-
-            val analyzer = MlKitAnalyzer(
-                listOf(scanner),
-                ImageAnalysis.COORDINATE_SYSTEM_VIEW_REFERENCED,
-                mainExecutor
-            ) { result ->
-                if (hasDeliveredResult) return@MlKitAnalyzer
-                val barcodes = result.getValue(scanner).orEmpty()
-                val mapped = barcodes.mapNotNull { barcode ->
-                    val raw = barcode.rawValue?.trim().orEmpty()
-                    if (raw.isBlank()) return@mapNotNull null
-                    val box = barcode.boundingBox
-                    DetectedBarcode(
-                        rawValue = raw,
-                        centerX = box?.centerX(),
-                        centerY = box?.centerY()
-                    )
-                }
-                processDetectedBarcodes(mapped, SystemClock.elapsedRealtime())
-            }
-
-            controller.setImageAnalysisAnalyzer(mainExecutor, analyzer)
-            controller.bindToLifecycle(this)
-            binding.previewView.controller = controller
-            cameraController = controller
-        } catch (e: Throwable) {
-            LogManager.e(TAG, "Erreur lors de l'initialisation CameraX", e)
+            cameraStarter()
+            LogManager.i(TAG, TraceMessages.BarcodeScanner.CAMERAX_ANALYZER_STARTED)
+        } catch (e: Exception) {
+            LogManager.e(
+                tag = TAG,
+                prefix = TraceMessages.BarcodeScanner.CAMERAX_INIT_FAILED,
+                throwable = e,
+                fallbackMessage = TraceMessages.BarcodeScanner.CAMERAX_INIT_FALLBACK
+            )
             Toast.makeText(
                 this,
                 getString(R.string.toast_camera_viewfinder_error, e.message ?: ""),
                 Toast.LENGTH_LONG
             ).show()
+        }
+    }
+
+    private fun bindCameraUseCases() {
+        val options = BarcodeScannerOptions.Builder()
+            .setBarcodeFormats(
+                Barcode.FORMAT_EAN_13,
+                Barcode.FORMAT_EAN_8,
+                Barcode.FORMAT_UPC_A,
+                Barcode.FORMAT_UPC_E
+            )
+            .build()
+
+        val scanner = barcodeScannerFactory(options)
+        barcodeScanner = scanner
+
+        val mainExecutor = ContextCompat.getMainExecutor(this)
+        val controller = cameraControllerFactory(this).apply {
+            cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
+            setEnabledUseCases(CameraController.IMAGE_ANALYSIS)
+            torchState.observe(this@BarcodeScannerActivity, ::onTorchStateChanged)
+        }
+
+        val analyzer = MlKitAnalyzer(
+            listOf(scanner),
+            ImageAnalysis.COORDINATE_SYSTEM_VIEW_REFERENCED,
+            mainExecutor
+        ) { result ->
+            onMlKitResult(
+                barcodes = result.getValue(scanner),
+                error = result.getThrowable(scanner)
+            )
+        }
+
+        controller.setImageAnalysisAnalyzer(mainExecutor, analyzer)
+        controller.bindToLifecycle(this)
+        binding.previewView.controller = controller
+        cameraController = controller
+    }
+
+    internal fun onTorchStateChanged(state: Int?) {
+        isTorchEnabled = (state == TorchState.ON)
+        updateTorchButtonLabel(isTorchEnabled)
+    }
+
+    internal fun onMlKitResult(
+        barcodes: List<Barcode>?,
+        error: Throwable?,
+        nowMs: Long = SystemClock.elapsedRealtime()
+    ) {
+        if (hasDeliveredResult) return
+        handleAnalyzerError(error)
+        val mapped = mapMlKitBarcodes(barcodes.orEmpty())
+        processDetectedBarcodes(mapped, nowMs)
+    }
+
+    internal fun handleAnalyzerError(error: Throwable?) {
+        if (error != null && !hasLoggedAnalyzerError) {
+            hasLoggedAnalyzerError = true
+            LogManager.e(
+                tag = TAG,
+                prefix = TraceMessages.BarcodeScanner.MLKIT_ANALYSIS_ERROR,
+                throwable = error,
+                fallbackMessage = TraceMessages.BarcodeScanner.MLKIT_ANALYSIS_FALLBACK
+            )
         }
     }
 
@@ -233,10 +277,15 @@ class BarcodeScannerActivity : AppCompatActivity() {
         }
 
         val update = consensusTracker.onFrame(insideReticle, nowMs)
+        applyConsensusUpdate(update)
+    }
+
+    internal fun applyConsensusUpdate(update: BarcodeConsensusTracker.ConsensusUpdate) {
         updateConfidenceUi(update)
 
-        if (update.isConfirmed && !update.candidateBarcode.isNullOrBlank()) {
-            deliverConfirmedBarcode(update.candidateBarcode)
+        val confirmedCode = update.candidateBarcode
+        if (update.isConfirmed && !confirmedCode.isNullOrBlank()) {
+            deliverConfirmedBarcode(confirmedCode)
         }
     }
 
@@ -271,6 +320,7 @@ class BarcodeScannerActivity : AppCompatActivity() {
     }
 
     internal fun showManualBarcodeDialog(): AlertDialog {
+        LogManager.w(TAG, TraceMessages.BarcodeScanner.MANUAL_ENTRY_DIALOG_OPENED)
         val density = resources.displayMetrics.density
         val padH = (20 * density).toInt()
         val padV = (8 * density).toInt()
@@ -289,8 +339,9 @@ class BarcodeScannerActivity : AppCompatActivity() {
             .setTitle(R.string.edit_ingredient_barcode_dialog_title)
             .setView(container)
             .setPositiveButton(R.string.edit_ingredient_barcode_action_search) { _, _ ->
-                val raw = input.text?.toString()?.trim().orEmpty()
+                val raw = input.text.toString().trim()
                 if (raw.isBlank()) {
+                    LogManager.w(TAG, TraceMessages.BarcodeScanner.MANUAL_ENTRY_BLANK_REJECTED)
                     Toast.makeText(
                         this,
                         getString(R.string.toast_please_enter_barcode),
@@ -307,20 +358,19 @@ class BarcodeScannerActivity : AppCompatActivity() {
     internal fun deliverConfirmedBarcode(rawBarcode: String) {
         if (hasDeliveredResult) return
         val normalized = OpenFoodFactsApiClient.normalizeBarcode(rawBarcode)
-        if (normalized.isBlank()) return
+        if (normalized.isBlank()) {
+            LogManager.w(TAG, TraceMessages.BarcodeScanner.CONFIRMED_BARCODE_EMPTY_IGNORED)
+            return
+        }
         hasDeliveredResult = true
 
-        val hapticConstant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            HapticFeedbackConstants.CONFIRM
-        } else {
-            HapticFeedbackConstants.LONG_PRESS
-        }
-        binding.root.performHapticFeedback(hapticConstant)
+        binding.root.performHapticFeedback(resolveConfirmHapticConstant())
 
         val resultIntent = Intent().putExtra(EXTRA_SCANNED_BARCODE, normalized)
         setResult(RESULT_OK, resultIntent)
 
         val mode = homeScanMode
+        LogManager.i(TAG, TraceMessages.BarcodeScanner.barcodeDelivered(normalized, mode))
         if (mode == MODE_ENTRY || mode == MODE_EXIT) {
             homeScanDispatcher(applicationContext, normalized, mode == MODE_ENTRY)
         }
@@ -344,19 +394,55 @@ class BarcodeScannerActivity : AppCompatActivity() {
         const val MODE_ENTRY = "ENTRY"
         const val MODE_EXIT = "EXIT"
 
-        internal var skipCameraStartForTests: Boolean = false
-        internal var homeScanDispatcher: (Context, String, Boolean) -> Unit =
+        private val DEFAULT_HOME_SCAN_DISPATCHER: (Context, String, Boolean) -> Unit =
             { appContext, barcode, isEntryMode ->
                 val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
                 BarcodeScannerDialog.processBarcodeScan(appContext, ioScope, barcode, isEntryMode)
             }
+        private val DEFAULT_BARCODE_SCANNER_FACTORY: (BarcodeScannerOptions) -> BarcodeScanner =
+            { options -> BarcodeScanning.getClient(options) }
+        private val DEFAULT_CAMERA_CONTROLLER_FACTORY: (Context) -> LifecycleCameraController =
+            { context -> LifecycleCameraController(context) }
+
+        internal var skipCameraStartForTests: Boolean = false
+        internal var homeScanDispatcher: (Context, String, Boolean) -> Unit = DEFAULT_HOME_SCAN_DISPATCHER
+        internal var barcodeScannerFactory: (BarcodeScannerOptions) -> BarcodeScanner =
+            DEFAULT_BARCODE_SCANNER_FACTORY
+        internal var cameraControllerFactory: (Context) -> LifecycleCameraController =
+            DEFAULT_CAMERA_CONTROLLER_FACTORY
 
         internal fun resetTestHooks() {
             skipCameraStartForTests = false
-            homeScanDispatcher = { appContext, barcode, isEntryMode ->
-                val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-                BarcodeScannerDialog.processBarcodeScan(appContext, ioScope, barcode, isEntryMode)
+            homeScanDispatcher = DEFAULT_HOME_SCAN_DISPATCHER
+            barcodeScannerFactory = DEFAULT_BARCODE_SCANNER_FACTORY
+            cameraControllerFactory = DEFAULT_CAMERA_CONTROLLER_FACTORY
+        }
+
+        @android.annotation.SuppressLint("InlinedApi")
+        internal fun resolveConfirmHapticConstant(sdkInt: Int = Build.VERSION.SDK_INT): Int =
+            if (sdkInt >= Build.VERSION_CODES.R) {
+                HapticFeedbackConstants.CONFIRM
+            } else {
+                HapticFeedbackConstants.LONG_PRESS
             }
+
+        internal fun mapMlKitBarcodes(barcodes: List<Barcode>): List<DetectedBarcode> =
+            barcodes.mapNotNull { barcode ->
+                val raw = barcode.rawValue?.trim()
+                if (raw.isNullOrEmpty()) return@mapNotNull null
+                val box = barcode.boundingBox
+                DetectedBarcode(
+                    rawValue = raw,
+                    centerX = box?.centerX(),
+                    centerY = box?.centerY()
+                )
+            }
+
+        internal fun validateHomeScanMode(mode: String?): String? {
+            if (mode != null && mode != MODE_ENTRY && mode != MODE_EXIT) {
+                throw LogManager.uException(TAG, TraceMessages.BarcodeScanner.invalidHomeScanMode(mode))
+            }
+            return mode
         }
 
         /**

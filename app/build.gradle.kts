@@ -87,6 +87,8 @@ android {
         versionName = project.property("APP_VERSION_NAME").toString()
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunnerArguments["clearPackageData"] = "true"
+        testInstrumentationRunnerArguments["useTestStorageService"] = "true"
         
         buildConfigField("String", "GIT_COMMIT_HASH", "\"$gitCommitHash\"")
         buildConfigField("String", "BUILD_DATE", "\"$buildTimestamp\"")
@@ -99,6 +101,7 @@ android {
             buildConfigField("String", "API_URL", "\"https://dev.api.com\"")
             buildConfigField("boolean", "ENABLE_LOGS", "true")
             enableUnitTestCoverage = true
+            enableAndroidTestCoverage = true
         }
         release {
             buildConfigField("String", "API_URL", "\"https://prod.api.com\"")
@@ -121,9 +124,20 @@ android {
     }
 
     testOptions {
+        execution = "ANDROIDX_TEST_ORCHESTRATOR"
         animationsDisabled = true
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
+        @Suppress("UnstableApiUsage")
+        managedDevices {
+            localDevices {
+                create("pixel6Api35") {
+                    device = "Pixel 6"
+                    apiLevel = 35
+                    systemImageSource = "aosp-atd"
+                }
+            }
+        }
         unitTests.all { test ->
             test.maxHeapSize = "1536m"
             test.forkEvery = 40
@@ -179,11 +193,20 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation("org.json:json:20231013")
     androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(libs.androidx.espresso.contrib)
+    androidTestImplementation(libs.androidx.espresso.intents)
+    androidTestImplementation(libs.androidx.espresso.accessibility)
+    androidTestImplementation(libs.androidx.uiautomator)
     androidTestImplementation(libs.androidx.arch.core.testing)
     androidTestImplementation(libs.androidx.lifecycle.testing)
     androidTestImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.truth)
+    androidTestUtil(libs.androidx.test.orchestrator)
+    androidTestUtil(libs.androidx.test.services)
 }
 
 tasks.withType<Test> {
@@ -231,6 +254,66 @@ tasks.register<JacocoReport>("fullCoverageReport") {
     classDirectories.setFrom(files(debugTree))
     executionData.setFrom(fileTree(layout.buildDirectory.get()) {
         include("outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec", "jacoco/testDebugUnitTest.exec")
+    })
+}
+
+tasks.register<Delete>("cleanCoverageData") {
+    group = "Reporting"
+    description = "Supprime les fichiers d'exécution JaCoCo (.exec / .ec) obsolètes avant une campagne de couverture."
+
+    delete(
+        layout.buildDirectory.dir("outputs/code_coverage"),
+        layout.buildDirectory.dir("outputs/managed_device_code_coverage"),
+        layout.buildDirectory.dir("outputs/unit_test_code_coverage"),
+        layout.buildDirectory.file("jacoco/testDebugUnitTest.exec")
+    )
+}
+
+tasks.matching { it.name == "testDebugUnitTest" || it.name == "connectedDebugAndroidTest" }.configureEach {
+    mustRunAfter("cleanCoverageData")
+}
+
+tasks.register<JacocoReport>("combinedCoverageReport") {
+    group = "Reporting"
+    description = "Génère le rapport de couverture JaCoCo consolidé (tests unitaires + tests instrumentés Debug)."
+
+    mustRunAfter("cleanCoverageData", "testDebugUnitTest", "connectedDebugAndroidTest")
+
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+        xml.outputLocation.set(file("${layout.buildDirectory.get()}/reports/jacoco/combinedCoverageReport/report.xml"))
+        html.outputLocation.set(file("${layout.buildDirectory.get()}/reports/jacoco/combinedCoverageReport/html"))
+    }
+
+    val fileFilter = listOf(
+        "**/R.class",
+        "**/R$*.class",
+        "**/BuildConfig.*",
+        "**/Manifest*.*",
+        "**/*Test*.*",
+        "android/**/*.*",
+        "**/*Binding.*",
+        "**/*_Impl*.*",
+        "**/*_Factory*.*",
+        "**/*_MembersInjector*.*",
+        "**/*\$special\$\$inlined\$map\$*.class",
+        "**/*\$special\$\$inlined\$viewModels\$*.class"
+    )
+
+    val debugTree = fileTree("${layout.buildDirectory.get()}/tmp/kotlin-classes/debug") {
+        exclude(fileFilter)
+    }
+
+    sourceDirectories.setFrom(files("${project.projectDir}/src/main/java"))
+    classDirectories.setFrom(files(debugTree))
+    executionData.setFrom(fileTree(layout.buildDirectory.get()) {
+        include(
+            "outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec",
+            "jacoco/testDebugUnitTest.exec",
+            "outputs/code_coverage/debugAndroidTest/connected/**/*.ec",
+            "outputs/managed_device_code_coverage/**/*.ec"
+        )
     })
 }
 

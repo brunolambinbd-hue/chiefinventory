@@ -334,4 +334,32 @@ class AppDatabaseMigrationsTest {
         assertThat(caught).isInstanceOf(IllegalStateException::class.java)
         org.mockito.kotlin.verify(mockCursor).close()
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testSetInstanceForTesting_ReplacesClosesAndResetsSingleton() {
+        val db1 = org.mockito.kotlin.mock<AppDatabase>()
+        val db2 = org.mockito.kotlin.mock<AppDatabase>()
+        try {
+            AppDatabase.closeInstance()
+
+            AppDatabase.setInstanceForTesting(db1)
+            assertThat(AppDatabase.getDatabase(context)).isSameInstanceAs(db1)
+
+            // Ré-injection de la même instance -> ne ferme pas db1
+            AppDatabase.setInstanceForTesting(db1)
+            org.mockito.kotlin.verify(db1, org.mockito.kotlin.never()).close()
+
+            // Remplacement par db2 -> ferme db1 et retourne db2
+            AppDatabase.setInstanceForTesting(db2)
+            org.mockito.kotlin.verify(db1).close()
+            assertThat(AppDatabase.getDatabase(context)).isSameInstanceAs(db2)
+
+            // Réinitialisation à null -> ferme db2
+            AppDatabase.setInstanceForTesting(null)
+            org.mockito.kotlin.verify(db2).close()
+        } finally {
+            AppDatabase.closeInstance()
+        }
+    }
 }

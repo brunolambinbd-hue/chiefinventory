@@ -24,6 +24,7 @@
     <string name="import_pack_toast_new">%1$d new recipes imported into the %2$s Pack!</string>
     <string name="import_pack_toast_updated">The %1$s Pack was updated successfully (%2$d recipes enriched)!</string>
     <string name="import_pack_toast_already_up_to_date">The %1$s Pack is already 100%% up to date in your recipe book!</string>
+    <string name="import_pack_toast_error">Unable to import the %1$s Pack.</string>
 
     <!-- RECIPE AUDIT REPORT -->
     <string name="recipe_audit_clip_label">Recipe Audit Report</string>
@@ -75,5 +76,10 @@
     <string name="toast_single_ingredient_added_to_shopping">🛒 %1$s added to shopping list</string>
     <string name="toast_single_ingredient_already_in_restock">📦 %1$s is already in shopping list (Stock restock)</string>
     <string name="dialog_add_missing_variants_count_format">%1$s (%2$d choices)</string>
+
+    <!-- SEARCH RECIPES -->
+    <string name="search_recipe_title">🔍 What to Cook (by My Recipes)?</string>
+    <string name="search_recipe_hint">Search a recipe or an ingredient…</string>
+    <string name="search_recipe_no_results">No recipes found</string>
 
 </resources>

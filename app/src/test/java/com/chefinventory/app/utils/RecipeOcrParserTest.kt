@@ -471,4 +471,202 @@ class RecipeOcrParserTest {
         val result = RecipeOcrParserLogger.formatTddList(" 200 g de farine \n   \n 10 cl de lait ")
         assertThat(result).containsExactly("200 g de farine", "10 cl de lait")
     }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testParseWithAndroidResources_ScenarioAubergineConrad() {
+        val ocrText = """
+            CONRAD
+            BR
+            LS
+            Nahit YILMAZ
+            Hôtel Conrad International
+            avenue Louise 71
+            1050 BRUXELLES
+            Tél. : 02/542.42.42
+            e
+            175
+            saveur de
+            alade d'aubergines
+            Plongez les aubergines dans l'eau bouillante et retirez la peau, Hachez la chair et faites-la suer dans
+            un peu de beurre avec l'ail haché et le piment émincé fin. Assaisonnez. Ajoutez le jus de citron et
+            le persil haché. Servez frais, décorez de tomates et accompagnez de tranches de pain grillé.
+            23
+            20
+            Ingrédients pour 4 personnes
+            6 aubergines moyennes (t l kg)
+            1 ou 2 citrons
+            150 g de beurre
+            I piment rouge
+            persil haché
+            2 gousses d'ail
+            sel, poivre
+            Pour la décoration: tomates
+            Notre vin conseillé
+            Rousse Région Merlot
+            (vin rouge de Bulgarie)
+            M.O.
+        """.trimIndent()
+
+        val result = RecipeOcrParser.parse(ocrText, context.resources)
+
+        assertThat(result.title).isEqualTo("Salade d'aubergines")
+        val ing = (result.ingredients ?: "").replace(Regex("\\s+"), " ")
+        assertThat(ing).contains("6 aubergines moyennes")
+        assertThat(ing).contains("150 g de beurre")
+        assertThat(ing).ignoringCase().contains("sel")
+        assertThat(ing).ignoringCase().contains("poivre")
+
+        val source = result.source ?: ""
+        assertThat(source).ignoringCase().contains("Hôtel")
+        assertThat(source).contains("02/542.42.42")
+        assertThat(result.servings).isEqualTo("4")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testParseWithAndroidResources_ScenarioAvocatPrincesses() {
+        val ocrText = """
+            INGRÉDIENTS
+            | avocat
+            200 g de haricots princesses
+            200 g de saumon cru
+            aneth
+            6 c. à soupe d'huile d'olive
+            le jus de 1/2 citron
+            lc. à café de miel
+            lc. à soupe de vinaigre
+            sel et poivre alade d'avocat et princesses
+            Faites cuire les haricots princesses 10 à 15 minutes jusqu'à ce que vous puissiez y piquer facilement une fourchette. Retirez le jus de cuisson et passez
+            les haricots sous un jet d'eau froide.
+            •Coupez les haricots en deux.
+            •Préparez une vinaigrette avec
+            T'huile d'olive, le jus de citron, le miel, le vinaigre, du sel et du poivre.
+            •Répartissez la salade sur 4 assiettes.
+            Chardonnay Domaine des Roches
+            Hôtel Hilton, Place Rogier 20, 1000 BRUXELLES
+            pour 4 personnes
+        """.trimIndent()
+
+        val result = RecipeOcrParser.parse(ocrText, context.resources)
+
+        val ing = (result.ingredients ?: "").replace(Regex("\\s+"), " ")
+        assertThat(ing).contains("1 avocat")
+        assertThat(ing).ignoringCase().contains("sel et poivre")
+        assertThat(ing).contains("200 g de haricots")
+
+        val inst = result.instructions ?: ""
+        assertThat(inst).contains("Préparez une vinaigrette avec l'huile d'olive")
+        assertThat(inst).contains("les haricots sous un jet d'eau froide")
+
+        assertThat(result.wine ?: "").ignoringCase().contains("Chardonnay")
+        assertThat(result.servings).isEqualTo("4")
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun testParseWithAndroidResources_ScenarioSaladeOceane() {
+        val ocrText = """
+            INGRÉDIENTS
+            POUR
+            4 PERSONNES
+            250 g de crevettes
+            grises décortiquées
+            4 petites tomates
+            (ou 2 grosses)
+            l beau chicon
+            I2 salade frisée
+            l orange
+            250 g de yaourt nature
+            2 c. à soupe de
+            mayonnaise
+            2 c. à soupe de ketchup
+            lc.à soupe de
+            ciboulette hachée
+            Tabasco
+            sel et poivre
+            Salade océane
+            • Prélevez finement le zeste de
+            l'orange, taillez-le en fins bâton-
+            nets que vous plongez 1 minute
+            dans un fond d'eau bouillante.
+            Rafraîchissez à l'eau froide et lais-
+            sez bien égoutter.
+            • Mélangez le yaourt, le ketchup,
+            la mayonnaise et la ciboulette.
+            Ajoutez du Tabasco selon vos
+            goûts, salez et poivrez. Réservez.
+            • Lavez et essorez la salade, ajou-
+            tez-y le chicon nettoyé et émincé.
+            Disposez sur de grandes assiettes
+            et saupoudrez de zeste d'orange.
+            •Coupez les tomates en huit,
+            répartissez-les sur les assiettes et
+            garnissez le centre de crevettes
+            grises.
+            • Servez frais (ne laissez pas trop
+            longtemps en attente); présentez la
+            sauce à part.
+            VIN CONSEILLĖ
+            Touraine,
+            Sauvignon blanc, 1995, 75 cl
+            TOCRAINE
+            SAETICsox
+        """.trimIndent()
+
+        val result = RecipeOcrParser.parse(ocrText, context.resources)
+
+        val title = result.title ?: ""
+        val ing = result.ingredients ?: ""
+        val inst = result.instructions ?: ""
+        val wine = result.wine ?: ""
+
+        assertThat(title).ignoringCase().contains("Salade océane")
+        assertThat(ing).ignoringCase().doesNotContain("Salade océane")
+        assertThat(wine).ignoringCase().doesNotContain("Salade océane")
+
+        val expectedIngredientsWithQty = listOf(
+            "250 g de crevettes grises décortiquées",
+            "4 petites tomates (ou 2 grosses)",
+            "1 beau chicon",
+            "1/2 salade frisée",
+            "1 orange",
+            "250 g de yaourt nature",
+            "2 c. à soupe de mayonnaise",
+            "2 c. à soupe de ketchup",
+            "1 c. à soupe de ciboulette hachée"
+        )
+        for (item in expectedIngredientsWithQty) {
+            assertThat(ing).ignoringCase().contains(item)
+            assertThat(inst).ignoringCase().doesNotContain(item)
+            assertThat(title).ignoringCase().doesNotContain(item)
+            assertThat(wine).ignoringCase().doesNotContain(item)
+        }
+        assertThat(ing).ignoringCase().contains("Tabasco")
+        assertThat(ing).ignoringCase().contains("sel et poivre")
+
+        val expectedInstructions = listOf(
+            "Prélevez finement le zeste de l'orange, taillez-le en fins bâtonnets que vous plongez 1 minute dans un fond d'eau bouillante.",
+            "Rafraîchissez à l'eau froide et laissez bien égoutter.",
+            "Mélangez le yaourt, le ketchup",
+            "la mayonnaise et la ciboulette.",
+            "Ajoutez du Tabasco selon vos goûts, salez et poivrez.",
+            "Réservez.",
+            "Lavez et essorez la salade, ajoutez-y le chicon nettoyé et émincé.",
+            "Disposez sur de grandes assiettes et saupoudrez de zeste d'orange.",
+            "Coupez les tomates en huit.",
+            "Garnissez le centre de crevettes grises.",
+            "Servez frais (ne laissez pas trop longtemps en attente); présentez la sauce à part."
+        )
+        for (line in expectedInstructions) {
+            assertThat(inst).ignoringCase().contains(line)
+            assertThat(ing).ignoringCase().doesNotContain(line)
+        }
+
+        assertThat(result.servings).isEqualTo("4")
+        assertThat(wine).ignoringCase().contains("Touraine")
+        assertThat(wine).ignoringCase().contains("Sauvignon blanc")
+        assertThat(ing).ignoringCase().doesNotContain("Touraine")
+        assertThat(inst).ignoringCase().doesNotContain("Touraine")
+    }
 }

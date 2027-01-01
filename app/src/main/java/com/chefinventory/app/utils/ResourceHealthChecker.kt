@@ -2,6 +2,7 @@ package com.chefinventory.app.utils
 
 import android.content.Context
 import android.content.res.Resources
+import androidx.annotation.StringRes
 import com.chefinventory.app.R
 import com.parabd.lib.traceability.utils.LogManager
 
@@ -58,6 +59,16 @@ object ResourceHealthChecker {
     /** Nombre total de contrôles de ressources effectués lors de l'exécution de [check]. */
     private const val TOTAL_CHECKED_COUNT = 12
 
+    private fun safeGetString(
+        res: Resources,
+        @StringRes id: Int,
+        fallback: String,
+        vararg args: Any
+    ): String =
+        runCatching {
+            if (args.isEmpty()) res.getString(id) else res.getString(id, *args)
+        }.getOrNull()?.takeIf { it.isNotBlank() } ?: fallback
+
     /**
      * Contrôle l'existence et la taille minimale d'un tableau de chaînes XML (`R.array`).
      *
@@ -82,20 +93,38 @@ object ResourceHealthChecker {
         try {
             val array = res.getStringArray(id)
             if (array.size < minExpected) {
+                LogManager.w(TAG, TraceMessages.ResourceHealth.arrayIncomplete(name, array.size, minExpected))
                 issues.add(
                     ResourceIssue(
                         domain = domain,
                         resourceName = name,
-                        description = "Tableau XML vide ou incomplet (${array.size}/$minExpected items attendus)"
+                        description = safeGetString(
+                            res,
+                            R.string.diag_issue_array_incomplete,
+                            "Tableau XML vide ou incomplet (${array.size}/$minExpected items attendus)",
+                            array.size,
+                            minExpected
+                        )
                     )
                 )
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            LogManager.e(
+                tag = TAG,
+                prefix = TraceMessages.ResourceHealth.arrayInaccessible(name),
+                throwable = e,
+                fallbackMessage = TraceMessages.ResourceHealth.NOT_FOUND_FALLBACK
+            )
             issues.add(
                 ResourceIssue(
                     domain = domain,
                     resourceName = name,
-                    description = "Ressource R.array.$name introuvable ou inaccessible"
+                    description = safeGetString(
+                        res,
+                        R.string.diag_issue_array_not_found,
+                        "Ressource R.array.$name introuvable ou inaccessible",
+                        name
+                    )
                 )
             )
         }
@@ -123,20 +152,37 @@ object ResourceHealthChecker {
         try {
             val str = res.getString(id)
             if (str.isBlank()) {
+                LogManager.w(TAG, TraceMessages.ResourceHealth.stringBlank(name))
                 issues.add(
                     ResourceIssue(
                         domain = domain,
                         resourceName = name,
-                        description = "Chaîne R.string.$name vide"
+                        description = safeGetString(
+                            res,
+                            R.string.diag_issue_string_blank,
+                            "Chaîne R.string.$name vide",
+                            name
+                        )
                     )
                 )
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            LogManager.e(
+                tag = TAG,
+                prefix = TraceMessages.ResourceHealth.stringInaccessible(name),
+                throwable = e,
+                fallbackMessage = TraceMessages.ResourceHealth.NOT_FOUND_FALLBACK
+            )
             issues.add(
                 ResourceIssue(
                     domain = domain,
                     resourceName = name,
-                    description = "Ressource R.string.$name introuvable"
+                    description = safeGetString(
+                        res,
+                        R.string.diag_issue_string_not_found,
+                        "Ressource R.string.$name introuvable",
+                        name
+                    )
                 )
             )
         }
@@ -175,25 +221,41 @@ object ResourceHealthChecker {
 
         LogManager.d(
             TAG,
-            "RESOURCE DIAGNOSTIC: common_ingredients_no_qty taille = $commonIngrsSize, contient 'du thym et du romarin frais': $containsThymRomarin"
+            TraceMessages.ResourceHealth.commonIngredientsSummary(commonIngrsSize, containsThymRomarin)
         )
 
-        checkArrayResource(res, "OCR - Verbes", "step_start_verbs", R.array.step_start_verbs, 5, issues)
-        checkArrayResource(res, "OCR - Verbes", "step_secondary_verbs", R.array.step_secondary_verbs, 10, issues)
-        checkArrayResource(res, "OCR - Unités", "culinary_measurement_units", R.array.culinary_measurement_units, 10, issues)
-        checkArrayResource(res, "OCR - Ingrédients", "common_ingredients_no_qty", R.array.common_ingredients_no_qty, 10, issues)
-        checkArrayResource(res, "OCR - Connecteurs", "ingredient_connectors", R.array.ingredient_connectors, 5, issues)
-        checkArrayResource(res, "OCR - Réparations", "ocr_spelling_repairs", R.array.ocr_spelling_repairs, 5, issues)
-        checkArrayResource(res, "OCR - Diacritiques", "ocr_diacritic_repairs", R.array.ocr_diacritic_repairs, 5, issues)
-        checkArrayResource(res, "OCR - Durées", "duration_units", R.array.duration_units, 3, issues)
-        checkArrayResource(res, "OCR - Titres", "title_keywords", R.array.title_keywords, 5, issues)
-        checkArrayResource(res, "OCR - Ponctuation", "sentence_ending_punctuation", R.array.sentence_ending_punctuation, 3, issues)
+        val domainVerbs = safeGetString(res, R.string.diag_domain_ocr_verbs, "OCR - Verbes")
+        val domainUnits = safeGetString(res, R.string.diag_domain_ocr_units, "OCR - Unités")
+        val domainIngredients = safeGetString(res, R.string.diag_domain_ocr_ingredients, "OCR - Ingrédients")
+        val domainConnectors = safeGetString(res, R.string.diag_domain_ocr_connectors, "OCR - Connecteurs")
+        val domainRepairs = safeGetString(res, R.string.diag_domain_ocr_repairs, "OCR - Réparations")
+        val domainDiacritics = safeGetString(res, R.string.diag_domain_ocr_diacritics, "OCR - Diacritiques")
+        val domainDurations = safeGetString(res, R.string.diag_domain_ocr_durations, "OCR - Durées")
+        val domainTitles = safeGetString(res, R.string.diag_domain_ocr_titles, "OCR - Titres")
+        val domainPunctuation = safeGetString(res, R.string.diag_domain_ocr_punctuation, "OCR - Ponctuation")
+        val domainHeaders = safeGetString(res, R.string.diag_domain_ocr_headers, "OCR - En-têtes")
+
+        checkArrayResource(res, domainVerbs, "step_start_verbs", R.array.step_start_verbs, 5, issues)
+        checkArrayResource(res, domainVerbs, "step_secondary_verbs", R.array.step_secondary_verbs, 10, issues)
+        checkArrayResource(res, domainUnits, "culinary_measurement_units", R.array.culinary_measurement_units, 10, issues)
+        checkArrayResource(res, domainIngredients, "common_ingredients_no_qty", R.array.common_ingredients_no_qty, 10, issues)
+        checkArrayResource(res, domainConnectors, "ingredient_connectors", R.array.ingredient_connectors, 5, issues)
+        checkArrayResource(res, domainRepairs, "ocr_spelling_repairs", R.array.ocr_spelling_repairs, 5, issues)
+        checkArrayResource(res, domainDiacritics, "ocr_diacritic_repairs", R.array.ocr_diacritic_repairs, 5, issues)
+        checkArrayResource(res, domainDurations, "duration_units", R.array.duration_units, 3, issues)
+        checkArrayResource(res, domainTitles, "title_keywords", R.array.title_keywords, 5, issues)
+        checkArrayResource(res, domainPunctuation, "sentence_ending_punctuation", R.array.sentence_ending_punctuation, 3, issues)
 
         // 2. Contrôles des Cibles Canoniques
-        checkStringResource(res, "OCR - En-têtes", "ocr1_canonical_ingredients_header", R.string.ocr1_canonical_ingredients_header, issues)
-        checkStringResource(res, "OCR - En-têtes", "ocr1_canonical_instructions_header", R.string.ocr1_canonical_instructions_header, issues)
+        checkStringResource(res, domainHeaders, "ocr1_canonical_ingredients_header", R.string.ocr1_canonical_ingredients_header, issues)
+        checkStringResource(res, domainHeaders, "ocr1_canonical_instructions_header", R.string.ocr1_canonical_instructions_header, issues)
 
         val isHealthy = issues.none { it.isCritical }
+        if (isHealthy) {
+            LogManager.i(TAG, TraceMessages.ResourceHealth.checkOk(TOTAL_CHECKED_COUNT))
+        } else {
+            LogManager.u(TAG, TraceMessages.ResourceHealth.checkIssuesDetected(issues.size, TOTAL_CHECKED_COUNT))
+        }
         return DiagnosticReport(
             isHealthy = isHealthy,
             issues = issues,

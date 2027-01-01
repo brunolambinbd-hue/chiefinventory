@@ -1,5 +1,6 @@
 package com.chefinventory.app.ui.actvity
 
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
@@ -17,6 +18,8 @@ import com.chefinventory.app.databinding.ActivityRecipeListBinding
 import com.chefinventory.app.ui.adapter.RecipeAdapter
 import com.chefinventory.app.ui.viewmodel.RecipeViewModel
 import com.chefinventory.app.ui.viewmodel.ViewModelFactory
+import com.chefinventory.app.utils.TraceMessages
+import com.parabd.lib.traceability.utils.LogManager
 
 /**
  * Activity displaying the full list of recipes (or a single recipe category),
@@ -56,28 +59,29 @@ class RecipeListActivity : AppCompatActivity() {
 
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        val categoryId = intent.getLongExtra(EXTRA_CATEGORY_ID, -1L)
-        val categoryName = intent.getStringExtra(EXTRA_CATEGORY_NAME)
 
-        if (categoryId != -1L && !categoryName.isNullOrBlank()) {
-            supportActionBar?.title = categoryName
-            if (!skipAutoLoadForTests) {
-                viewModel.setCategoryId(categoryId)
-            }
-        } else {
-            supportActionBar?.title = getString(R.string.recipe_list_title_all)
-            if (!skipAutoLoadForTests) {
-                viewModel.setCategoryId(-1L)
-            }
+        val rawCategoryId = intent.getLongExtra(EXTRA_CATEGORY_ID, ALL_CATEGORIES_ID)
+        val rawCategoryName = intent.getStringExtra(EXTRA_CATEGORY_NAME)
+        val hasCategoryName = !rawCategoryName.isNullOrBlank()
+        if (rawCategoryId != ALL_CATEGORIES_ID && !hasCategoryName) {
+            LogManager.w(TAG, TraceMessages.RecipeList.categoryNameMissing(rawCategoryId))
         }
+
+        val effectiveCategoryId = resolveEffectiveCategoryId(rawCategoryId, rawCategoryName)
+        supportActionBar?.title = resolveHeaderTitle(
+            categoryId = rawCategoryId,
+            categoryName = rawCategoryName,
+            defaultTitle = getString(R.string.recipe_list_title_all)
+        )
+        LogManager.i(TAG, TraceMessages.RecipeList.screenOpened(effectiveCategoryId, hasCategoryName))
+        viewModel.setCategoryId(effectiveCategoryId)
 
         setupRecyclerView()
         setupSearch()
-        if (!skipAutoLoadForTests) {
-            observeViewModel()
-        }
+        observeViewModel()
 
         binding.fabAddRecipe.setOnClickListener {
+            LogManager.i(TAG, TraceMessages.RecipeList.CREATING_NEW_RECIPE)
             startActivity(Intent(this, EditRecipeActivity::class.java))
         }
     }
@@ -87,10 +91,12 @@ class RecipeListActivity : AppCompatActivity() {
      */
     private fun setupSearch() {
         binding.etSearchRecipe.doAfterTextChanged { text ->
-            if (!skipAutoLoadForTests) {
-                viewModel.setSearchQuery(text?.toString() ?: "")
-            }
+            onSearchTextChanged(text)
         }
+    }
+
+    internal fun onSearchTextChanged(text: CharSequence?) {
+        viewModel.setSearchQuery(text?.toString().orEmpty())
     }
 
     /**
@@ -98,6 +104,7 @@ class RecipeListActivity : AppCompatActivity() {
      */
     private fun setupRecyclerView() {
         adapter = RecipeAdapter { recipe ->
+            LogManager.i(TAG, TraceMessages.RecipeList.openingRecipe(recipe.id))
             val intent = Intent(this, EditRecipeActivity::class.java).apply {
                 putExtra(EditRecipeActivity.EXTRA_RECIPE_ID, recipe.id)
             }
@@ -131,12 +138,41 @@ class RecipeListActivity : AppCompatActivity() {
     }
 
     companion object {
-        /** Allows layout/inset Robolectric UI tests to skip asynchronous SQLite disk loading. */
-        @Volatile
-        internal var skipAutoLoadForTests: Boolean = false
+        private const val TAG = "RecipeListActivity"
+        const val ALL_CATEGORIES_ID: Long = -1L
 
         // Constantes conservées pour la compatibilité avec le reste du projet
         const val EXTRA_CATEGORY_ID: String = "category_id"
         const val EXTRA_CATEGORY_NAME: String = "category_name"
+
+        fun createAllRecipesIntent(context: Context): Intent =
+            Intent(context, RecipeListActivity::class.java)
+
+        fun createCategoryIntent(
+            context: Context,
+            categoryId: Long,
+            categoryName: String
+        ): Intent = Intent(context, RecipeListActivity::class.java).apply {
+            putExtra(EXTRA_CATEGORY_ID, categoryId)
+            putExtra(EXTRA_CATEGORY_NAME, categoryName)
+        }
+
+        internal fun resolveEffectiveCategoryId(categoryId: Long, categoryName: String?): Long =
+            if (categoryId != ALL_CATEGORIES_ID && !categoryName.isNullOrBlank()) {
+                categoryId
+            } else {
+                ALL_CATEGORIES_ID
+            }
+
+        internal fun resolveHeaderTitle(
+            categoryId: Long,
+            categoryName: String?,
+            defaultTitle: String
+        ): String =
+            if (categoryId != ALL_CATEGORIES_ID && !categoryName.isNullOrBlank()) {
+                categoryName.trim()
+            } else {
+                defaultTitle
+            }
     }
 }

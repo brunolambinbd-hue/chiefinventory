@@ -184,6 +184,21 @@
     <string name="main_ocr_incomplete_title">Incomplete OCR Resources</string>
     <string name="main_ocr_incomplete_message">Required dictionaries for the recipe scanner are missing or incomplete. OCR scanning cannot run.</string>
     <string name="main_ocr_incomplete_action">Open Diagnostics</string>
+    <string name="main_ocr_incomplete_continue">Continue without OCR</string>
+    <string name="diag_domain_ocr_verbs">OCR - Verbs</string>
+    <string name="diag_domain_ocr_units">OCR - Units</string>
+    <string name="diag_domain_ocr_ingredients">OCR - Ingredients</string>
+    <string name="diag_domain_ocr_connectors">OCR - Connectors</string>
+    <string name="diag_domain_ocr_repairs">OCR - Repairs</string>
+    <string name="diag_domain_ocr_diacritics">OCR - Diacritics</string>
+    <string name="diag_domain_ocr_durations">OCR - Durations</string>
+    <string name="diag_domain_ocr_titles">OCR - Titles</string>
+    <string name="diag_domain_ocr_punctuation">OCR - Punctuation</string>
+    <string name="diag_domain_ocr_headers">OCR - Headers</string>
+    <string name="diag_issue_array_incomplete">Empty or incomplete XML array (%1$d/%2$d items expected)</string>
+    <string name="diag_issue_array_not_found">Resource R.array.%1$s not found or inaccessible</string>
+    <string name="diag_issue_string_blank">String R.string.%1$s is blank</string>
+    <string name="diag_issue_string_not_found">Resource R.string.%1$s not found</string>
 
     <!-- Toast Messages -->
     <plurals name="category_audit_success_format">
@@ -233,6 +248,19 @@
     <string name="debug_signature_info">ID: %1$d, Sig: %2$s</string>
     <string name="debug_signature_info_fullscreen">Signature: %1$s</string>
     <string name="generic_field_format">%1$s: %2$s</string>
+    <string name="fullscreen_label_brand">Brand</string>
+    <string name="fullscreen_label_quantity">Quantity</string>
+    <string name="fullscreen_label_location">Location</string>
+    <string name="fullscreen_label_category">Category</string>
+    <string name="fullscreen_label_stock_policy">Stock policy</string>
+    <string name="fullscreen_label_threshold_pack">Restock</string>
+    <string name="fullscreen_label_expiration">Best before</string>
+    <string name="fullscreen_label_barcode">Barcode</string>
+    <string name="fullscreen_label_nutriscore">Nutri-Score</string>
+    <string name="fullscreen_label_supplemental">Details</string>
+    <string name="fullscreen_organic_badge">🌱 Organic</string>
+    <string name="fullscreen_threshold_format">Min: %1$s</string>
+    <string name="fullscreen_pack_format">Pack: %1$s</string>
     <string name="signature_preview_format">[%1$s,…]</string>
     <string name="annuler">Cancel</string>
     <string name="modifier">Modify</string>
@@ -339,6 +367,17 @@
     <string name="restart_app">Restart application</string>
     <string name="crash_copy_error">Copy error</string>
     <string name="crash_copied_toast">Report copied to clipboard</string>
+    <string name="crash_copy_failed_toast">Unable to copy report to clipboard</string>
+    <string name="crash_no_details">No technical details available.</string>
+    <string name="crash_section_flight_log">--- FLIGHT LOG (TDO) ---</string>
+    <string name="crash_section_technical_details">--- TECHNICAL DETAILS ---</string>
+    <string name="crash_diag_database">🏠 DATABASE ISSUE:\nThe data structure has changed. If the crash persists, try clearing the application data in Android Settings.</string>
+    <string name="crash_diag_activity_not_found">🧭 ACTIVITY NOT FOUND:\nThe application tried to open a screen not declared in the Manifest. Check AndroidManifest.xml.</string>
+    <string name="crash_diag_out_of_memory">💾 OUT OF MEMORY:\nThe application ran out of RAM. This often happens while processing very large images.</string>
+    <string name="crash_diag_null_pointer">🎯 NULL REFERENCE ERROR:\nThe application attempted to use an object that does not exist yet or was removed.</string>
+    <string name="crash_diag_resources">📦 CORRUPTED OR MISSING RESOURCES:\nEssential internal startup resources are inaccessible. Try reinstalling the application.</string>
+    <string name="crash_diag_livedata_conflict">🔄 DATA CONFLICT (LiveData):\nAn issue occurred while updating on-screen data (often related to search filters).</string>
+    <string name="crash_diag_unknown">❌ UNKNOWN ERROR:\nThe application encountered an unexpected problem.</string>
     <string name="crash_info">crash_info</string>
     <string name="extra_crash_info">EXTRA_CRASH_INFO</string>
     <string name="importation_en_cours">Import in progress…</string>
@@ -572,5 +611,10 @@
     <string name="off_detail_link_dialog_title">Choose a pantry ingredient</string>
     <string name="off_detail_link_search_hint">Filter by name…</string>
     <string name="off_detail_link_empty_pantry">Your pantry is still empty.</string>
+
+    <!-- Recipe categories -->
+    <string name="recipe_categories_title">Recipe Types</string>
+    <string name="recipe_categories_empty_message">No recipe types defined yet.\n\nTap the settings icon in the bottom right to create your categories (e.g. Starters, Mains, Desserts).</string>
+    <string name="recipe_categories_manage_cd">Manage recipe types</string>
 
 </resources>

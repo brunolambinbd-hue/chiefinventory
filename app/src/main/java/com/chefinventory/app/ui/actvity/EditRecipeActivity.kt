@@ -131,11 +131,25 @@ class EditRecipeActivity : AppCompatActivity() {
             val uriStr = StarterRecipeSeedLoader.sanitizeImageUri(lastImageUri?.toString())
                 ?: StarterRecipeSeedLoader.sanitizeImageUri(currentRecipe?.imageUri)
             if (uriStr != null) {
-                val intent = Intent(this, FullScreenImageActivity::class.java).apply {
-                    putExtra(FullScreenImageActivity.EXTRA_IMAGE_URI, uriStr)
-                    putExtra(FullScreenImageActivity.EXTRA_TITLE, binding.etTitle.text.toString().ifBlank { currentRecipe?.title ?: "" })
-                    putExtra(FullScreenImageActivity.EXTRA_DESCRIPTION, binding.etInstructions.text.toString().ifBlank { currentRecipe?.instructions ?: "" })
-                }
+                val recipeTitle = binding.etTitle.text.toString().ifBlank { currentRecipe?.title ?: "" }
+                val recipeDescription = binding.etInstructions.text.toString().ifBlank { currentRecipe?.instructions ?: "" }
+                val recipeCategory = binding.actvRecipeCategory.text?.toString()
+                val recipeNutriScore = binding.etNutriscore.text?.toString()?.ifBlank { currentRecipe?.nutriScore }
+                val servings = binding.etServings.text?.toString()?.trim().orEmpty()
+                val kcal = binding.etKcal.text?.toString()?.trim().orEmpty()
+                val supplementalParts = buildList {
+                    if (servings.isNotEmpty()) add(servings)
+                    if (kcal.isNotEmpty()) add("$kcal kcal")
+                }.joinToString(" • ").ifEmpty { null }
+                val intent = FullScreenImageActivity.createProductIntent(
+                    context = this,
+                    imageUri = uriStr,
+                    title = recipeTitle,
+                    category = recipeCategory,
+                    nutriScore = recipeNutriScore,
+                    supplementalInfo = supplementalParts,
+                    description = recipeDescription
+                )
                 startActivity(intent)
             }
         }

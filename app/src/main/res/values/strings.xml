@@ -212,6 +212,21 @@
     <string name="main_ocr_incomplete_title">Ressources OCR Incomplètes</string>
     <string name="main_ocr_incomplete_message">Les dictionnaires métier indispensables au fonctionnement du scanner de recettes sont absents ou incomplets. Le scan OCR ne peut pas fonctionner.</string>
     <string name="main_ocr_incomplete_action">Consulter le Diagnostic</string>
+    <string name="main_ocr_incomplete_continue">Continuer sans OCR</string>
+    <string name="diag_domain_ocr_verbs">OCR - Verbes</string>
+    <string name="diag_domain_ocr_units">OCR - Unités</string>
+    <string name="diag_domain_ocr_ingredients">OCR - Ingrédients</string>
+    <string name="diag_domain_ocr_connectors">OCR - Connecteurs</string>
+    <string name="diag_domain_ocr_repairs">OCR - Réparations</string>
+    <string name="diag_domain_ocr_diacritics">OCR - Diacritiques</string>
+    <string name="diag_domain_ocr_durations">OCR - Durées</string>
+    <string name="diag_domain_ocr_titles">OCR - Titres</string>
+    <string name="diag_domain_ocr_punctuation">OCR - Ponctuation</string>
+    <string name="diag_domain_ocr_headers">OCR - En-têtes</string>
+    <string name="diag_issue_array_incomplete">Tableau XML vide ou incomplet (%1$d/%2$d items attendus)</string>
+    <string name="diag_issue_array_not_found">Ressource R.array.%1$s introuvable ou inaccessible</string>
+    <string name="diag_issue_string_blank">Chaîne R.string.%1$s vide</string>
+    <string name="diag_issue_string_not_found">Ressource R.string.%1$s introuvable</string>
 
     <!-- Assistant de Mise à jour par lot -->
     <string name="batch_update_title">Mise à jour par lot (Séries)</string>
@@ -276,6 +291,19 @@
     <string name="debug_signature_info">ID : %1$d, Sig : %2$s</string>
     <string name="debug_signature_info_fullscreen">Signature: %1$s</string>
     <string name="generic_field_format">%1$s: %2$s</string>
+    <string name="fullscreen_label_brand">Marque</string>
+    <string name="fullscreen_label_quantity">Quantité</string>
+    <string name="fullscreen_label_location">Emplacement</string>
+    <string name="fullscreen_label_category">Catégorie</string>
+    <string name="fullscreen_label_stock_policy">Politique de stock</string>
+    <string name="fullscreen_label_threshold_pack">Réassort</string>
+    <string name="fullscreen_label_expiration">DLC</string>
+    <string name="fullscreen_label_barcode">Code-barres</string>
+    <string name="fullscreen_label_nutriscore">Nutri-Score</string>
+    <string name="fullscreen_label_supplemental">Infos</string>
+    <string name="fullscreen_organic_badge">🌱 Bio</string>
+    <string name="fullscreen_threshold_format">Seuil : %1$s</string>
+    <string name="fullscreen_pack_format">Pack : %1$s</string>
     <string name="signature_preview_format">[%1$s,…]</string>
     <string name="search_no_similar_results">Aucun résultat suffisamment similaire trouvé (seuil &gt; 65%)</string>
     <string name="annuler">Annuler</string>
@@ -311,6 +339,17 @@
     <string name="restart_app">Redémarrer l\'application</string>
     <string name="crash_copy_error">Copier l\'erreur</string>
     <string name="crash_copied_toast">Rapport copié dans le presse-papiers</string>
+    <string name="crash_copy_failed_toast">Impossible de copier le rapport dans le presse-papiers</string>
+    <string name="crash_no_details">Aucun détail technique disponible.</string>
+    <string name="crash_section_flight_log">--- JOURNAL DE VOL (TDO) ---</string>
+    <string name="crash_section_technical_details">--- DÉTAILS TECHNIQUES ---</string>
+    <string name="crash_diag_database">🏠 PROBLÈME DE BASE DE DONNÉES :\nLa structure des données a changé. Si le crash persiste, essayez de \'Vider les données\' de l\'application dans les paramètres Android.</string>
+    <string name="crash_diag_activity_not_found">🧭 ACTIVITÉ INTROUVABLE :\nL\'application a essayé d\'ouvrir un écran qui n\'est pas déclaré dans le Manifest. Vérifiez le fichier AndroidManifest.xml.</string>
+    <string name="crash_diag_out_of_memory">💾 MÉMOIRE SATURÉE :\nL\'application n\'a plus assez de mémoire vive. Cela arrive souvent lors du traitement d\'images très lourdes.</string>
+    <string name="crash_diag_null_pointer">🎯 ERREUR DE RÉFÉRENCE VIDE :\nL\'application a tenté d\'utiliser un objet qui n\'existe pas encore ou qui a été supprimé.</string>
+    <string name="crash_diag_resources">📦 RESSOURCES CORROMPUES OU MANQUANTES :\nDes ressources internes indispensables au démarrage sont inaccessibles. Essayez de réinstaller l\'application.</string>
+    <string name="crash_diag_livedata_conflict">🔄 CONFLIT DE DONNÉES (LiveData) :\nUn problème est survenu lors de la mise à jour des informations à l\'écran (souvent lié aux filtres de recherche).</string>
+    <string name="crash_diag_unknown">❌ ERREUR INCONNUE :\nL\'application a rencontré un problème inattendu.</string>
     <string name="extra_crash_info">EXTRA_CRASH_INFO</string>
     <string name="crash_info">Info de Crash</string>
     <string name="importation_en_cours">Importation en cours…</string>
@@ -590,5 +629,10 @@
     <string name="off_detail_link_dialog_title">Choisir un ingrédient du garde-manger</string>
     <string name="off_detail_link_search_hint">Filtrer par nom…</string>
     <string name="off_detail_link_empty_pantry">Votre garde-manger est encore vide.</string>
+
+    <!-- Catégories de recettes -->
+    <string name="recipe_categories_title">Type de Recettes</string>
+    <string name="recipe_categories_empty_message">Aucun type de recette défini.\n\nCliquez sur l\'icône paramètres en bas à droite pour créer vos catégories (ex: Entrées, Plats, Desserts).</string>
+    <string name="recipe_categories_manage_cd">Gérer les types de recettes</string>
 
 </resources>

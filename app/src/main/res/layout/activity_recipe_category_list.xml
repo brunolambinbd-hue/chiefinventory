@@ -22,7 +22,7 @@
         android:layout_height="wrap_content"
         android:layout_margin="32dp"
         android:gravity="center"
-        android:text="Aucun type de recette défini.\n\nCliquez sur l'icône paramètres en bas à droite pour créer vos catégories (ex: Entrées, Plats, Desserts)."
+        android:text="@string/recipe_categories_empty_message"
         android:textAppearance="@style/TextAppearance.MaterialComponents.Body1"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
@@ -45,7 +45,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_margin="16dp"
-        android:contentDescription="Gérer les types de recettes"
+        android:contentDescription="@string/recipe_categories_manage_cd"
         android:src="@android:drawable/ic_menu_manage"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />

@@ -1,10 +1,9 @@
 package com.chefinventory.app.ui.actvity
 
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.MenuItem
 import android.view.View
 import androidx.activity.viewModels
@@ -12,26 +11,25 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.chefinventory.app.ChefInventoryApplication
+import com.chefinventory.app.R
 import com.chefinventory.app.dao.RecipeWithIngredients
 import com.chefinventory.app.databinding.ActivitySearchRecipeBinding
+import com.chefinventory.app.model.Recipe
 import com.chefinventory.app.ui.adapter.RecipeAdapter
 import com.chefinventory.app.ui.viewmodel.SearchRecipeViewModel
 import com.chefinventory.app.ui.viewmodel.ViewModelFactory
 import com.chefinventory.app.utils.TextNormalizer
+import com.chefinventory.app.utils.TraceMessages
+import com.parabd.lib.traceability.utils.LogManager
 
 /**
  * Activity allowing instant search across recipes by title or ingredient name,
  * with Edge-to-Edge system bar inset handling.
  */
 class SearchRecipeActivity : AppCompatActivity() {
-
-    companion object {
-        /** Allows layout/inset Robolectric UI tests to skip asynchronous SQLite disk loading. */
-        @Volatile
-        internal var skipAutoLoadForTests: Boolean = false
-    }
 
     private lateinit var binding: ActivitySearchRecipeBinding
     private lateinit var recipeAdapter: RecipeAdapter
@@ -67,13 +65,12 @@ class SearchRecipeActivity : AppCompatActivity() {
 
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.title = "🔍 Que cuisiner (par mes Recettes) ?"
+        supportActionBar?.title = getString(R.string.search_recipe_title)
+        LogManager.i(TAG, TraceMessages.SearchRecipe.SCREEN_OPENED)
 
         setupRecipeRecyclerView()
         setupSearchFilter()
-        if (!skipAutoLoadForTests) {
-            observeViewModel()
-        }
+        observeViewModel()
     }
 
     /**
@@ -81,6 +78,7 @@ class SearchRecipeActivity : AppCompatActivity() {
      */
     private fun setupRecipeRecyclerView() {
         recipeAdapter = RecipeAdapter { recipe ->
+            LogManager.i(TAG, TraceMessages.SearchRecipe.openingRecipe(recipe.id))
             val intent = Intent(this, EditRecipeActivity::class.java).apply {
                 putExtra(EditRecipeActivity.EXTRA_RECIPE_ID, recipe.id)
             }
@@ -94,14 +92,13 @@ class SearchRecipeActivity : AppCompatActivity() {
      * Wires the search input field to filter recipes on each text change.
      */
     private fun setupSearchFilter() {
-        binding.etSearchStock.hint = "Rechercher une recette ou un ingrédient..."
-        binding.etSearchStock.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                filterRecipes(s?.toString() ?: "")
-            }
-            override fun afterTextChanged(s: Editable?) {}
-        })
+        binding.etSearchStock.doAfterTextChanged { text ->
+            onSearchQueryChanged(text)
+        }
+    }
+
+    internal fun onSearchQueryChanged(text: CharSequence?) {
+        filterRecipes(text?.toString().orEmpty())
     }
 
     /**
@@ -111,23 +108,13 @@ class SearchRecipeActivity : AppCompatActivity() {
      */
     private fun filterRecipes(query: String) {
         val cleanQuery = TextNormalizer.stripAccents(query)
-        val filtered = if (cleanQuery.isBlank()) {
-            emptyList()
-        } else {
-            allRecipesList.filter { item ->
-                val titleMatch = TextNormalizer.stripAccents(item.recipe.title).contains(cleanQuery)
-                val ingrMatch = item.ingredients.any {
-                    TextNormalizer.stripAccents(it.ingredientName).contains(cleanQuery)
-                }
-                titleMatch || ingrMatch
-            }.map { it.recipe }
-        }
+        val filtered = filterRecipesByQuery(allRecipesList, query)
 
         recipeAdapter.submitList(filtered)
-        if (cleanQuery.isBlank()) {
-            binding.tvNoResults.visibility = View.GONE
+        binding.tvNoResults.visibility = if (cleanQuery.isNotBlank() && filtered.isEmpty()) {
+            View.VISIBLE
         } else {
-            binding.tvNoResults.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
+            View.GONE
         }
     }
 
@@ -153,5 +140,29 @@ class SearchRecipeActivity : AppCompatActivity() {
             return true
         }
         return super.onOptionsItemSelected(item)
+    }
+
+    companion object {
+        private const val TAG = "SearchRecipeActivity"
+
+        fun createIntent(context: Context): Intent =
+            Intent(context, SearchRecipeActivity::class.java)
+
+        internal fun filterRecipesByQuery(
+            recipes: List<RecipeWithIngredients>,
+            query: String?
+        ): List<Recipe> {
+            val cleanQuery = TextNormalizer.stripAccents(query.orEmpty())
+            if (cleanQuery.isBlank()) {
+                return emptyList()
+            }
+            return recipes.filter { item ->
+                val titleMatch = TextNormalizer.stripAccents(item.recipe.title).contains(cleanQuery)
+                val ingrMatch = item.ingredients.any {
+                    TextNormalizer.stripAccents(it.ingredientName).contains(cleanQuery)
+                }
+                titleMatch || ingrMatch
+            }.map { it.recipe }
+        }
     }
 }

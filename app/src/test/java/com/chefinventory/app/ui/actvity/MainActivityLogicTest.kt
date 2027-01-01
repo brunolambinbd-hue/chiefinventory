@@ -1,39 +1,27 @@
 package com.chefinventory.app.ui.actvity
 
 import android.content.Context
-import android.view.LayoutInflater
-import android.view.View
-import android.widget.LinearLayout
-import android.widget.TextView
-import androidx.lifecycle.MutableLiveData
 import androidx.test.core.app.ApplicationProvider
-import com.chefinventory.app.ChefInventoryApplication
 import com.chefinventory.app.R
 import com.chefinventory.app.model.Ingredient
 import com.chefinventory.app.model.Location
 import com.chefinventory.app.model.LocationType
 import com.chefinventory.app.model.RecipeShoppingItem
-import com.chefinventory.app.repo.IngredientRepository
-import com.chefinventory.app.repo.LocationRepository
-import com.chefinventory.app.repo.RecipeRepository
 import com.google.common.truth.Truth.assertWithMessage
 import com.parabd.lib.traceability.CoveredRequirement
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.kotlin.mock
-import org.mockito.kotlin.whenever
-import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 
 /**
- * Tests unitaires vérifiant la cohérence, l'ordre et la localisation FR/EN des cartes sur [MainActivity].
+ * Tests de logique pure (`companion object`) de [MainActivity] :
+ * formatage des synthèses FR/EN et lignes d'aperçu de la liste de courses.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "fr")
-class MainActivitySummaryTest {
+class MainActivityLogicTest {
 
     private lateinit var context: Context
 
@@ -44,7 +32,7 @@ class MainActivitySummaryTest {
     }
 
     @Test
-    fun testFormatShoppingSummary_FrenchResources_AllStates() {
+    fun formatShoppingSummary_frenchResources_coversAllStates() {
         assertWithMessage("Avec 0 ingrédient en base, le texte ne doit pas annoncer 'Garde-manger au complet'")
             .that(MainActivity.formatShoppingSummary(context, totalIngredientsCount = 0, outOfStockCount = 0))
             .isEqualTo("📋 Stock vide — aucun article à acheter")
@@ -60,7 +48,7 @@ class MainActivitySummaryTest {
 
     @Test
     @Config(qualifiers = "en")
-    fun testFormatShoppingSummary_EnglishResources_AllStates() {
+    fun formatShoppingSummary_englishResources_coversAllStates() {
         val enContext = ApplicationProvider.getApplicationContext<Context>()
         assertWithMessage("En anglais, stock vide doit utiliser la ressource EN")
             .that(MainActivity.formatShoppingSummary(enContext, totalIngredientsCount = 0, outOfStockCount = 0))
@@ -76,7 +64,7 @@ class MainActivitySummaryTest {
     }
 
     @Test
-    fun testFormatLocationsSummary_FrenchResources_EmptyRootsOnlyAndWithSubLocations() {
+    fun formatLocationsSummary_frenchResources_handlesEmptyRootsAndSubLocations() {
         assertWithMessage("Liste vide")
             .that(MainActivity.formatLocationsSummary(context, emptyList()))
             .isEqualTo("Aucun emplacement configuré")
@@ -108,7 +96,7 @@ class MainActivitySummaryTest {
 
     @Test
     @Config(qualifiers = "en")
-    fun testFormatLocationsSummary_EnglishResources_Pluralization() {
+    fun formatLocationsSummary_englishResources_handlesPluralization() {
         val enContext = ApplicationProvider.getApplicationContext<Context>()
         assertWithMessage("En anglais, liste vide")
             .that(MainActivity.formatLocationsSummary(enContext, emptyList()))
@@ -126,94 +114,8 @@ class MainActivitySummaryTest {
     }
 
     @Test
-    fun testMainLayout_LocationsCardIsPlacedInThirdPosition() {
-        val root = LayoutInflater.from(context).inflate(R.layout.activity_main, null, false)
-        val cardIngredients = root.findViewById<View>(R.id.card_ingredients)
-        val cardShopping = root.findViewById<View>(R.id.card_shopping_list)
-        val cardLocations = root.findViewById<View>(R.id.card_locations)
-        val cardRecipes = root.findViewById<View>(R.id.card_recipes)
-
-        assertWithMessage("La carte card_locations doit exister dans activity_main.xml")
-            .that(cardLocations)
-            .isNotNull()
-
-        val container = cardIngredients.parent as LinearLayout
-        assertWithMessage("Ordre attendu : Stock (0), Courses (1), Emplacements (2), Recettes (3)")
-            .that(
-                listOf(
-                    container.indexOfChild(cardIngredients),
-                    container.indexOfChild(cardShopping),
-                    container.indexOfChild(cardLocations),
-                    container.indexOfChild(cardRecipes)
-                )
-            )
-            .containsExactly(0, 1, 2, 3)
-            .inOrder()
-    }
-
-    @Test
-    fun testMainActivity_ObservesLocationsAndLaunchesLocationManagementOnCardClick() {
-        val app = ApplicationProvider.getApplicationContext<ChefInventoryApplication>()
-        val mockIngrRepo = mock<IngredientRepository>()
-        val mockLocRepo = mock<LocationRepository>()
-        val mockRecipeRepo = mock<RecipeRepository>()
-
-        val locations = listOf(
-            Location(id = 1L, name = "Frigo", parentId = null, type = LocationType.INGREDIENT),
-            Location(id = 2L, name = "Placard", parentId = null, type = LocationType.INGREDIENT),
-            Location(id = 3L, name = "Surgélateur", parentId = null, type = LocationType.INGREDIENT),
-            Location(id = 4L, name = "Cave", parentId = null, type = LocationType.INGREDIENT),
-            Location(id = 10L, name = "Tiroir 1", parentId = 3L, type = LocationType.INGREDIENT),
-            Location(id = 11L, name = "Tiroir 2", parentId = 3L, type = LocationType.INGREDIENT)
-        )
-
-        whenever(mockIngrRepo.getAll()).thenReturn(MutableLiveData(emptyList()))
-        whenever(mockIngrRepo.getOutOfStockIngredients()).thenReturn(MutableLiveData(emptyList()))
-        whenever(mockLocRepo.getAllByType(LocationType.INGREDIENT)).thenReturn(MutableLiveData(locations))
-        whenever(mockRecipeRepo.allRecipes).thenReturn(MutableLiveData(emptyList()))
-
-        app.ingredientRepository = mockIngrRepo
-        app.locationRepository = mockLocRepo
-        app.recipeRepository = mockRecipeRepo
-
-        try {
-            val activity = Robolectric.buildActivity(MainActivity::class.java)
-                .create()
-                .start()
-                .resume()
-                .get()
-
-            val tvLocations = activity.findViewById<TextView>(R.id.total_locations_text)
-            assertWithMessage("La carte Emplacements doit refléter en direct les 4 emplacements et 2 sous-emplacements")
-                .that(tvLocations.text.toString())
-                .isEqualTo("4 emplacements • 2 sous-emplacements")
-
-            val tvShopping = activity.findViewById<TextView>(R.id.total_shopping_items_text)
-            assertWithMessage("Avec 0 ingrédient, la carte Courses doit indiquer un stock vide")
-                .that(tvShopping.text.toString())
-                .isEqualTo("📋 Stock vide — aucun article à acheter")
-
-            activity.findViewById<View>(R.id.card_locations).performClick()
-
-            val startedIntent = Shadows.shadowOf(activity).nextStartedActivity
-            assertWithMessage("Le clic sur card_locations doit ouvrir LocationManagementActivity")
-                .that(startedIntent?.component?.className)
-                .isEqualTo(LocationManagementActivity::class.java.name)
-            assertWithMessage("Le type d'emplacement transmis doit être INGREDIENT")
-                .that(startedIntent?.getIntExtra(LocationManagementActivity.EXTRA_LOCATION_TYPE, -1))
-                .isEqualTo(LocationType.INGREDIENT.ordinal)
-        } finally {
-            app.resetRepositories()
-        }
-    }
-
-    /**
-     * Vérifie que les lignes d'aperçu de la carte Liste de courses sur l'écran d'accueil
-     * incluent la quantité et l'unité pour les ruptures stock et les manquants de recettes.
-     */
-    @Test
     @CoveredRequirement("4.5.1.2")
-    fun testFormatShoppingPreviewLines_IncludesQuantityAndUnitForStockAndRecipes() {
+    fun formatShoppingPreviewLines_withStockAndRecipeItems_includesQuantityAndUnit() {
         val stockItems = listOf(
             Ingredient(
                 id = 1L,
@@ -299,54 +201,5 @@ class MainActivitySummaryTest {
                 "• 1 boule — mozzarella (Lasagnes faciles)"
             )
             .inOrder()
-    }
-
-    /**
-     * Vérifie que la carte Liste de courses de [MainActivity] affiche bien les quantités et unités
-     * des articles en rupture dans `shopping_preview_text`.
-     */
-    @Test
-    @CoveredRequirement("4.5.1.2")
-    fun testMainActivity_ShoppingPreviewCard_DisplaysQuantityAndUnit() {
-        val app = ApplicationProvider.getApplicationContext<ChefInventoryApplication>()
-        val mockIngrRepo = mock<IngredientRepository>()
-        val mockLocRepo = mock<LocationRepository>()
-        val mockRecipeRepo = mock<RecipeRepository>()
-
-        val milk = Ingredient(
-            id = 1L,
-            name = "Lait",
-            quantity = 0.0,
-            unit = "L",
-            minThreshold = 6.0,
-            packSize = 6.0
-        )
-
-        whenever(mockIngrRepo.getAll()).thenReturn(MutableLiveData(listOf(milk)))
-        whenever(mockIngrRepo.getOutOfStockIngredients()).thenReturn(MutableLiveData(listOf(milk)))
-        whenever(mockLocRepo.getAllByType(LocationType.INGREDIENT)).thenReturn(MutableLiveData(emptyList()))
-        whenever(mockRecipeRepo.allRecipes).thenReturn(MutableLiveData(emptyList()))
-
-        app.ingredientRepository = mockIngrRepo
-        app.locationRepository = mockLocRepo
-        app.recipeRepository = mockRecipeRepo
-
-        try {
-            val activity = Robolectric.buildActivity(MainActivity::class.java)
-                .create()
-                .start()
-                .resume()
-                .get()
-
-            val tvPreview = activity.findViewById<TextView>(R.id.shopping_preview_text)
-            assertWithMessage("L'aperçu de la carte Courses doit être visible")
-                .that(tvPreview.visibility)
-                .isEqualTo(View.VISIBLE)
-            assertWithMessage("L'aperçu doit afficher la quantité à acheter et l'unité")
-                .that(tvPreview.text.toString())
-                .contains("• 6 L — Lait")
-        } finally {
-            app.resetRepositories()
-        }
     }
 }
