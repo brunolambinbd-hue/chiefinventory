@@ -78,7 +78,7 @@ class IngredientListActivityLogicTest {
         assertThat(focusedSurgele.getStringExtra(EditIngredientActivity.EXTRA_STOCK_POLICY))
             .isEqualTo(StockPolicy.GARDEN)
 
-        // 2. Mode focalisé sans entrée dans pathMap -> repli sur focusedLocationName
+        // 2. Mode focalisé sans entrée dans pathMap -> repli sur focusedLocationName (et null)
         val focusedFallbackName = IngredientListActivity.createAddIngredientIntent(
             context = context,
             focusedLocationId = 99L,
@@ -91,6 +91,19 @@ class IngredientListActivityLogicTest {
         )
         assertThat(focusedFallbackName.getStringExtra(EditIngredientActivity.EXTRA_STOCK_POLICY))
             .isEqualTo(StockPolicy.GARDEN)
+
+        val focusedFallbackNullName = IngredientListActivity.createAddIngredientIntent(
+            context = context,
+            focusedLocationId = 99L,
+            focusedLocationName = null,
+            selectedLocationFilter = IngredientListActivity.FILTER_ALL,
+            selectedSubLocationId = null,
+            selectedSubLocationExactOnly = false,
+            ingredientLocations = defaultLocations,
+            locationNamesMap = emptyMap()
+        )
+        assertThat(focusedFallbackNullName.getLongExtra(EditIngredientActivity.EXTRA_LOCATION_ID, -1L)).isEqualTo(99L)
+        assertThat(focusedFallbackNullName.hasExtra(EditIngredientActivity.EXTRA_STOCK_POLICY)).isFalse()
 
         // 3. Mode onglet Surgélateur avec tiroir sélectionné -> tiroir 10 + GARDEN
         val drawerSelected = IngredientListActivity.createAddIngredientIntent(
@@ -296,6 +309,9 @@ class IngredientListActivityLogicTest {
             .containsExactly(3L, 10L, 11L)
         assertThat(IngredientListActivity.collectDescendantLocationIds(11L, nested))
             .containsExactly(11L)
+        // Cycle parent/enfant -> la garde `result.add(id)` évite toute boucle infinie
+        assertThat(IngredientListActivity.collectDescendantLocationIds(90L, nested))
+            .containsExactly(90L, 91L)
     }
 
     @Test
@@ -378,6 +394,15 @@ class IngredientListActivityLogicTest {
         assertWithMessage("Quand locationNamesMap contient l'ID, le chemin hiérarchique complet doit être retourné")
             .that(resolved)
             .isEqualTo("Surgélateur > Tiroir 1 - Légumes")
+
+        // Entrée blanche dans locationNamesMap -> repli sur la résolution par défaut
+        val blankEntryResolved = IngredientListActivity.resolveIngredientLocationNameOrFallback(
+            locationId = 10L,
+            locationNamesMap = mapOf(10L to "   "),
+            category = "Potager",
+            context = context
+        )
+        assertThat(blankEntryResolved).isEqualTo(context.getString(R.string.location_default_placard))
     }
 
     @Test

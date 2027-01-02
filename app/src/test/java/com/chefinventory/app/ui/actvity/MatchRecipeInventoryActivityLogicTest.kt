@@ -158,11 +158,21 @@ class MatchRecipeInventoryActivityLogicTest {
 
         val byIngredients = MatchRecipeInventoryActivity.filterMatches(
             all,
-            "chicons, jambon",
+            "chicons, , jambon",
             MatchRecipeInventoryActivity.COURSE_ALL,
             emptyMap()
         )
         assertThat(byIngredients.map { it.recipe.id }).containsExactly(3L)
+
+        // Requête uniquement constituée de séparateurs -> tokens vides après filtrage -> retourne toute la liste
+        assertThat(
+            MatchRecipeInventoryActivity.filterMatches(
+                all,
+                " , + & ",
+                MatchRecipeInventoryActivity.COURSE_ALL,
+                emptyMap()
+            )
+        ).hasSize(5)
 
         val byIngredientAbsentFromInstructions = MatchRecipeInventoryActivity.filterMatches(
             all,

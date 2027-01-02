@@ -83,7 +83,11 @@ class EditRecipeActivity : AppCompatActivity() {
     private val openIngredientLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
-        val currentText = binding.etIngredients.text?.toString().orEmpty()
+        onReturnFromIngredientEditor()
+    }
+
+    internal fun onReturnFromIngredientEditor() {
+        val currentText = binding.etIngredients.text.toString()
         if (currentText.isNotBlank()) {
             refreshIngredientHyperlinks(
                 text = currentText,
@@ -149,13 +153,13 @@ class EditRecipeActivity : AppCompatActivity() {
                 ?: StarterRecipeSeedLoader.sanitizeImageUri(currentRecipe?.imageUri)
             if (uriStr != null) {
                 LogManager.i(TAG, TraceMessages.EditRecipe.OPENING_FULLSCREEN_PHOTO)
-                val recipeTitle = binding.etTitle.text.toString().ifBlank { currentRecipe?.title ?: "" }
-                val recipeDescription = binding.etInstructions.text.toString().ifBlank { currentRecipe?.instructions ?: "" }
-                val recipeCategory = binding.actvRecipeCategory.text?.toString()
-                val recipeNutriScore = binding.etNutriscore.text?.toString()?.ifBlank { currentRecipe?.nutriScore }
+                val recipeTitle = binding.etTitle.text.toString().ifBlank { currentRecipe?.title.orEmpty() }
+                val recipeDescription = binding.etInstructions.text.toString().ifBlank { currentRecipe?.instructions.orEmpty() }
+                val recipeCategory = binding.actvRecipeCategory.text.toString()
+                val recipeNutriScore = binding.etNutriscore.text.toString().ifBlank { currentRecipe?.nutriScore }
                 val supplementalParts = buildSupplementalInfo(
-                    servings = binding.etServings.text?.toString(),
-                    kcal = binding.etKcal.text?.toString()
+                    servings = binding.etServings.text.toString(),
+                    kcal = binding.etKcal.text.toString()
                 )
                 val intent = FullScreenImageActivity.createProductIntent(
                     context = this,
@@ -827,7 +831,8 @@ class EditRecipeActivity : AppCompatActivity() {
                 if (q % 1.0 == 0.0) q.toInt().toString() else q.toString()
             } ?: ""
             val unitAndName = RecipeShoppingBeautifier.formatUnitAndIngredient(beautified.unit, beautified.ingredientName)
-            val info = beautified.supplementalInfo?.takeIf { i -> i.isNotBlank() }?.let { i -> " ($i)" } ?: ""
+            val cleanInfo = beautified.supplementalInfo.orEmpty().trim()
+            val info = if (cleanInfo.isNotEmpty()) " ($cleanInfo)" else ""
             val rawLine = "$qty $unitAndName$info".replace(TextNormalizer.MULTI_SPACES, " ").trim()
             return RecipeShoppingBeautifier.beautifyWikiText(rawLine)
         }

@@ -114,6 +114,12 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
             }
         }
 
+        private fun resolveNonBlankLookupKey(rawBarcode: String?): String? {
+            val clean = rawBarcode.orEmpty().trim()
+            if (clean.isEmpty()) return null
+            return OpenFoodFactsApiClient.resolveBarcodeLookupKey(clean).ifEmpty { null }
+        }
+
         /**
          * Construit l'[Intent] vers [EditIngredientActivity] pré-rempli avec toutes les informations
          * connues du produit scanné ([product]) ou de la fiche taxonomie ([taxonomy]), ou vierge en
@@ -130,9 +136,7 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
                 ?.let { OpenFoodFactsApiClient.extractInStoreWeightGrams(it) }
             if (product != null) {
                 val prefill = EditIngredientActivity.buildBarcodePrefill(product, canonicalResolver)
-                val lookupKey = OpenFoodFactsApiClient
-                    .resolveBarcodeLookupKey(product.barcode)
-                    .takeIf { it.isNotBlank() }
+                val lookupKey = resolveNonBlankLookupKey(product.barcode)
                 return if (prefill != null) {
                     EditIngredientActivity.createCatalogIntent(
                         context = context,
@@ -162,9 +166,7 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
                     stockPolicy = StockPolicy.ON_DEMAND
                 )
             }
-            val lookupKey = unmatchedBarcode
-                ?.let { OpenFoodFactsApiClient.resolveBarcodeLookupKey(it) }
-                ?.takeIf { it.isNotBlank() }
+            val lookupKey = resolveNonBlankLookupKey(unmatchedBarcode)
             return EditIngredientActivity.createPrefilledIntent(
                 context = context,
                 stockPolicy = StockPolicy.ON_DEMAND,
@@ -187,10 +189,8 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
             canonicalResolver: CanonicalIngredientResolver? = null,
             scannedBarcode: String? = null
         ): Intent {
-            val rawBarcode = product?.barcode?.takeIf { it.isNotBlank() } ?: scannedBarcode
-            val lookupKey = rawBarcode
-                ?.let { OpenFoodFactsApiClient.resolveBarcodeLookupKey(it) }
-                ?.takeIf { it.isNotBlank() }
+            val rawBarcode = product?.barcode.orEmpty().trim().ifEmpty { scannedBarcode }
+            val lookupKey = resolveNonBlankLookupKey(rawBarcode)
             val scannedWeightGrams = scannedBarcode
                 ?.let { OpenFoodFactsApiClient.extractInStoreWeightGrams(it) }
             val prefill = product?.let { EditIngredientActivity.buildBarcodePrefill(it, canonicalResolver) }
@@ -598,6 +598,9 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
         }
     }
 
+    private fun String?.orFallback(@androidx.annotation.StringRes fallbackResId: Int): String =
+        this.orEmpty().trim().ifEmpty { getString(fallbackResId) }
+
     private fun renderTaxonomy(taxonomy: OpenFoodFactsTaxonomy) {
         LogManager.i(TAG, TraceMessages.OpenFoodFactsProductDetail.taxonomyRendered(taxonomy.id))
         binding.ivProductImage.isVisible = false
@@ -617,8 +620,9 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
         binding.tvCategory.text = getString(R.string.off_detail_category_format, categoryText)
         binding.tvCategory.isVisible = true
 
-        binding.tvCiqualName.text = if (!taxonomy.ciqualName.isNullOrBlank()) {
-            getString(R.string.off_detail_ciqual_format, taxonomy.ciqualName)
+        val ciqual = taxonomy.ciqualName.orEmpty().trim()
+        binding.tvCiqualName.text = if (ciqual.isNotEmpty()) {
+            getString(R.string.off_detail_ciqual_format, ciqual)
         } else {
             getString(R.string.off_detail_ciqual_unknown)
         }
@@ -626,48 +630,43 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
 
         binding.tvParents.text = getString(
             R.string.off_detail_parents_format,
-            taxonomy.parentsStr?.takeIf { it.isNotBlank() }
-                ?: getString(R.string.off_detail_value_unspecified_m)
+            taxonomy.parentsStr.orFallback(R.string.off_detail_value_unspecified_m)
         )
         binding.tvParents.isVisible = true
 
         binding.tvChildren.text = getString(
             R.string.off_detail_children_format,
-            taxonomy.childrenStr?.takeIf { it.isNotBlank() }
-                ?: getString(R.string.off_detail_children_none)
+            taxonomy.childrenStr.orFallback(R.string.off_detail_children_none)
         )
         binding.tvChildren.isVisible = true
 
         binding.tvAverageWeight.text = getString(
             R.string.off_detail_avg_weight_format,
-            taxonomy.averageWeightStr?.takeIf { it.isNotBlank() }
-                ?: getString(R.string.off_detail_value_unspecified_m)
+            taxonomy.averageWeightStr.orFallback(R.string.off_detail_value_unspecified_m)
         )
         binding.tvAverageWeight.isVisible = true
 
         binding.tvSeason.text = getString(
             R.string.off_detail_season_format,
-            taxonomy.seasonStr?.takeIf { it.isNotBlank() }
-                ?: getString(R.string.off_detail_season_all_year)
+            taxonomy.seasonStr.orFallback(R.string.off_detail_season_all_year)
         )
         binding.tvSeason.isVisible = true
 
         binding.tvEcobalyseCategory.text = getString(
             R.string.off_detail_ecobalyse_format,
-            taxonomy.ecobalyseCategory?.takeIf { it.isNotBlank() }
-                ?: getString(R.string.off_detail_ecobalyse_unclassified)
+            taxonomy.ecobalyseCategory.orFallback(R.string.off_detail_ecobalyse_unclassified)
         )
         binding.tvEcobalyseCategory.isVisible = true
 
         binding.tvCarbonFootprint.text = getString(
             R.string.off_detail_carbon_format,
-            taxonomy.carbonFootprintStr?.takeIf { it.isNotBlank() }
-                ?: getString(R.string.off_detail_carbon_unevaluated)
+            taxonomy.carbonFootprintStr.orFallback(R.string.off_detail_carbon_unevaluated)
         )
         binding.tvCarbonFootprint.isVisible = true
 
-        if (!taxonomy.synonyms.isNullOrBlank()) {
-            binding.tvSynonymsText.text = taxonomy.synonyms
+        val synonyms = taxonomy.synonyms.orEmpty().trim()
+        if (synonyms.isNotEmpty()) {
+            binding.tvSynonymsText.text = synonyms
             binding.tvSynonymsText.isVisible = true
             binding.tvSynonymsLabel.isVisible = true
         } else {

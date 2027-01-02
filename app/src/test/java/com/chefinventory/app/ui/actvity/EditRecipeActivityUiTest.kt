@@ -866,10 +866,52 @@ class EditRecipeActivityUiTest {
             activity.findViewById<Button>(R.id.btn_pick_file).performClick()
             activity.findViewById<Button>(R.id.btn_take_picture).performClick()
 
-            // updateUI sur recette minimale (tous champs optionnels null)
+            // updateUI sur recette minimale (tous champs optionnels null) puis complète (tous champs non nuls)
             activity.updateUI(Recipe(id = 12L, title = "Recette minimale"))
             assertThat(activity.findViewById<EditText>(R.id.et_prep_time).text.toString()).isEmpty()
             assertThat(activity.findViewById<EditText>(R.id.et_wine).text.toString()).isEmpty()
+
+            activity.updateUI(
+                Recipe(
+                    id = 13L,
+                    title = "Recette complète",
+                    instructions = "Étapes",
+                    preparationTimeMinutes = 15,
+                    cookingTimeMinutes = 30,
+                    restingTimeMinutes = 20,
+                    servings = 6,
+                    kcalPerServing = 420,
+                    difficulty = "Moyen",
+                    priceRating = "2",
+                    wineRecommendation = "Chablis",
+                    source = "https://example.org/complete",
+                    nutritionInfo = "420 kcal / part",
+                    nutriScore = "B"
+                )
+            )
+            assertThat(activity.findViewById<EditText>(R.id.et_resting_time).text.toString()).isEqualTo("20")
+            assertThat(activity.findViewById<EditText>(R.id.et_wine).text.toString()).isEqualTo("Chablis")
+            assertThat(activity.findViewById<EditText>(R.id.et_nutrition_info).text.toString())
+                .isEqualTo("420 kcal / part")
+
+            // onReturnFromIngredientEditor : texte vide puis non vide
+            val etIngredients = activity.findViewById<EditText>(R.id.et_ingredients)
+            etIngredients.setText("   ")
+            activity.onReturnFromIngredientEditor()
+            etIngredients.setText("25 cl de lait")
+            activity.onReturnFromIngredientEditor()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+            // applyFormattedIngredientsToUi avec sélection curseur dépassant la nouvelle longueur
+            etIngredients.setText("200 g de farine complète bio")
+            etIngredients.setSelection(10, 20)
+            activity.applyFormattedIngredientsToUi("sel")
+            assertThat(etIngredients.text.toString()).isEqualTo("sel")
+
+            etIngredients.setText("200 g de farine complète bio")
+            etIngredients.setSelection(1, 15)
+            activity.applyFormattedIngredientsToUi("sucre")
+            assertThat(etIngredients.text.toString()).isEqualTo("sucre")
         } finally {
             tempImageFile.delete()
             controller.destroy()

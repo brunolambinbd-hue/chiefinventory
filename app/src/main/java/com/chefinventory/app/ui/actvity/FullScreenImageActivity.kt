@@ -41,11 +41,13 @@ class FullScreenImageActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         setSupportActionBar(binding.toolbar)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.title = ""
+        supportActionBar?.apply {
+            setDisplayHomeAsUpEnabled(true)
+            title = ""
+        }
 
-        val imageUriString = intent.getStringExtra(EXTRA_IMAGE_URI)?.trim()
-        if (imageUriString.isNullOrEmpty()) {
+        val imageUriString = intent.getStringExtra(EXTRA_IMAGE_URI).orEmpty().trim()
+        if (imageUriString.isEmpty()) {
             LogManager.w(TAG, TraceMessages.FullScreenImage.MISSING_IMAGE_URI)
         } else {
             binding.fullScreenImageView.load(imageUriString) {
@@ -58,7 +60,7 @@ class FullScreenImageActivity : AppCompatActivity() {
         hasOverlayInfo = visibleFieldsCount > 0
         binding.infoScrollView.isVisible = hasOverlayInfo
 
-        val hasTitle = !intent.getStringExtra(EXTRA_TITLE).isNullOrBlank()
+        val hasTitle = intent.getStringExtra(EXTRA_TITLE).orEmpty().isNotBlank()
         LogManager.i(TAG, TraceMessages.FullScreenImage.screenOpened(hasTitle, visibleFieldsCount))
 
         binding.fullScreenImageView.setOnClickListener {
@@ -69,8 +71,8 @@ class FullScreenImageActivity : AppCompatActivity() {
     private fun bindProductInfoOverlay(): Int {
         var visibleCount = 0
 
-        val title = intent.getStringExtra(EXTRA_TITLE)?.trim()
-        if (title.isNullOrEmpty()) {
+        val title = intent.getStringExtra(EXTRA_TITLE).orEmpty().trim()
+        if (title.isEmpty()) {
             binding.imageInfoTitle.visibility = View.GONE
         } else {
             binding.imageInfoTitle.text = title
@@ -95,12 +97,12 @@ class FullScreenImageActivity : AppCompatActivity() {
         visibleCount += bindLabeledField(
             binding.imageInfoNutriscore,
             R.string.fullscreen_label_nutriscore,
-            intent.getStringExtra(EXTRA_NUTRI_SCORE)?.trim()?.uppercase(Locale.ROOT)
+            intent.getStringExtra(EXTRA_NUTRI_SCORE).orEmpty().trim().uppercase(Locale.ROOT)
         )
         visibleCount += bindLabeledField(binding.imageInfoSupplemental, R.string.fullscreen_label_supplemental, intent.getStringExtra(EXTRA_SUPPLEMENTAL_INFO))
 
-        val description = intent.getStringExtra(EXTRA_DESCRIPTION)?.trim()
-        if (description.isNullOrEmpty()) {
+        val description = intent.getStringExtra(EXTRA_DESCRIPTION).orEmpty().trim()
+        if (description.isEmpty()) {
             binding.imageInfoDescription.visibility = View.GONE
         } else {
             binding.imageInfoDescription.text = description
@@ -116,8 +118,8 @@ class FullScreenImageActivity : AppCompatActivity() {
         @StringRes labelResId: Int,
         rawValue: String?
     ): Int {
-        val value = rawValue?.trim()
-        if (value.isNullOrEmpty()) {
+        val value = rawValue.orEmpty().trim()
+        if (value.isEmpty()) {
             textView.visibility = View.GONE
             return 0
         }
@@ -295,12 +297,14 @@ class FullScreenImageActivity : AppCompatActivity() {
             return SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(timestampMs))
         }
 
-        internal fun resolveStockPolicyLabel(context: Context, stockPolicy: String?): String? =
-            when (stockPolicy?.uppercase(Locale.ROOT)) {
-                StockPolicy.PERMANENT -> context.getString(R.string.stock_policy_permanent_label)
-                StockPolicy.ON_DEMAND -> context.getString(R.string.stock_policy_on_demand_label)
-                StockPolicy.GARDEN -> context.getString(R.string.stock_policy_garden_label)
-                else -> null
+        internal fun resolveStockPolicyLabel(context: Context, stockPolicy: String?): String? {
+            val labelResId = when {
+                stockPolicy.equals(StockPolicy.PERMANENT, ignoreCase = true) -> R.string.stock_policy_permanent_label
+                stockPolicy.equals(StockPolicy.ON_DEMAND, ignoreCase = true) -> R.string.stock_policy_on_demand_label
+                stockPolicy.equals(StockPolicy.GARDEN, ignoreCase = true) -> R.string.stock_policy_garden_label
+                else -> return null
             }
+            return context.getString(labelResId)
+        }
     }
 }

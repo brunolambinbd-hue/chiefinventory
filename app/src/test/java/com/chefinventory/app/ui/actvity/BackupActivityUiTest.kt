@@ -222,14 +222,15 @@ class BackupActivityUiTest {
         )
         errorDialog.dismiss()
 
-        // 2. Statut opération : null / vide / autre texte ignorés ; backup_success -> Toast + [EXPECTED]
+        // 2. Statut opération : null / vide / autre texte / erreur active ignorés ; backup_success -> Toast + [EXPECTED]
+        val successMsg = context.getString(R.string.backup_success)
         activity.handleOperationStatus(null)
         activity.handleOperationStatus("")
         activity.handleOperationStatus("En cours...")
+        activity.handleOperationStatus(successMsg, currentError = "Erreur active")
         assertThat(ShadowToast.getTextOfLatestToast()).isNull()
 
         BreadcrumbManager.clear()
-        val successMsg = context.getString(R.string.backup_success)
         activity.handleOperationStatus(successMsg)
         assertThat(ShadowToast.getTextOfLatestToast()).isEqualTo(successMsg)
         TdoAssertions.assertBreadcrumbEmitted(TraceConstants.EXPECTED, TraceMessages.Backup.BACKUP_SUCCEEDED)
@@ -267,6 +268,10 @@ class BackupActivityUiTest {
 
         exitCodeCaptured = null
         activity.restartApplicationAfterRestore(Intent())
+        assertThat(exitCodeCaptured).isEqualTo(0)
+
+        exitCodeCaptured = null
+        activity.restartApplicationAfterRestore(null)
         assertThat(exitCodeCaptured).isEqualTo(0)
 
         // 5. Appels des lambdas par défaut onCreateDocumentResult / onOpenDocumentResult (sans override)

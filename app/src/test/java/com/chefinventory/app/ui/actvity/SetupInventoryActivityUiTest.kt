@@ -310,6 +310,7 @@ class SetupInventoryActivityUiTest {
             assertThat(newEditIntent.getLongExtra(EditIngredientActivity.EXTRA_LOCATION_ID, -1L))
                 .isEqualTo(1L)
 
+            insertedIngredients.add(Ingredient(id = 76L, name = "Lait entier", quantity = 1.0))
             insertedIngredients.add(Ingredient(id = 77L, name = "Yaourt nature", quantity = 4.0))
             activity.openEditIngredientForItem(newItem)
             awaitCondition { Shadows.shadowOf(activity).peekNextStartedActivity() != null }

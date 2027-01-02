@@ -52,8 +52,8 @@ class ImportWebRecipeActivity : AppCompatActivity() {
          * Extrait la première URL HTTP(S) présente dans un texte partagé, ou renvoie le texte nettoyé.
          */
         fun extractUrlFromSharedText(text: String): String {
-            val matcher = URL_REGEX.find(text)
-            return matcher?.value?.trim() ?: text.trim()
+            val match = URL_REGEX.find(text)
+            return if (match != null) match.value.trim() else text.trim()
         }
 
         /**
@@ -192,7 +192,7 @@ class ImportWebRecipeActivity : AppCompatActivity() {
                 }
                 withContext(Dispatchers.Main) {
                     binding.progressBar.visibility = View.GONE
-                    if (result.title.isNullOrBlank()) {
+                    if (result.title.orEmpty().isBlank()) {
                         LogManager.w(TAG, TraceMessages.ImportWebRecipe.FETCH_NO_TITLE)
                         Toast.makeText(
                             this@ImportWebRecipeActivity,
@@ -243,9 +243,10 @@ class ImportWebRecipeActivity : AppCompatActivity() {
             servingsLabel = result.servings?.let { getString(R.string.import_web_recipe_meta_servings, it) }
         )
 
-        if (!result.imageUrl.isNullOrBlank()) {
+        val imageUrl = result.imageUrl.orEmpty().trim()
+        if (imageUrl.isNotEmpty()) {
             binding.ivRecipeImage.visibility = View.VISIBLE
-            binding.ivRecipeImage.load(result.imageUrl)
+            binding.ivRecipeImage.load(imageUrl)
         } else {
             binding.ivRecipeImage.visibility = View.GONE
         }

@@ -167,7 +167,8 @@ class ShoppingListActivityUiTest {
             assertThat(tvEmpty.visibility).isEqualTo(View.VISIBLE)
             assertThat(rv.visibility).isEqualTo(View.GONE)
 
-            // Menu clear checked masqué quand aucun article barré
+            // Menu sans l'item clear_checked (findItem == null) puis menu complet masqué
+            assertThat(activity.onPrepareOptionsMenu(RoboMenu(activity))).isTrue()
             val menu = RoboMenu(activity)
             assertThat(activity.onCreateOptionsMenu(menu)).isTrue()
             activity.onPrepareOptionsMenu(menu)

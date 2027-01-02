@@ -73,12 +73,14 @@ class IngredientListActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         focusedLocationId = intent.getLongExtra(EXTRA_LOCATION_ID, -1L).takeIf { it != -1L }
-        focusedLocationName = intent.getStringExtra(EXTRA_LOCATION_NAME)?.takeIf { it.isNotBlank() }
+        focusedLocationName = intent.getStringExtra(EXTRA_LOCATION_NAME).orEmpty().trim().ifEmpty { null }
         LogManager.i(TAG, TraceMessages.IngredientList.screenOpened(focusedLocationId))
 
         setSupportActionBar(binding.toolbar)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.title = focusedLocationName ?: getString(R.string.ingredient_list_title_default)
+        supportActionBar?.apply {
+            setDisplayHomeAsUpEnabled(true)
+            title = focusedLocationName ?: getString(R.string.ingredient_list_title_default)
+        }
 
         if (focusedLocationId != null) {
             binding.tabLocationFilter.isVisible = false
@@ -179,19 +181,19 @@ class IngredientListActivity : AppCompatActivity() {
 
     private fun updateTabCounts() {
         val counts = computeTabBucketCounts(allIngredientsList.map { resolveIngredientLocationName(it) })
-        binding.tabLocationFilter.getTabAt(0)?.text = getString(R.string.ingredient_list_tab_all_count, counts.total)
-        binding.tabLocationFilter.getTabAt(1)?.text = getString(R.string.ingredient_list_tab_frigo_count, counts.frigo)
-        binding.tabLocationFilter.getTabAt(2)?.text = getString(R.string.ingredient_list_tab_placard_count, counts.placard)
-        binding.tabLocationFilter.getTabAt(3)?.text = getString(R.string.ingredient_list_tab_surgele_count, counts.surgele)
-        binding.tabLocationFilter.getTabAt(4)?.text = getString(R.string.ingredient_list_tab_cave_count, counts.cave)
+        val tabLabels = listOf(
+            getString(R.string.ingredient_list_tab_all_count, counts.total),
+            getString(R.string.ingredient_list_tab_frigo_count, counts.frigo),
+            getString(R.string.ingredient_list_tab_placard_count, counts.placard),
+            getString(R.string.ingredient_list_tab_surgele_count, counts.surgele),
+            getString(R.string.ingredient_list_tab_cave_count, counts.cave)
+        )
+        tabLabels.forEachIndexed { index, label ->
+            binding.tabLocationFilter.getTabAt(index)?.text = label
+        }
     }
 
     private fun updateSubLocationChips() {
-        if (focusedLocationId != null) {
-            binding.hsvSubLocationChips.isVisible = false
-            return
-        }
-
         val subLocations = resolveSubLocationsForFilter(
             selectedLocationFilter,
             ingredientLocations,
@@ -274,7 +276,7 @@ class IngredientListActivity : AppCompatActivity() {
             binding.cgSubLocationChips.addView(
                 createFilterChip(
                     label = "${subLoc.name} ($count)",
-                    isChecked = selectedSubLocationId == subLoc.id && !selectedSubLocationExactOnly
+                    isChecked = !selectedSubLocationExactOnly && selectedSubLocationId == subLoc.id
                 ) {
                     selectedSubLocationId = subLoc.id
                     selectedSubLocationExactOnly = false
@@ -422,10 +424,11 @@ class IngredientListActivity : AppCompatActivity() {
             var surgeleCount = 0
             var caveCount = 0
             for (locName in locationNames) {
-                when (resolveLocationBucket(locName)) {
-                    FILTER_FRIGO -> frigoCount++
-                    FILTER_SURGELE -> surgeleCount++
-                    FILTER_CAVE -> caveCount++
+                val bucket = resolveLocationBucket(locName)
+                when {
+                    bucket == FILTER_FRIGO -> frigoCount++
+                    bucket == FILTER_SURGELE -> surgeleCount++
+                    bucket == FILTER_CAVE -> caveCount++
                     else -> placardCount++
                 }
             }
@@ -516,7 +519,7 @@ class IngredientListActivity : AppCompatActivity() {
         }
 
         fun isCaveLocation(locNameLower: String): Boolean {
-            return "cave" in locNameLower || "cellar" in locNameLower || "boisson" in locNameLower || "boissons" in locNameLower || "drink" in locNameLower || "vin" in locNameLower || "bière" in locNameLower || "biere" in locNameLower || "bieres" in locNameLower || "légume" in locNameLower || "legume" in locNameLower || "vegetable" in locNameLower || "potato" in locNameLower || "pomme de terre" in locNameLower || "oignon" in locNameLower || "onion" in locNameLower || "ail" in locNameLower || "garlic" in locNameLower || "échalote" in locNameLower || "echalote" in locNameLower
+            return "cave" in locNameLower || "cellar" in locNameLower || "boisson" in locNameLower || "drink" in locNameLower || "vin" in locNameLower || "bière" in locNameLower || "biere" in locNameLower || "légume" in locNameLower || "legume" in locNameLower || "vegetable" in locNameLower || "potato" in locNameLower || "pomme de terre" in locNameLower || "oignon" in locNameLower || "onion" in locNameLower || "ail" in locNameLower || "garlic" in locNameLower || "échalote" in locNameLower || "echalote" in locNameLower
         }
 
         /**

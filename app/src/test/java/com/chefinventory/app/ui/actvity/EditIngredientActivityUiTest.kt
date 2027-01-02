@@ -635,6 +635,107 @@ class EditIngredientActivityUiTest {
         }
     }
 
+    @Test
+    fun branchEdgeCases_ocrPrefilledFieldsBarcodeDialogValidEntryAndExistingPhotoFallback() {
+        val existingWithPhoto = Ingredient(
+            id = 55L,
+            name = "Huile d'olive",
+            quantity = 2.0,
+            unit = "L",
+            stockPolicy = StockPolicy.PERMANENT,
+            imageUri = "https://example.org/huile.jpg",
+            ocrText = "ancien ocr"
+        )
+        runBlocking {
+            whenever(mockIngredientDao.getById(55L)).thenReturn(existingWithPhoto)
+            whenever(mockOffDao.getProductByBarcode("3596200056116")).thenReturn(
+                OpenFoodFactsProduct(
+                    barcode = "3596200056116",
+                    productName = "Huile vierge",
+                    brand = "Puget",
+                    quantityStr = "1 L"
+                )
+            )
+        }
+
+        // 1. Mode édition avec photo déjà présente + EXTRA_IMAGE_URI (ne remplace pas la photo) + EXTRA_QTY = 0
+        val editIntent = Intent(app, EditIngredientActivity::class.java).apply {
+            putExtra(EditIngredientActivity.EXTRA_INGREDIENT_ID, 55L)
+            putExtra(EditIngredientActivity.EXTRA_IMAGE_URI, "https://example.org/other.jpg")
+            putExtra(EditIngredientActivity.EXTRA_QTY, 0.0)
+        }
+        val controller = Robolectric.buildActivity(EditIngredientActivity::class.java, editIntent)
+            .create()
+            .start()
+            .resume()
+        try {
+            val activity = controller.get()
+            awaitCondition { activity.currentIngredient?.id == 55L }
+
+            // openFullScreenPhoto utilise currentIngredient.imageUri (viewModel.imageUri est null) + packSize vide
+            activity.findViewById<EditText>(R.id.et_pack_size).setText("")
+            activity.openFullScreenPhoto()
+            val fullIntent = Shadows.shadowOf(activity).nextStartedActivity
+            assertThat(fullIntent.getStringExtra(FullScreenImageActivity.EXTRA_IMAGE_URI))
+                .isEqualTo("https://example.org/huile.jpg")
+
+            // 2. runOcr lorsque tous les champs sont déjà remplis (ne les écrase pas)
+            val bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
+            val ocrMock = mock(TextRecognitionHelper::class.java)
+            runBlocking {
+                whenever(ocrMock.recognizeText(bitmap)).thenReturn("250 g de beurre (demi-sel)")
+            }
+            activity.textRecognitionHelper = ocrMock
+            activity.findViewById<EditText>(R.id.et_supplemental_info).setText("Origine Espagne")
+            ShadowToast.reset()
+            activity.runOcr(bitmap)
+            awaitCondition { ShadowToast.getTextOfLatestToast() == activity.getString(R.string.toast_ingredient_detected) }
+            assertThat(activity.findViewById<EditText>(R.id.et_name).text.toString()).isEqualTo("Huile d'olive")
+
+            // runOcr sur champs vides avec texte sans quantité ni unité (branches quantity==null / unit==null)
+            activity.findViewById<EditText>(R.id.et_name).setText("")
+            activity.findViewById<EditText>(R.id.et_quantity).setText("")
+            activity.findViewById<EditText>(R.id.et_unit).setText("")
+            activity.findViewById<EditText>(R.id.et_supplemental_info).setText("")
+            runBlocking {
+                whenever(ocrMock.recognizeText(bitmap)).thenReturn("Beurre doux")
+            }
+            ShadowToast.reset()
+            activity.runOcr(bitmap)
+            awaitCondition { ShadowToast.getTextOfLatestToast() == activity.getString(R.string.toast_ingredient_detected) }
+            assertThat(activity.findViewById<EditText>(R.id.et_name).text.toString()).isEqualTo("Beurre doux")
+
+            // 3. Dialogue code-barres avec saisie valide -> lance lookupBarcodeAndPrefill
+            activity.findViewById<EditText>(R.id.et_name).setText("")
+            activity.showBarcodeInputOrScanDialog()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            val dialog = ShadowAlertDialog.getLatestDialog() as AlertDialog
+            val input = findFirstEditText(dialog.window!!.decorView)!!
+            input.setText("3596200056116")
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+            awaitCondition { activity.findViewById<EditText>(R.id.et_name).text.toString() == "Huile vierge" }
+
+            // 4. Sauvegarde PERMANENT avec packSize vide (fallback 1.0)
+            activity.findViewById<EditText>(R.id.et_pack_size).setText("")
+            activity.findViewById<Button>(R.id.btn_save).performClick()
+            awaitCondition { activity.isFinishing }
+            assertThat(updatedIngredients.last().packSize).isEqualTo(1.0)
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    private fun findFirstEditText(root: View): EditText? {
+        if (root is EditText) return root
+        if (root is android.view.ViewGroup) {
+            for (i in 0 until root.childCount) {
+                val found = findFirstEditText(root.getChildAt(i))
+                if (found != null) return found
+            }
+        }
+        return null
+    }
+
     private fun awaitCondition(timeoutMs: Long = 3_000L, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {

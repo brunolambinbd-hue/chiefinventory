@@ -61,7 +61,7 @@ class ShoppingListActivity : AppCompatActivity() {
         )
 
         viewModel.checkedEntries.observe(this) { entries ->
-            latestCheckedEntries = entries ?: emptyMap()
+            latestCheckedEntries = entries
             unboughtStockAdapter.setCheckedEntries(latestCheckedEntries)
             boughtStockAdapter.setCheckedEntries(latestCheckedEntries)
             submitStockLists()
@@ -76,21 +76,20 @@ class ShoppingListActivity : AppCompatActivity() {
         }
 
         viewModel.displayedIngredients.observe(this) { ingredients ->
-            latestStockItems = ingredients ?: emptyList()
+            latestStockItems = ingredients
             submitStockLists()
             updateEmptyStateVisibility()
         }
 
         viewModel.recipeShoppingItems.observe(this) { items ->
-            latestRecipeItems = items ?: emptyList()
+            latestRecipeItems = items
             submitRecipeLists()
             updateEmptyStateVisibility()
         }
 
         viewModel.linkedIngredientsById.observe(this) { ingredientsById ->
-            val map = ingredientsById ?: emptyMap()
-            unboughtRecipeAdapter.setLinkedIngredients(map)
-            boughtRecipeAdapter.setLinkedIngredients(map)
+            unboughtRecipeAdapter.setLinkedIngredients(ingredientsById)
+            boughtRecipeAdapter.setLinkedIngredients(ingredientsById)
         }
 
         viewModel.beautifyPersistedRecipeItems()

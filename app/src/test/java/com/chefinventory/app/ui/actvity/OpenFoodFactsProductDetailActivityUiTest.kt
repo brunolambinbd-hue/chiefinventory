@@ -350,15 +350,15 @@ class OpenFoodFactsProductDetailActivityUiTest {
 
     @Test
     fun renderSparseProductVracProductImportStatusAndSparseTaxonomy_coverRemainingBranches() {
-        // 1. Produit minimal (tous champs optionnels null) + importToPantry (importStatus observer)
+        // 1. Produit minimal avec chaînes blanches (couvre isNullOrBlank sur "" / "   ")
         val sparseProduct = OpenFoodFactsProduct(
             barcode = "3000000000001",
             productName = null,
             brand = null,
             quantityStr = null,
-            nutriScore = null,
-            ingredientsText = null,
-            imageUrl = null,
+            nutriScore = "   ",
+            ingredientsText = "   ",
+            imageUrl = "   ",
             isOrganic = false
         )
         runBlocking {

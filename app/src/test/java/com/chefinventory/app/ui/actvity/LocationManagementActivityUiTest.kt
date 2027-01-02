@@ -292,6 +292,30 @@ class LocationManagementActivityUiTest {
         }
     }
 
+    @Test
+    fun emptyLocationsAndUnknownEditRequest_handleGracefullyWithoutDialog() {
+        ingredientLocationsLiveData.value = emptyList()
+        val intent = LocationManagementActivity.createIntent(app, LocationType.INGREDIENT)
+        val controller = Robolectric.buildActivity(LocationManagementActivity::class.java, intent)
+            .create()
+            .start()
+            .resume()
+        try {
+            val activity = controller.get()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+            val recyclerView = activity.findViewById<RecyclerView>(R.id.rv_locations)
+            assertThat(recyclerView.adapter?.itemCount).isEqualTo(0)
+
+            ShadowAlertDialog.reset()
+            activity.onEditLocationRequested(-999L)
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertThat(ShadowAlertDialog.getLatestDialog()).isNull()
+        } finally {
+            controller.destroy()
+        }
+    }
+
     private fun openLocationOption(holder: LocationAdapter.LocationViewHolder, optionIndex: Int) {
         holder.binding.editIcon.performClick()
         Shadows.shadowOf(Looper.getMainLooper()).idle()

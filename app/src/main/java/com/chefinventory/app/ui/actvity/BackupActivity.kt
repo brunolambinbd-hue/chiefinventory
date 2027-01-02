@@ -55,8 +55,10 @@ class BackupActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         setSupportActionBar(binding.toolbar)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.title = getString(R.string.menu_backup_title)
+        supportActionBar?.apply {
+            setDisplayHomeAsUpEnabled(true)
+            title = getString(R.string.menu_backup_title)
+        }
         LogManager.i(TAG, TraceMessages.Backup.SCREEN_OPENED)
 
         setupVersionInfo()
@@ -143,9 +145,12 @@ class BackupActivity : AppCompatActivity() {
         }
     }
 
-    internal fun handleOperationStatus(status: String?) {
+    internal fun handleOperationStatus(
+        status: String?,
+        currentError: String? = viewModel.errorMessage.value
+    ) {
         if (!status.isNullOrBlank() &&
-            viewModel.errorMessage.value == null &&
+            currentError == null &&
             status == getString(R.string.backup_success)
         ) {
             LogManager.i(TAG, TraceMessages.Backup.BACKUP_SUCCEEDED)

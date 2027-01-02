@@ -266,6 +266,65 @@ class IngredientListActivityUiTest {
         }
     }
 
+    @Test
+    fun subLocationChips_unsortedZeroCountResetAllTabFabAndNullRoot_coverAllBranches() {
+        val tiroirVide = Location(id = 11L, name = "Tiroir Vide", parentId = 3L, type = LocationType.INGREDIENT)
+        val caveRecipeRoot = Location(id = 40L, name = "Cave", parentId = null, type = LocationType.RECIPE)
+        val etagereOrpheline = Location(id = 41L, name = "Étagère haute", parentId = 40L, type = LocationType.INGREDIENT)
+        runBlocking {
+            whenever(mockLocationDao.getAllSync()).thenReturn(
+                listOf(frigo, placard, surgele, tiroirLegumes, tiroirVide, caveRecipeRoot, etagereOrpheline)
+            )
+        }
+
+        val controller = Robolectric.buildActivity(IngredientListActivity::class.java)
+            .create()
+            .start()
+            .resume()
+        try {
+            val activity = controller.get()
+            val tabLayout = activity.findViewById<TabLayout>(R.id.tab_location_filter)
+            val chipGroup = activity.findViewById<ChipGroup>(R.id.cg_sub_location_chips)
+            val recyclerView = activity.findViewById<RecyclerView>(R.id.rv_ingredient_list)
+            awaitCondition { (recyclerView.adapter?.itemCount ?: 0) == 4 }
+
+            // 1. Clic FAB sur l'onglet TOUT -> aucun locationId forcé (targetLocId == null)
+            activity.findViewById<View>(R.id.fab_add_ingredient).performClick()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            val allTabFabIntent = Shadows.shadowOf(activity).nextStartedActivity
+            assertThat(allTabFabIntent.hasExtra(EditIngredientActivity.EXTRA_LOCATION_ID)).isFalse()
+
+            // 2. Onglet Surgélateur : puces Tous, À ranger (1), Tiroir Légumes (1), Tiroir Vide (0)
+            tabLayout.getTabAt(3)?.select()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertThat(chipGroup.childCount).isEqualTo(4)
+
+            val unsortedChip = chipGroup.getChildAt(1) as Chip
+            assertThat(unsortedChip.text.toString()).isEqualTo(
+                activity.getString(R.string.sub_location_chip_unsorted, 1)
+            )
+            // Clic sur "À ranger (1)" -> filtre exact uniquement sur la racine (glace)
+            unsortedChip.performClick()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertThat(recyclerView.adapter?.itemCount).isEqualTo(1)
+
+            // Suppression de l'ingrédient racine -> rootDirectCount passe à 0 -> réinitialise selectedSubLocationId
+            ingredientsLiveData.value = listOf(beurre, haricots, vin)
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertThat(chipGroup.childCount).isEqualTo(3)
+            assertThat((chipGroup.getChildAt(0) as Chip).isChecked).isTrue()
+
+            // 3. Onglet Cave avec sous-emplacement rattaché à une racine RECIPE -> rootLocId == null
+            tabLayout.getTabAt(4)?.select()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertThat(activity.findViewById<View>(R.id.hsv_sub_location_chips).visibility)
+                .isEqualTo(View.VISIBLE)
+            assertThat(chipGroup.childCount).isEqualTo(2)
+        } finally {
+            controller.destroy()
+        }
+    }
+
     private fun layoutRecyclerView(recyclerView: RecyclerView) {
         recyclerView.measure(
             View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),

@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.MenuItem
 import android.widget.ArrayAdapter
+import android.widget.TextView
 import android.widget.Toast
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -74,8 +75,9 @@ class EditIngredientActivity : AppCompatActivity() {
         if (resultCode == RESULT_OK) {
             val rawValue = data
                 ?.getStringExtra(BarcodeScannerActivity.EXTRA_SCANNED_BARCODE)
-                ?.trim()
-            if (!rawValue.isNullOrBlank()) {
+                .orEmpty()
+                .trim()
+            if (rawValue.isNotEmpty()) {
                 lookupBarcodeAndPrefill(rawValue)
             }
         }
@@ -93,14 +95,15 @@ class EditIngredientActivity : AppCompatActivity() {
 
         val ingredientId = intent.getLongExtra(EXTRA_INGREDIENT_ID, -1L)
         selectedLocationId = intent.getLongExtra(EXTRA_LOCATION_ID, -1L).takeIf { it != -1L }
-        val extraBarcode = intent.getStringExtra(EXTRA_BARCODE)
+        val extraBarcode = intent.nonBlankExtra(EXTRA_BARCODE)
             ?.let { com.chefinventory.app.network.OpenFoodFactsApiClient.resolveBarcodeLookupKey(it) }
-            ?.takeIf { it.isNotBlank() }
+            .orEmpty()
+            .ifEmpty { null }
         val shouldLearnExtraBarcode = intent.getBooleanExtra(EXTRA_LEARN_BARCODE, false)
         pendingUnknownBarcode = if (shouldLearnExtraBarcode) extraBarcode else null
         LogManager.i(TAG, TraceMessages.EditIngredient.screenOpened(ingredientId, extraBarcode != null))
-        val prefilledName = intent.getStringExtra(EXTRA_PREFILLED_NAME) ?: intent.getStringExtra(EXTRA_NAME)
-        if (ingredientId == -1L && !prefilledName.isNullOrBlank()) {
+        val prefilledName = intent.nonBlankExtra(EXTRA_PREFILLED_NAME) ?: intent.nonBlankExtra(EXTRA_NAME)
+        if (ingredientId == -1L && prefilledName != null) {
             binding.etName.setText(prefilledName)
         }
 
@@ -127,8 +130,8 @@ class EditIngredientActivity : AppCompatActivity() {
                 }
             }
         } else {
-            val extraName = intent.getStringExtra(EXTRA_NAME)
-            val hasCatalogExtras = !extraName.isNullOrBlank()
+            val extraName = intent.nonBlankExtra(EXTRA_NAME)
+            val hasCatalogExtras = extraName != null
             selectedStockPolicy = resolveDefaultStockPolicy(
                 hasCatalogExtras = hasCatalogExtras,
                 explicitStockPolicy = intent.getStringExtra(EXTRA_STOCK_POLICY)
@@ -137,7 +140,7 @@ class EditIngredientActivity : AppCompatActivity() {
 
             if (hasCatalogExtras) {
                 val extraQty = intent.getDoubleExtra(EXTRA_QTY, 1.0)
-                val extraUnit = intent.getStringExtra(EXTRA_UNIT) ?: ""
+                val extraUnit = intent.getStringExtra(EXTRA_UNIT).orEmpty()
                 val extraThreshold = intent.getDoubleExtra(EXTRA_THRESHOLD, 0.0)
                 val extraPackSize = intent.getDoubleExtra(EXTRA_PACK_SIZE, 1.0)
 
@@ -153,17 +156,13 @@ class EditIngredientActivity : AppCompatActivity() {
                         binding.etQuantity.setText(formatQuantity(extraQty))
                     }
                 }
-                intent.getStringExtra(EXTRA_UNIT)?.takeIf { it.isNotBlank() }?.let {
-                    binding.etUnit.setText(it)
-                }
+                intent.nonBlankExtra(EXTRA_UNIT)?.let { binding.etUnit.setText(it) }
             }
 
-            intent.getStringExtra(EXTRA_SUPPLEMENTAL_INFO)?.takeIf { it.isNotBlank() }?.let {
-                binding.etSupplementalInfo.setText(it)
-            }
+            intent.nonBlankExtra(EXTRA_SUPPLEMENTAL_INFO)?.let { binding.etSupplementalInfo.setText(it) }
             if (extraBarcode != null) {
                 val withBarcode = mergeBarcodeIntoDescription(
-                    currentDescription = binding.etDescription.text?.toString().orEmpty(),
+                    currentDescription = binding.etDescription.trimmedText(),
                     barcode = extraBarcode
                 )
                 binding.etDescription.setText(withBarcode)
@@ -171,7 +170,7 @@ class EditIngredientActivity : AppCompatActivity() {
             if (intent.getBooleanExtra(EXTRA_IS_ORGANIC, false)) {
                 binding.cbIsOrganic.isChecked = true
             }
-            intent.getStringExtra(EXTRA_IMAGE_URI)?.takeIf { it.isNotBlank() }?.let { url ->
+            intent.nonBlankExtra(EXTRA_IMAGE_URI)?.let { url ->
                 photoRemovedByUser = false
                 viewModel.setImageUri(url.toUri())
                 binding.ivIngredient.isVisible = true
@@ -259,40 +258,45 @@ class EditIngredientActivity : AppCompatActivity() {
         binding.btnRemovePhoto.isVisible = false
     }
 
+    private fun TextView.trimmedText(): String = text.toString().trim()
+
+    private fun TextView.parseDecimalOrNull(): Double? =
+        trimmedText().replace(",", ".").toDoubleOrNull()
+
     internal fun openFullScreenPhoto() {
         val activeUri = resolveActiveImageUri() ?: return
         LogManager.i(TAG, TraceMessages.EditIngredient.OPENING_FULLSCREEN_PHOTO)
-        val qtyVal = binding.etQuantity.text?.toString()?.trim()?.replace(",", ".")?.toDoubleOrNull()
-        val unitStr = binding.etUnit.text?.toString()?.trim()
-        val minThresholdVal = binding.etMinThreshold.text?.toString()?.trim()?.replace(",", ".")?.toDoubleOrNull()
-        val packSizeVal = binding.etPackSize.text?.toString()?.trim()?.replace(",", ".")?.toDoubleOrNull() ?: 1.0
+        val qtyVal = binding.etQuantity.parseDecimalOrNull()
+        val unitStr = binding.etUnit.trimmedText()
+        val minThresholdVal = binding.etMinThreshold.parseDecimalOrNull()
+        val packSizeVal = binding.etPackSize.parseDecimalOrNull() ?: 1.0
         val intent = FullScreenImageActivity.createProductIntent(
             context = this,
             imageUri = activeUri,
-            title = binding.etName.text?.toString().orEmpty(),
+            title = binding.etName.trimmedText(),
             quantity = FullScreenImageActivity.formatQuantityText(qtyVal, unitStr),
-            location = binding.actvIngredientLocation.text?.toString(),
+            location = binding.actvIngredientLocation.trimmedText(),
             category = currentIngredient?.category,
-            stockPolicy = binding.actvStockPolicy.text?.toString(),
+            stockPolicy = binding.actvStockPolicy.trimmedText(),
             thresholdPack = FullScreenImageActivity.formatThresholdPackText(
                 context = this,
                 minThreshold = minThresholdVal,
                 packSize = packSizeVal,
                 unit = unitStr
             ),
-            expiration = binding.etExpirationDate.text?.toString(),
+            expiration = binding.etExpirationDate.trimmedText(),
             isOrganic = binding.cbIsOrganic.isChecked,
-            supplementalInfo = binding.etSupplementalInfo.text?.toString(),
-            description = binding.etDescription.text?.toString()
+            supplementalInfo = binding.etSupplementalInfo.trimmedText(),
+            description = binding.etDescription.trimmedText()
         )
         startActivity(intent)
     }
 
     private fun resolveActiveImageUri(): String? {
         if (photoRemovedByUser) return null
-        return viewModel.imageUri.value?.toString()
-            ?.takeIf { it.isNotBlank() }
-            ?: currentIngredient?.imageUri?.takeIf { it.isNotBlank() }
+        val vmUri = viewModel.imageUri.value?.toString().orEmpty().trim()
+        if (vmUri.isNotEmpty()) return vmUri
+        return currentIngredient?.imageUri.orEmpty().trim().ifEmpty { null }
     }
 
     internal fun runOcr(bitmap: Bitmap) {
@@ -302,17 +306,17 @@ class EditIngredientActivity : AppCompatActivity() {
                 val ingredientLine = selectBestOcrIngredientLine(extractedOcrText)
                 if (ingredientLine != null) {
                     val parsedIngredient = IngredientParser.parse(ingredientLine)
-                    if (binding.etName.text.isNullOrBlank()) {
+                    if (binding.etName.trimmedText().isEmpty()) {
                         binding.etName.setText(parsedIngredient.name)
                     }
-                    if (binding.etQuantity.text.isNullOrBlank()) {
-                        binding.etQuantity.setText(parsedIngredient.quantity?.toString() ?: "")
+                    if (binding.etQuantity.trimmedText().isEmpty()) {
+                        binding.etQuantity.setText(parsedIngredient.quantity?.toString().orEmpty())
                     }
-                    if (binding.etUnit.text.isNullOrBlank()) {
-                        binding.etUnit.setText(parsedIngredient.unit ?: "")
+                    if (binding.etUnit.trimmedText().isEmpty()) {
+                        binding.etUnit.setText(parsedIngredient.unit.orEmpty())
                     }
-                    if (binding.etSupplementalInfo.text.isNullOrBlank()) {
-                        binding.etSupplementalInfo.setText(parsedIngredient.supplementalInfo ?: "")
+                    if (binding.etSupplementalInfo.trimmedText().isEmpty()) {
+                        binding.etSupplementalInfo.setText(parsedIngredient.supplementalInfo.orEmpty())
                     }
                     LogManager.i(TAG, TraceMessages.EditIngredient.OCR_DETECTED)
                     Toast.makeText(this@EditIngredientActivity, getString(R.string.toast_ingredient_detected), Toast.LENGTH_SHORT).show()
@@ -346,8 +350,8 @@ class EditIngredientActivity : AppCompatActivity() {
             .setTitle(R.string.edit_ingredient_barcode_dialog_title)
             .setView(container)
             .setPositiveButton(R.string.edit_ingredient_barcode_action_search) { _, _ ->
-                val rawBarcode = input.text?.toString()?.trim().orEmpty()
-                if (rawBarcode.isBlank()) {
+                val rawBarcode = input.trimmedText()
+                if (rawBarcode.isEmpty()) {
                     Toast.makeText(this, getString(R.string.toast_please_enter_barcode), Toast.LENGTH_SHORT).show()
                 } else {
                     lookupBarcodeAndPrefill(rawBarcode)
@@ -460,10 +464,10 @@ class EditIngredientActivity : AppCompatActivity() {
     }
 
     private fun applyScannedWeightIfEmpty(weightGrams: Double) {
-        val currentQty = binding.etQuantity.text?.toString()?.trim()?.replace(",", ".")?.toDoubleOrNull()
+        val currentQty = binding.etQuantity.parseDecimalOrNull()
         if (currentQty == null || currentQty <= 0.0) {
             binding.etQuantity.setText(formatQuantity(weightGrams))
-            if (binding.etUnit.text.isNullOrBlank()) {
+            if (binding.etUnit.trimmedText().isEmpty()) {
                 binding.etUnit.setText("g")
             }
         }
@@ -481,10 +485,10 @@ class EditIngredientActivity : AppCompatActivity() {
             prefill
         }
         val merged = mergeBarcodePrefill(
-            currentName = binding.etName.text?.toString().orEmpty(),
-            currentQuantity = binding.etQuantity.text?.toString().orEmpty(),
-            currentUnit = binding.etUnit.text?.toString().orEmpty(),
-            currentSupplementalInfo = binding.etSupplementalInfo.text?.toString().orEmpty(),
+            currentName = binding.etName.trimmedText(),
+            currentQuantity = binding.etQuantity.trimmedText(),
+            currentUnit = binding.etUnit.trimmedText(),
+            currentSupplementalInfo = binding.etSupplementalInfo.trimmedText(),
             currentIsOrganic = binding.cbIsOrganic.isChecked,
             prefill = effectivePrefill
         )
@@ -496,7 +500,7 @@ class EditIngredientActivity : AppCompatActivity() {
         }
         binding.etSupplementalInfo.setText(merged.supplementalInfo)
         val updatedDescription = mergeBarcodeIntoDescription(
-            currentDescription = binding.etDescription.text?.toString().orEmpty(),
+            currentDescription = binding.etDescription.trimmedText(),
             barcode = product.barcode
         )
         binding.etDescription.setText(updatedDescription)
@@ -609,16 +613,16 @@ class EditIngredientActivity : AppCompatActivity() {
 
         if (extraBarcode != null) {
             val updatedDescription = mergeBarcodeIntoDescription(
-                currentDescription = binding.etDescription.text?.toString().orEmpty(),
+                currentDescription = binding.etDescription.trimmedText(),
                 barcode = extraBarcode
             )
             binding.etDescription.setText(updatedDescription)
         }
 
-        val extraSupplemental = intent.getStringExtra(EXTRA_SUPPLEMENTAL_INFO)?.trim().orEmpty()
-        if (extraSupplemental.isNotEmpty()) {
+        val extraSupplemental = intent.nonBlankExtra(EXTRA_SUPPLEMENTAL_INFO)
+        if (extraSupplemental != null) {
             val mergedSup = mergeSupplementalInfo(
-                currentSupplementalInfo = binding.etSupplementalInfo.text?.toString().orEmpty(),
+                currentSupplementalInfo = binding.etSupplementalInfo.trimmedText(),
                 prefillSupplemental = extraSupplemental
             )
             binding.etSupplementalInfo.setText(mergedSup)
@@ -628,8 +632,8 @@ class EditIngredientActivity : AppCompatActivity() {
             binding.cbIsOrganic.isChecked = true
         }
 
-        val extraImageUri = intent.getStringExtra(EXTRA_IMAGE_URI)?.trim().orEmpty()
-        if (extraImageUri.isNotEmpty() && resolveActiveImageUri().isNullOrBlank()) {
+        val extraImageUri = intent.nonBlankExtra(EXTRA_IMAGE_URI)
+        if (extraImageUri != null && resolveActiveImageUri() == null) {
             photoRemovedByUser = false
             viewModel.setImageUri(extraImageUri.toUri())
             binding.ivIngredient.isVisible = true
@@ -686,15 +690,15 @@ class EditIngredientActivity : AppCompatActivity() {
         }
 
         lifecycleScope.launch {
-            val qtyVal = binding.etQuantity.text.toString().trim().replace(",", ".").toDoubleOrNull()
+            val qtyVal = binding.etQuantity.parseDecimalOrNull()
             val requiresRestock = StockPolicy.requiresRestockPolicy(selectedStockPolicy)
             val thresholdVal = if (requiresRestock) {
-                resolveEffectiveMinThreshold(binding.etMinThreshold.text?.toString())
+                resolveEffectiveMinThreshold(binding.etMinThreshold.trimmedText())
             } else {
                 0.0
             }
             val packVal = if (requiresRestock) {
-                binding.etPackSize.text.toString().trim().replace(",", ".").toDoubleOrNull() ?: 1.0
+                binding.etPackSize.parseDecimalOrNull() ?: 1.0
             } else {
                 1.0
             }
@@ -801,6 +805,24 @@ class EditIngredientActivity : AppCompatActivity() {
         internal const val EXTRA_BARCODE: String = "extra_barcode"
         internal const val EXTRA_LEARN_BARCODE: String = "extra_learn_barcode"
 
+        private fun Intent.nonBlankExtra(key: String): String? =
+            getStringExtra(key)?.trim().orEmpty().ifEmpty { null }
+
+        private fun Intent.putTrimmedExtra(key: String, value: String?) {
+            val clean = value?.trim().orEmpty()
+            if (clean.isNotEmpty()) {
+                putExtra(key, clean)
+            }
+        }
+
+        private fun Intent.putBarcodeExtra(barcode: String?, learnBarcode: Boolean) {
+            val clean = barcode?.trim().orEmpty()
+            if (clean.isNotEmpty()) {
+                putExtra(EXTRA_BARCODE, clean)
+                putExtra(EXTRA_LEARN_BARCODE, learnBarcode)
+            }
+        }
+
         /**
          * Construit un [Intent] explicite vers [EditIngredientActivity] (création simple ou édition).
          */
@@ -816,9 +838,7 @@ class EditIngredientActivity : AppCompatActivity() {
             if (locationId != null) {
                 putExtra(EXTRA_LOCATION_ID, locationId)
             }
-            stockPolicy?.takeIf { it.isNotBlank() }?.let {
-                putExtra(EXTRA_STOCK_POLICY, it)
-            }
+            putTrimmedExtra(EXTRA_STOCK_POLICY, stockPolicy)
         }
 
         /**
@@ -833,22 +853,13 @@ class EditIngredientActivity : AppCompatActivity() {
             barcode: String? = null,
             learnBarcode: Boolean = false
         ): Intent = Intent(context, EditIngredientActivity::class.java).apply {
-            prefilledName?.takeIf { it.isNotBlank() }?.let {
-                putExtra(EXTRA_PREFILLED_NAME, it)
-            }
-            stockPolicy?.takeIf { it.isNotBlank() }?.let {
-                putExtra(EXTRA_STOCK_POLICY, it)
-            }
+            putTrimmedExtra(EXTRA_PREFILLED_NAME, prefilledName)
+            putTrimmedExtra(EXTRA_STOCK_POLICY, stockPolicy)
             if (quantity != null && quantity > 0.0) {
                 putExtra(EXTRA_QTY, quantity)
             }
-            unit?.takeIf { it.isNotBlank() }?.let {
-                putExtra(EXTRA_UNIT, it.trim())
-            }
-            barcode?.takeIf { it.isNotBlank() }?.let {
-                putExtra(EXTRA_BARCODE, it)
-                putExtra(EXTRA_LEARN_BARCODE, learnBarcode)
-            }
+            putTrimmedExtra(EXTRA_UNIT, unit)
+            putBarcodeExtra(barcode, learnBarcode)
         }
 
         /**
@@ -874,34 +885,23 @@ class EditIngredientActivity : AppCompatActivity() {
             if (quantity != null) {
                 putExtra(EXTRA_QTY, quantity)
             }
-            unit?.takeIf { it.isNotBlank() }?.let {
-                putExtra(EXTRA_UNIT, it.trim())
-            }
+            putTrimmedExtra(EXTRA_UNIT, unit)
             if (minThreshold != null) {
                 putExtra(EXTRA_THRESHOLD, minThreshold)
             }
             if (packSize != null) {
                 putExtra(EXTRA_PACK_SIZE, packSize)
             }
-            stockPolicy?.takeIf { it.isNotBlank() }?.let {
-                putExtra(EXTRA_STOCK_POLICY, it)
-            }
+            putTrimmedExtra(EXTRA_STOCK_POLICY, stockPolicy)
             if (locationId != null) {
                 putExtra(EXTRA_LOCATION_ID, locationId)
             }
-            supplementalInfo?.takeIf { it.isNotBlank() }?.let {
-                putExtra(EXTRA_SUPPLEMENTAL_INFO, it)
-            }
-            imageUri?.takeIf { it.isNotBlank() }?.let {
-                putExtra(EXTRA_IMAGE_URI, it)
-            }
+            putTrimmedExtra(EXTRA_SUPPLEMENTAL_INFO, supplementalInfo)
+            putTrimmedExtra(EXTRA_IMAGE_URI, imageUri)
             if (isOrganic) {
                 putExtra(EXTRA_IS_ORGANIC, true)
             }
-            barcode?.takeIf { it.isNotBlank() }?.let {
-                putExtra(EXTRA_BARCODE, it)
-                putExtra(EXTRA_LEARN_BARCODE, learnBarcode)
-            }
+            putBarcodeExtra(barcode, learnBarcode)
         }
 
         /**
@@ -920,25 +920,16 @@ class EditIngredientActivity : AppCompatActivity() {
             unit: String? = null
         ): Intent = Intent(context, EditIngredientActivity::class.java).apply {
             putExtra(EXTRA_INGREDIENT_ID, ingredientId)
-            barcode?.takeIf { it.isNotBlank() }?.let {
-                putExtra(EXTRA_BARCODE, it)
-                putExtra(EXTRA_LEARN_BARCODE, learnBarcode)
-            }
-            supplementalInfo?.takeIf { it.isNotBlank() }?.let {
-                putExtra(EXTRA_SUPPLEMENTAL_INFO, it)
-            }
-            imageUri?.takeIf { it.isNotBlank() }?.let {
-                putExtra(EXTRA_IMAGE_URI, it)
-            }
+            putBarcodeExtra(barcode, learnBarcode)
+            putTrimmedExtra(EXTRA_SUPPLEMENTAL_INFO, supplementalInfo)
+            putTrimmedExtra(EXTRA_IMAGE_URI, imageUri)
             if (isOrganic) {
                 putExtra(EXTRA_IS_ORGANIC, true)
             }
             if (quantity != null && quantity > 0.0) {
                 putExtra(EXTRA_QTY, quantity)
             }
-            unit?.takeIf { it.isNotBlank() }?.let {
-                putExtra(EXTRA_UNIT, it.trim())
-            }
+            putTrimmedExtra(EXTRA_UNIT, unit)
         }
 
         /**
@@ -1067,12 +1058,12 @@ class EditIngredientActivity : AppCompatActivity() {
             canonicalResolver: CanonicalIngredientResolver? = null,
             targetLanguage: String = Locale.getDefault().language
         ): BarcodePrefill? {
-            val rawName = product.productName?.trim().orEmpty()
-            val primaryBrand = product.brand
-                ?.split(",")
-                ?.firstOrNull { it.isNotBlank() }
-                ?.trim()
+            val rawName = product.productName.orEmpty().trim()
+            val primaryBrand = product.brand.orEmpty()
+                .split(",")
+                .firstOrNull { it.isNotBlank() }
                 .orEmpty()
+                .trim()
             val rawResolvedName = when {
                 rawName.isNotEmpty() -> rawName
                 primaryBrand.isNotEmpty() -> primaryBrand
@@ -1105,15 +1096,15 @@ class EditIngredientActivity : AppCompatActivity() {
                 (originalLabelNote != null && originalLabelNote.contains(primaryBrand, ignoreCase = true))
             val brandNote = if (!brandAlreadyPresent) primaryBrand else null
 
-            val qtyStr = product.quantityStr
-                ?.trim()
-                ?.replace(OcrRegexes.Packaging.ESTIMATED_SIGN_SUFFIX, "")
-                ?.trim()
-                ?.takeIf { it.isNotEmpty() }
+            val qtyStr = product.quantityStr.orEmpty()
+                .trim()
+                .replace(OcrRegexes.Packaging.ESTIMATED_SIGN_SUFFIX, "")
+                .trim()
+                .ifEmpty { null }
 
             val (dedupedOriginalNote, effectiveQtyStr) = if (originalLabelNote != null) {
                 val (cleanLabel, keptQty) = deduplicateLabelAndQuantity(originalLabelNote, qtyStr)
-                cleanLabel.takeIf { it.isNotBlank() } to keptQty
+                cleanLabel.ifBlank { null } to keptQty
             } else {
                 null to qtyStr
             }
@@ -1122,7 +1113,7 @@ class EditIngredientActivity : AppCompatActivity() {
                 .joinToString(" • ")
                 .ifBlank { null }
 
-            val cleanImageUrl = product.imageUrl?.trim()?.takeIf { it.isNotEmpty() }
+            val cleanImageUrl = product.imageUrl.orEmpty().trim().ifEmpty { null }
 
             return BarcodePrefill(
                 name = resolvedName,

@@ -122,8 +122,13 @@ class LocationManagementActivity : AppCompatActivity() {
             var currentId: Long? = locationId
             while (currentId != null && visited.add(currentId)) {
                 val currentLocation = locationMap[currentId]?.location
-                pathParts.add(0, currentLocation?.name ?: unknownLabel)
-                currentId = currentLocation?.parentId
+                if (currentLocation == null) {
+                    pathParts.add(0, unknownLabel)
+                    currentId = null
+                } else {
+                    pathParts.add(0, currentLocation.name)
+                    currentId = currentLocation.parentId
+                }
             }
             return pathParts.joinToString(" > ")
         }
@@ -149,11 +154,12 @@ class LocationManagementActivity : AppCompatActivity() {
         viewModel.setLocationType(currentType)
 
         setSupportActionBar(binding.toolbar)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-
-        supportActionBar?.title = when (currentType) {
-            LocationType.INGREDIENT -> getString(R.string.ingredients_management_title)
-            LocationType.RECIPE -> getString(R.string.recipes_management_title)
+        supportActionBar?.apply {
+            setDisplayHomeAsUpEnabled(true)
+            title = when (currentType) {
+                LocationType.INGREDIENT -> getString(R.string.ingredients_management_title)
+                LocationType.RECIPE -> getString(R.string.recipes_management_title)
+            }
         }
 
         setupRecyclerView()
@@ -302,13 +308,15 @@ class LocationManagementActivity : AppCompatActivity() {
             .show()
     }
 
+    internal fun onEditLocationRequested(locationId: Long) {
+        val displayLocation = locationAdapter.currentList.find { it.location.id == locationId } ?: return
+        showLocationOptionsDialog(displayLocation.location)
+    }
+
     private fun setupRecyclerView() {
         locationAdapter = LocationAdapter(
             onToggleExpand = { locationId -> viewModel.toggleExpansion(locationId) },
-            onEdit = { locationId ->
-                val location = locationAdapter.currentList.find { it.location.id == locationId }?.location
-                location?.let { showLocationOptionsDialog(it) }
-            },
+            onEdit = ::onEditLocationRequested,
             onItemCountClick = { locationId ->
                 if (currentType == LocationType.INGREDIENT) {
                     viewModel.displayLocations.observeOnce(this) { allDisplayLocations ->

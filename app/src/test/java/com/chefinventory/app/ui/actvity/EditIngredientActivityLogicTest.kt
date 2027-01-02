@@ -112,6 +112,26 @@ class EditIngredientActivityLogicTest {
         val linkedMinimal = EditIngredientActivity.createBarcodeLinkIntent(context = context, ingredientId = 42L, quantity = 0.0)
         assertThat(linkedMinimal.hasExtra(EditIngredientActivity.EXTRA_BARCODE)).isFalse()
         assertThat(linkedMinimal.hasExtra(EditIngredientActivity.EXTRA_QTY)).isFalse()
+
+        val blankStringsIntent = EditIngredientActivity.createCatalogIntent(
+            context = context,
+            name = "Eau",
+            unit = "   ",
+            stockPolicy = " ",
+            supplementalInfo = " ",
+            imageUri = " ",
+            barcode = "   "
+        )
+        assertThat(blankStringsIntent.hasExtra(EditIngredientActivity.EXTRA_UNIT)).isFalse()
+        assertThat(blankStringsIntent.hasExtra(EditIngredientActivity.EXTRA_BARCODE)).isFalse()
+
+        // normalizeMeasureUnit : gr, kg, ml, cl, dl
+        assertThat(EditIngredientActivity.deduplicateLabelAndQuantity("Farine 500 gr", "500 g").first)
+            .isEqualTo("Farine")
+        assertThat(EditIngredientActivity.deduplicateLabelAndQuantity("Riz 1 kg", "1 kg").first)
+            .isEqualTo("Riz")
+        assertThat(EditIngredientActivity.deduplicateLabelAndQuantity("Huile 750 ml", "750 ml").first)
+            .isEqualTo("Huile")
     }
 
     @Test

@@ -298,5 +298,22 @@ class OpenFoodFactsProductDetailActivityLogicTest {
             taxonomy = null
         )
         assertThat(rankedWithNullProductName.map { it.id }).containsExactly(2L, 1L).inOrder()
+
+        // Short hint (< 3 chars -> hintTokens empty) + ingredient with blank name
+        val rankedShortHint = OpenFoodFactsProductDetailActivity.rankExistingIngredientsForProduct(
+            ingredients = listOf(Ingredient(id = 10L, name = "   "), beurre),
+            product = OpenFoodFactsProduct(barcode = "2", productName = "ab"),
+            taxonomy = null
+        )
+        assertThat(rankedShortHint).hasSize(2)
+
+        // Link intent with hyphen-only barcode -> resolveBarcodeLookupKey returns ""
+        val linkNonDigit = OpenFoodFactsProductDetailActivity.buildLinkExistingIngredientIntent(
+            context = context,
+            existingIngredientId = 51L,
+            product = OpenFoodFactsProduct(barcode = "---", productName = "Nom", isOrganic = false),
+            scannedBarcode = null
+        )
+        assertThat(linkNonDigit.hasExtra(EditIngredientActivity.EXTRA_BARCODE)).isFalse()
     }
 }

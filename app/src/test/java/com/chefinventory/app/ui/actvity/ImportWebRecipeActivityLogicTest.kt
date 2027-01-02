@@ -57,6 +57,11 @@ class ImportWebRecipeActivityLogicTest {
         }
         assertThat(ImportWebRecipeActivity.extractSharedUrlFromIntent(wrongType)).isNull()
 
+        val missingExtra = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+        }
+        assertThat(ImportWebRecipeActivity.extractSharedUrlFromIntent(missingExtra)).isNull()
+
         val blankExtra = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, "   ")

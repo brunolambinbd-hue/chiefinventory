@@ -339,6 +339,40 @@ class MatchRecipeInventoryActivityUiTest {
     }
 
     @Test
+    fun delayedMatchesLoad_ignoresFilterAndLocationRefreshBeforeInitialLoad() {
+        val recipesGate = CompletableDeferred<List<RecipeWithIngredients>>()
+        runBlocking {
+            whenever(mockRecipeDao.getAllRecipesWithIngredients()).thenAnswer {
+                runBlocking { recipesGate.await() }
+            }
+        }
+
+        val controller = Robolectric.buildActivity(MatchRecipeInventoryActivity::class.java)
+            .create()
+            .start()
+            .resume()
+        try {
+            val activity = controller.get()
+            // Avant l'arrivée des matches, la recherche et le chargement des emplacements doivent être ignorés sans crash
+            activity.findViewById<TextInputEditText>(R.id.etMatchSearch).setText("omelette")
+            Thread.sleep(50)
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertThat(activity.findViewById<View>(R.id.layoutMatchLoading).visibility)
+                .isEqualTo(View.VISIBLE)
+
+            // Déblocage final des recettes -> filtre "omelette" appliqué
+            recipesGate.complete(sampleRecipesWithIngredients)
+            val recyclerView = activity.findViewById<RecyclerView>(R.id.rvMatchRecipes)
+            awaitCondition { (recyclerView.adapter?.itemCount ?: 0) == 1 }
+        } finally {
+            if (!recipesGate.isCompleted) {
+                recipesGate.complete(emptyList())
+            }
+            controller.destroy()
+        }
+    }
+
+    @Test
     fun adapterCallbacks_openRecipeAndAddMissingShoppingDialogWithBreadcrumbs() {
         val controller = Robolectric.buildActivity(MatchRecipeInventoryActivity::class.java)
             .create()
