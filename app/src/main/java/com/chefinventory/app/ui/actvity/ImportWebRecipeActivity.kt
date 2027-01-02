@@ -24,6 +24,7 @@ import com.chefinventory.app.utils.TraceMessages
 import com.chefinventory.app.utils.WebRecipeImporter
 import com.parabd.lib.traceability.utils.LogManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -41,6 +42,15 @@ class ImportWebRecipeActivity : AppCompatActivity() {
         /** Hook injectable pour les tests unitaires et instrumentés sans appel réseau réel. */
         @Volatile
         internal var recipeFetcherOverride: (suspend (String) -> WebRecipeImporter.WebRecipeResult)? = null
+
+        internal var ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+        internal var mainDispatcher: CoroutineDispatcher = Dispatchers.Main
+
+        internal fun resetTestHooks() {
+            recipeFetcherOverride = null
+            ioDispatcher = Dispatchers.IO
+            mainDispatcher = Dispatchers.Main
+        }
 
         /**
          * Construit un [Intent] explicite pour ouvrir [ImportWebRecipeActivity].
@@ -181,34 +191,34 @@ class ImportWebRecipeActivity : AppCompatActivity() {
         binding.scrollPreview.visibility = View.GONE
         LogManager.i(TAG, TraceMessages.ImportWebRecipe.FETCH_STARTED)
 
-        lifecycleScope.launch(Dispatchers.IO) {
+        lifecycleScope.launch(mainDispatcher) {
             try {
-                val fetcher = recipeFetcherOverride
-                val result = if (fetcher != null) {
-                    fetcher(url)
-                } else {
-                    WebRecipeImporter.importFromUrl(url)
-                }
-                withContext(Dispatchers.Main) {
-                    binding.progressBar.visibility = View.GONE
-                    if (result.title.orEmpty().isBlank()) {
-                        LogManager.w(TAG, TraceMessages.ImportWebRecipe.FETCH_NO_TITLE)
-                        Toast.makeText(
-                            this@ImportWebRecipeActivity,
-                            getString(R.string.import_web_recipe_toast_extract_failed),
-                            Toast.LENGTH_SHORT
-                        ).show()
+                val result = withContext(ioDispatcher) {
+                    val fetcher = recipeFetcherOverride
+                    if (fetcher != null) {
+                        fetcher(url)
                     } else {
-                        LogManager.i(
-                            TAG,
-                            TraceMessages.ImportWebRecipe.fetchSucceeded(
-                                result.ingredients.size,
-                                result.instructions.size
-                            )
-                        )
-                        lastResult = result
-                        displayPreview(result)
+                        WebRecipeImporter.importFromUrl(url)
                     }
+                }
+                binding.progressBar.visibility = View.GONE
+                if (result.title.orEmpty().isBlank()) {
+                    LogManager.w(TAG, TraceMessages.ImportWebRecipe.FETCH_NO_TITLE)
+                    Toast.makeText(
+                        this@ImportWebRecipeActivity,
+                        getString(R.string.import_web_recipe_toast_extract_failed),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    LogManager.i(
+                        TAG,
+                        TraceMessages.ImportWebRecipe.fetchSucceeded(
+                            result.ingredients.size,
+                            result.instructions.size
+                        )
+                    )
+                    lastResult = result
+                    displayPreview(result)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -219,14 +229,12 @@ class ImportWebRecipeActivity : AppCompatActivity() {
                     throwable = e,
                     fallbackMessage = TraceMessages.ImportWebRecipe.FETCH_FALLBACK
                 )
-                withContext(Dispatchers.Main) {
-                    binding.progressBar.visibility = View.GONE
-                    Toast.makeText(
-                        this@ImportWebRecipeActivity,
-                        getString(R.string.import_web_recipe_toast_extract_failed),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
+                binding.progressBar.visibility = View.GONE
+                Toast.makeText(
+                    this@ImportWebRecipeActivity,
+                    getString(R.string.import_web_recipe_toast_extract_failed),
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
     }
@@ -264,37 +272,38 @@ class ImportWebRecipeActivity : AppCompatActivity() {
         val result = lastResult ?: return
         val app = application as ChefInventoryApplication
 
-        lifecycleScope.launch(Dispatchers.IO) {
+        lifecycleScope.launch(mainDispatcher) {
             try {
-                val db = AppDatabase.getDatabase(this@ImportWebRecipeActivity)
-                val locations = db.locationDao().getAllSync()
-                val recipe = buildRecipeEntity(
-                    result = result,
-                    locations = locations,
-                    fallbackTitle = getString(R.string.import_web_recipe_default_title)
-                )
-
-                val recipeId = app.recipeRepository.insertRecipe(recipe)
-                val culinaryUnits = RecipeShoppingBeautifier.loadCulinaryUnits(this@ImportWebRecipeActivity)
-                val recipeIngredients = result.ingredients.flatMap { rawIng ->
-                    RecipeShoppingBeautifier.parseToRecipeIngredients(
-                        rawLine = rawIng,
-                        recipeId = recipeId,
-                        context = this@ImportWebRecipeActivity,
-                        culinaryUnits = culinaryUnits
+                val savedTitle = withContext(ioDispatcher) {
+                    val db = AppDatabase.getDatabase(this@ImportWebRecipeActivity)
+                    val locations = db.locationDao().getAllSync()
+                    val recipe = buildRecipeEntity(
+                        result = result,
+                        locations = locations,
+                        fallbackTitle = getString(R.string.import_web_recipe_default_title)
                     )
-                }
-                app.recipeRepository.insertRecipeIngredients(recipeIngredients)
 
-                LogManager.i(TAG, TraceMessages.ImportWebRecipe.recipeSaved(recipeId, recipeIngredients.size))
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(
-                        this@ImportWebRecipeActivity,
-                        getString(R.string.import_web_recipe_toast_saved, recipe.title),
-                        Toast.LENGTH_LONG
-                    ).show()
-                    finish()
+                    val recipeId = app.recipeRepository.insertRecipe(recipe)
+                    val culinaryUnits = RecipeShoppingBeautifier.loadCulinaryUnits(this@ImportWebRecipeActivity)
+                    val recipeIngredients = result.ingredients.flatMap { rawIng ->
+                        RecipeShoppingBeautifier.parseToRecipeIngredients(
+                            rawLine = rawIng,
+                            recipeId = recipeId,
+                            context = this@ImportWebRecipeActivity,
+                            culinaryUnits = culinaryUnits
+                        )
+                    }
+                    app.recipeRepository.insertRecipeIngredients(recipeIngredients)
+
+                    LogManager.i(TAG, TraceMessages.ImportWebRecipe.recipeSaved(recipeId, recipeIngredients.size))
+                    recipe.title
                 }
+                Toast.makeText(
+                    this@ImportWebRecipeActivity,
+                    getString(R.string.import_web_recipe_toast_saved, savedTitle),
+                    Toast.LENGTH_LONG
+                ).show()
+                finish()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -304,13 +313,11 @@ class ImportWebRecipeActivity : AppCompatActivity() {
                     throwable = e,
                     fallbackMessage = TraceMessages.ImportWebRecipe.SAVE_FALLBACK
                 )
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(
-                        this@ImportWebRecipeActivity,
-                        getString(R.string.import_web_recipe_toast_save_failed),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
+                Toast.makeText(
+                    this@ImportWebRecipeActivity,
+                    getString(R.string.import_web_recipe_toast_save_failed),
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
     }

@@ -10,7 +10,7 @@ import coil.load
 import com.chefinventory.app.R
 import com.chefinventory.app.databinding.ItemPackagingCandidateBinding
 import com.chefinventory.app.model.OpenFoodFactsProduct
-import com.chefinventory.app.ui.actvity.EditIngredientActivity
+import com.chefinventory.app.utils.BarcodePrefillHelper
 
 import java.util.Locale
 
@@ -45,7 +45,7 @@ class PackagingCandidateAdapter(
     override fun onBindViewHolder(holder: CandidateViewHolder, position: Int) {
         val product = getItem(position)
         val context = holder.binding.root.context
-        val prefill = EditIngredientActivity.buildBarcodePrefill(product)
+        val prefill = BarcodePrefillHelper.buildBarcodePrefill(product)
 
         holder.binding.tvCandidateName.text = if (prefill != null) {
             prefill.name

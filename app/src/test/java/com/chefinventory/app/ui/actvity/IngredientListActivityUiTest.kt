@@ -90,6 +90,7 @@ class IngredientListActivityUiTest {
 
     @After
     fun tearDown() {
+        IngredientListActivity.resetTestHooks()
         app.resetRepositories()
         AppDatabase.closeInstance()
         BreadcrumbManager.clear()
@@ -198,6 +199,8 @@ class IngredientListActivityUiTest {
 
     @Test
     fun focusedLocationMode_hidesTabsFiltersRecursivelyAndPrefillsFab() {
+        IngredientListActivity.ioDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
+        IngredientListActivity.mainDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
         val intent = IngredientListActivity.createIntent(app, 3L, "Surgélateur")
         val controller = Robolectric.buildActivity(IngredientListActivity::class.java, intent)
             .create()

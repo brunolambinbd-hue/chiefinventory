@@ -159,6 +159,7 @@ class MatchRecipeInventoryActivityUiTest {
 
     @After
     fun tearDown() {
+        MatchRecipeInventoryActivity.resetTestHooks()
         app.resetRepositories()
         AppDatabase.closeInstance()
         BreadcrumbManager.clear()
@@ -222,6 +223,8 @@ class MatchRecipeInventoryActivityUiTest {
     @Test
     @Config(qualifiers = "night")
     fun onCreate_darkModeConfiguresWindowAndLoadsMatches() {
+        MatchRecipeInventoryActivity.ioDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
+        MatchRecipeInventoryActivity.mainDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
         val controller = Robolectric.buildActivity(MatchRecipeInventoryActivity::class.java)
             .create()
             .start()

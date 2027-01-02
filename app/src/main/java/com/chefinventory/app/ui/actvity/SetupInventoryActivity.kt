@@ -27,6 +27,7 @@ import com.chefinventory.app.utils.TextNormalizer
 import com.chefinventory.app.utils.TraceMessages
 import com.google.android.material.tabs.TabLayout
 import com.parabd.lib.traceability.utils.LogManager
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -40,6 +41,14 @@ class SetupInventoryActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "SetupInventory"
+
+        internal var ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+        internal var mainDispatcher: CoroutineDispatcher = Dispatchers.Main
+
+        internal fun resetTestHooks() {
+            ioDispatcher = Dispatchers.IO
+            mainDispatcher = Dispatchers.Main
+        }
 
         const val EXTRA_MODE: String = "EXTRA_MODE"
         const val MODE_UPDATE: String = "UPDATE"
@@ -256,29 +265,30 @@ class SetupInventoryActivity : AppCompatActivity() {
     }
 
     internal fun openEditIngredientForItem(item: StandardCatalogItem) {
-        lifecycleScope.launch(Dispatchers.IO) {
-            val db = AppDatabase.getDatabase(applicationContext)
-            val existing = db.ingredientDao().getAllSync().find { it.name.equals(item.name, ignoreCase = true) }
-            val resolvedLocationId = if (existing == null) {
-                val locations = db.locationDao().getAllSync()
-                IngredientListActivity.resolveDefaultLocationIdForFilter(item.defaultLocationName, locations)
-            } else {
-                null
+        lifecycleScope.launch(mainDispatcher) {
+            val (existing, resolvedLocationId) = withContext(ioDispatcher) {
+                val db = AppDatabase.getDatabase(applicationContext)
+                val found = db.ingredientDao().getAllSync().find { it.name.equals(item.name, ignoreCase = true) }
+                val locationId = if (found == null) {
+                    val locations = db.locationDao().getAllSync()
+                    IngredientListActivity.resolveDefaultLocationIdForFilter(item.defaultLocationName, locations)
+                } else {
+                    null
+                }
+                found to locationId
             }
-            withContext(Dispatchers.Main) {
-                LogManager.i(
-                    TAG,
-                    TraceMessages.SetupInventory.openingEditIngredient(item.name, existing?.id)
+            LogManager.i(
+                TAG,
+                TraceMessages.SetupInventory.openingEditIngredient(item.name, existing?.id)
+            )
+            startActivity(
+                buildEditIngredientIntent(
+                    context = this@SetupInventoryActivity,
+                    item = item,
+                    existingId = existing?.id,
+                    resolvedLocationId = resolvedLocationId
                 )
-                startActivity(
-                    buildEditIngredientIntent(
-                        context = this@SetupInventoryActivity,
-                        item = item,
-                        existingId = existing?.id,
-                        resolvedLocationId = resolvedLocationId
-                    )
-                )
-            }
+            )
         }
     }
 

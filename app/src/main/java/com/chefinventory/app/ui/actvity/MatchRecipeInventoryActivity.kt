@@ -28,6 +28,7 @@ import com.chefinventory.app.utils.TextNormalizer
 import com.chefinventory.app.utils.TraceMessages
 import com.google.android.material.tabs.TabLayout
 import com.parabd.lib.traceability.utils.LogManager
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -40,6 +41,14 @@ class MatchRecipeInventoryActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "MatchRecipeInventory"
+
+        internal var ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+        internal var mainDispatcher: CoroutineDispatcher = Dispatchers.Main
+
+        internal fun resetTestHooks() {
+            ioDispatcher = Dispatchers.IO
+            mainDispatcher = Dispatchers.Main
+        }
 
         internal const val COURSE_ALL: String = "TOUT"
         internal const val COURSE_ENTREE: String = "Entrée"
@@ -264,14 +273,13 @@ class MatchRecipeInventoryActivity : AppCompatActivity() {
             applyFilters()
         }
 
-        lifecycleScope.launch(Dispatchers.IO) {
-            val db = AppDatabase.getDatabase(applicationContext)
-            val locations = db.locationDao().getAllSync()
-            locationNamesMap = locations.associate { it.id to it.name }
-            withContext(Dispatchers.Main) {
-                if (hasLoadedMatches && selectedCourseFilter != COURSE_ALL) {
-                    applyFilters()
-                }
+        lifecycleScope.launch(mainDispatcher) {
+            locationNamesMap = withContext(ioDispatcher) {
+                val db = AppDatabase.getDatabase(applicationContext)
+                db.locationDao().getAllSync().associate { it.id to it.name }
+            }
+            if (hasLoadedMatches && selectedCourseFilter != COURSE_ALL) {
+                applyFilters()
             }
         }
 

@@ -24,6 +24,7 @@ import com.chefinventory.app.utils.RecipeAuditEngine
 import com.chefinventory.app.utils.RecipeAuditReport
 import com.chefinventory.app.utils.TraceMessages
 import com.parabd.lib.traceability.utils.LogManager
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,6 +49,14 @@ class RecipeAuditActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "RecipeAudit"
+
+        internal var ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+        internal var mainDispatcher: CoroutineDispatcher = Dispatchers.Main
+
+        internal fun resetTestHooks() {
+            ioDispatcher = Dispatchers.IO
+            mainDispatcher = Dispatchers.Main
+        }
 
         /**
          * Construit un [Intent] explicite pour ouvrir [RecipeAuditActivity].
@@ -158,16 +167,15 @@ class RecipeAuditActivity : AppCompatActivity() {
     }
 
     private fun runRecipeAudit() {
-        lifecycleScope.launch(Dispatchers.IO) {
-            val db = AppDatabase.getDatabase(applicationContext)
-            val locations = db.locationDao().getAllSync()
-            val locationsMap = locations.associate { it.id to it.name }
-            val recipesWithIngr = db.recipeDao().getAllRecipesWithIngredients()
-            val report = RecipeAuditEngine.auditRecipes(recipesWithIngr, locationsMap)
-
-            withContext(Dispatchers.Main) {
-                applyAuditReport(report)
+        lifecycleScope.launch(mainDispatcher) {
+            val report = withContext(ioDispatcher) {
+                val db = AppDatabase.getDatabase(applicationContext)
+                val locations = db.locationDao().getAllSync()
+                val locationsMap = locations.associate { it.id to it.name }
+                val recipesWithIngr = db.recipeDao().getAllRecipesWithIngredients()
+                RecipeAuditEngine.auditRecipes(recipesWithIngr, locationsMap)
             }
+            applyAuditReport(report)
         }
     }
 

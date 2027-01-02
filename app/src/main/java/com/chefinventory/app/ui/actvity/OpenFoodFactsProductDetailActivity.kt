@@ -31,6 +31,7 @@ import com.chefinventory.app.network.OpenFoodFactsApiClient
 import com.chefinventory.app.repo.IngredientRepository
 import com.chefinventory.app.repository.OpenFoodFactsRepository
 import com.chefinventory.app.ui.viewmodel.OpenFoodFactsProductDetailViewModel
+import com.chefinventory.app.utils.BarcodePrefillHelper
 import com.chefinventory.app.utils.CanonicalIngredientResolver
 import com.chefinventory.app.utils.TextNormalizer
 import com.chefinventory.app.utils.TraceMessages
@@ -136,7 +137,7 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
             val scannedWeightGrams = unmatchedBarcode
                 ?.let { OpenFoodFactsApiClient.extractInStoreWeightGrams(it) }
             if (product != null) {
-                val prefill = EditIngredientActivity.buildBarcodePrefill(product, canonicalResolver)
+                val prefill = BarcodePrefillHelper.buildBarcodePrefill(product, canonicalResolver)
                 val lookupKey = resolveNonBlankLookupKey(product.barcode)
                 return if (prefill != null) {
                     EditIngredientActivity.createCatalogIntent(
@@ -194,7 +195,7 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
             val lookupKey = resolveNonBlankLookupKey(rawBarcode)
             val scannedWeightGrams = scannedBarcode
                 ?.let { OpenFoodFactsApiClient.extractInStoreWeightGrams(it) }
-            val prefill = product?.let { EditIngredientActivity.buildBarcodePrefill(it, canonicalResolver) }
+            val prefill = product?.let { BarcodePrefillHelper.buildBarcodePrefill(it, canonicalResolver) }
 
             return EditIngredientActivity.createBarcodeLinkIntent(
                 context = context,

@@ -159,6 +159,7 @@ class EditRecipeActivityUiTest {
 
     @After
     fun tearDown() {
+        EditRecipeActivity.resetTestHooks()
         val imagesEntry = File(app.filesDir, "recipe_images")
         if (imagesEntry.exists()) {
             imagesEntry.deleteRecursively()
@@ -797,6 +798,31 @@ class EditRecipeActivityUiTest {
                 .contains(TraceMessages.EditRecipe.SAVE_FAILED)
         } finally {
             errorController.destroy()
+        }
+
+        // 4. Chemin synchrone Unconfined : couvre les fast-paths withContext de updateUI, runOcr, refreshIngredientHyperlinks et saveRecipe
+        EditRecipeActivity.ioDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
+        EditRecipeActivity.defaultDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
+        EditRecipeActivity.mainDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
+        val syncController = Robolectric.buildActivity(EditRecipeActivity::class.java)
+            .create().start().resume()
+        try {
+            val activity = syncController.get()
+            val mockHelper = mock(TextRecognitionHelper::class.java)
+            runBlocking { whenever(mockHelper.recognizeVisionText(any())).thenReturn(null) }
+            activity.textRecognitionHelper = mockHelper
+            activity.newBitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+            activity.runOcr()
+
+            activity.updateUI(Recipe(id = 71L, title = "Sync", imageUri = "https://example.org/sync.jpg"))
+            activity.findViewById<EditText>(R.id.et_ingredients).setText("25 cl de lait")
+            activity.refreshIngredientHyperlinks("25 cl de lait", preloadedTaxonomyNames = listOf("lait"))
+
+            activity.findViewById<EditText>(R.id.et_title).setText("Recette sync")
+            activity.saveRecipe()
+            assertThat(activity.isFinishing).isTrue()
+        } finally {
+            syncController.destroy()
         }
     }
 

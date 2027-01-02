@@ -3,6 +3,7 @@ package com.chefinventory.app.ui.actvity
 import com.chefinventory.app.data.OpenFoodFactsTaxonomyLoader
 import com.chefinventory.app.model.OpenFoodFactsProduct
 import com.chefinventory.app.network.OpenFoodFactsApiClient
+import com.chefinventory.app.utils.BarcodePrefillHelper
 import com.chefinventory.app.utils.CanonicalIngredientResolver
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
@@ -93,7 +94,7 @@ class EditIngredientBarcode20CasesTest {
                 .that(parsed)
                 .isNotNull()
 
-            val prefill = EditIngredientActivity.buildBarcodePrefill(parsed!!, canonicalResolver)
+            val prefill = BarcodePrefillHelper.buildBarcodePrefill(parsed!!, canonicalResolver)
             assertWithMessage("buildBarcodePrefill ne doit pas être null pour ${case.barcode}")
                 .that(prefill)
                 .isNotNull()
@@ -133,10 +134,10 @@ class EditIngredientBarcode20CasesTest {
             imageUrl = lasagnaCase.imageUrl,
             isOrganic = lasagnaCase.expectedOrganic
         )
-        val prefill = EditIngredientActivity.buildBarcodePrefill(lasagnaProduct)!!
+        val prefill = BarcodePrefillHelper.buildBarcodePrefill(lasagnaProduct)!!
 
         // Cas 1 : Création d'un nouvel ingrédient Bio (champs vides)
-        val created = EditIngredientActivity.mergeBarcodePrefill(
+        val created = BarcodePrefillHelper.mergeBarcodePrefill(
             currentName = "",
             currentQuantity = "",
             currentUnit = "",
@@ -157,7 +158,7 @@ class EditIngredientBarcode20CasesTest {
             .isTrue()
 
         // Cas 2 : Enrichissement d'un ingrédient existant (nom français + stock déjà renseignés)
-        val enriched = EditIngredientActivity.mergeBarcodePrefill(
+        val enriched = BarcodePrefillHelper.mergeBarcodePrefill(
             currentName = "Feuilles de lasagnes",
             currentQuantity = "3",
             currentUnit = "boîtes",
@@ -186,7 +187,7 @@ class EditIngredientBarcode20CasesTest {
 
         // Cas 3 : Un article déjà marqué Bio manuellement reste Bio même si un produit OFF n'a pas le tag
         val nonBioPrefill = prefill.copy(isOrganic = false)
-        val preservedBio = EditIngredientActivity.mergeBarcodePrefill(
+        val preservedBio = BarcodePrefillHelper.mergeBarcodePrefill(
             currentName = "Miel du voisin",
             currentQuantity = "2",
             currentUnit = "pots",
@@ -209,7 +210,7 @@ class EditIngredientBarcode20CasesTest {
             imageUrl = "https://example.com/barilla.jpg",
             isOrganic = false
         )
-        val prefill = EditIngredientActivity.buildBarcodePrefill(barilla)!!
+        val prefill = BarcodePrefillHelper.buildBarcodePrefill(barilla)!!
         assertWithMessage("Majuscule initiale appliquée sur le nom")
             .that(prefill.name)
             .isEqualTo("Penne rigate")
@@ -236,8 +237,8 @@ class EditIngredientBarcode20CasesTest {
 
         cases.forEachIndexed { idx, c ->
             val parsed = OpenFoodFactsApiClient.parseProductJson(c.barcode, buildJsonPayload(c))!!
-            val prefill = EditIngredientActivity.buildBarcodePrefill(parsed, canonicalResolver)!!
-            val created = EditIngredientActivity.mergeBarcodePrefill(
+            val prefill = BarcodePrefillHelper.buildBarcodePrefill(parsed, canonicalResolver)!!
+            val created = BarcodePrefillHelper.mergeBarcodePrefill(
                 currentName = "",
                 currentQuantity = "",
                 currentUnit = "",
@@ -266,8 +267,8 @@ class EditIngredientBarcode20CasesTest {
 
         cases.take(5).forEachIndexed { idx, c ->
             val parsed = OpenFoodFactsApiClient.parseProductJson(c.barcode, buildJsonPayload(c))!!
-            val prefill = EditIngredientActivity.buildBarcodePrefill(parsed, canonicalResolver)!!
-            val enriched = EditIngredientActivity.mergeBarcodePrefill(
+            val prefill = BarcodePrefillHelper.buildBarcodePrefill(parsed, canonicalResolver)!!
+            val enriched = BarcodePrefillHelper.mergeBarcodePrefill(
                 currentName = "Eau plate",
                 currentQuantity = "6",
                 currentUnit = "l",

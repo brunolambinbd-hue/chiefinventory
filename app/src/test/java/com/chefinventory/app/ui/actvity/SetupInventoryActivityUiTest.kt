@@ -95,6 +95,7 @@ class SetupInventoryActivityUiTest {
 
     @After
     fun tearDown() {
+        SetupInventoryActivity.resetTestHooks()
         app.resetRepositories()
         AppDatabase.closeInstance()
         BreadcrumbManager.clear()
@@ -312,6 +313,8 @@ class SetupInventoryActivityUiTest {
 
             insertedIngredients.add(Ingredient(id = 76L, name = "Lait entier", quantity = 1.0))
             insertedIngredients.add(Ingredient(id = 77L, name = "Yaourt nature", quantity = 4.0))
+            SetupInventoryActivity.ioDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
+            SetupInventoryActivity.mainDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
             activity.openEditIngredientForItem(newItem)
             awaitCondition { Shadows.shadowOf(activity).peekNextStartedActivity() != null }
             val existingEditIntent = Shadows.shadowOf(activity).nextStartedActivity

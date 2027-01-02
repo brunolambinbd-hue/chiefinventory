@@ -148,6 +148,7 @@ class EditIngredientActivityUiTest {
 
     @After
     fun tearDown() {
+        EditIngredientActivity.resetTestHooks()
         OpenFoodFactsApiClient.resetBaseUrlProvider()
         OpenFoodFactsRepository.clearStaticCache()
         Coil.imageLoader(app).shutdown()
@@ -967,6 +968,7 @@ class EditIngredientActivityUiTest {
             }
 
             // 6. Mode édition simple sans EXTRA_IMAGE_URI ni EXTRA_QTY (L640 / L648)
+            //    + chemin synchrone Unconfined pour onPackagingProductSelected & lookupBarcodeAndPrefill
             val plainEditIntent = EditIngredientActivity.createIntent(app, ingredientId = 56L)
             val c6 = Robolectric.buildActivity(EditIngredientActivity::class.java, plainEditIntent)
                 .create().start().resume()
@@ -974,6 +976,16 @@ class EditIngredientActivityUiTest {
                 val act6 = c6.get()
                 awaitCondition { act6.currentIngredient?.id == 56L }
                 assertThat(act6.findViewById<EditText>(R.id.et_name).text.toString()).isEqualTo("Farine T55")
+
+                EditIngredientActivity.ioDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
+                EditIngredientActivity.mainDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
+                val syncProduct = OpenFoodFactsProduct(
+                    barcode = "5410000000077",
+                    productName = "Sucre fin",
+                    brand = "Tirlemont"
+                )
+                act6.onPackagingProductSelected(syncProduct, OpenFoodFactsRepository(mockOffDao))
+                act6.lookupBarcodeAndPrefill("5410000000077")
             } finally {
                 c6.destroy()
             }

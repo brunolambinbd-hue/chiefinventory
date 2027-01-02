@@ -66,9 +66,11 @@ class ImportRecipePacksActivity : AppCompatActivity() {
 
     internal fun importPack(assetPath: String, packName: String) {
         LogManager.i(TAG, TraceMessages.ImportRecipePacks.importStarted(assetPath))
-        lifecycleScope.launch(ioDispatcher) {
-            try {
-                val result = packImporter(applicationContext, assetPath)
+        lifecycleScope.launch(mainDispatcher) {
+            val toastMessage = try {
+                val result = withContext(ioDispatcher) {
+                    packImporter(applicationContext, assetPath)
+                }
                 LogManager.i(
                     TAG,
                     TraceMessages.ImportRecipePacks.importCompleted(
@@ -77,10 +79,7 @@ class ImportRecipePacksActivity : AppCompatActivity() {
                         updated = result.updatedCount
                     )
                 )
-                val msg = formatImportResultMessage(this@ImportRecipePacksActivity, packName, result)
-                withContext(mainDispatcher) {
-                    Toast.makeText(this@ImportRecipePacksActivity, msg, Toast.LENGTH_LONG).show()
-                }
+                formatImportResultMessage(this@ImportRecipePacksActivity, packName, result)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -90,14 +89,9 @@ class ImportRecipePacksActivity : AppCompatActivity() {
                     throwable = e,
                     fallbackMessage = TraceMessages.ImportRecipePacks.IMPORT_FALLBACK
                 )
-                withContext(mainDispatcher) {
-                    Toast.makeText(
-                        this@ImportRecipePacksActivity,
-                        getString(R.string.import_pack_toast_error, packName),
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
+                getString(R.string.import_pack_toast_error, packName)
             }
+            Toast.makeText(this@ImportRecipePacksActivity, toastMessage, Toast.LENGTH_LONG).show()
         }
     }
 

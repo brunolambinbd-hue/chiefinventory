@@ -94,7 +94,7 @@ class ImportWebRecipeActivityUiTest {
 
     @After
     fun tearDown() {
-        ImportWebRecipeActivity.recipeFetcherOverride = null
+        ImportWebRecipeActivity.resetTestHooks()
         Coil.imageLoader(app).shutdown()
         Coil.reset()
         app.resetRepositories()
@@ -305,6 +305,41 @@ class ImportWebRecipeActivityUiTest {
             assertThat(activity.isFinishing).isFalse()
             assertThat(BreadcrumbManager.getBreadcrumbs().joinToString("\n"))
                 .contains(TraceMessages.ImportWebRecipe.SAVE_FAILED)
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun synchronousUnconfinedDispatchers_coverSyncFastPathOfFetchAndSave() {
+        ImportWebRecipeActivity.ioDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
+        ImportWebRecipeActivity.mainDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
+        ImportWebRecipeActivity.recipeFetcherOverride = { url ->
+            WebRecipeImporter.WebRecipeResult(
+                title = "Quiche rapide",
+                category = "Plat principal",
+                ingredients = listOf("3 œufs"),
+                instructions = listOf("Cuire 30 min"),
+                prepTimeMinutes = "10",
+                cookTimeMinutes = "30",
+                servings = "4",
+                imageUrl = null,
+                sourceUrl = url
+            )
+        }
+
+        val controller = Robolectric.buildActivity(ImportWebRecipeActivity::class.java)
+            .create().start().resume()
+        try {
+            val activity = controller.get()
+            activity.findViewById<EditText>(R.id.etRecipeUrl).setText("https://example.org/quiche")
+            activity.findViewById<Button>(R.id.btnImportUrl).performClick()
+            assertThat(activity.findViewById<TextView>(R.id.tvPreviewTitle).text.toString())
+                .isEqualTo("Quiche rapide")
+
+            activity.findViewById<Button>(R.id.btnSaveRecipe).performClick()
+            assertThat(activity.isFinishing).isTrue()
+            assertThat(insertedRecipes.last().title).isEqualTo("Quiche rapide")
         } finally {
             controller.destroy()
         }

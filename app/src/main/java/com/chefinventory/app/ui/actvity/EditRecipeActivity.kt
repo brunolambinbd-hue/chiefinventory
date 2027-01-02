@@ -48,6 +48,7 @@ import com.chefinventory.app.utils.TextRecognitionHelper
 import com.chefinventory.app.utils.TraceMessages
 import com.parabd.lib.traceability.utils.LogManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -279,14 +280,14 @@ class EditRecipeActivity : AppCompatActivity() {
         isOcrScanning = true
         LogManager.i(TAG, TraceMessages.EditRecipe.OCR_STARTED)
         Toast.makeText(this@EditRecipeActivity, getString(R.string.toast_scan_starting), Toast.LENGTH_SHORT).show()
-        lifecycleScope.launch {
+        lifecycleScope.launch(mainDispatcher) {
             try {
-                val ocrBitmap = withContext(Dispatchers.IO) {
+                val ocrBitmap = withContext(ioDispatcher) {
                     BitmapUtils.scaleBitmapToMaxDimension(bitmap, 2048)
                 }
                 val visionText = textRecognitionHelper.recognizeVisionText(ocrBitmap) ?: return@launch
                 val app = application as ChefInventoryApplication
-                val offTaxonomyNames = withContext(Dispatchers.IO) {
+                val offTaxonomyNames = withContext(ioDispatcher) {
                     app.getOrLoadTaxonomyCleanNames()
                 }
                 val visionTextLines2D = mutableListOf<OcrTextLine>()
@@ -425,9 +426,9 @@ class EditRecipeActivity : AppCompatActivity() {
                         }
                     )
                 }
-                lifecycleScope.launch {
+                lifecycleScope.launch(mainDispatcher) {
                     try {
-                        newBitmap = withContext(Dispatchers.IO) {
+                        newBitmap = withContext(ioDispatcher) {
                             BitmapUtils.getBitmapFromUri(this@EditRecipeActivity, uri)
                         }
                     } catch (e: CancellationException) {
@@ -495,9 +496,9 @@ class EditRecipeActivity : AppCompatActivity() {
         preloadedTaxonomyNames: List<String>? = null,
         requireNotScanning: Boolean = false
     ) {
-        lifecycleScope.launch {
+        lifecycleScope.launch(mainDispatcher) {
             val app = application as ChefInventoryApplication
-            val (offTaxonomyNames, canonicalResolver, pantryIngredients) = withContext(Dispatchers.IO) {
+            val (offTaxonomyNames, canonicalResolver, pantryIngredients) = withContext(ioDispatcher) {
                 val names = preloadedTaxonomyNames ?: app.getOrLoadTaxonomyCleanNames()
                 val resolver = app.getOrLoadCanonicalResolver()
                 val pantry = try {
@@ -507,17 +508,13 @@ class EditRecipeActivity : AppCompatActivity() {
                 }
                 Triple(names, resolver, pantry)
             }
-            val vocabulary = withContext(Dispatchers.Default) {
-                OcrVocabularyLoader.loadFromContext(this@EditRecipeActivity)
-            }
-            val stockResolver = withContext(Dispatchers.Default) {
-                RecipeIngredientStockResolver(
+            val formattedSpannable = withContext(defaultDispatcher) {
+                val vocabulary = OcrVocabularyLoader.loadFromContext(this@EditRecipeActivity)
+                val stockResolver = RecipeIngredientStockResolver(
                     pantryIngredients = pantryIngredients,
                     canonicalResolver = canonicalResolver,
                     vocabulary = vocabulary
                 )
-            }
-            val formattedSpannable = withContext(Dispatchers.Default) {
                 OcrIngredientSpannableFormatter.formatIngredientHyperlinks(
                     context = this@EditRecipeActivity,
                     fullText = text,
@@ -645,10 +642,10 @@ class EditRecipeActivity : AppCompatActivity() {
         }
 
         val priceRatings = resources.getStringArray(R.array.recipe_price_ratings)
-        lifecycleScope.launch {
+        lifecycleScope.launch(mainDispatcher) {
             binding.btnSave.isEnabled = false
             try {
-                val (isNew, ingredientCount) = withContext(Dispatchers.IO) {
+                val (isNew, ingredientCount) = withContext(ioDispatcher) {
                     val fallbackImageUri = StarterRecipeSeedLoader.sanitizeImageUri(lastImageUri?.toString())
                         ?: StarterRecipeSeedLoader.sanitizeImageUri(currentRecipe?.imageUri)
                     val bitmapToSave = newBitmap
@@ -755,6 +752,16 @@ class EditRecipeActivity : AppCompatActivity() {
     companion object {
         private const val TAG = "EditRecipe"
         private val SOURCE_URL_REGEX = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
+
+        internal var ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+        internal var defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
+        internal var mainDispatcher: CoroutineDispatcher = Dispatchers.Main
+
+        internal fun resetTestHooks() {
+            ioDispatcher = Dispatchers.IO
+            defaultDispatcher = Dispatchers.Default
+            mainDispatcher = Dispatchers.Main
+        }
 
         const val EXTRA_RECIPE_ID: String = "recipe_id"
         const val EXTRA_LOCATION_ID: String = "location_id"

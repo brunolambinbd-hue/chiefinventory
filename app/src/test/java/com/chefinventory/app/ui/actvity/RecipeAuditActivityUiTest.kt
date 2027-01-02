@@ -84,6 +84,7 @@ class RecipeAuditActivityUiTest {
 
     @After
     fun tearDown() {
+        RecipeAuditActivity.resetTestHooks()
         AppDatabase.closeInstance()
         BreadcrumbManager.clear()
     }
@@ -128,6 +129,8 @@ class RecipeAuditActivityUiTest {
 
     @Test
     fun onCreate_withOnlyValidRecipesDisplaysEmptySectionMessagesAndHandlesUpNavigation() {
+        RecipeAuditActivity.ioDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
+        RecipeAuditActivity.mainDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
         runBlocking {
             whenever(mockRecipeDao.getAllRecipesWithIngredients()).thenReturn(listOf(completeRecipe))
         }

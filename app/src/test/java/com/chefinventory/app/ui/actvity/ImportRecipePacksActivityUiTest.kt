@@ -217,6 +217,39 @@ class ImportRecipePacksActivityUiTest {
     }
 
     @Test
+    fun importPack_withRealIoDispatcherSuspendsAndDeliversToastOnMain() {
+        ImportRecipePacksActivity.ioDispatcher = kotlinx.coroutines.Dispatchers.IO
+        ImportRecipePacksActivity.mainDispatcher = kotlinx.coroutines.Dispatchers.Main
+        ImportRecipePacksActivity.packImporter = { _, _ ->
+            StarterRecipeSeedLoader.ImportSeedResult(insertedCount = 2, updatedCount = 0)
+        }
+
+        val controller = Robolectric.buildActivity(ImportRecipePacksActivity::class.java)
+            .create().start().resume()
+        try {
+            val activity = controller.get()
+            ShadowToast.reset()
+            activity.findViewById<Button>(R.id.btnImportBe).performClick()
+
+            val deadline = System.currentTimeMillis() + 3_000L
+            while (System.currentTimeMillis() < deadline && ShadowToast.getTextOfLatestToast() == null) {
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+                Thread.sleep(10)
+            }
+            assertThat(ShadowToast.getTextOfLatestToast())
+                .isEqualTo(
+                    activity.getString(
+                        R.string.import_pack_toast_new,
+                        2,
+                        activity.getString(R.string.pack_name_belgique)
+                    )
+                )
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
     fun defaultPackImporter_executesWithMockDatabaseWithoutCrashing() {
         val mockDb = mock<AppDatabase>()
         AppDatabase.setInstanceForTesting(mockDb)

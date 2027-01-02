@@ -27,6 +27,7 @@ import com.chefinventory.app.utils.TraceMessages
 import com.google.android.material.chip.Chip
 import com.google.android.material.tabs.TabLayout
 import com.parabd.lib.traceability.utils.LogManager
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -118,25 +119,26 @@ class IngredientListActivity : AppCompatActivity() {
     }
 
     private fun loadLocations() {
-        lifecycleScope.launch(Dispatchers.IO) {
-            val db = AppDatabase.getDatabase(applicationContext)
-            val locations = db.locationDao().getAllSync()
-            val pathMap = buildLocationPathMap(locations)
-            val ingrLocs = locations.filter { it.type == LocationType.INGREDIENT }
-            val focusedId = focusedLocationId
-            val descendantIds = if (focusedId != null) {
-                collectDescendantLocationIds(focusedId, ingrLocs)
-            } else {
-                emptySet()
+        lifecycleScope.launch(mainDispatcher) {
+            val (pathMap, ingrLocs, descendantIds) = withContext(ioDispatcher) {
+                val db = AppDatabase.getDatabase(applicationContext)
+                val locations = db.locationDao().getAllSync()
+                val paths = buildLocationPathMap(locations)
+                val filteredLocs = locations.filter { it.type == LocationType.INGREDIENT }
+                val focusedId = focusedLocationId
+                val descendants = if (focusedId != null) {
+                    collectDescendantLocationIds(focusedId, filteredLocs)
+                } else {
+                    emptySet()
+                }
+                Triple(paths, filteredLocs, descendants)
             }
-            withContext(Dispatchers.Main) {
-                locationNamesMap = pathMap
-                ingredientLocations = ingrLocs
-                focusedLocationIds = descendantIds
-                locationsLoaded = true
-                adapter.setLocationNamesMap(locationNamesMap)
-                applyFilters()
-            }
+            locationNamesMap = pathMap
+            ingredientLocations = ingrLocs
+            focusedLocationIds = descendantIds
+            locationsLoaded = true
+            adapter.setLocationNamesMap(locationNamesMap)
+            applyFilters()
         }
     }
 
@@ -346,6 +348,14 @@ class IngredientListActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "IngredientList"
+
+        internal var ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+        internal var mainDispatcher: CoroutineDispatcher = Dispatchers.Main
+
+        internal fun resetTestHooks() {
+            ioDispatcher = Dispatchers.IO
+            mainDispatcher = Dispatchers.Main
+        }
 
         const val EXTRA_LOCATION_ID: String = "location_id"
         const val EXTRA_LOCATION_NAME: String = "location_name"
