@@ -139,5 +139,13 @@ class LocationManagementActivityLogicTest {
         val cycleB = DisplayLocation(Location(id = 11L, name = "B", parentId = 10L), 0)
         assertThat(LocationManagementActivity.getFullPath(10L, listOf(cycleA, cycleB), "Inconnu"))
             .isEqualTo("B > A")
+
+        // Paramètre par défaut unknownLabel et parent orphelin (parentId absent de la map)
+        assertThat(LocationManagementActivity.getFullPath(999L, all)).isEqualTo("Unknown")
+        val orphanChild = Location(id = 30L, name = "Orphelin", parentId = 888L)
+        val orphanMap = mapOf(30L to DisplayLocation(orphanChild, 0))
+        assertThat(LocationManagementActivity.isDescendant(orphanChild, frigo.location, orphanMap)).isFalse()
+        assertThat(LocationManagementActivity.getFullPath(30L, listOf(DisplayLocation(orphanChild, 0))))
+            .isEqualTo("Unknown > Orphelin")
     }
 }

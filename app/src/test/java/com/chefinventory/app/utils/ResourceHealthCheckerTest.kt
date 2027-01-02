@@ -148,5 +148,45 @@ class ResourceHealthCheckerTest {
 
         val diag = ResourceHealthChecker.check(mockContext)
         assertWithMessage("Diagnostic report with common_ingredients_no_qty exception").that(diag).isNotNull()
+
+        // 4. safeGetString avec ressources localisées non vides, blanches et exceptions (avec et sans args)
+        val localizedRes = mock<Resources>()
+        val localizedContext = mock<Context>()
+        whenever(localizedContext.resources).thenReturn(localizedRes)
+        whenever(localizedRes.getString(R.string.diag_domain_ocr_verbs)).thenReturn("OCR Verbs EN")
+        whenever(localizedRes.getString(R.string.diag_domain_ocr_units)).thenReturn("   ")
+        whenever(localizedRes.getString(R.string.diag_domain_ocr_ingredients)).doThrow(Resources.NotFoundException())
+        ResourceHealthChecker.check(localizedContext)
+
+        val localizedIssues = mutableListOf<ResourceIssue>()
+        whenever(localizedRes.getStringArray(301)).thenReturn(arrayOf("only_one"))
+        whenever(localizedRes.getString(R.string.diag_issue_array_incomplete, 1, 5))
+            .thenReturn("Localized too small")
+        ResourceHealthChecker.checkArrayResource(localizedRes, "Dom", "arr_loc", 301, minExpected = 5, issues = localizedIssues)
+        assertWithMessage("Message localisé avec args doit être utilisé")
+            .that(localizedIssues.last().description)
+            .isEqualTo("Localized too small")
+
+        whenever(localizedRes.getString(R.string.diag_issue_array_incomplete, 1, 5))
+            .thenReturn("   ")
+        ResourceHealthChecker.checkArrayResource(localizedRes, "Dom", "arr_blank", 301, minExpected = 5, issues = localizedIssues)
+        assertWithMessage("Chaîne blanche doit retomber sur le fallback")
+            .that(localizedIssues.last().description)
+            .contains("1/5")
+
+        whenever(localizedRes.getString(R.string.diag_issue_array_incomplete, 1, 5))
+            .doThrow(Resources.NotFoundException())
+        ResourceHealthChecker.checkArrayResource(localizedRes, "Dom", "arr_err", 301, minExpected = 5, issues = localizedIssues)
+        assertWithMessage("Exception getString(args) doit retomber sur le fallback")
+            .that(localizedIssues.last().description)
+            .contains("1/5")
+
+        whenever(localizedRes.getString(302)).thenReturn("")
+        whenever(localizedRes.getString(R.string.diag_issue_string_blank, "str_loc"))
+            .thenReturn("Localized blank string")
+        ResourceHealthChecker.checkStringResource(localizedRes, "Dom", "str_loc", 302, issues = localizedIssues)
+        assertWithMessage("Message localisé sans fallback doit être utilisé")
+            .that(localizedIssues.last().description)
+            .isEqualTo("Localized blank string")
     }
 }

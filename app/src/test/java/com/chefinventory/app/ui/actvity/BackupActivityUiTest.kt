@@ -257,13 +257,22 @@ class BackupActivityUiTest {
             TraceMessages.Backup.RESTORE_RESTART_CONFIRMED
         )
 
-        // 4. restartApplicationAfterRestore avec un launchIntent explicite (branche component != null)
+        // 4. restartApplicationAfterRestore avec launchIntent explicite (component != null) puis sans component (component == null)
         exitCodeCaptured = null
         val launchIntent = Intent().setComponent(ComponentName(context, MainActivity::class.java))
         activity.restartApplicationAfterRestore(launchIntent)
         val restartedIntent = Shadows.shadowOf(activity).nextStartedActivity
         assertThat(restartedIntent?.component?.className).isEqualTo(MainActivity::class.java.name)
         assertThat(exitCodeCaptured).isEqualTo(0)
+
+        exitCodeCaptured = null
+        activity.restartApplicationAfterRestore(Intent())
+        assertThat(exitCodeCaptured).isEqualTo(0)
+
+        // 5. Appels des lambdas par défaut onCreateDocumentResult / onOpenDocumentResult (sans override)
+        activity.onCreateDocumentResult(Uri.parse("content://invalid.authority/backup.db"))
+        activity.onOpenDocumentResult(Uri.parse("content://invalid.authority/restore.db"))
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
     }
 
     @Test

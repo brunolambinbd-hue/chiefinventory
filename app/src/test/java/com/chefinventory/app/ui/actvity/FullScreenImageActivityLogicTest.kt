@@ -159,5 +159,44 @@ class FullScreenImageActivityLogicTest {
         assertThat(fallbackIntent.getStringExtra(FullScreenImageActivity.EXTRA_TITLE)).isEqualTo("Produit OFF")
         assertThat(fallbackIntent.getStringExtra(FullScreenImageActivity.EXTRA_IMAGE_URI)).isEmpty()
         assertThat(fallbackIntent.getBooleanExtra(FullScreenImageActivity.EXTRA_IS_ORGANIC, false)).isFalse()
+
+        val nullNameProduct = OpenFoodFactsProduct(barcode = "456", productName = null, imageUrl = null)
+        val nullNameIntent = FullScreenImageActivity.createOpenFoodFactsIntent(context, nullNameProduct, "Sans nom")
+        assertThat(nullNameIntent.getStringExtra(FullScreenImageActivity.EXTRA_TITLE)).isEqualTo("Sans nom")
+    }
+
+    @Test
+    fun createProductIntentAndPolicyLabels_coverBlankStringsAndAllPolicies() {
+        val blankFieldsIntent = FullScreenImageActivity.createProductIntent(
+            context = context,
+            imageUri = "content://img",
+            title = "   ",
+            brand = "  ",
+            quantity = "",
+            location = "   ",
+            category = " ",
+            stockPolicy = " ",
+            thresholdPack = "",
+            expiration = " ",
+            barcode = " ",
+            nutriScore = " ",
+            isOrganic = false,
+            supplementalInfo = " ",
+            description = " "
+        )
+        assertThat(blankFieldsIntent.hasExtra(FullScreenImageActivity.EXTRA_TITLE)).isFalse()
+        assertThat(blankFieldsIntent.hasExtra(FullScreenImageActivity.EXTRA_BRAND)).isFalse()
+        assertThat(blankFieldsIntent.hasExtra(FullScreenImageActivity.EXTRA_DESCRIPTION)).isFalse()
+
+        val defaultIngredient = Ingredient(id = 1L, name = "Sel", imageUri = null, stockPolicy = StockPolicy.ON_DEMAND)
+        val defaultIngIntent = FullScreenImageActivity.createIngredientIntent(context, defaultIngredient)
+        assertThat(defaultIngIntent.getStringExtra(FullScreenImageActivity.EXTRA_IMAGE_URI)).isEmpty()
+        assertThat(defaultIngIntent.getStringExtra(FullScreenImageActivity.EXTRA_STOCK_POLICY))
+            .isEqualTo(context.getString(R.string.stock_policy_on_demand_label))
+
+        assertThat(FullScreenImageActivity.resolveStockPolicyLabel(context, StockPolicy.GARDEN))
+            .isEqualTo(context.getString(R.string.stock_policy_garden_label))
+        assertThat(FullScreenImageActivity.resolveStockPolicyLabel(context, "UNKNOWN")).isNull()
+        assertThat(FullScreenImageActivity.resolveStockPolicyLabel(context, null)).isNull()
     }
 }

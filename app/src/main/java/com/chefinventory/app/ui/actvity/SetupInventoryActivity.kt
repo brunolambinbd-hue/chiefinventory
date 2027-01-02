@@ -101,20 +101,19 @@ class SetupInventoryActivity : AppCompatActivity() {
             item: StandardCatalogItem,
             existingId: Long?,
             resolvedLocationId: Long?
-        ): Intent = Intent(context, EditIngredientActivity::class.java).apply {
-            if (existingId != null) {
-                putExtra(EditIngredientActivity.EXTRA_INGREDIENT_ID, existingId)
-            } else {
-                putExtra(EditIngredientActivity.EXTRA_NAME, item.name)
-                putExtra(EditIngredientActivity.EXTRA_QTY, item.defaultQuantity)
-                putExtra(EditIngredientActivity.EXTRA_UNIT, item.defaultUnit)
-                putExtra(EditIngredientActivity.EXTRA_THRESHOLD, item.minThreshold)
-                putExtra(EditIngredientActivity.EXTRA_PACK_SIZE, item.packSize)
-                putExtra(EditIngredientActivity.EXTRA_STOCK_POLICY, item.stockPolicy)
-                if (resolvedLocationId != null) {
-                    putExtra(EditIngredientActivity.EXTRA_LOCATION_ID, resolvedLocationId)
-                }
-            }
+        ): Intent = if (existingId != null) {
+            EditIngredientActivity.createIntent(context = context, ingredientId = existingId)
+        } else {
+            EditIngredientActivity.createCatalogIntent(
+                context = context,
+                name = item.name,
+                quantity = item.defaultQuantity,
+                unit = item.defaultUnit,
+                minThreshold = item.minThreshold,
+                packSize = item.packSize,
+                stockPolicy = item.stockPolicy,
+                locationId = resolvedLocationId
+            )
         }
     }
 

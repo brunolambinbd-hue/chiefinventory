@@ -4,6 +4,7 @@ import android.app.DatePickerDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Bundle
 import android.view.MenuItem
 import android.widget.ArrayAdapter
@@ -37,6 +38,7 @@ import com.chefinventory.app.utils.BitmapUtils
 import com.chefinventory.app.utils.CanonicalIngredientResolver
 import com.chefinventory.app.utils.ImageCaptureUtil
 import com.chefinventory.app.utils.IngredientParser
+import com.chefinventory.app.utils.OcrRegexes
 import com.chefinventory.app.utils.TextRecognitionHelper
 import com.chefinventory.app.utils.TraceMessages
 import com.parabd.lib.traceability.utils.LogManager
@@ -65,8 +67,12 @@ class EditIngredientActivity : AppCompatActivity() {
     private val barcodeScannerLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        if (result.resultCode == RESULT_OK) {
-            val rawValue = result.data
+        handleBarcodeScannerResult(result.resultCode, result.data)
+    }
+
+    internal fun handleBarcodeScannerResult(resultCode: Int, data: Intent?) {
+        if (resultCode == RESULT_OK) {
+            val rawValue = data
                 ?.getStringExtra(BarcodeScannerActivity.EXTRA_SCANNED_BARCODE)
                 ?.trim()
             if (!rawValue.isNullOrBlank()) {
@@ -155,9 +161,6 @@ class EditIngredientActivity : AppCompatActivity() {
             intent.getStringExtra(EXTRA_SUPPLEMENTAL_INFO)?.takeIf { it.isNotBlank() }?.let {
                 binding.etSupplementalInfo.setText(it)
             }
-            intent.getStringExtra(EXTRA_DESCRIPTION)?.takeIf { it.isNotBlank() }?.let {
-                binding.etDescription.setText(it)
-            }
             if (extraBarcode != null) {
                 val withBarcode = mergeBarcodeIntoDescription(
                     currentDescription = binding.etDescription.text?.toString().orEmpty(),
@@ -230,15 +233,19 @@ class EditIngredientActivity : AppCompatActivity() {
 
     private fun setupImageCapture() {
         imageCaptureUtil = ImageCaptureUtil(this) { uri ->
-            if (uri != null) {
-                photoRemovedByUser = false
-                binding.ivIngredient.isVisible = true
-                binding.btnRemovePhoto.isVisible = true
-                binding.ivIngredient.load(uri)
-                viewModel.setImageUri(uri)
-                newBitmap = BitmapUtils.getBitmapFromUri(this, uri)
-                newBitmap?.let { runOcr(it) }
-            }
+            handleCapturedImageUri(uri)
+        }
+    }
+
+    internal fun handleCapturedImageUri(uri: Uri?) {
+        if (uri != null) {
+            photoRemovedByUser = false
+            binding.ivIngredient.isVisible = true
+            binding.btnRemovePhoto.isVisible = true
+            binding.ivIngredient.load(uri)
+            viewModel.setImageUri(uri)
+            newBitmap = BitmapUtils.getBitmapFromUri(this, uri)
+            newBitmap?.let { runOcr(it) }
         }
     }
 
@@ -353,9 +360,11 @@ class EditIngredientActivity : AppCompatActivity() {
             .show()
     }
 
-    internal fun launchBarcodeScanner() {
+    internal fun launchBarcodeScanner(
+        launchIntent: (Intent) -> Unit = { barcodeScannerLauncher.launch(it) }
+    ) {
         try {
-            barcodeScannerLauncher.launch(BarcodeScannerActivity.createResultIntent(this))
+            launchIntent(BarcodeScannerActivity.createResultIntent(this))
         } catch (e: Exception) {
             LogManager.e(
                 tag = TAG,
@@ -383,16 +392,23 @@ class EditIngredientActivity : AppCompatActivity() {
             initialQuery = initialQuery,
             initialBrand = initialBrand
         ) { chosenProduct ->
-            lifecycleScope.launch(Dispatchers.IO) {
-                try {
-                    offRepo.saveProductLocally(chosenProduct)
-                } catch (_: Exception) {
-                    // Cache local best-effort : ne bloque pas l'application du packaging
-                }
-                val resolver = (application as? ChefInventoryApplication)?.getOrLoadCanonicalResolver()
-                withContext(Dispatchers.Main) {
-                    applyOpenFoodFactsProduct(chosenProduct, resolver)
-                }
+            onPackagingProductSelected(chosenProduct, offRepo)
+        }
+    }
+
+    internal fun onPackagingProductSelected(
+        chosenProduct: OpenFoodFactsProduct,
+        offRepo: OpenFoodFactsRepository
+    ) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                offRepo.saveProductLocally(chosenProduct)
+            } catch (_: Exception) {
+                // Cache local best-effort : ne bloque pas l'application du packaging
+            }
+            val resolver = (application as? ChefInventoryApplication)?.getOrLoadCanonicalResolver()
+            withContext(Dispatchers.Main) {
+                applyOpenFoodFactsProduct(chosenProduct, resolver)
             }
         }
     }
@@ -768,33 +784,31 @@ class EditIngredientActivity : AppCompatActivity() {
     }
 
     companion object {
-        private const val TAG = "EditIngredient"
-        private val BARCODE_DIGITS_REGEX = Regex("[0-9]{8,13}")
-        private val QUANTITY_LETTER_LINE_REGEX = Regex(".*\\d.*[a-zA-Z].*")
+        private const val TAG = "EditIngredientActivity"
 
         const val EXTRA_LOCATION_ID: String = "location_id"
         const val EXTRA_INGREDIENT_ID: String = "ingredient_id"
-        const val EXTRA_PREFILLED_NAME: String = "extra_prefilled_name"
-        const val EXTRA_NAME: String = "extra_name"
-        const val EXTRA_QTY: String = "extra_qty"
-        const val EXTRA_UNIT: String = "extra_unit"
-        const val EXTRA_THRESHOLD: String = "extra_threshold"
-        const val EXTRA_PACK_SIZE: String = "extra_pack_size"
-        const val EXTRA_STOCK_POLICY: String = "extra_stock_policy"
-        const val EXTRA_SUPPLEMENTAL_INFO: String = "extra_supplemental_info"
-        const val EXTRA_DESCRIPTION: String = "extra_description"
-        const val EXTRA_IMAGE_URI: String = "extra_image_uri"
-        const val EXTRA_IS_ORGANIC: String = "extra_is_organic"
-        const val EXTRA_BARCODE: String = "extra_barcode"
-        const val EXTRA_LEARN_BARCODE: String = "extra_learn_barcode"
+        internal const val EXTRA_PREFILLED_NAME: String = "extra_prefilled_name"
+        internal const val EXTRA_NAME: String = "extra_name"
+        internal const val EXTRA_QTY: String = "extra_qty"
+        internal const val EXTRA_UNIT: String = "extra_unit"
+        internal const val EXTRA_THRESHOLD: String = "extra_threshold"
+        internal const val EXTRA_PACK_SIZE: String = "extra_pack_size"
+        internal const val EXTRA_STOCK_POLICY: String = "extra_stock_policy"
+        internal const val EXTRA_SUPPLEMENTAL_INFO: String = "extra_supplemental_info"
+        internal const val EXTRA_IMAGE_URI: String = "extra_image_uri"
+        internal const val EXTRA_IS_ORGANIC: String = "extra_is_organic"
+        internal const val EXTRA_BARCODE: String = "extra_barcode"
+        internal const val EXTRA_LEARN_BARCODE: String = "extra_learn_barcode"
 
         /**
-         * Construit un [Intent] explicite vers [EditIngredientActivity] (création ou édition).
+         * Construit un [Intent] explicite vers [EditIngredientActivity] (création simple ou édition).
          */
         fun createIntent(
             context: Context,
             ingredientId: Long? = null,
-            locationId: Long? = null
+            locationId: Long? = null,
+            stockPolicy: String? = null
         ): Intent = Intent(context, EditIngredientActivity::class.java).apply {
             if (ingredientId != null) {
                 putExtra(EXTRA_INGREDIENT_ID, ingredientId)
@@ -802,17 +816,141 @@ class EditIngredientActivity : AppCompatActivity() {
             if (locationId != null) {
                 putExtra(EXTRA_LOCATION_ID, locationId)
             }
+            stockPolicy?.takeIf { it.isNotBlank() }?.let {
+                putExtra(EXTRA_STOCK_POLICY, it)
+            }
         }
 
         /**
-         * Sélectionne la ligne OCR la plus pertinente (quantité + lettres prioritaire, hors codes-barres).
+         * Construit un [Intent] de création pré-remplie (hors mode catalogue, conserve la politique par défaut `ON_DEMAND`).
+         */
+        fun createPrefilledIntent(
+            context: Context,
+            prefilledName: String? = null,
+            stockPolicy: String? = null,
+            quantity: Double? = null,
+            unit: String? = null,
+            barcode: String? = null,
+            learnBarcode: Boolean = false
+        ): Intent = Intent(context, EditIngredientActivity::class.java).apply {
+            prefilledName?.takeIf { it.isNotBlank() }?.let {
+                putExtra(EXTRA_PREFILLED_NAME, it)
+            }
+            stockPolicy?.takeIf { it.isNotBlank() }?.let {
+                putExtra(EXTRA_STOCK_POLICY, it)
+            }
+            if (quantity != null && quantity > 0.0) {
+                putExtra(EXTRA_QTY, quantity)
+            }
+            unit?.takeIf { it.isNotBlank() }?.let {
+                putExtra(EXTRA_UNIT, it.trim())
+            }
+            barcode?.takeIf { it.isNotBlank() }?.let {
+                putExtra(EXTRA_BARCODE, it)
+                putExtra(EXTRA_LEARN_BARCODE, learnBarcode)
+            }
+        }
+
+        /**
+         * Construit un [Intent] de création d'ingrédient pré-rempli depuis le catalogue standard,
+         * une fiche produit Open Food Facts ou un article de liste de courses.
+         */
+        fun createCatalogIntent(
+            context: Context,
+            name: String,
+            quantity: Double? = null,
+            unit: String? = null,
+            minThreshold: Double? = null,
+            packSize: Double? = null,
+            stockPolicy: String? = null,
+            locationId: Long? = null,
+            supplementalInfo: String? = null,
+            imageUri: String? = null,
+            isOrganic: Boolean = false,
+            barcode: String? = null,
+            learnBarcode: Boolean = false
+        ): Intent = Intent(context, EditIngredientActivity::class.java).apply {
+            putExtra(EXTRA_NAME, name)
+            if (quantity != null) {
+                putExtra(EXTRA_QTY, quantity)
+            }
+            unit?.takeIf { it.isNotBlank() }?.let {
+                putExtra(EXTRA_UNIT, it.trim())
+            }
+            if (minThreshold != null) {
+                putExtra(EXTRA_THRESHOLD, minThreshold)
+            }
+            if (packSize != null) {
+                putExtra(EXTRA_PACK_SIZE, packSize)
+            }
+            stockPolicy?.takeIf { it.isNotBlank() }?.let {
+                putExtra(EXTRA_STOCK_POLICY, it)
+            }
+            if (locationId != null) {
+                putExtra(EXTRA_LOCATION_ID, locationId)
+            }
+            supplementalInfo?.takeIf { it.isNotBlank() }?.let {
+                putExtra(EXTRA_SUPPLEMENTAL_INFO, it)
+            }
+            imageUri?.takeIf { it.isNotBlank() }?.let {
+                putExtra(EXTRA_IMAGE_URI, it)
+            }
+            if (isOrganic) {
+                putExtra(EXTRA_IS_ORGANIC, true)
+            }
+            barcode?.takeIf { it.isNotBlank() }?.let {
+                putExtra(EXTRA_BARCODE, it)
+                putExtra(EXTRA_LEARN_BARCODE, learnBarcode)
+            }
+        }
+
+        /**
+         * Construit un [Intent] d'association non destructive d'un code-barres / produit Open Food Facts
+         * à une fiche ingrédient déjà existante ([ingredientId]).
+         */
+        fun createBarcodeLinkIntent(
+            context: Context,
+            ingredientId: Long,
+            barcode: String? = null,
+            learnBarcode: Boolean = false,
+            supplementalInfo: String? = null,
+            imageUri: String? = null,
+            isOrganic: Boolean = false,
+            quantity: Double? = null,
+            unit: String? = null
+        ): Intent = Intent(context, EditIngredientActivity::class.java).apply {
+            putExtra(EXTRA_INGREDIENT_ID, ingredientId)
+            barcode?.takeIf { it.isNotBlank() }?.let {
+                putExtra(EXTRA_BARCODE, it)
+                putExtra(EXTRA_LEARN_BARCODE, learnBarcode)
+            }
+            supplementalInfo?.takeIf { it.isNotBlank() }?.let {
+                putExtra(EXTRA_SUPPLEMENTAL_INFO, it)
+            }
+            imageUri?.takeIf { it.isNotBlank() }?.let {
+                putExtra(EXTRA_IMAGE_URI, it)
+            }
+            if (isOrganic) {
+                putExtra(EXTRA_IS_ORGANIC, true)
+            }
+            if (quantity != null && quantity > 0.0) {
+                putExtra(EXTRA_QTY, quantity)
+            }
+            unit?.takeIf { it.isNotBlank() }?.let {
+                putExtra(EXTRA_UNIT, it.trim())
+            }
+        }
+
+        /**
+         * Sélectionne la ligne OCR la plus pertinente (quantité + lettres Unicode prioritaire, hors codes-barres).
          */
         internal fun selectBestOcrIngredientLine(ocrText: String?): String? {
             if (ocrText.isNullOrBlank()) return null
             val lines = ocrText.lines()
                 .map { it.trim() }
-                .filter { it.length > 2 && !BARCODE_DIGITS_REGEX.containsMatchIn(it) }
-            return lines.firstOrNull { QUANTITY_LETTER_LINE_REGEX.matches(it) } ?: lines.firstOrNull()
+                .filter { it.length > 2 && !OcrRegexes.Packaging.BARCODE_DIGITS.containsMatchIn(it) }
+            return lines.firstOrNull { OcrRegexes.Packaging.QUANTITY_LETTER_LINE.containsMatchIn(it) }
+                ?: lines.firstOrNull()
         }
 
         /**
@@ -969,7 +1107,7 @@ class EditIngredientActivity : AppCompatActivity() {
 
             val qtyStr = product.quantityStr
                 ?.trim()
-                ?.replace(Regex("\\s+[e℮]$", RegexOption.IGNORE_CASE), "")
+                ?.replace(OcrRegexes.Packaging.ESTIMATED_SIGN_SUFFIX, "")
                 ?.trim()
                 ?.takeIf { it.isNotEmpty() }
 
@@ -996,11 +1134,6 @@ class EditIngredientActivity : AppCompatActivity() {
             )
         }
 
-        private val MEASURE_REGEX = Regex(
-            """(\d+(?:[.,]\d+)?)\s*(kg|grs|gr|g|ml|cl|dl|lt|l)\b""",
-            RegexOption.IGNORE_CASE
-        )
-
         private fun normalizeMeasureUnit(rawUnit: String): String {
             return when (rawUnit.lowercase(Locale.ROOT)) {
                 "gr", "grs" -> "g"
@@ -1010,7 +1143,7 @@ class EditIngredientActivity : AppCompatActivity() {
         }
 
         private fun parseQuantityMeasure(raw: String): Pair<Double, String>? {
-            val match = MEASURE_REGEX.matchEntire(raw.trim()) ?: return null
+            val match = OcrRegexes.Packaging.MEASURE.matchEntire(raw.trim()) ?: return null
             val value = match.groupValues[1].replace(",", ".").toDoubleOrNull() ?: return null
             val unit = normalizeMeasureUnit(match.groupValues[2])
             return value to unit
@@ -1027,7 +1160,7 @@ class EditIngredientActivity : AppCompatActivity() {
             val cleanQty = quantityStr?.trim()?.takeIf { it.isNotEmpty() } ?: return label to null
             val targetMeasure = parseQuantityMeasure(cleanQty) ?: return label to cleanQty
 
-            val matchingOccurrences = MEASURE_REGEX.findAll(label).filter { match ->
+            val matchingOccurrences = OcrRegexes.Packaging.MEASURE.findAll(label).filter { match ->
                 val value = match.groupValues[1].replace(",", ".").toDoubleOrNull()
                 val unit = normalizeMeasureUnit(match.groupValues[2])
                 value != null && value == targetMeasure.first && unit == targetMeasure.second
@@ -1095,11 +1228,11 @@ class EditIngredientActivity : AppCompatActivity() {
             if (cleanPrefill.contains(cleanCurrent, ignoreCase = true) && cleanPrefill.length > cleanCurrent.length) {
                 return cleanPrefill
             }
-            if (!MEASURE_REGEX.containsMatchIn(cleanCurrent)) {
+            if (!OcrRegexes.Packaging.MEASURE.containsMatchIn(cleanCurrent)) {
                 val measureSegment = cleanPrefill
                     .split("•")
                     .map { it.trim() }
-                    .lastOrNull { MEASURE_REGEX.containsMatchIn(it) }
+                    .lastOrNull { OcrRegexes.Packaging.MEASURE.containsMatchIn(it) }
                 if (!measureSegment.isNullOrEmpty() && !cleanCurrent.contains(measureSegment, ignoreCase = true)) {
                     return "$cleanCurrent • $measureSegment"
                 }
@@ -1119,8 +1252,7 @@ class EditIngredientActivity : AppCompatActivity() {
                 ?.trim()
                 .orEmpty()
             if (firstSegment.isBlank()) return ""
-            val pureQuantityPattern = Regex("""^\d+([.,]\d+)?(\s*[x×]\s*\d+([.,]\d+)?)?\s*(k?g|m?l|cl|dl|oz|lb|pcs|pièces?|sachets?|bo[îi]tes?)?$""", RegexOption.IGNORE_CASE)
-            return if (pureQuantityPattern.matches(firstSegment)) "" else firstSegment
+            return if (OcrRegexes.Packaging.PURE_QUANTITY_SEGMENT.matches(firstSegment)) "" else firstSegment
         }
 
         /**
@@ -1209,8 +1341,6 @@ class EditIngredientActivity : AppCompatActivity() {
             )
         }
 
-        private val EAN_LINE_REGEX = Regex("(?i)^EAN\\s*:.*$")
-
         /**
          * Met à jour la ligne `EAN: <clé>` (7 chiffres pour un code vrac GS1 `20`–`29`, code complet sinon)
          * dans le champ Description / Notes afin qu'il reste visible, recherchable dans le garde-manger
@@ -1228,7 +1358,7 @@ class EditIngredientActivity : AppCompatActivity() {
             val remainingLines = cleanCurrent
                 .lines()
                 .map { it.trimEnd() }
-                .filter { line -> !EAN_LINE_REGEX.matches(line.trim()) }
+                .filter { line -> !OcrRegexes.Packaging.EAN_LINE.matches(line.trim()) }
                 .dropLastWhile { it.isBlank() }
             val eanLine = "EAN: $cleanBarcode"
             return if (remainingLines.isEmpty()) {

@@ -53,6 +53,13 @@ class OpenFoodFactsProductDetailActivityLogicTest {
             .isEqualTo("tomates")
         assertThat(taxoIntent.getStringExtra(OpenFoodFactsProductDetailActivity.EXTRA_CATEGORY))
             .isEqualTo("Fruits & Légumes")
+
+        val taxoNoCatIntent = OpenFoodFactsProductDetailActivity.createIntentForTaxonomy(
+            context,
+            13L,
+            "poivre"
+        )
+        assertThat(taxoNoCatIntent.getStringExtra(OpenFoodFactsProductDetailActivity.EXTRA_CATEGORY)).isNull()
     }
 
     @Test
@@ -61,6 +68,7 @@ class OpenFoodFactsProductDetailActivityLogicTest {
             .isEqualTo("Courgettes")
         assertThat(OpenFoodFactsProductDetailActivity.formatTaxonomyDisplayName("Beurre"))
             .isEqualTo("Beurre")
+        assertThat(OpenFoodFactsProductDetailActivity.formatTaxonomyDisplayName("")).isEmpty()
 
         assertThat(
             OpenFoodFactsProductDetailActivity.resolveTaxonomyCategoryDisplay(
@@ -68,6 +76,12 @@ class OpenFoodFactsProductDetailActivityLogicTest {
                 "Défaut"
             )
         ).isEqualTo("Légumes")
+        assertThat(
+            OpenFoodFactsProductDetailActivity.resolveTaxonomyCategoryDisplay(
+                OpenFoodFactsTaxonomy(cleanName = "a", ecobalyseCategory = "   ", category = "   "),
+                "Défaut"
+            )
+        ).isEqualTo("Défaut")
         assertThat(
             OpenFoodFactsProductDetailActivity.resolveTaxonomyCategoryDisplay(
                 OpenFoodFactsTaxonomy(cleanName = "a", ecobalyseCategory = null, category = "Crémerie"),
@@ -244,5 +258,45 @@ class OpenFoodFactsProductDetailActivityLogicTest {
             .isEqualTo("Skyr (1) • Bio")
         assertThat(OpenFoodFactsProductDetailActivity.formatExistingIngredientChoiceLabel(beurre))
             .isEqualTo("Beurre (250 g)")
+
+        // Cas limites buildPrefilledEditIngredientIntent & buildLinkExistingIngredientIntent
+        val emptyProductIntent = OpenFoodFactsProductDetailActivity.buildPrefilledEditIngredientIntent(
+            context = context,
+            product = OpenFoodFactsProduct(barcode = "   "),
+            taxonomy = null
+        )
+        assertThat(emptyProductIntent.hasExtra(EditIngredientActivity.EXTRA_NAME)).isFalse()
+        assertThat(emptyProductIntent.hasExtra(EditIngredientActivity.EXTRA_BARCODE)).isFalse()
+
+        val blankTaxoIntent = OpenFoodFactsProductDetailActivity.buildPrefilledEditIngredientIntent(
+            context = context,
+            product = null,
+            taxonomy = OpenFoodFactsTaxonomy(cleanName = "   "),
+            unmatchedBarcode = "   "
+        )
+        assertThat(blankTaxoIntent.hasExtra(EditIngredientActivity.EXTRA_PREFILLED_NAME)).isFalse()
+        assertThat(blankTaxoIntent.hasExtra(EditIngredientActivity.EXTRA_BARCODE)).isFalse()
+
+        val linkEmptyIntent = OpenFoodFactsProductDetailActivity.buildLinkExistingIngredientIntent(
+            context = context,
+            existingIngredientId = 50L,
+            product = OpenFoodFactsProduct(barcode = "   "),
+            scannedBarcode = null
+        )
+        assertThat(linkEmptyIntent.hasExtra(EditIngredientActivity.EXTRA_BARCODE)).isFalse()
+
+        val rankedByTaxonomy = OpenFoodFactsProductDetailActivity.rankExistingIngredientsForProduct(
+            ingredients = listOf(beurre, skyr),
+            product = null,
+            taxonomy = OpenFoodFactsTaxonomy(cleanName = "beurre")
+        )
+        assertThat(rankedByTaxonomy.first().id).isEqualTo(2L)
+
+        val rankedWithNullProductName = OpenFoodFactsProductDetailActivity.rankExistingIngredientsForProduct(
+            ingredients = listOf(beurre, skyr),
+            product = OpenFoodFactsProduct(barcode = "1", productName = null, brand = "Skyr"),
+            taxonomy = null
+        )
+        assertThat(rankedWithNullProductName.map { it.id }).containsExactly(2L, 1L).inOrder()
     }
 }

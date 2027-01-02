@@ -1,6 +1,9 @@
 package com.chefinventory.app.utils
 
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.res.Resources
+import com.chefinventory.app.R
 import com.google.common.truth.Truth.assertThat
 import com.parabd.lib.traceability.CoveredRequirement
 import com.parabd.lib.traceability.utils.BreadcrumbManager
@@ -8,7 +11,11 @@ import com.parabd.lib.traceability.utils.LogManager
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
+import java.io.File
+import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -145,5 +152,156 @@ class GlobalExceptionHandlerTest {
         )
         assertThat(startupFailureReport).contains("RESSOURCES CORROMPUES OU MANQUANTES")
         assertThat(startupFailureReport).contains("AssetManager broken")
+    }
+
+    @Test
+    fun testUncaughtException_NonUnitTestPathsWriteLogLaunchCrashActivityAndHandleFallbacks() {
+        val tempDir = Files.createTempDirectory("geh_test").toFile()
+        try {
+            val mockContext = mock<Context>()
+            whenever(mockContext.filesDir).thenReturn(tempDir)
+            whenever(mockContext.getString(R.string.crash_section_technical_details))
+                .thenReturn("--- TECH ---")
+            whenever(mockContext.getString(R.string.crash_section_flight_log))
+                .thenReturn("   ") // blank -> fallback
+            whenever(mockContext.getString(R.string.crash_diag_unknown))
+                .thenThrow(Resources.NotFoundException("missing"))
+
+            // 1. Succès avec defaultHandler != null : écrit crash_log.txt, lance CrashActivity, délègue sans kill
+            val launchedReports = mutableListOf<String>()
+            val delegated = AtomicBoolean(false)
+            val terminated = AtomicBoolean(false)
+            val handlerWithDelegate = GlobalExceptionHandler(
+                applicationContext = mockContext,
+                previousHandler = Thread.UncaughtExceptionHandler { _, _ -> delegated.set(true) },
+                isUnitTestEnvironment = false,
+                startCrashActivity = { launchedReports.add(it) },
+                terminateProcess = { terminated.set(true) }
+            )
+            handlerWithDelegate.uncaughtException(Thread.currentThread(), RuntimeException("Crash 1"))
+
+            assertThat(launchedReports).hasSize(1)
+            assertThat(launchedReports.single()).contains("--- TECH ---")
+            assertThat(delegated.get()).isTrue()
+            assertThat(terminated.get()).isFalse()
+            val logFile = File(tempDir, "crash_log.txt")
+            assertThat(logFile.exists()).isTrue()
+            assertThat(logFile.readText()).contains("Crash 1")
+
+            // 2. Succès avec defaultHandler == null : appelle terminateProcess()
+            val terminatedNoDelegate = AtomicBoolean(false)
+            val handlerNoDelegate = GlobalExceptionHandler(
+                applicationContext = mockContext,
+                previousHandler = null,
+                isUnitTestEnvironment = false,
+                startCrashActivity = { launchedReports.add(it) },
+                terminateProcess = { terminatedNoDelegate.set(true) }
+            )
+            handlerNoDelegate.uncaughtException(Thread.currentThread(), RuntimeException("Crash 2"))
+            assertThat(terminatedNoDelegate.get()).isTrue()
+
+            // 3. Échec startCrashActivity avec defaultHandler != null et == null
+            val fallbackDelegated = AtomicBoolean(false)
+            val terminatedOnFail = AtomicBoolean(false)
+            val failingWithDelegate = GlobalExceptionHandler(
+                applicationContext = mockContext,
+                previousHandler = Thread.UncaughtExceptionHandler { _, _ -> fallbackDelegated.set(true) },
+                isUnitTestEnvironment = false,
+                startCrashActivity = { throw ActivityNotFoundException("CrashActivity missing") },
+                terminateProcess = { terminatedOnFail.set(true) }
+            )
+            failingWithDelegate.uncaughtException(Thread.currentThread(), RuntimeException("Crash 3"))
+            assertThat(fallbackDelegated.get()).isTrue()
+            assertThat(terminatedOnFail.get()).isFalse()
+
+            val failingNoDelegate = GlobalExceptionHandler(
+                applicationContext = mockContext,
+                previousHandler = null,
+                isUnitTestEnvironment = false,
+                startCrashActivity = { throw ActivityNotFoundException("CrashActivity missing") },
+                terminateProcess = { terminatedOnFail.set(true) }
+            )
+            failingNoDelegate.uncaughtException(Thread.currentThread(), RuntimeException("Crash 4"))
+            assertThat(terminatedOnFail.get()).isFalse()
+
+            // 4. writeErrorToLog en erreur IO (filesDir est un fichier régulier -> FileWriter échoue silencieusement)
+            val blockerFile = File(tempDir, "not_a_directory").apply { writeText("file") }
+            val brokenFsContext = mock<Context>()
+            whenever(brokenFsContext.filesDir).thenReturn(blockerFile)
+            val ioErrorHandler = GlobalExceptionHandler(
+                applicationContext = brokenFsContext,
+                previousHandler = null,
+                isUnitTestEnvironment = false,
+                startCrashActivity = { },
+                terminateProcess = { }
+            )
+            ioErrorHandler.uncaughtException(Thread.currentThread(), RuntimeException("IO fail"))
+
+            // 5. isUnitTestEnvironment = true avec defaultHandler == null
+            val unitNoDelegate = GlobalExceptionHandler(
+                applicationContext = mockContext,
+                previousHandler = null,
+                isUnitTestEnvironment = true,
+                terminateProcess = { terminatedOnFail.set(true) }
+            )
+            unitNoDelegate.uncaughtException(Thread.currentThread(), RuntimeException("Unit no delegate"))
+            assertThat(terminatedOnFail.get()).isFalse()
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun testAnalyzeException_CoversAllDiagnosticCategoriesAndLocalizedStrings() {
+        val mockContext = mock<Context>()
+        whenever(mockContext.getString(any())).thenReturn(null)
+        val handler = GlobalExceptionHandler(mockContext)
+
+        // RoomOpenHelper & migration
+        assertThat(handler.buildCrashReport(IllegalStateException("RoomOpenHelper schema error")))
+            .contains("PROBLÈME DE BASE DE DONNÉES")
+        assertThat(handler.buildCrashReport(IllegalStateException("Room migration failed")))
+            .contains("PROBLÈME DE BASE DE DONNÉES")
+
+        // ActivityNotFoundException
+        assertThat(handler.buildCrashReport(ActivityNotFoundException("No Activity")))
+            .contains("ACTIVITÉ INTROUVABLE")
+
+        // NullPointerException
+        assertThat(handler.buildCrashReport(NullPointerException("null ref")))
+            .contains("ERREUR DE RÉFÉRENCE VIDE")
+
+        // IllegalArgumentException avec et sans addSource
+        assertThat(handler.buildCrashReport(IllegalArgumentException("addSource already added")))
+            .contains("CONFLIT DE DONNÉES (LiveData)")
+        assertThat(handler.buildCrashReport(IllegalArgumentException("bad parameter")))
+            .contains("ERREUR INCONNUE")
+    }
+
+    @Test
+    fun testUninstallDetectEnvironmentAndUnwrap_CoverEdgeCases() {
+        // uninstallIfCurrent lorsque ce n'est PAS le handler courant -> ne modifie rien
+        val otherHandler = Thread.UncaughtExceptionHandler { _, _ -> }
+        Thread.setDefaultUncaughtExceptionHandler(otherHandler)
+        val notInstalled = GlobalExceptionHandler(mock<Context>(), previousHandler = null)
+        notInstalled.uninstallIfCurrent()
+        assertThat(Thread.getDefaultUncaughtExceptionHandler()).isSameInstanceAs(otherHandler)
+
+        // detectUnitTestEnvironment : 4 combinaisons
+        assertThat(GlobalExceptionHandler.detectUnitTestEnvironment("robolectric", "Dalvik")).isTrue()
+        assertThat(GlobalExceptionHandler.detectUnitTestEnvironment("google/pixel", "Dalvik")).isFalse()
+        assertThat(GlobalExceptionHandler.detectUnitTestEnvironment("google/pixel", "ART")).isFalse()
+        assertThat(GlobalExceptionHandler.detectUnitTestEnvironment(null, "OpenJDK 64-Bit")).isTrue()
+
+        // unwrapOriginalHandler : null, handler normal, chaîne normale
+        assertThat(GlobalExceptionHandler.unwrapOriginalHandler(null)).isNull()
+        assertThat(GlobalExceptionHandler.unwrapOriginalHandler(otherHandler)).isSameInstanceAs(otherHandler)
+
+        // Chaîne artificielle dépassant MAX_UNWRAP_DEPTH (64) -> retourne null (garde anti-boucle)
+        val base = GlobalExceptionHandler(mock<Context>(), previousHandler = null)
+        val field = GlobalExceptionHandler::class.java.getDeclaredField("defaultHandler")
+        field.isAccessible = true
+        field.set(base, base) // cycle volontaire -> atteint MAX_UNWRAP_DEPTH
+        assertThat(GlobalExceptionHandler.unwrapOriginalHandler(base)).isNull()
     }
 }

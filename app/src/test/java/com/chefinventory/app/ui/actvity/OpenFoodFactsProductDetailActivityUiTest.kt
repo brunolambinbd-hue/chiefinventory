@@ -330,6 +330,135 @@ class OpenFoodFactsProductDetailActivityUiTest {
         } finally {
             eanController.destroy()
         }
+
+        // 4. Vrac inconnu sans poids (2001234000002 -> poids 0 ignoré) -> off_detail_vrac_not_found
+        val vracNoWeightIntent = OpenFoodFactsProductDetailActivity.createIntentForBarcode(app, "2001234000002")
+        val vracNoWeightController = Robolectric.buildActivity(
+            OpenFoodFactsProductDetailActivity::class.java,
+            vracNoWeightIntent
+        ).create().start().resume()
+        try {
+            val activity = vracNoWeightController.get()
+            val tvMsg = activity.findViewById<TextView>(R.id.tv_not_found_message)
+            awaitCondition { tvMsg.visibility == View.VISIBLE }
+            assertThat(tvMsg.text.toString())
+                .isEqualTo(activity.getString(R.string.off_detail_vrac_not_found, "2001234"))
+        } finally {
+            vracNoWeightController.destroy()
+        }
+    }
+
+    @Test
+    fun renderSparseProductVracProductImportStatusAndSparseTaxonomy_coverRemainingBranches() {
+        // 1. Produit minimal (tous champs optionnels null) + importToPantry (importStatus observer)
+        val sparseProduct = OpenFoodFactsProduct(
+            barcode = "3000000000001",
+            productName = null,
+            brand = null,
+            quantityStr = null,
+            nutriScore = null,
+            ingredientsText = null,
+            imageUrl = null,
+            isOrganic = false
+        )
+        runBlocking {
+            whenever(mockOffDao.getProductByBarcode("3000000000001")).thenReturn(sparseProduct)
+            whenever(mockIngredientDao.insert(any())).thenReturn(1L)
+        }
+        val sparseProdController = Robolectric.buildActivity(
+            OpenFoodFactsProductDetailActivity::class.java,
+            OpenFoodFactsProductDetailActivity.createIntentForBarcode(app, "3000000000001")
+        ).create().start().resume()
+        try {
+            val activity = sparseProdController.get()
+            awaitCondition {
+                activity.findViewById<TextView>(R.id.tv_product_name).text.toString() ==
+                    activity.getString(R.string.off_detail_default_product_name)
+            }
+            assertThat(activity.findViewById<View>(R.id.tv_season).visibility).isEqualTo(View.GONE)
+            assertThat(activity.findViewById<View>(R.id.tv_ecobalyse_category).visibility).isEqualTo(View.GONE)
+            assertThat(activity.findViewById<ImageView>(R.id.iv_product_image).visibility).isEqualTo(View.GONE)
+        } finally {
+            sparseProdController.destroy()
+        }
+
+        // 2. Produit vrac connu (poids scanné affiché) + importStatus observer + picker avec currentProduct != null
+        val vracProduct = OpenFoodFactsProduct(
+            barcode = "2720150",
+            productName = "Pommes vrac",
+            brand = "Verger",
+            isOrganic = true
+        )
+        runBlocking {
+            whenever(mockOffDao.getProductByBarcode("2720150")).thenReturn(vracProduct)
+        }
+        pantryIngredients.add(Ingredient(id = 44L, name = "Pommes", quantity = 2.0))
+        val vracProdController = Robolectric.buildActivity(
+            OpenFoodFactsProductDetailActivity::class.java,
+            OpenFoodFactsProductDetailActivity.createIntentForBarcode(app, "2720150004506")
+        ).create().start().resume()
+        try {
+            val activity = vracProdController.get()
+            awaitCondition {
+                activity.findViewById<TextView>(R.id.tv_product_name).text.toString() == "Pommes vrac"
+            }
+            assertThat(activity.findViewById<TextView>(R.id.tv_average_weight).text.toString()).contains("450")
+
+            // Déclenche viewModel.importStatus -> Toast + clearImportStatus()
+            ShadowToast.reset()
+            activity.viewModel.importToPantry()
+            awaitCondition { ShadowToast.getTextOfLatestToast() != null }
+            assertThat(ShadowToast.getTextOfLatestToast()).contains("Garde-Manger")
+
+            activity.findViewById<MaterialButton>(R.id.btn_link_existing_ingredient).performClick()
+            awaitCondition { ShadowAlertDialog.getLatestDialog() != null }
+            val dialog = ShadowAlertDialog.getLatestDialog() as AlertDialog
+            val listView = findViewOfType<ListView>(dialog.window!!.decorView)!!
+            listView.performItemClick(listView.adapter.getView(0, null, listView), 0, 0L)
+            awaitCondition { activity.isFinishing }
+            val linkIntent = Shadows.shadowOf(activity).nextStartedActivity
+            assertThat(linkIntent.getLongExtra(EditIngredientActivity.EXTRA_INGREDIENT_ID, -1L)).isEqualTo(44L)
+        } finally {
+            vracProdController.destroy()
+        }
+
+        // 3. Taxonomie minimale (tous champs optionnels null/vides) + bouton "Ajouter au garde-manger" sans product
+        val sparseTaxo = OpenFoodFactsTaxonomy(
+            id = 99L,
+            cleanName = "poivre",
+            category = "",
+            ciqualName = null,
+            parentsStr = null,
+            childrenStr = null,
+            averageWeightStr = null,
+            seasonStr = null,
+            ecobalyseCategory = null,
+            carbonFootprintStr = null,
+            synonyms = null
+        )
+        runBlocking {
+            whenever(mockOffDao.getTaxonomyById(99L)).thenReturn(sparseTaxo)
+        }
+        val sparseTaxoController = Robolectric.buildActivity(
+            OpenFoodFactsProductDetailActivity::class.java,
+            OpenFoodFactsProductDetailActivity.createIntentForTaxonomy(app, 99L, "poivre")
+        ).create().start().resume()
+        try {
+            val activity = sparseTaxoController.get()
+            awaitCondition {
+                activity.findViewById<TextView>(R.id.tv_product_name).text.toString() == "Poivre"
+            }
+            assertThat(activity.findViewById<TextView>(R.id.tv_ciqual_name).text.toString())
+                .isEqualTo(activity.getString(R.string.off_detail_ciqual_unknown))
+            assertThat(activity.findViewById<View>(R.id.tv_synonyms_text).visibility).isEqualTo(View.GONE)
+
+            activity.findViewById<MaterialButton>(R.id.btn_import_to_pantry).performClick()
+            awaitCondition { activity.isFinishing }
+            val editIntent = Shadows.shadowOf(activity).nextStartedActivity
+            assertThat(editIntent.getStringExtra(EditIngredientActivity.EXTRA_PREFILLED_NAME)).isEqualTo("Poivre")
+        } finally {
+            sparseTaxoController.destroy()
+        }
     }
 
     private inline fun <reified T : View> findViewOfType(root: View): T? =

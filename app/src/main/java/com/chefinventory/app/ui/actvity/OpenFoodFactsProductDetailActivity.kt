@@ -128,55 +128,51 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
         ): Intent {
             val scannedWeightGrams = unmatchedBarcode
                 ?.let { OpenFoodFactsApiClient.extractInStoreWeightGrams(it) }
-            return Intent(context, EditIngredientActivity::class.java).apply {
-                putExtra(EditIngredientActivity.EXTRA_STOCK_POLICY, StockPolicy.ON_DEMAND)
-                if (product != null) {
-                    val prefill = EditIngredientActivity.buildBarcodePrefill(product, canonicalResolver)
-                    if (prefill != null) {
-                        putExtra(EditIngredientActivity.EXTRA_NAME, prefill.name)
-                        if (scannedWeightGrams != null) {
-                            putExtra(EditIngredientActivity.EXTRA_QTY, scannedWeightGrams)
-                            putExtra(EditIngredientActivity.EXTRA_UNIT, "g")
-                        } else {
-                            putExtra(EditIngredientActivity.EXTRA_QTY, prefill.quantity ?: 1.0)
-                            prefill.unit?.takeIf { it.isNotBlank() }?.let {
-                                putExtra(EditIngredientActivity.EXTRA_UNIT, it)
-                            }
-                        }
-                        prefill.supplementalInfo?.takeIf { it.isNotBlank() }?.let {
-                            putExtra(EditIngredientActivity.EXTRA_SUPPLEMENTAL_INFO, it)
-                        }
-                        prefill.imageUrl?.takeIf { it.isNotBlank() }?.let {
-                            putExtra(EditIngredientActivity.EXTRA_IMAGE_URI, it)
-                        }
-                        putExtra(EditIngredientActivity.EXTRA_IS_ORGANIC, prefill.isOrganic)
-                    }
-                    val lookupKey = OpenFoodFactsApiClient
-                        .resolveBarcodeLookupKey(product.barcode)
-                        .takeIf { it.isNotBlank() }
-                    if (lookupKey != null) {
-                        putExtra(EditIngredientActivity.EXTRA_BARCODE, lookupKey)
-                        putExtra(EditIngredientActivity.EXTRA_LEARN_BARCODE, false)
-                    }
-                } else if (taxonomy != null && taxonomy.cleanName.isNotBlank()) {
-                    putExtra(
-                        EditIngredientActivity.EXTRA_PREFILLED_NAME,
-                        formatTaxonomyDisplayName(taxonomy.cleanName.trim())
+            if (product != null) {
+                val prefill = EditIngredientActivity.buildBarcodePrefill(product, canonicalResolver)
+                val lookupKey = OpenFoodFactsApiClient
+                    .resolveBarcodeLookupKey(product.barcode)
+                    .takeIf { it.isNotBlank() }
+                return if (prefill != null) {
+                    EditIngredientActivity.createCatalogIntent(
+                        context = context,
+                        name = prefill.name,
+                        quantity = scannedWeightGrams ?: (prefill.quantity ?: 1.0),
+                        unit = if (scannedWeightGrams != null) "g" else prefill.unit,
+                        stockPolicy = StockPolicy.ON_DEMAND,
+                        supplementalInfo = prefill.supplementalInfo,
+                        imageUri = prefill.imageUrl,
+                        isOrganic = prefill.isOrganic,
+                        barcode = lookupKey,
+                        learnBarcode = false
                     )
                 } else {
-                    val lookupKey = unmatchedBarcode
-                        ?.let { OpenFoodFactsApiClient.resolveBarcodeLookupKey(it) }
-                        ?.takeIf { it.isNotBlank() }
-                    if (lookupKey != null) {
-                        putExtra(EditIngredientActivity.EXTRA_BARCODE, lookupKey)
-                        putExtra(EditIngredientActivity.EXTRA_LEARN_BARCODE, true)
-                    }
-                    if (scannedWeightGrams != null) {
-                        putExtra(EditIngredientActivity.EXTRA_QTY, scannedWeightGrams)
-                        putExtra(EditIngredientActivity.EXTRA_UNIT, "g")
-                    }
+                    EditIngredientActivity.createPrefilledIntent(
+                        context = context,
+                        stockPolicy = StockPolicy.ON_DEMAND,
+                        barcode = lookupKey,
+                        learnBarcode = false
+                    )
                 }
             }
+            if (taxonomy != null && taxonomy.cleanName.isNotBlank()) {
+                return EditIngredientActivity.createPrefilledIntent(
+                    context = context,
+                    prefilledName = formatTaxonomyDisplayName(taxonomy.cleanName.trim()),
+                    stockPolicy = StockPolicy.ON_DEMAND
+                )
+            }
+            val lookupKey = unmatchedBarcode
+                ?.let { OpenFoodFactsApiClient.resolveBarcodeLookupKey(it) }
+                ?.takeIf { it.isNotBlank() }
+            return EditIngredientActivity.createPrefilledIntent(
+                context = context,
+                stockPolicy = StockPolicy.ON_DEMAND,
+                quantity = scannedWeightGrams,
+                unit = if (scannedWeightGrams != null) "g" else null,
+                barcode = lookupKey,
+                learnBarcode = true
+            )
         }
 
         /**
@@ -197,30 +193,19 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
                 ?.takeIf { it.isNotBlank() }
             val scannedWeightGrams = scannedBarcode
                 ?.let { OpenFoodFactsApiClient.extractInStoreWeightGrams(it) }
+            val prefill = product?.let { EditIngredientActivity.buildBarcodePrefill(it, canonicalResolver) }
 
-            return Intent(context, EditIngredientActivity::class.java).apply {
-                putExtra(EditIngredientActivity.EXTRA_INGREDIENT_ID, existingIngredientId)
-                if (lookupKey != null) {
-                    putExtra(EditIngredientActivity.EXTRA_BARCODE, lookupKey)
-                    putExtra(EditIngredientActivity.EXTRA_LEARN_BARCODE, product == null)
-                }
-                if (product != null) {
-                    val prefill = EditIngredientActivity.buildBarcodePrefill(product, canonicalResolver)
-                    if (prefill != null) {
-                        prefill.supplementalInfo?.takeIf { it.isNotBlank() }?.let {
-                            putExtra(EditIngredientActivity.EXTRA_SUPPLEMENTAL_INFO, it)
-                        }
-                        prefill.imageUrl?.takeIf { it.isNotBlank() }?.let {
-                            putExtra(EditIngredientActivity.EXTRA_IMAGE_URI, it)
-                        }
-                        putExtra(EditIngredientActivity.EXTRA_IS_ORGANIC, prefill.isOrganic)
-                    }
-                }
-                if (scannedWeightGrams != null) {
-                    putExtra(EditIngredientActivity.EXTRA_QTY, scannedWeightGrams)
-                    putExtra(EditIngredientActivity.EXTRA_UNIT, "g")
-                }
-            }
+            return EditIngredientActivity.createBarcodeLinkIntent(
+                context = context,
+                ingredientId = existingIngredientId,
+                barcode = lookupKey,
+                learnBarcode = product == null,
+                supplementalInfo = prefill?.supplementalInfo,
+                imageUri = prefill?.imageUrl,
+                isOrganic = prefill?.isOrganic == true,
+                quantity = scannedWeightGrams,
+                unit = if (scannedWeightGrams != null) "g" else null
+            )
         }
 
         /**

@@ -97,7 +97,8 @@ class IngredientTest {
             minThreshold = 100.0,
             packSize = 1.0,
             updatedAt = 50000L,
-            isOrganic = true
+            isOrganic = true,
+            toBuy = true
         )
 
         val iNulls = Ingredient(

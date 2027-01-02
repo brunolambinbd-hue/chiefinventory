@@ -1,5 +1,6 @@
 package com.chefinventory.app.utils
 
+import com.chefinventory.app.model.RecipePriceRating
 import java.text.Normalizer
 
 /**
@@ -8,9 +9,9 @@ import java.text.Normalizer
 @Suppress("FoldInitializerAndIfNull", "kotlin:S6529")
 object RecipeMetadataParser2_BlockB_Price {
 
-    const val PRICE_LOW = "1"
-    const val PRICE_MEDIUM = "2"
-    const val PRICE_HIGH = "3"
+    const val PRICE_LOW: String = RecipePriceRating.LOW
+    const val PRICE_MEDIUM: String = RecipePriceRating.MEDIUM
+    const val PRICE_HIGH: String = RecipePriceRating.HIGH
 
     /**
      * Extraie et qualifie la catégorie de prix/budget de la ligne [rawWorkingLine].

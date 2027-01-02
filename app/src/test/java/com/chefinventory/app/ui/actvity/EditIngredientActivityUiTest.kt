@@ -1,16 +1,24 @@
 package com.chefinventory.app.ui.actvity
 
+import android.app.Activity
+import android.app.DatePickerDialog
 import android.content.DialogInterface
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Looper
 import android.view.MenuItem
 import android.view.View
+import android.widget.AutoCompleteTextView
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageButton
+import android.widget.ImageView
 import androidx.appcompat.app.AlertDialog
+import com.google.android.material.textfield.TextInputLayout
+import java.io.File
+import java.io.FileOutputStream
 import androidx.lifecycle.MutableLiveData
 import androidx.test.core.app.ApplicationProvider
 import coil.Coil
@@ -355,6 +363,274 @@ class EditIngredientActivityUiTest {
                 verify(failingOcrHelper).recognizeText(bitmap)
             }
         } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun onCreate_prefillsCatalogExtrasAndNonCatalogExtrasAndHandlesMissingIngredient() {
+        // 1. Mode création avec extras catalogue complets (via createCatalogIntent)
+        val catalogIntent = EditIngredientActivity.createCatalogIntent(
+            context = app,
+            name = "Lait entier",
+            quantity = 6.0,
+            unit = "L",
+            minThreshold = 2.0,
+            packSize = 6.0,
+            supplementalInfo = "Lactel • 1 L",
+            isOrganic = true,
+            imageUri = "https://example.org/lait.jpg",
+            barcode = "3596200056116"
+        )
+        val catalogController = Robolectric.buildActivity(EditIngredientActivity::class.java, catalogIntent)
+            .create()
+            .start()
+            .resume()
+        try {
+            val activity = catalogController.get()
+            assertThat(activity.findViewById<EditText>(R.id.et_name).text.toString()).isEqualTo("Lait entier")
+            assertThat(activity.findViewById<EditText>(R.id.et_quantity).text.toString()).isEqualTo("6")
+            assertThat(activity.findViewById<EditText>(R.id.et_unit).text.toString()).isEqualTo("L")
+            assertThat(activity.findViewById<EditText>(R.id.et_min_threshold).text.toString()).isEqualTo("2")
+            assertThat(activity.findViewById<EditText>(R.id.et_pack_size).text.toString()).isEqualTo("6")
+            assertThat(activity.findViewById<EditText>(R.id.et_supplemental_info).text.toString())
+                .isEqualTo("Lactel • 1 L")
+            assertThat(activity.findViewById<EditText>(R.id.et_description).text.toString())
+                .contains("3596200056116")
+            assertThat(activity.findViewById<CheckBox>(R.id.cb_is_organic).isChecked).isTrue()
+            assertThat(activity.findViewById<ImageView>(R.id.iv_ingredient).visibility).isEqualTo(View.VISIBLE)
+        } finally {
+            catalogController.destroy()
+        }
+
+        // 2. Mode création SANS EXTRA_NAME mais avec EXTRA_PREFILLED_NAME, EXTRA_QTY > 0, EXTRA_UNIT
+        val prefillIntent = Intent(app, EditIngredientActivity::class.java).apply {
+            putExtra(EditIngredientActivity.EXTRA_PREFILLED_NAME, "Tomates")
+            putExtra(EditIngredientActivity.EXTRA_QTY, 500.0)
+            putExtra(EditIngredientActivity.EXTRA_UNIT, "g")
+        }
+        val prefillController = Robolectric.buildActivity(EditIngredientActivity::class.java, prefillIntent)
+            .create()
+            .start()
+            .resume()
+        try {
+            val activity = prefillController.get()
+            assertThat(activity.findViewById<EditText>(R.id.et_name).text.toString()).isEqualTo("Tomates")
+            assertThat(activity.findViewById<EditText>(R.id.et_quantity).text.toString()).isEqualTo("500")
+            assertThat(activity.findViewById<EditText>(R.id.et_unit).text.toString()).isEqualTo("g")
+        } finally {
+            prefillController.destroy()
+        }
+
+        // 3. Mode édition avec ID introuvable -> viewModel.ingredient émet null
+        runBlocking {
+            whenever(mockIngredientDao.getById(999L)).thenReturn(null)
+        }
+        val missingController = Robolectric.buildActivity(
+            EditIngredientActivity::class.java,
+            EditIngredientActivity.createIntent(app, ingredientId = 999L)
+        ).create().start().resume()
+        try {
+            val activity = missingController.get()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertThat(activity.currentIngredient).isNull()
+        } finally {
+            missingController.destroy()
+        }
+    }
+
+    @Test
+    fun dropdownsDatePickerScannerPackagingAndCaptureHandlers_coverRemainingUiFlows() {
+        val knownProductWithImage = OpenFoodFactsProduct(
+            barcode = "5410000000099",
+            productName = "Crème fraîche",
+            brand = "Président",
+            quantityStr = "20 cl",
+            imageUrl = "https://example.org/creme.jpg",
+            isOrganic = false
+        )
+        runBlocking {
+            whenever(mockOffDao.getProductByBarcode("5410000000099")).thenReturn(knownProductWithImage)
+            whenever(mockOffDao.getProductByBarcode("2720150")).thenReturn(
+                knownProductWithImage.copy(barcode = "2720150", productName = "Poulet vrac")
+            )
+            whenever(mockOffDao.getProductByBarcode("0000000000000")).thenReturn(
+                OpenFoodFactsProduct(barcode = "0000000000000")
+            )
+        }
+
+        val controller = Robolectric.buildActivity(EditIngredientActivity::class.java)
+            .create()
+            .start()
+            .resume()
+        val tempPhoto = File(app.cacheDir, "edit_ingredient_capture_test.jpg")
+        try {
+            val activity = controller.get()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+            // 1. Dropdown emplacement : clic sur item valide + fallback position
+            val locationView = activity.findViewById<AutoCompleteTextView>(R.id.actv_ingredient_location)
+            locationView.onItemClickListener?.onItemClick(
+                mock(android.widget.AdapterView::class.java).also {
+                    whenever(it.getItemAtPosition(1)).thenReturn("Placard")
+                },
+                null,
+                1,
+                1L
+            )
+            locationView.onItemClickListener?.onItemClick(
+                mock(android.widget.AdapterView::class.java).also {
+                    whenever(it.getItemAtPosition(0)).thenReturn("Inconnu")
+                },
+                null,
+                0,
+                0L
+            )
+
+            // 2. Dropdown politique de stock : PERMANENT (0), ON_DEMAND (1), GARDEN (2)
+            val stockPolicyView = activity.findViewById<AutoCompleteTextView>(R.id.actv_stock_policy)
+            val tilThreshold = activity.findViewById<TextInputLayout>(R.id.til_min_threshold)
+            val tilExpiration = activity.findViewById<TextInputLayout>(R.id.til_expiration_date)
+            val cbToBuy = activity.findViewById<CheckBox>(R.id.cb_to_buy)
+
+            stockPolicyView.onItemClickListener?.onItemClick(null, null, 0, 0L)
+            assertThat(tilThreshold.visibility).isEqualTo(View.VISIBLE)
+            assertThat(cbToBuy.visibility).isEqualTo(View.GONE)
+
+            stockPolicyView.onItemClickListener?.onItemClick(null, null, 1, 1L)
+            assertThat(tilThreshold.visibility).isEqualTo(View.GONE)
+            assertThat(tilExpiration.hint.toString())
+                .isEqualTo(activity.getString(R.string.edit_ingredient_expiration_hint_dlc))
+
+            stockPolicyView.onItemClickListener?.onItemClick(null, null, 2, 2L)
+            assertThat(tilExpiration.hint.toString())
+                .isEqualTo(activity.getString(R.string.edit_ingredient_expiration_hint_frozen))
+
+            // 3. DatePickerDialog : ouverture en politique GARDEN (maxDate défini) + validation date
+            val etExpiration = activity.findViewById<EditText>(R.id.et_expiration_date)
+            etExpiration.performClick()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            val dateDialog = ShadowAlertDialog.getLatestDialog() as DatePickerDialog
+            dateDialog.updateDate(2025, 4, 10)
+            dateDialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertThat(activity.selectedExpirationDate).isNotNull()
+            assertThat(etExpiration.text.toString()).isNotEmpty()
+
+            // Réouverture avec selectedExpirationDate != null
+            etExpiration.performClick()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            (ShadowAlertDialog.getLatestDialog() as? DatePickerDialog)?.dismiss()
+
+            // 4. launchBarcodeScanner succès + exception
+            val launchedScannerIntents = mutableListOf<Intent>()
+            activity.launchBarcodeScanner { launchedScannerIntents.add(it) }
+            assertThat(launchedScannerIntents).hasSize(1)
+
+            ShadowToast.reset()
+            activity.launchBarcodeScanner { throw IllegalStateException("Camera unavailable") }
+            assertThat(BreadcrumbManager.getBreadcrumbs().joinToString("\n"))
+                .contains(TraceMessages.EditIngredient.BARCODE_SCANNER_LAUNCH_FAILED)
+            assertThat(ShadowToast.getTextOfLatestToast()).contains("Camera unavailable")
+
+            // 5. handleBarcodeScannerResult : CANCELED, OK blanc, OK valide
+            activity.handleBarcodeScannerResult(Activity.RESULT_CANCELED, null)
+            activity.handleBarcodeScannerResult(
+                Activity.RESULT_OK,
+                Intent().putExtra(BarcodeScannerActivity.EXTRA_SCANNED_BARCODE, "   ")
+            )
+            activity.handleBarcodeScannerResult(
+                Activity.RESULT_OK,
+                Intent().putExtra(BarcodeScannerActivity.EXTRA_SCANNED_BARCODE, "5410000000099")
+            )
+            awaitCondition { activity.findViewById<EditText>(R.id.et_name).text.toString() == "Crème fraîche" }
+            assertThat(activity.findViewById<ImageView>(R.id.iv_ingredient).visibility).isEqualTo(View.VISIBLE)
+
+            // 6. Lookup produit OFF vide (buildBarcodePrefill == null) + lookup vrac connu avec poids scanné
+            activity.lookupBarcodeAndPrefill("   ")
+            activity.lookupBarcodeAndPrefill("0000000000000")
+            awaitCondition { activity.pendingUnknownBarcode == "0000000000000" }
+
+            activity.findViewById<EditText>(R.id.et_name).setText("")
+            activity.findViewById<EditText>(R.id.et_quantity).setText("")
+            activity.findViewById<EditText>(R.id.et_unit).setText("")
+            activity.lookupBarcodeAndPrefill("2720150004506")
+            awaitCondition { activity.findViewById<EditText>(R.id.et_name).text.toString() == "Poulet vrac" }
+
+            // 7. openPackagingSearchDialog + onPackagingProductSelected (succès + erreur cache local ignorée)
+            activity.findViewById<Button>(R.id.btn_search_packaging).performClick()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            (ShadowAlertDialog.getLatestDialog() as? AlertDialog)?.dismiss()
+
+            val offRepo = OpenFoodFactsRepository(mockOffDao)
+            runBlocking {
+                whenever(mockOffDao.insertProduct(any())).thenThrow(RuntimeException("Cache error"))
+            }
+            activity.findViewById<EditText>(R.id.et_name).setText("")
+            activity.onPackagingProductSelected(knownProductWithImage, offRepo)
+            awaitCondition { activity.findViewById<EditText>(R.id.et_name).text.toString() == "Crème fraîche" }
+
+            // 8. Dialogue code-barres : bouton neutre Caméra + saisie valide
+            activity.findViewById<Button>(R.id.btn_scan_barcode).performClick()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            val scanDialog = ShadowAlertDialog.getLatestDialog() as AlertDialog
+            scanDialog.getButton(DialogInterface.BUTTON_NEUTRAL).performClick()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+            // 9. handleCapturedImageUri (null + fichier réel) + runOcr avec champs déjà remplis & texte vide
+            activity.handleCapturedImageUri(null)
+            val sampleBitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+            FileOutputStream(tempPhoto).use { fos ->
+                sampleBitmap.compress(Bitmap.CompressFormat.JPEG, 80, fos)
+            }
+            val ocrMock = mock(TextRecognitionHelper::class.java)
+            runBlocking { whenever(ocrMock.recognizeText(any())).thenReturn("   ") }
+            activity.textRecognitionHelper = ocrMock
+            activity.handleCapturedImageUri(Uri.fromFile(tempPhoto))
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+            // 10. Clics boutons restants (stepper sur vide, remove photo, openFullScreen sans photo, takePicture)
+            activity.findViewById<EditText>(R.id.et_quantity).setText("")
+            activity.findViewById<ImageButton>(R.id.btnEditIncrement).performClick()
+            activity.findViewById<EditText>(R.id.et_quantity).setText("")
+            activity.findViewById<ImageButton>(R.id.btnEditDecrement).performClick()
+            activity.findViewById<Button>(R.id.btn_remove_photo).performClick()
+            Shadows.shadowOf(activity).clearNextStartedActivities()
+            activity.findViewById<ImageView>(R.id.iv_ingredient).performClick()
+            assertThat(Shadows.shadowOf(activity).nextStartedActivity).isNull()
+            activity.findViewById<Button>(R.id.btn_take_picture).performClick()
+
+            // 11. updateUI complet (photo, date, GARDEN, threshold/pack) et minimal (champs null)
+            activity.updateUI(
+                Ingredient(
+                    id = 5L,
+                    name = "Haricots",
+                    quantity = 0.0,
+                    unit = "kg",
+                    minThreshold = 1.0,
+                    packSize = 2.0,
+                    stockPolicy = StockPolicy.GARDEN,
+                    toBuy = true,
+                    expirationDate = EditIngredientActivity.toStartOfDayMillis(2025, 8, 1),
+                    imageUri = "https://example.org/haricots.jpg"
+                )
+            )
+            assertThat(activity.findViewById<ImageView>(R.id.iv_ingredient).visibility).isEqualTo(View.VISIBLE)
+            activity.updateUI(Ingredient(id = 6L, name = "Sel", quantity = null, unit = null, packSize = 0.0))
+            assertThat(activity.findViewById<EditText>(R.id.et_quantity).text.toString()).isEmpty()
+
+            // 12. Sauvegarde en politique ON_DEMAND + échec apprentissage code-barres (BARCODE_LEARN_FAILED)
+            activity.currentIngredient = Ingredient(id = 6L, name = "Sel", stockPolicy = StockPolicy.ON_DEMAND)
+            activity.selectedStockPolicy = StockPolicy.ON_DEMAND
+            activity.pendingUnknownBarcode = "5407007650477"
+            activity.findViewById<EditText>(R.id.et_name).setText("Sel marin")
+            activity.findViewById<Button>(R.id.btn_save).performClick()
+            awaitCondition { activity.isFinishing }
+            assertThat(updatedIngredients).hasSize(1)
+            assertThat(BreadcrumbManager.getBreadcrumbs().joinToString("\n"))
+                .contains(TraceMessages.EditIngredient.BARCODE_LEARN_FAILED)
+        } finally {
+            tempPhoto.delete()
             controller.destroy()
         }
     }

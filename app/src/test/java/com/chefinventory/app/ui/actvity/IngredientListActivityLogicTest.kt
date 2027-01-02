@@ -379,4 +379,71 @@ class IngredientListActivityLogicTest {
             .that(resolved)
             .isEqualTo("Surgélateur > Tiroir 1 - Légumes")
     }
+
+    @Test
+    fun testLocationKeywordMatchers_CoverAllFrigoSurgeleCaveAndFallbackBranches() {
+        // isFrigoLocation : 4 mots-clés + false
+        listOf("frigo", "fridge", "réfrigérateur", "refrigerateur").forEach { kw ->
+            assertThat(IngredientListActivity.isFrigoLocation("mon $kw")).isTrue()
+        }
+        assertThat(IngredientListActivity.isFrigoLocation("placard")).isFalse()
+
+        // isSurgeleLocation : 7 mots-clés + false
+        listOf("surgélateur", "surgelateur", "congélateur", "congelateur", "freezer", "surgelés", "surgeles").forEach { kw ->
+            assertThat(IngredientListActivity.isSurgeleLocation("mon $kw")).isTrue()
+        }
+        assertThat(IngredientListActivity.isSurgeleLocation("placard")).isFalse()
+
+        // isCaveLocation : tous les 20 mots-clés + false
+        listOf(
+            "cave", "cellar", "boisson", "boissons", "drink", "vin", "bière", "biere", "bieres",
+            "légume", "legume", "vegetable", "potato", "pomme de terre", "oignon", "onion",
+            "ail", "garlic", "échalote", "echalote"
+        ).forEach { kw ->
+            assertThat(IngredientListActivity.isCaveLocation("zone $kw")).isTrue()
+        }
+        assertThat(IngredientListActivity.isCaveLocation("épicerie")).isFalse()
+
+        // resolveLocationBucket : cellar / armoire / placard
+        assertThat(IngredientListActivity.resolveLocationBucket("Cellar > Rack")).isEqualTo(IngredientListActivity.FILTER_CAVE)
+        assertThat(IngredientListActivity.resolveLocationBucket("Armoire > Haut")).isEqualTo(IngredientListActivity.FILTER_PLACARD)
+
+        // resolveDefaultLocationIdForFilter : aucun emplacement ne correspond -> null
+        assertThat(
+            IngredientListActivity.resolveDefaultLocationIdForFilter(
+                IngredientListActivity.FILTER_CAVE,
+                listOf(Location(id = 1L, name = "Frigo", parentId = null, type = LocationType.INGREDIENT))
+            )
+        ).isNull()
+
+        // resolveSubLocationsForFilter : map vide (fallback loc.name) + ignore LocationType.RECIPE
+        val mixedLocs = listOf(
+            Location(id = 10L, name = "Tiroir surgelés", parentId = 3L, type = LocationType.INGREDIENT),
+            Location(id = 11L, name = "Sous-recette", parentId = 3L, type = LocationType.RECIPE)
+        )
+        assertThat(
+            IngredientListActivity.resolveSubLocationsForFilter(IngredientListActivity.FILTER_SURGELE, mixedLocs, emptyMap())
+                .map { it.id }
+        ).containsExactly(10L)
+
+        // computeTabBucketCounts : avec les 4 buckets
+        val counts = IngredientListActivity.computeTabBucketCounts(
+            listOf("Frigo", "Placard", "Surgélateur", "Cave")
+        )
+        assertThat(counts.total).isEqualTo(4)
+        assertThat(counts.frigo).isEqualTo(1)
+        assertThat(counts.placard).isEqualTo(1)
+        assertThat(counts.surgele).isEqualTo(1)
+        assertThat(counts.cave).isEqualTo(1)
+
+        // resolveIngredientLocationNameOrFallback : locationId null + map avec blanc -> fallback
+        assertThat(
+            IngredientListActivity.resolveIngredientLocationNameOrFallback(
+                locationId = null,
+                locationNamesMap = mapOf(1L to "   "),
+                category = null,
+                context = context
+            )
+        ).isNotEmpty()
+    }
 }

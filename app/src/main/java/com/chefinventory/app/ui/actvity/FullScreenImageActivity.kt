@@ -166,6 +166,13 @@ class FullScreenImageActivity : AppCompatActivity() {
          * Construit un [Intent] générique pour afficher une photo plein écran avec toutes
          * les informations produit / recette disponibles.
          */
+        private fun Intent.putTrimmedExtra(key: String, value: String?) {
+            val clean = value?.trim().orEmpty()
+            if (clean.isNotEmpty()) {
+                putExtra(key, clean)
+            }
+        }
+
         fun createProductIntent(
             context: Context,
             imageUri: String,
@@ -184,19 +191,19 @@ class FullScreenImageActivity : AppCompatActivity() {
             description: String? = null
         ): Intent = Intent(context, FullScreenImageActivity::class.java).apply {
             putExtra(EXTRA_IMAGE_URI, imageUri)
-            title?.takeIf { it.isNotBlank() }?.let { putExtra(EXTRA_TITLE, it.trim()) }
-            brand?.takeIf { it.isNotBlank() }?.let { putExtra(EXTRA_BRAND, it.trim()) }
-            quantity?.takeIf { it.isNotBlank() }?.let { putExtra(EXTRA_QUANTITY, it.trim()) }
-            location?.takeIf { it.isNotBlank() }?.let { putExtra(EXTRA_LOCATION, it.trim()) }
-            category?.takeIf { it.isNotBlank() }?.let { putExtra(EXTRA_CATEGORY, it.trim()) }
-            stockPolicy?.takeIf { it.isNotBlank() }?.let { putExtra(EXTRA_STOCK_POLICY, it.trim()) }
-            thresholdPack?.takeIf { it.isNotBlank() }?.let { putExtra(EXTRA_THRESHOLD_PACK, it.trim()) }
-            expiration?.takeIf { it.isNotBlank() }?.let { putExtra(EXTRA_EXPIRATION, it.trim()) }
-            barcode?.takeIf { it.isNotBlank() }?.let { putExtra(EXTRA_BARCODE, it.trim()) }
-            nutriScore?.takeIf { it.isNotBlank() }?.let { putExtra(EXTRA_NUTRI_SCORE, it.trim()) }
+            putTrimmedExtra(EXTRA_TITLE, title)
+            putTrimmedExtra(EXTRA_BRAND, brand)
+            putTrimmedExtra(EXTRA_QUANTITY, quantity)
+            putTrimmedExtra(EXTRA_LOCATION, location)
+            putTrimmedExtra(EXTRA_CATEGORY, category)
+            putTrimmedExtra(EXTRA_STOCK_POLICY, stockPolicy)
+            putTrimmedExtra(EXTRA_THRESHOLD_PACK, thresholdPack)
+            putTrimmedExtra(EXTRA_EXPIRATION, expiration)
+            putTrimmedExtra(EXTRA_BARCODE, barcode)
+            putTrimmedExtra(EXTRA_NUTRI_SCORE, nutriScore)
             if (isOrganic) putExtra(EXTRA_IS_ORGANIC, true)
-            supplementalInfo?.takeIf { it.isNotBlank() }?.let { putExtra(EXTRA_SUPPLEMENTAL_INFO, it.trim()) }
-            description?.takeIf { it.isNotBlank() }?.let { putExtra(EXTRA_DESCRIPTION, it.trim()) }
+            putTrimmedExtra(EXTRA_SUPPLEMENTAL_INFO, supplementalInfo)
+            putTrimmedExtra(EXTRA_DESCRIPTION, description)
         }
 
         /**

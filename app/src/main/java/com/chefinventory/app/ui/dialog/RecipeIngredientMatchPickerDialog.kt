@@ -30,11 +30,8 @@ object RecipeIngredientMatchPickerDialog {
      * @param ingredientId Identifiant Room de la fiche à ouvrir.
      * @return [Intent] configuré avec [EditIngredientActivity.EXTRA_INGREDIENT_ID].
      */
-    fun buildEditIngredientIntent(context: Context, ingredientId: Long): Intent {
-        return Intent(context, EditIngredientActivity::class.java).apply {
-            putExtra(EditIngredientActivity.EXTRA_INGREDIENT_ID, ingredientId)
-        }
-    }
+    fun buildEditIngredientIntent(context: Context, ingredientId: Long): Intent =
+        EditIngredientActivity.createIntent(context = context, ingredientId = ingredientId)
 
     /**
      * Construit l'[Intent] de création pré-remplie d'une nouvelle fiche dans le garde-manger.
@@ -43,11 +40,8 @@ object RecipeIngredientMatchPickerDialog {
      * @param suggestedName Nom pré-rempli (nettoyé ou canonique français).
      * @return [Intent] configuré avec [EditIngredientActivity.EXTRA_PREFILLED_NAME].
      */
-    fun buildCreateIngredientIntent(context: Context, suggestedName: String): Intent {
-        return Intent(context, EditIngredientActivity::class.java).apply {
-            putExtra(EditIngredientActivity.EXTRA_PREFILLED_NAME, suggestedName)
-        }
-    }
+    fun buildCreateIngredientIntent(context: Context, suggestedName: String): Intent =
+        EditIngredientActivity.createPrefilledIntent(context = context, prefilledName = suggestedName)
 
     /**
      * Formate une entrée du sélecteur multi-fiches (`D3b`) avec badge de politique [StockPolicy]

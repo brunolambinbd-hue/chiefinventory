@@ -61,12 +61,23 @@ class EditRecipeActivityLogicTest {
         assertThat(EditRecipeActivity.mapPriceRatingToDisplay(null, ratings)).isEmpty()
         assertThat(EditRecipeActivity.mapPriceRatingToDisplay("  ", ratings)).isEmpty()
         assertThat(EditRecipeActivity.mapPriceRatingToDisplay("1", ratings)).isEqualTo("Éco")
+        assertThat(EditRecipeActivity.mapPriceRatingToDisplay("Éco", ratings)).isEqualTo("Éco")
+        assertThat(EditRecipeActivity.mapPriceRatingToDisplay("Eco", ratings)).isEqualTo("Éco")
         assertThat(EditRecipeActivity.mapPriceRatingToDisplay("Bon marché", ratings)).isEqualTo("Éco")
         assertThat(EditRecipeActivity.mapPriceRatingToDisplay("2", ratings)).isEqualTo("Moyen")
+        assertThat(EditRecipeActivity.mapPriceRatingToDisplay("Moyen", ratings)).isEqualTo("Moyen")
         assertThat(EditRecipeActivity.mapPriceRatingToDisplay("Medium", ratings)).isEqualTo("Moyen")
+        assertThat(EditRecipeActivity.mapPriceRatingToDisplay("Coût moyen", ratings)).isEqualTo("Moyen")
         assertThat(EditRecipeActivity.mapPriceRatingToDisplay("3", ratings)).isEqualTo("Cher")
+        assertThat(EditRecipeActivity.mapPriceRatingToDisplay("Cher", ratings)).isEqualTo("Cher")
         assertThat(EditRecipeActivity.mapPriceRatingToDisplay("High", ratings)).isEqualTo("Cher")
+        assertThat(EditRecipeActivity.mapPriceRatingToDisplay("Assez cher", ratings)).isEqualTo("Cher")
         assertThat(EditRecipeActivity.mapPriceRatingToDisplay("Custom", ratings)).isEqualTo("Custom")
+
+        val emptyRatings = emptyArray<String>()
+        assertThat(EditRecipeActivity.mapPriceRatingToDisplay("1", emptyRatings)).isEmpty()
+        assertThat(EditRecipeActivity.mapPriceRatingToDisplay("2", emptyRatings)).isEmpty()
+        assertThat(EditRecipeActivity.mapPriceRatingToDisplay("3", emptyRatings)).isEmpty()
 
         assertThat(EditRecipeActivity.mapDisplayToPriceRating(null, ratings)).isNull()
         assertThat(EditRecipeActivity.mapDisplayToPriceRating(" ", ratings)).isNull()
@@ -120,6 +131,7 @@ class EditRecipeActivityLogicTest {
     @CoveredRequirement("4.5.1.2")
     fun testDisplayFormatting_BeautifiesLegacyCuillerOeufAndEllipsis() {
         assertThat(EditRecipeActivity.formatInstructionsForDisplay(null)).isEmpty()
+        assertThat(EditRecipeActivity.formatInstructionsForDisplay("")).isEmpty()
         assertThat(
             EditRecipeActivity.formatInstructionsForDisplay(
                 "Ajoutez 3 cuillers à soupe de marmelade...\nBattez 2 oeufs avec une cuiller à café…"
@@ -127,6 +139,16 @@ class EditRecipeActivityLogicTest {
         ).isEqualTo(
             "Ajoutez 3 cuillères à soupe de marmelade\nBattez 2 œufs avec une cuillère à café"
         )
+
+        val blankSupplemental = RecipeIngredient(
+            recipeId = 1L,
+            ingredientName = "sucre",
+            quantityRequired = 100.0,
+            unit = "g",
+            supplementalInfo = "   "
+        )
+        assertThat(EditRecipeActivity.formatIngredientForDisplay(blankSupplemental))
+            .isEqualTo("100 g de sucre")
 
         val legacyIng = RecipeIngredient(
             recipeId = 1L,

@@ -136,5 +136,19 @@ class ImportWebRecipeActivityLogicTest {
         assertThat(fallbackRecipe.cookingTimeMinutes).isNull()
         assertThat(fallbackRecipe.servings).isNull()
         assertThat(fallbackRecipe.locationId).isNull()
+
+        val nullTitleResult = minimalResult.copy(title = null, category = null)
+        assertThat(ImportWebRecipeActivity.buildRecipeEntity(nullTitleResult, locations, "Def").title)
+            .isEqualTo("Def")
+
+        // Cas limites extractUrlFromSharedText & extractSharedUrlFromIntent
+        assertThat(ImportWebRecipeActivity.extractUrlFromSharedText("  pas de lien ici  "))
+            .isEqualTo("pas de lien ici")
+        assertThat(ImportWebRecipeActivity.extractSharedUrlFromIntent(null)).isNull()
+        val wrongTypeIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_TEXT, "https://example.org/x")
+        }
+        assertThat(ImportWebRecipeActivity.extractSharedUrlFromIntent(wrongTypeIntent)).isNull()
     }
 }

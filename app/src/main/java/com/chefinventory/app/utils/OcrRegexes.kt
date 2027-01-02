@@ -821,4 +821,34 @@ object OcrRegexes {
             return Regex("(?i)\\b($patternBody)\\b")
         }
     }
+
+    /**
+     * Motifs d'expressions régulières dédiés au scan d'étiquettes d'ingrédients,
+     * à la lecture de contenances Open Food Facts et aux lignes `EAN:` en description.
+     */
+    object Packaging {
+        /** Séquence numérique de 8 à 13 chiffres correspondant à un code-barres EAN/UPC. */
+        val BARCODE_DIGITS: Regex = Regex("[0-9]{8,13}")
+
+        /** Ligne OCR combinant au moins un chiffre suivi d'une lettre Unicode (ex. `"250 g de farine"`, `"2 œufs"`). */
+        val QUANTITY_LETTER_LINE: Regex = Regex("\\d.*\\p{L}")
+
+        /** Symbole métrologique estimatif final (`" e"` ou `" ℮"`) à retirer des contenances Open Food Facts. */
+        val ESTIMATED_SIGN_SUFFIX: Regex = Regex("\\s+[e℮]$", RegexOption.IGNORE_CASE)
+
+        /** Mesure de masse ou volume (`"500 g"`, `"1,5 L"`, `"250grs"`, `"1 lt"`). */
+        val MEASURE: Regex = Regex(
+            """(\d+(?:[.,]\d+)?)\s*(kg|grs|gr|g|ml|cl|dl|lt|l)\b""",
+            RegexOption.IGNORE_CASE
+        )
+
+        /** Segment composé exclusivement d'une quantité/contenance (ex. `"500 g"`, `"6 x 1 L"`, `"2 boîtes"`). */
+        val PURE_QUANTITY_SEGMENT: Regex = Regex(
+            """^\d+([.,]\d+)?(\s*[x×]\s*\d+([.,]\d+)?)?\s*(k?g|m?l|cl|dl|oz|lb|pcs|pièces?|sachets?|bo[îi]tes?)?$""",
+            RegexOption.IGNORE_CASE
+        )
+
+        /** Ligne de code-barres persistée dans la description d'un ingrédient (`"EAN: ..."`). */
+        val EAN_LINE: Regex = Regex("(?i)^EAN\\s*:.*$")
+    }
 }

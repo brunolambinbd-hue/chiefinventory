@@ -1047,4 +1047,37 @@ class OcrRegexesTest {
         assertWithMessage("LEADING_CONJUNCTION ne doit pas matcher 'Étuvez'")
             .that(OcrRegexes.Beautifier.LEADING_CONJUNCTION.containsMatchIn("Étuvez")).isFalse()
     }
+
+    @Test
+    fun testPackagingRegexes_coverBarcodeOcrMeasuresAndEanLines() {
+        assertWithMessage("BARCODE_DIGITS doit matcher un EAN-13")
+            .that(OcrRegexes.Packaging.BARCODE_DIGITS.containsMatchIn("EAN 3596200056116")).isTrue()
+        assertWithMessage("BARCODE_DIGITS ne doit pas matcher 4 chiffres")
+            .that(OcrRegexes.Packaging.BARCODE_DIGITS.containsMatchIn("2026")).isFalse()
+
+        assertWithMessage("QUANTITY_LETTER_LINE doit matcher les lettres Unicode accentuées")
+            .that(OcrRegexes.Packaging.QUANTITY_LETTER_LINE.containsMatchIn("2 œufs")).isTrue()
+        assertWithMessage("QUANTITY_LETTER_LINE ne doit pas matcher des chiffres seuls")
+            .that(OcrRegexes.Packaging.QUANTITY_LETTER_LINE.containsMatchIn("250")).isFalse()
+
+        assertWithMessage("ESTIMATED_SIGN_SUFFIX doit retirer ' ℮' final")
+            .that("500 g ℮".replace(OcrRegexes.Packaging.ESTIMATED_SIGN_SUFFIX, "")).isEqualTo("500 g")
+        assertWithMessage("ESTIMATED_SIGN_SUFFIX doit retirer ' e' final")
+            .that("1 L e".replace(OcrRegexes.Packaging.ESTIMATED_SIGN_SUFFIX, "")).isEqualTo("1 L")
+
+        val measureMatch = OcrRegexes.Packaging.MEASURE.matchEntire("500 grs")
+        assertWithMessage("MEASURE doit matcher '500 grs'").that(measureMatch).isNotNull()
+        assertWithMessage("Groupe 1 = '500'").that(measureMatch!!.groupValues[1]).isEqualTo("500")
+        assertWithMessage("Groupe 2 = 'grs'").that(measureMatch.groupValues[2]).isEqualTo("grs")
+
+        assertWithMessage("PURE_QUANTITY_SEGMENT doit matcher '6 x 1 L'")
+            .that(OcrRegexes.Packaging.PURE_QUANTITY_SEGMENT.matches("6 x 1 L")).isTrue()
+        assertWithMessage("PURE_QUANTITY_SEGMENT ne doit pas matcher une marque 'Lactel'")
+            .that(OcrRegexes.Packaging.PURE_QUANTITY_SEGMENT.matches("Lactel")).isFalse()
+
+        assertWithMessage("EAN_LINE doit matcher 'ean : 3596200056116'")
+            .that(OcrRegexes.Packaging.EAN_LINE.matches("ean : 3596200056116")).isTrue()
+        assertWithMessage("EAN_LINE ne doit pas matcher une note ordinaire")
+            .that(OcrRegexes.Packaging.EAN_LINE.matches("Produit frais")).isFalse()
+    }
 }

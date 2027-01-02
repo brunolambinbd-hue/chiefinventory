@@ -25,6 +25,7 @@ import com.chefinventory.app.model.Ingredient
 import com.chefinventory.app.model.Location
 import com.chefinventory.app.model.Recipe
 import com.chefinventory.app.model.RecipeIngredient
+import com.chefinventory.app.model.RecipePriceRating
 import com.chefinventory.app.ui.dialog.AddRecipeMissingToShoppingDialog
 import com.chefinventory.app.ui.dialog.RecipeIngredientMatchPickerDialog
 import com.chefinventory.app.ui.viewmodel.EditRecipeViewModel
@@ -37,6 +38,7 @@ import com.chefinventory.app.utils.OcrVocabularyLoader
 import com.chefinventory.app.utils.RecipeIngredientStockResolver
 import com.chefinventory.app.utils.RecipeOcrParser
 import com.chefinventory.app.utils.RecipeOcrParserLogger
+import com.chefinventory.app.utils.RecipeOcrResult
 import com.chefinventory.app.utils.RecipeShoppingBeautifier
 import com.chefinventory.app.utils.RecipeShoppingPlanner
 import com.chefinventory.app.utils.ResourceHealthChecker
@@ -229,16 +231,19 @@ class EditRecipeActivity : AppCompatActivity() {
         }
     }
 
-    internal fun openWebUrlInBrowser(url: String) {
+    internal fun openWebUrlInBrowser(
+        url: String,
+        launchIntent: (Intent) -> Unit = ::startActivity
+    ) {
         try {
             val chromeIntent = Intent(Intent.ACTION_VIEW, url.toUri()).apply {
                 setPackage("com.android.chrome")
             }
-            startActivity(chromeIntent)
+            launchIntent(chromeIntent)
         } catch (_: Exception) {
             try {
                 val browserIntent = Intent(Intent.ACTION_VIEW, url.toUri())
-                startActivity(browserIntent)
+                launchIntent(browserIntent)
             } catch (_: Exception) {
                 LogManager.w(TAG, TraceMessages.EditRecipe.WEB_BROWSER_UNAVAILABLE)
                 Toast.makeText(this, getString(R.string.toast_cannot_open_web_browser), Toast.LENGTH_SHORT).show()
@@ -246,7 +251,7 @@ class EditRecipeActivity : AppCompatActivity() {
         }
     }
 
-    private fun handleNewImage(uri: Uri) {
+    internal fun handleNewImage(uri: Uri) {
         try {
             contentResolver.takePersistableUriPermission(
                 uri,
@@ -298,54 +303,7 @@ class EditRecipeActivity : AppCompatActivity() {
                     }
                 }
                 val result = RecipeOcrParser.parse(visionText, resources, ocrBitmap, offTaxonomyNames)
-
-                // Réinitialisation explicite du titre et de la catégorie à chaque nouveau scan pour éviter toute fuite de l'ancienne recette
-                binding.etTitle.setText(result.title ?: "")
-                selectedLocationId = null
-                binding.actvRecipeCategory.setText("", false)
-
-                result.category?.takeIf { it.isNotBlank() }?.let { catName ->
-                    val matchedCategory = categories.find { cat -> cat.name.equals(catName, ignoreCase = true) }
-                    if (matchedCategory != null) {
-                        selectedLocationId = matchedCategory.id
-                        binding.actvRecipeCategory.setText(matchedCategory.name, false)
-                    } else {
-                        binding.actvRecipeCategory.setText(catName, false)
-                    }
-                }
-                val ocrIngredientsText = result.ingredients ?: ""
-                binding.etIngredients.setText(ocrIngredientsText)
-                if (ocrIngredientsText.isNotBlank()) {
-                    refreshIngredientHyperlinks(
-                        text = ocrIngredientsText,
-                        preloadedTaxonomyNames = offTaxonomyNames,
-                        requireNotScanning = false
-                    )
-                } else {
-                    binding.tvIngredientStockLegend.isVisible = false
-                }
-                binding.etInstructions.setText(result.instructions ?: "")
-                binding.etWine.setText(result.wine ?: "")
-                binding.etSource.setText(result.source ?: "")
-                updateSourceWebLinkState(result.source)
-                binding.etServings.setText(result.servings ?: "")
-
-                binding.etPrepTime.setText(result.prepTime ?: "")
-                binding.etCookTime.setText(result.cookTime ?: "")
-                binding.etRestingTime.setText(result.restingTime ?: "")
-                binding.etKcal.setText(result.kcalPerServing ?: "")
-                if (result.nutriScore == "PENDING") {
-                    binding.etNutriscore.setText("")
-                    Toast.makeText(this@EditRecipeActivity, getString(R.string.toast_nutriscore_pending), Toast.LENGTH_LONG).show()
-                } else {
-                    binding.etNutriscore.setText(result.nutriScore ?: "")
-                }
-                binding.actvDifficulty.setText(result.difficulty ?: "", false)
-                binding.actvPriceRating.setText(
-                    mapPriceRatingToDisplay(result.priceRating, resources.getStringArray(R.array.recipe_price_ratings)),
-                    false
-                )
-                binding.etNutritionInfo.setText(result.nutritionInfo ?: "")
+                applyOcrResult(result, offTaxonomyNames)
                 LogManager.i(TAG, TraceMessages.EditRecipe.OCR_COMPLETED)
                 RecipeOcrParserLogger.logTddTestCodeGenerator(result, visionTextLines2D)
             } catch (e: CancellationException) {
@@ -362,6 +320,56 @@ class EditRecipeActivity : AppCompatActivity() {
                 isOcrScanning = false
             }
         }
+    }
+
+    internal fun applyOcrResult(result: RecipeOcrResult, offTaxonomyNames: List<String>) {
+        // Réinitialisation explicite du titre et de la catégorie à chaque nouveau scan pour éviter toute fuite de l'ancienne recette
+        binding.etTitle.setText(result.title ?: "")
+        selectedLocationId = null
+        binding.actvRecipeCategory.setText("", false)
+
+        result.category?.takeIf { it.isNotBlank() }?.let { catName ->
+            val matchedCategory = categories.find { cat -> cat.name.equals(catName, ignoreCase = true) }
+            if (matchedCategory != null) {
+                selectedLocationId = matchedCategory.id
+                binding.actvRecipeCategory.setText(matchedCategory.name, false)
+            } else {
+                binding.actvRecipeCategory.setText(catName, false)
+            }
+        }
+        val ocrIngredientsText = result.ingredients ?: ""
+        binding.etIngredients.setText(ocrIngredientsText)
+        if (ocrIngredientsText.isNotBlank()) {
+            refreshIngredientHyperlinks(
+                text = ocrIngredientsText,
+                preloadedTaxonomyNames = offTaxonomyNames,
+                requireNotScanning = false
+            )
+        } else {
+            binding.tvIngredientStockLegend.isVisible = false
+        }
+        binding.etInstructions.setText(result.instructions ?: "")
+        binding.etWine.setText(result.wine ?: "")
+        binding.etSource.setText(result.source ?: "")
+        updateSourceWebLinkState(result.source)
+        binding.etServings.setText(result.servings ?: "")
+
+        binding.etPrepTime.setText(result.prepTime ?: "")
+        binding.etCookTime.setText(result.cookTime ?: "")
+        binding.etRestingTime.setText(result.restingTime ?: "")
+        binding.etKcal.setText(result.kcalPerServing ?: "")
+        if (result.nutriScore == "PENDING") {
+            binding.etNutriscore.setText("")
+            Toast.makeText(this, getString(R.string.toast_nutriscore_pending), Toast.LENGTH_LONG).show()
+        } else {
+            binding.etNutriscore.setText(result.nutriScore ?: "")
+        }
+        binding.actvDifficulty.setText(result.difficulty ?: "", false)
+        binding.actvPriceRating.setText(
+            mapPriceRatingToDisplay(result.priceRating, resources.getStringArray(R.array.recipe_price_ratings)),
+            false
+        )
+        binding.etNutritionInfo.setText(result.nutritionInfo ?: "")
     }
 
     internal fun updateUI(recipe: Recipe) {
@@ -610,7 +618,15 @@ class EditRecipeActivity : AppCompatActivity() {
         binding.tvIngredientStockLegend.isVisible = formattedSpannable.isNotBlank()
     }
 
-    private fun saveRecipe() {
+    internal fun saveRecipe(
+        onSaveToDb: (Recipe, List<RecipeIngredient>, Boolean) -> Unit = { recipe, ingredients, isNew ->
+            if (isNew) {
+                viewModel.insert(recipe, ingredients)
+            } else {
+                viewModel.update(recipe, ingredients)
+            }
+        }
+    ) {
         val title = binding.etTitle.text.toString()
         if (title.isBlank()) {
             LogManager.w(TAG, TraceMessages.EditRecipe.SAVE_TITLE_BLANK)
@@ -668,14 +684,9 @@ class EditRecipeActivity : AppCompatActivity() {
                     )
 
                     val ingredients = parseIngredientsFromText(binding.etIngredients.text.toString(), recipe.id)
-
-                    if (recipe.id == 0L) {
-                        viewModel.insert(recipe, ingredients)
-                        true to ingredients.size
-                    } else {
-                        viewModel.update(recipe, ingredients)
-                        false to ingredients.size
-                    }
+                    val creating = recipe.id == 0L
+                    onSaveToDb(recipe, ingredients, creating)
+                    creating to ingredients.size
                 }
                 LogManager.i(TAG, TraceMessages.EditRecipe.recipeSaved(isNew, ingredientCount))
                 Toast.makeText(this@EditRecipeActivity, getString(R.string.toast_recipe_saved), Toast.LENGTH_SHORT).show()
@@ -755,30 +766,26 @@ class EditRecipeActivity : AppCompatActivity() {
         }
 
         /**
-         * Convertit un code ou libellé de coût (`"1"`, `"Éco"`, `"2"`, `"3"`, etc.) en libellé localisé.
+         * Convertit un code ou alias legacy de coût via [RecipePriceRating] en libellé localisé.
          */
         internal fun mapPriceRatingToDisplay(codeOrName: String?, ratings: Array<String>): String {
             if (codeOrName.isNullOrBlank()) return ""
-            return when (codeOrName.trim()) {
-                "1", "Éco", "Eco", "Bon marché" -> ratings.getOrElse(0) { "" }
-                "2", "Moyen", "Medium", "Coût moyen" -> ratings.getOrElse(1) { "" }
-                "3", "Cher", "High", "Assez cher" -> ratings.getOrElse(2) { "" }
-                else -> codeOrName
+            val displayIndex = RecipePriceRating.toDisplayIndex(codeOrName)
+            return if (displayIndex != null) {
+                ratings.getOrElse(displayIndex) { "" }
+            } else {
+                codeOrName
             }
         }
 
         /**
-         * Convertit un libellé de coût sélectionné en code canonique (`"1"`, `"2"`, `"3"`) ou valeur brute.
+         * Convertit un libellé de coût sélectionné en code canonique ([RecipePriceRating]) ou valeur brute.
          */
         internal fun mapDisplayToPriceRating(displayText: String?, ratings: Array<String>): String? {
             if (displayText.isNullOrBlank()) return null
-            val idx = ratings.indexOfFirst { it.equals(displayText.trim(), ignoreCase = true) }
-            return when (idx) {
-                0 -> "1"
-                1 -> "2"
-                2 -> "3"
-                else -> displayText.trim()
-            }
+            val clean = displayText.trim()
+            val idx = ratings.indexOfFirst { it.equals(clean, ignoreCase = true) }
+            return RecipePriceRating.fromDisplayIndex(idx) ?: clean
         }
 
         /**

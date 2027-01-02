@@ -5,6 +5,10 @@ import androidx.test.core.app.ApplicationProvider
 import com.chefinventory.app.model.Ingredient
 import com.chefinventory.app.model.Location
 import com.chefinventory.app.model.LocationType
+import com.chefinventory.app.model.OpenFoodFactsProduct
+import com.chefinventory.app.model.OpenFoodFactsTaxonomy
+import com.chefinventory.app.model.StockPolicy
+import com.chefinventory.app.utils.CanonicalIngredientResolver
 import com.chefinventory.app.utils.IngredientParser
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -27,15 +31,87 @@ class EditIngredientActivityLogicTest {
         get() = ApplicationProvider.getApplicationContext()
 
     @Test
-    fun createIntent_setsOptionalIngredientAndLocationExtras() {
+    fun createIntentBuilders_setExpectedTypedExtras() {
         val newIntent = EditIngredientActivity.createIntent(context)
         assertThat(newIntent.component?.className).isEqualTo(EditIngredientActivity::class.java.name)
         assertThat(newIntent.hasExtra(EditIngredientActivity.EXTRA_INGREDIENT_ID)).isFalse()
         assertThat(newIntent.hasExtra(EditIngredientActivity.EXTRA_LOCATION_ID)).isFalse()
+        assertThat(newIntent.hasExtra(EditIngredientActivity.EXTRA_STOCK_POLICY)).isFalse()
 
-        val editIntent = EditIngredientActivity.createIntent(context, ingredientId = 12L, locationId = 3L)
+        val editIntent = EditIngredientActivity.createIntent(
+            context = context,
+            ingredientId = 12L,
+            locationId = 3L,
+            stockPolicy = StockPolicy.GARDEN
+        )
         assertThat(editIntent.getLongExtra(EditIngredientActivity.EXTRA_INGREDIENT_ID, -1L)).isEqualTo(12L)
         assertThat(editIntent.getLongExtra(EditIngredientActivity.EXTRA_LOCATION_ID, -1L)).isEqualTo(3L)
+        assertThat(editIntent.getStringExtra(EditIngredientActivity.EXTRA_STOCK_POLICY)).isEqualTo(StockPolicy.GARDEN)
+
+        val prefilled = EditIngredientActivity.createPrefilledIntent(
+            context = context,
+            prefilledName = "Tomates",
+            stockPolicy = StockPolicy.ON_DEMAND,
+            quantity = 450.0,
+            unit = " g ",
+            barcode = "2720150",
+            learnBarcode = true
+        )
+        assertThat(prefilled.getStringExtra(EditIngredientActivity.EXTRA_PREFILLED_NAME)).isEqualTo("Tomates")
+        assertThat(prefilled.getDoubleExtra(EditIngredientActivity.EXTRA_QTY, -1.0)).isEqualTo(450.0)
+        assertThat(prefilled.getStringExtra(EditIngredientActivity.EXTRA_UNIT)).isEqualTo("g")
+        assertThat(prefilled.getStringExtra(EditIngredientActivity.EXTRA_BARCODE)).isEqualTo("2720150")
+        assertThat(prefilled.getBooleanExtra(EditIngredientActivity.EXTRA_LEARN_BARCODE, false)).isTrue()
+
+        val prefilledMinimal = EditIngredientActivity.createPrefilledIntent(context, quantity = 0.0)
+        assertThat(prefilledMinimal.hasExtra(EditIngredientActivity.EXTRA_QTY)).isFalse()
+        assertThat(prefilledMinimal.hasExtra(EditIngredientActivity.EXTRA_BARCODE)).isFalse()
+
+        val catalog = EditIngredientActivity.createCatalogIntent(
+            context = context,
+            name = "Lait",
+            quantity = 2.0,
+            unit = " L ",
+            minThreshold = 1.0,
+            packSize = 6.0,
+            stockPolicy = StockPolicy.PERMANENT,
+            locationId = 2L,
+            supplementalInfo = "Lactel • 1 L",
+            imageUri = "https://example.org/lait.jpg",
+            isOrganic = true,
+            barcode = "3596200056116",
+            learnBarcode = false
+        )
+        assertThat(catalog.getStringExtra(EditIngredientActivity.EXTRA_NAME)).isEqualTo("Lait")
+        assertThat(catalog.getDoubleExtra(EditIngredientActivity.EXTRA_THRESHOLD, -1.0)).isEqualTo(1.0)
+        assertThat(catalog.getDoubleExtra(EditIngredientActivity.EXTRA_PACK_SIZE, -1.0)).isEqualTo(6.0)
+        assertThat(catalog.getBooleanExtra(EditIngredientActivity.EXTRA_IS_ORGANIC, false)).isTrue()
+        assertThat(catalog.getStringExtra(EditIngredientActivity.EXTRA_BARCODE)).isEqualTo("3596200056116")
+
+        val catalogMinimal = EditIngredientActivity.createCatalogIntent(context = context, name = "Sel")
+        assertThat(catalogMinimal.hasExtra(EditIngredientActivity.EXTRA_QTY)).isFalse()
+        assertThat(catalogMinimal.hasExtra(EditIngredientActivity.EXTRA_IS_ORGANIC)).isFalse()
+
+        val linked = EditIngredientActivity.createBarcodeLinkIntent(
+            context = context,
+            ingredientId = 42L,
+            barcode = "5430002484518",
+            learnBarcode = true,
+            supplementalInfo = "450 g",
+            imageUri = "https://example.org/skyr.jpg",
+            isOrganic = true,
+            quantity = 450.0,
+            unit = "g"
+        )
+        assertThat(linked.getLongExtra(EditIngredientActivity.EXTRA_INGREDIENT_ID, -1L)).isEqualTo(42L)
+        assertThat(linked.getStringExtra(EditIngredientActivity.EXTRA_BARCODE)).isEqualTo("5430002484518")
+        assertThat(linked.getBooleanExtra(EditIngredientActivity.EXTRA_LEARN_BARCODE, false)).isTrue()
+        assertThat(linked.getBooleanExtra(EditIngredientActivity.EXTRA_IS_ORGANIC, false)).isTrue()
+        assertThat(linked.getDoubleExtra(EditIngredientActivity.EXTRA_QTY, -1.0)).isEqualTo(450.0)
+
+        val linkedMinimal = EditIngredientActivity.createBarcodeLinkIntent(context = context, ingredientId = 42L, quantity = 0.0)
+        assertThat(linkedMinimal.hasExtra(EditIngredientActivity.EXTRA_BARCODE)).isFalse()
+        assertThat(linkedMinimal.hasExtra(EditIngredientActivity.EXTRA_QTY)).isFalse()
     }
 
     @Test
@@ -47,6 +123,10 @@ class EditIngredientActivityLogicTest {
         val withQty = "3596200056116\nBeurre doux\n250 g de beurre"
         assertThat(EditIngredientActivity.selectBestOcrIngredientLine(withQty))
             .isEqualTo("250 g de beurre")
+
+        val withAccentedQty = "Épicerie\n2 œ"
+        assertThat(EditIngredientActivity.selectBestOcrIngredientLine(withAccentedQty))
+            .isEqualTo("2 œ")
 
         val textOnly = "AB\nLait entier bio"
         assertThat(EditIngredientActivity.selectBestOcrIngredientLine(textOnly))
@@ -104,5 +184,167 @@ class EditIngredientActivityLogicTest {
         )
         assertThat(parsed.name).contains("échalotes")
         assertThat(parsed.unit).isEqualTo("boîtes")
+    }
+
+    @Test
+    fun barcodePrefillMergeAndLocalProductHelpers_coverEdgeCases() {
+        // 1. buildBarcodePrefill : vide -> null, marque seule, langue étrangère vs non-fr, unité lt/grs/e
+        assertThat(EditIngredientActivity.buildBarcodePrefill(OpenFoodFactsProduct(barcode = "123"))).isNull()
+        val brandOnly = EditIngredientActivity.buildBarcodePrefill(
+            OpenFoodFactsProduct(
+                barcode = "123",
+                productName = "   ",
+                brand = " , Danone , Autre",
+                quantityStr = "1 lt e",
+                imageUrl = "   "
+            )
+        )
+        assertThat(brandOnly?.name).isEqualTo("Danone")
+        assertThat(brandOnly?.supplementalInfo).isEqualTo("1 lt")
+        assertThat(brandOnly?.imageUrl).isNull()
+
+        val resolver = CanonicalIngredientResolver(
+            listOf(
+                OpenFoodFactsTaxonomy(
+                    id = 1L,
+                    cleanName = "café",
+                    multilingualNames = "koffie, coffee",
+                    canonicalId = "en:coffee"
+                )
+            )
+        )
+        val foreignFr = EditIngredientActivity.buildBarcodePrefill(
+            product = OpenFoodFactsProduct(
+                barcode = "5410000000001",
+                productName = "jacqmotte koffie 500grs",
+                brand = "Jacqmotte",
+                quantityStr = "500 g ℮",
+                imageUrl = "https://example.org/cafe.jpg",
+                isOrganic = true
+            ),
+            canonicalResolver = resolver,
+            targetLanguage = "fr"
+        )
+        assertThat(foreignFr?.name).isEqualTo("Café")
+        assertThat(foreignFr?.supplementalInfo).isEqualTo("Jacqmotte koffie • 500 g")
+        assertThat(foreignFr?.imageUrl).isEqualTo("https://example.org/cafe.jpg")
+
+        val foreignEn = EditIngredientActivity.buildBarcodePrefill(
+            product = OpenFoodFactsProduct(
+                barcode = "5410000000002",
+                productName = "Koffie",
+                brand = "BrandX",
+                quantityStr = "250 gr"
+            ),
+            canonicalResolver = resolver,
+            targetLanguage = "en"
+        )
+        assertThat(foreignEn?.name).isEqualTo("Koffie")
+        assertThat(foreignEn?.supplementalInfo).isEqualTo("BrandX • 250 gr")
+
+        // 2. deduplicateLabelAndQuantity : unités lt / grs / sans contenance / non-mesure
+        val (lblLt, qtyLt) = EditIngredientActivity.deduplicateLabelAndQuantity("Lait 1 lt", "1 l")
+        assertThat(lblLt).isEqualTo("Lait")
+        assertThat(qtyLt).isEqualTo("1 l")
+        val (lblNoQty, qtyNull) = EditIngredientActivity.deduplicateLabelAndQuantity("Lait 1 l", null)
+        assertThat(lblNoQty).isEqualTo("Lait 1 l")
+        assertThat(qtyNull).isNull()
+        val (lblNonMeasure, qtyNonMeasure) = EditIngredientActivity.deduplicateLabelAndQuantity("Riz complet", "sachet")
+        assertThat(lblNonMeasure).isEqualTo("Riz complet")
+        assertThat(qtyNonMeasure).isEqualTo("sachet")
+
+        // 3. mergeBarcodePrefill : champs déjà remplis vs vides
+        val prefill = EditIngredientActivity.Companion.BarcodePrefill(
+            name = "Café",
+            quantity = null,
+            unit = "g",
+            supplementalInfo = "500 g",
+            imageUrl = null,
+            isOrganic = false
+        )
+        val mergedBlank = EditIngredientActivity.mergeBarcodePrefill(
+            currentName = "",
+            currentQuantity = "",
+            currentUnit = "",
+            currentSupplementalInfo = "",
+            currentIsOrganic = true,
+            prefill = prefill
+        )
+        assertThat(mergedBlank.name).isEqualTo("Café")
+        assertThat(mergedBlank.quantity).isEmpty()
+        assertThat(mergedBlank.unit).isEqualTo("g")
+        assertThat(mergedBlank.isOrganic).isTrue()
+
+        val mergedExisting = EditIngredientActivity.mergeBarcodePrefill(
+            currentName = "Mon Café",
+            currentQuantity = "2",
+            currentUnit = "paquets",
+            currentSupplementalInfo = "Bio",
+            currentIsOrganic = false,
+            prefill = prefill.copy(quantity = 1.0, unit = null)
+        )
+        assertThat(mergedExisting.name).isEqualTo("Mon Café")
+        assertThat(mergedExisting.quantity).isEqualTo("2")
+        assertThat(mergedExisting.unit).isEqualTo("paquets")
+
+        // 4. mergeSupplementalInfo & extractBrandHint
+        assertThat(EditIngredientActivity.mergeSupplementalInfo("Bio", null)).isEqualTo("Bio")
+        assertThat(EditIngredientActivity.mergeSupplementalInfo("Bio • 500 g", "500 g")).isEqualTo("Bio • 500 g")
+        assertThat(EditIngredientActivity.extractBrandHint(null)).isEmpty()
+        assertThat(EditIngredientActivity.extractBrandHint("500 g")).isEmpty()
+        assertThat(EditIngredientActivity.extractBrandHint("Lactel • 1 L")).isEqualTo("Lactel")
+
+        // 5. resolveDefaultStockPolicy, resolveEffectiveMinThreshold, shouldShowToBuyOption
+        assertThat(EditIngredientActivity.resolveDefaultStockPolicy(true, StockPolicy.GARDEN))
+            .isEqualTo(StockPolicy.GARDEN)
+        assertThat(EditIngredientActivity.resolveDefaultStockPolicy(true, "INVALID"))
+            .isEqualTo(StockPolicy.PERMANENT)
+        assertThat(EditIngredientActivity.resolveEffectiveMinThreshold(null)).isEqualTo(0.0)
+        assertThat(EditIngredientActivity.resolveEffectiveMinThreshold("  ")).isEqualTo(0.0)
+        assertThat(EditIngredientActivity.resolveEffectiveMinThreshold("-2")).isEqualTo(0.0)
+        assertThat(EditIngredientActivity.resolveEffectiveMinThreshold("1,5")).isEqualTo(1.5)
+        assertThat(EditIngredientActivity.shouldShowToBuyOption(null, StockPolicy.ON_DEMAND)).isTrue()
+        assertThat(EditIngredientActivity.shouldShowToBuyOption("0", StockPolicy.GARDEN)).isTrue()
+        assertThat(EditIngredientActivity.shouldShowToBuyOption("2,5", StockPolicy.ON_DEMAND)).isFalse()
+        assertThat(EditIngredientActivity.shouldShowToBuyOption("0", StockPolicy.PERMANENT)).isFalse()
+        assertThat(EditIngredientActivity.resolveDatePickerMaxDateMillis(StockPolicy.GARDEN)).isNotNull()
+
+        // 6. buildLocalBarcodeProduct & mergeBarcodeIntoDescription
+        assertThat(EditIngredientActivity.buildLocalBarcodeProduct(null, "Lait", null, null, false)).isNull()
+        assertThat(EditIngredientActivity.buildLocalBarcodeProduct("3596200056116", "   ", null, null, false)).isNull()
+        val onlyQtyProduct = EditIngredientActivity.buildLocalBarcodeProduct(
+            barcode = "3596200056116",
+            name = "Farine",
+            supplementalInfo = "500 g",
+            imageUri = "  ",
+            isOrganic = false
+        )
+        assertThat(onlyQtyProduct?.brand).isNull()
+        assertThat(onlyQtyProduct?.quantityStr).isEqualTo("500 g")
+        assertThat(onlyQtyProduct?.imageUrl).isNull()
+
+        val onlyBrandProduct = EditIngredientActivity.buildLocalBarcodeProduct(
+            barcode = "3596200056116",
+            name = "Farine",
+            supplementalInfo = "Francine",
+            imageUri = "https://example.org/farine.jpg",
+            isOrganic = true
+        )
+        assertThat(onlyBrandProduct?.brand).isEqualTo("Francine")
+        assertThat(onlyBrandProduct?.quantityStr).isNull()
+
+        val multiSegProduct = EditIngredientActivity.buildLocalBarcodeProduct(
+            barcode = "3596200056116",
+            name = "Farine",
+            supplementalInfo = "T55 • Francine • 1 kg",
+            imageUri = null,
+            isOrganic = false
+        )
+        assertThat(multiSegProduct?.brand).isEqualTo("T55 • Francine")
+        assertThat(multiSegProduct?.quantityStr).isEqualTo("1 kg")
+
+        assertThat(EditIngredientActivity.mergeBarcodeIntoDescription("Note", null)).isEqualTo("Note")
+        assertThat(EditIngredientActivity.mergeBarcodeIntoDescription("Note\nEAN: 111\n", "3596200056116"))
+            .isEqualTo("Note\nEAN: 3596200056116")
     }
 }

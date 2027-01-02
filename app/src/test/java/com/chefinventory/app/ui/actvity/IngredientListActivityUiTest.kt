@@ -228,6 +228,44 @@ class IngredientListActivityUiTest {
         }
     }
 
+    @Test
+    fun subLocationChips_selectAndDeselectFilterAndTabReselectWorks() {
+        val controller = Robolectric.buildActivity(IngredientListActivity::class.java)
+            .create()
+            .start()
+            .resume()
+        try {
+            val activity = controller.get()
+            val tabLayout = activity.findViewById<com.google.android.material.tabs.TabLayout>(R.id.tab_location_filter)
+            val chipGroup = activity.findViewById<com.google.android.material.chip.ChipGroup>(R.id.cg_sub_location_chips)
+            val recyclerView = activity.findViewById<RecyclerView>(R.id.rv_ingredient_list)
+            awaitCondition { (recyclerView.adapter?.itemCount ?: 0) >= 1 }
+
+            // Sélection onglet Surgélateur (index 3) -> affiche chips de tiroirs
+            tabLayout.getTabAt(3)?.select()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            // Re-sélection du même onglet (couvre onTabReselected)
+            tabLayout.getTabAt(3)?.select()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+            if (chipGroup.childCount >= 2) {
+                // Clic sur le 1er chip tiroir puis retour sur le chip "Tous" (index 0)
+                chipGroup.getChildAt(1).performClick()
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                chipGroup.getChildAt(0).performClick()
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+            }
+
+            // Onglet sans sous-emplacements (ex. Placard, index 2) -> cache les chips
+            tabLayout.getTabAt(2)?.select()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertThat(activity.findViewById<View>(R.id.hsv_sub_location_chips).visibility)
+                .isEqualTo(View.GONE)
+        } finally {
+            controller.destroy()
+        }
+    }
+
     private fun layoutRecyclerView(recyclerView: RecyclerView) {
         recyclerView.measure(
             View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),

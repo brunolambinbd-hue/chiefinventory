@@ -180,10 +180,7 @@ class ShoppingListActivity : AppCompatActivity() {
      */
     internal fun openIngredientDetail(ingredientId: Long) {
         LogManager.i(TAG, TraceMessages.ShoppingList.openingIngredient(ingredientId))
-        val intent = Intent(this, EditIngredientActivity::class.java).apply {
-            putExtra(EditIngredientActivity.EXTRA_INGREDIENT_ID, ingredientId)
-        }
-        startActivity(intent)
+        startActivity(EditIngredientActivity.createIntent(this, ingredientId = ingredientId))
     }
 
     /**
@@ -233,20 +230,15 @@ class ShoppingListActivity : AppCompatActivity() {
      * @return L'[Intent] configuré vers [EditIngredientActivity].
      */
     internal fun buildRecipeIngredientIntent(item: RecipeShoppingItem, existingIngredientId: Long?): Intent {
-        return Intent(this, EditIngredientActivity::class.java).apply {
-            if (existingIngredientId != null) {
-                putExtra(EditIngredientActivity.EXTRA_INGREDIENT_ID, existingIngredientId)
-            } else {
-                putExtra(EditIngredientActivity.EXTRA_NAME, item.ingredientName)
-                val qty = item.quantity
-                if (qty != null && qty > 0.0) {
-                    putExtra(EditIngredientActivity.EXTRA_QTY, qty)
-                }
-                val unit = item.unit
-                if (!unit.isNullOrBlank()) {
-                    putExtra(EditIngredientActivity.EXTRA_UNIT, unit.trim())
-                }
-            }
+        return if (existingIngredientId != null) {
+            EditIngredientActivity.createIntent(this, ingredientId = existingIngredientId)
+        } else {
+            EditIngredientActivity.createCatalogIntent(
+                context = this,
+                name = item.ingredientName,
+                quantity = item.quantity?.takeIf { it > 0.0 },
+                unit = item.unit
+            )
         }
     }
 

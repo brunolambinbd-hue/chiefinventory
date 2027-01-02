@@ -23,6 +23,9 @@ class GlobalExceptionHandler internal constructor(
     private val applicationContext: Context,
     previousHandler: Thread.UncaughtExceptionHandler? = Thread.getDefaultUncaughtExceptionHandler(),
     private val isUnitTestEnvironment: Boolean = detectUnitTestEnvironment(),
+    private val startCrashActivity: (String) -> Unit = { report ->
+        applicationContext.startActivity(CrashActivity.createIntent(applicationContext, report))
+    },
     private val terminateProcess: () -> Unit = {
         android.os.Process.killProcess(android.os.Process.myPid())
         kotlin.system.exitProcess(CRASH_EXIT_CODE)
@@ -64,7 +67,7 @@ class GlobalExceptionHandler internal constructor(
         writeErrorToLog(fullReport)
 
         try {
-            applicationContext.startActivity(CrashActivity.createIntent(applicationContext, fullReport))
+            startCrashActivity(fullReport)
         } catch (_: Exception) {
             defaultHandler?.uncaughtException(t, e)
             return
@@ -116,12 +119,13 @@ class GlobalExceptionHandler internal constructor(
          *
          * @return `true` when running in a local JVM or Robolectric test process.
          */
-        internal fun detectUnitTestEnvironment(): Boolean {
-            val fingerprint = runCatching { Build.FINGERPRINT }.getOrNull()
+        internal fun detectUnitTestEnvironment(
+            fingerprint: String? = runCatching { Build.FINGERPRINT }.getOrNull(),
+            vmName: String = System.getProperty("java.vm.name").orEmpty()
+        ): Boolean {
             if (ROBOLECTRIC_FINGERPRINT.equals(fingerprint, ignoreCase = true)) {
                 return true
             }
-            val vmName = System.getProperty("java.vm.name").orEmpty()
             return !vmName.contains(DALVIK_VM_NAME, ignoreCase = true) &&
                 !vmName.contains(ART_VM_NAME, ignoreCase = true)
         }

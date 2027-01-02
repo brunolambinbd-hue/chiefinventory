@@ -11,6 +11,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import com.chefinventory.app.R
+import com.chefinventory.app.data.AppDatabase
 import com.chefinventory.app.utils.StarterRecipeSeedLoader
 import com.chefinventory.app.utils.TraceMessages
 import com.google.common.truth.Truth.assertThat
@@ -212,6 +213,26 @@ class ImportRecipePacksActivityUiTest {
             assertThat(insetsController.isAppearanceLightNavigationBars).isFalse()
         } finally {
             controller.destroy()
+        }
+    }
+
+    @Test
+    fun defaultPackImporter_executesWithMockDatabaseWithoutCrashing() {
+        val mockDb = mock<AppDatabase>()
+        AppDatabase.setInstanceForTesting(mockDb)
+        ImportRecipePacksActivity.resetTestHooks()
+        ImportRecipePacksActivity.ioDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
+        ImportRecipePacksActivity.mainDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
+
+        val controller = Robolectric.buildActivity(ImportRecipePacksActivity::class.java)
+            .create().start().resume()
+        try {
+            val activity = controller.get()
+            activity.importPack("seeds/missing_test_pack.json", "Test")
+            assertThat(ShadowToast.getTextOfLatestToast()).isNotNull()
+        } finally {
+            controller.destroy()
+            AppDatabase.closeInstance()
         }
     }
 }

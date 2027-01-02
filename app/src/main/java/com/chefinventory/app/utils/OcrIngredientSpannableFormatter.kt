@@ -171,8 +171,10 @@ object OcrIngredientSpannableFormatter {
      * Ouvre [EditIngredientActivity] en transmettant le nom d'ingrédient pré-rempli.
      */
     internal fun openEditIngredientActivity(context: Context, ingredientName: String) {
-        val intent = Intent(context, EditIngredientActivity::class.java).apply {
-            putExtra(EditIngredientActivity.EXTRA_PREFILLED_NAME, ingredientName)
+        val intent = EditIngredientActivity.createPrefilledIntent(
+            context = context,
+            prefilledName = ingredientName
+        ).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }
         context.startActivity(intent)

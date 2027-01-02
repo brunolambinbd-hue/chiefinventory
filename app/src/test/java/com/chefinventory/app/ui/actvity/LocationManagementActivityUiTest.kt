@@ -215,7 +215,13 @@ class LocationManagementActivityUiTest {
             val frigoHolder = recyclerView.findViewHolderForAdapterPosition(0)
                 as LocationAdapter.LocationViewHolder
 
-            // 2. Option 0 : Renommer (nom vide puis nouveau nom)
+            // 2. Option 0 : Renommer (nom blanc ignoré puis nouveau nom valide)
+            openLocationOption(frigoHolder, 0)
+            val blankRenameDialog = ShadowAlertDialog.getLatestDialog() as AlertDialog
+            findEditText(blankRenameDialog)!!.setText("   ")
+            blankRenameDialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+
             openLocationOption(frigoHolder, 0)
             val renameDialog = ShadowAlertDialog.getLatestDialog() as AlertDialog
             findEditText(renameDialog)!!.setText("Réfrigérateur")

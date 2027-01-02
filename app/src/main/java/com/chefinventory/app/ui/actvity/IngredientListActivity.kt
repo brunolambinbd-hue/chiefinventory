@@ -370,9 +370,7 @@ class IngredientListActivity : AppCompatActivity() {
          * Construit l'[Intent] d'édition d'un ingrédient existant dans [EditIngredientActivity].
          */
         internal fun createEditIngredientIntent(context: Context, ingredientId: Long): Intent =
-            Intent(context, EditIngredientActivity::class.java).apply {
-                putExtra(EditIngredientActivity.EXTRA_INGREDIENT_ID, ingredientId)
-            }
+            EditIngredientActivity.createIntent(context = context, ingredientId = ingredientId)
 
         /**
          * Construit l'[Intent] de création d'un ingrédient pré-rempli selon l'onglet, le tiroir ou l'emplacement focalisé.
@@ -386,24 +384,22 @@ class IngredientListActivity : AppCompatActivity() {
             selectedSubLocationExactOnly: Boolean,
             ingredientLocations: List<Location>,
             locationNamesMap: Map<Long, String>
-        ): Intent = Intent(context, EditIngredientActivity::class.java).apply {
+        ): Intent {
             val activeDrawerId = selectedSubLocationId?.takeIf { !selectedSubLocationExactOnly }
             val targetLocationId = focusedLocationId
                 ?: activeDrawerId
                 ?: resolveDefaultLocationIdForFilter(selectedLocationFilter, ingredientLocations)
-            if (targetLocationId != null) {
-                putExtra(EditIngredientActivity.EXTRA_LOCATION_ID, targetLocationId)
-            }
-
             val policyFilter = if (focusedLocationId != null) {
                 val focusedPath = locationNamesMap[focusedLocationId] ?: focusedLocationName.orEmpty()
                 resolveLocationBucket(focusedPath)
             } else {
                 selectedLocationFilter
             }
-            resolveDefaultStockPolicyForFilter(policyFilter)?.let { policy ->
-                putExtra(EditIngredientActivity.EXTRA_STOCK_POLICY, policy)
-            }
+            return EditIngredientActivity.createIntent(
+                context = context,
+                locationId = targetLocationId,
+                stockPolicy = resolveDefaultStockPolicyForFilter(policyFilter)
+            )
         }
 
         /**
