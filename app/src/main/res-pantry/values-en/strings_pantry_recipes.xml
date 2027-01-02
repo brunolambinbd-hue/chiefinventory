@@ -29,6 +29,19 @@
     <!-- RECIPE AUDIT REPORT -->
     <string name="recipe_audit_clip_label">Recipe Audit Report</string>
     <string name="recipe_audit_toast_copied">Audit report copied to clipboard!</string>
+    <string name="recipe_audit_toast_copy_failed">Unable to copy audit report.</string>
+    <string name="recipe_audit_toolbar_title">📊 Recipe Audit Report</string>
+    <string name="recipe_audit_btn_copy">COPY AUDIT REPORT 📋</string>
+    <string name="recipe_audit_card_title">Overall Recipe Book Health</string>
+    <string name="recipe_audit_section_missing_ingredients">⚠️ Recipes without ingredients:</string>
+    <string name="recipe_audit_section_missing_instructions">⚠️ Recipes without instructions:</string>
+    <string name="recipe_audit_section_missing_categories">⚠️ Recipes without category:</string>
+    <string name="recipe_audit_report_banner">=== CHEFINVENTORY RECIPE AUDIT REPORT ===</string>
+    <string name="recipe_audit_report_health_format">Overall health: %1$d / %2$d compliant recipes (%3$d%%)</string>
+    <string name="recipe_audit_report_missing_ingredients_header">⚠️ Recipes without ingredients (%1$d):</string>
+    <string name="recipe_audit_report_missing_instructions_header">⚠️ Recipes without instructions (%1$d):</string>
+    <string name="recipe_audit_report_missing_categories_header">⚠️ Recipes without category (%1$d):</string>
+    <string name="recipe_audit_report_none">• None</string>
     <string name="recipe_audit_health_status">🟢 %1$d / %2$d compliant and complete recipes (%3$d%%)</string>
     <string name="recipe_audit_no_missing_ingredients">• None (100%% with ingredients)</string>
     <string name="recipe_audit_no_missing_instructions">• None (100%% with instructions)</string>
@@ -81,5 +94,24 @@
     <string name="search_recipe_title">🔍 What to Cook (by My Recipes)?</string>
     <string name="search_recipe_hint">Search a recipe or an ingredient…</string>
     <string name="search_recipe_no_results">No recipes found</string>
+
+    <!-- IMPORT WEB RECIPE -->
+    <string name="import_web_recipe_title">🌐 Import a Web Recipe</string>
+    <string name="import_web_recipe_url_hint">Paste recipe URL (e.g. Marmiton, 750g…)</string>
+    <string name="import_web_recipe_btn_import">IMPORT</string>
+    <string name="import_web_recipe_section_ingredients">Ingredients:</string>
+    <string name="import_web_recipe_section_instructions">Instructions:</string>
+    <string name="import_web_recipe_btn_save">SAVE TO MY RECIPES</string>
+    <string name="import_web_recipe_toast_invalid_url">Please paste a valid URL</string>
+    <string name="import_web_recipe_toast_extract_failed">Unable to extract the recipe from this URL</string>
+    <string name="import_web_recipe_toast_saved">Recipe “%1$s” saved successfully!</string>
+    <string name="import_web_recipe_toast_save_failed">Error while saving the recipe</string>
+    <string name="import_web_recipe_meta_category">Category: %1$s</string>
+    <string name="import_web_recipe_meta_prep">Prep: %1$s min</string>
+    <string name="import_web_recipe_meta_cook">Cook: %1$s min</string>
+    <string name="import_web_recipe_meta_servings">Servings: %1$s</string>
+    <string name="import_web_recipe_no_ingredients">No ingredients extracted</string>
+    <string name="import_web_recipe_no_instructions">No instructions extracted</string>
+    <string name="import_web_recipe_default_title">Web Recipe</string>
 
 </resources>

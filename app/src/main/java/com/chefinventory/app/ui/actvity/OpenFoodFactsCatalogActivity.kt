@@ -1,5 +1,6 @@
 package com.chefinventory.app.ui.actvity
 
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Typeface
@@ -17,10 +18,13 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.chefinventory.app.R
 import com.chefinventory.app.data.AppDatabase
 import com.chefinventory.app.databinding.ActivityOpenFoodFactsCatalogBinding
+import com.chefinventory.app.model.OpenFoodFactsTaxonomy
 import com.chefinventory.app.repo.IngredientRepository
 import com.chefinventory.app.repository.OpenFoodFactsRepository
 import com.chefinventory.app.ui.adapter.OpenFoodFactsCatalogAdapter
 import com.chefinventory.app.ui.viewmodel.OpenFoodFactsCatalogViewModel
+import com.chefinventory.app.utils.TraceMessages
+import com.parabd.lib.traceability.utils.LogManager
 
 /**
  * Écran d'IHM de consultation et recherche dans le Catalogue Open Food Facts (Niveau 2).
@@ -28,15 +32,50 @@ import com.chefinventory.app.ui.viewmodel.OpenFoodFactsCatalogViewModel
 class OpenFoodFactsCatalogActivity : AppCompatActivity() {
 
     companion object {
-        /** Allows layout/inset Robolectric UI tests to skip asynchronous SQLite disk loading. */
-        @Volatile
-        internal var skipAutoLoadForTests: Boolean = false
+        private const val TAG = "OpenFoodFactsCatalog"
+        internal const val ALL_LETTERS_SYMBOL = "★"
+
+        /**
+         * Construit un [Intent] explicite pour ouvrir [OpenFoodFactsCatalogActivity].
+         */
+        fun createIntent(context: Context): Intent =
+            Intent(context, OpenFoodFactsCatalogActivity::class.java)
+
+        /**
+         * Construit l'[Intent] de navigation vers [OpenFoodFactsProductDetailActivity] pour [item].
+         */
+        internal fun createProductDetailIntent(
+            context: Context,
+            item: OpenFoodFactsTaxonomy
+        ): Intent = OpenFoodFactsProductDetailActivity.createIntentForTaxonomy(
+            context = context,
+            taxonomyId = item.id,
+            cleanName = item.cleanName,
+            category = item.category
+        )
+
+        /**
+         * Convertit le symbole sélectionné dans la barre latérale A-Z en filtre lettre (`null` pour [ALL_LETTERS_SYMBOL]).
+         */
+        internal fun resolveAlphabetFilter(letter: String): String? =
+            if (letter == ALL_LETTERS_SYMBOL) null else letter
+
+        /**
+         * Vérifie si un statut d'importation est `null`, vide ou égal au jeton littéral `"null"`.
+         */
+        internal fun isBlankImportStatus(status: String?): Boolean =
+            status == null || status.trim().isEmpty() || status == "null"
+
+        /**
+         * Normalise une requête de recherche nullable issue de `SearchView`.
+         */
+        internal fun normalizeSearchQuery(query: String?): String = query.orEmpty()
     }
 
     private lateinit var binding: ActivityOpenFoodFactsCatalogBinding
     private lateinit var viewModel: OpenFoodFactsCatalogViewModel
     private lateinit var adapter: OpenFoodFactsCatalogAdapter
-    private var selectedLetterTextView: TextView? = null
+    private lateinit var selectedLetterTextView: TextView
 
     /**
      * Initializes Edge-to-Edge insets, toolbar, search, category chips, alphabet sidebar, and catalog loading.
@@ -47,6 +86,7 @@ class OpenFoodFactsCatalogActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityOpenFoodFactsCatalogBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        LogManager.i(TAG, TraceMessages.OpenFoodFactsCatalog.SCREEN_OPENED)
 
         val isNightMode = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
@@ -63,17 +103,16 @@ class OpenFoodFactsCatalogActivity : AppCompatActivity() {
         setupToolbar()
         setupRecyclerView()
         setupAlphabetSidebar()
-        if (!skipAutoLoadForTests) {
-            val database = AppDatabase.getDatabase(this)
-            val offRepository = OpenFoodFactsRepository(database.openFoodFactsDao())
-            val ingredientRepository = IngredientRepository(database.ingredientDao())
-            viewModel = OpenFoodFactsCatalogViewModel(offRepository, ingredientRepository)
 
-            setupCategoryChips()
-            setupSearchView()
-            observeViewModel()
-            viewModel.loadInitialData(this)
-        }
+        val database = AppDatabase.getDatabase(this)
+        val offRepository = OpenFoodFactsRepository(database.openFoodFactsDao())
+        val ingredientRepository = IngredientRepository(database.ingredientDao())
+        viewModel = OpenFoodFactsCatalogViewModel(offRepository, ingredientRepository)
+
+        setupCategoryChips()
+        setupSearchView()
+        observeViewModel()
+        viewModel.loadInitialData(this)
     }
 
     /**
@@ -93,14 +132,20 @@ class OpenFoodFactsCatalogActivity : AppCompatActivity() {
     private fun setupRecyclerView() {
         adapter = OpenFoodFactsCatalogAdapter(
             onItemClick = { taxonomyItem ->
-                val intent = Intent(this, OpenFoodFactsProductDetailActivity::class.java).apply {
-                    putExtra(OpenFoodFactsProductDetailActivity.EXTRA_TAXONOMY_ID, taxonomyItem.id)
-                    putExtra(OpenFoodFactsProductDetailActivity.EXTRA_CLEAN_NAME, taxonomyItem.cleanName)
-                    putExtra(OpenFoodFactsProductDetailActivity.EXTRA_CATEGORY, taxonomyItem.category)
-                }
-                startActivity(intent)
+                LogManager.i(
+                    TAG,
+                    TraceMessages.OpenFoodFactsCatalog.openingProductDetail(
+                        taxonomyItem.id,
+                        taxonomyItem.cleanName
+                    )
+                )
+                startActivity(createProductDetailIntent(this, taxonomyItem))
             },
             onAddToPantryClick = { taxonomyItem ->
+                LogManager.i(
+                    TAG,
+                    TraceMessages.OpenFoodFactsCatalog.importingToPantry(taxonomyItem.cleanName)
+                )
                 viewModel.importToPantry(taxonomyItem)
             }
         )
@@ -142,7 +187,7 @@ class OpenFoodFactsCatalogActivity : AppCompatActivity() {
         val activeColor = ContextCompat.getColor(this, R.color.colorPrimary)
         val inactiveColor = ContextCompat.getColor(this, android.R.color.darker_gray)
 
-        val letters = listOf("★") + ('A'..'Z').map { it.toString() }
+        val letters = listOf(ALL_LETTERS_SYMBOL) + ('A'..'Z').map { it.toString() }
         for (letter in letters) {
             val tv = TextView(this).apply {
                 text = letter
@@ -150,17 +195,15 @@ class OpenFoodFactsCatalogActivity : AppCompatActivity() {
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
                 setPadding(4, 2, 4, 2)
-                setTextColor(if (letter == "★") activeColor else inactiveColor)
+                setTextColor(if (letter == ALL_LETTERS_SYMBOL) activeColor else inactiveColor)
                 setOnClickListener {
-                    selectedLetterTextView?.setTextColor(inactiveColor)
+                    selectedLetterTextView.setTextColor(inactiveColor)
                     selectedLetterTextView = this
                     this.setTextColor(activeColor)
-
-                    val filter = if (letter == "★") null else letter
-                    viewModel.filterByLetter(filter)
+                    viewModel.filterByLetter(resolveAlphabetFilter(letter))
                 }
             }
-            if (letter == "★") {
+            if (letter == ALL_LETTERS_SYMBOL) {
                 selectedLetterTextView = tv
             }
             binding.layoutAlphabetSidebar.addView(tv)
@@ -173,12 +216,12 @@ class OpenFoodFactsCatalogActivity : AppCompatActivity() {
     private fun setupSearchView() {
         binding.searchView.setOnQueryTextListener(object : androidx.appcompat.widget.SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String?): Boolean {
-                viewModel.search(query ?: "")
+                viewModel.search(normalizeSearchQuery(query))
                 return true
             }
 
             override fun onQueryTextChange(newText: String?): Boolean {
-                viewModel.search(newText ?: "")
+                viewModel.search(normalizeSearchQuery(newText))
                 return true
             }
         })
@@ -197,19 +240,10 @@ class OpenFoodFactsCatalogActivity : AppCompatActivity() {
         }
 
         viewModel.importStatus.observe(this) { status ->
-            if (!status.isNullOrBlankStatus()) {
+            if (!isBlankImportStatus(status)) {
                 Toast.makeText(this, status, Toast.LENGTH_SHORT).show()
                 viewModel.clearImportStatus()
             }
         }
-    }
-
-    /**
-     * Checks whether this nullable string is `null`, blank, or the literal `"null"` token.
-     *
-     * @return `true` if the string has no meaningful content.
-     */
-    private fun String?.isNullOrBlankStatus(): Boolean {
-        return this == null || this.trim().isEmpty() || this == "null"
     }
 }

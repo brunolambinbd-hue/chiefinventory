@@ -1,5 +1,7 @@
 package com.chefinventory.app.ui.actvity
 
+import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.MenuItem
@@ -12,15 +14,115 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import coil.load
 import com.chefinventory.app.ChefInventoryApplication
+import com.chefinventory.app.R
+import com.chefinventory.app.data.AppDatabase
 import com.chefinventory.app.databinding.ActivityImportWebRecipeBinding
+import com.chefinventory.app.model.Location
 import com.chefinventory.app.model.Recipe
 import com.chefinventory.app.utils.RecipeShoppingBeautifier
+import com.chefinventory.app.utils.TraceMessages
 import com.chefinventory.app.utils.WebRecipeImporter
+import com.parabd.lib.traceability.utils.LogManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/**
+ * Écran d'importation de recettes Web (URL saisie manuellement ou reçue via `ACTION_SEND`),
+ * avec aperçu avant enregistrement dans la base Room locale.
+ */
 class ImportWebRecipeActivity : AppCompatActivity() {
+
+    companion object {
+        private const val TAG = "ImportWebRecipe"
+        private val URL_REGEX = Regex("https?://[\\w\\d.\\-_~:/?#\\[\\]@!$&'()*+,;=%]+")
+
+        /** Hook injectable pour les tests unitaires et instrumentés sans appel réseau réel. */
+        @Volatile
+        internal var recipeFetcherOverride: (suspend (String) -> WebRecipeImporter.WebRecipeResult)? = null
+
+        /**
+         * Construit un [Intent] explicite pour ouvrir [ImportWebRecipeActivity].
+         */
+        fun createIntent(context: Context): Intent =
+            Intent(context, ImportWebRecipeActivity::class.java)
+
+        /**
+         * Extrait la première URL HTTP(S) présente dans un texte partagé, ou renvoie le texte nettoyé.
+         */
+        fun extractUrlFromSharedText(text: String): String {
+            val matcher = URL_REGEX.find(text)
+            return matcher?.value?.trim() ?: text.trim()
+        }
+
+        /**
+         * Extrait une URL non vide depuis un [Intent] de partage `ACTION_SEND` (`text/plain`), ou `null`.
+         */
+        internal fun extractSharedUrlFromIntent(intent: Intent?): String? {
+            if (intent == null || intent.action != Intent.ACTION_SEND || intent.type != "text/plain") {
+                return null
+            }
+            val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+            val extractedUrl = extractUrlFromSharedText(sharedText)
+            return extractedUrl.ifBlank { null }
+        }
+
+        /**
+         * Concatène les métadonnées non vides (catégorie, préparation, cuisson, portions) avec ` | `.
+         */
+        internal fun formatPreviewMetadata(
+            categoryLabel: String?,
+            prepLabel: String?,
+            cookLabel: String?,
+            servingsLabel: String?
+        ): String = listOfNotNull(categoryLabel, prepLabel, cookLabel, servingsLabel)
+            .filter { it.isNotBlank() }
+            .joinToString(" | ")
+
+        /**
+         * Formate la liste d'ingrédients extraits en liste à puces ou retourne [emptyText].
+         */
+        internal fun formatPreviewIngredients(ingredients: List<String>, emptyText: String): String =
+            if (ingredients.isNotEmpty()) {
+                ingredients.joinToString("\n") { "• $it" }
+            } else {
+                emptyText
+            }
+
+        /**
+         * Formate les instructions extraites en étapes numérotées ou retourne [emptyText].
+         */
+        internal fun formatPreviewInstructions(instructions: List<String>, emptyText: String): String =
+            if (instructions.isNotEmpty()) {
+                instructions.mapIndexed { index, inst -> "${index + 1}. $inst" }.joinToString("\n\n")
+            } else {
+                emptyText
+            }
+
+        /**
+         * Construit l'entité Room [Recipe] à partir d'un [WebRecipeImporter.WebRecipeResult] et des emplacements [locations].
+         */
+        internal fun buildRecipeEntity(
+            result: WebRecipeImporter.WebRecipeResult,
+            locations: List<Location>,
+            fallbackTitle: String
+        ): Recipe {
+            val matchedCat = result.category?.let { catName ->
+                locations.find { it.name.equals(catName, ignoreCase = true) }
+            }
+            return Recipe(
+                title = result.title?.takeIf { it.isNotBlank() } ?: fallbackTitle,
+                instructions = result.instructions.joinToString("\n\n"),
+                preparationTimeMinutes = result.prepTimeMinutes?.toIntOrNull(),
+                cookingTimeMinutes = result.cookTimeMinutes?.toIntOrNull(),
+                servings = result.servings?.toIntOrNull(),
+                imageUri = result.imageUrl,
+                source = result.sourceUrl,
+                locationId = matchedCat?.id
+            )
+        }
+    }
 
     private lateinit var binding: ActivityImportWebRecipeBinding
     private var lastResult: WebRecipeImporter.WebRecipeResult? = null
@@ -34,6 +136,7 @@ class ImportWebRecipeActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityImportWebRecipeBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        LogManager.i(TAG, TraceMessages.ImportWebRecipe.SCREEN_OPENED)
 
         val isNightMode = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
@@ -53,7 +156,8 @@ class ImportWebRecipeActivity : AppCompatActivity() {
         binding.btnImportUrl.setOnClickListener {
             val url = binding.etRecipeUrl.text.toString().trim()
             if (url.isBlank()) {
-                Toast.makeText(this, "Veuillez coller une URL valide", Toast.LENGTH_SHORT).show()
+                LogManager.w(TAG, TraceMessages.ImportWebRecipe.EMPTY_URL_REJECTED)
+                Toast.makeText(this, getString(R.string.import_web_recipe_toast_invalid_url), Toast.LENGTH_SHORT).show()
             } else {
                 fetchWebRecipe(url)
             }
@@ -67,31 +171,62 @@ class ImportWebRecipeActivity : AppCompatActivity() {
     }
 
     private fun handleShareIntent() {
-        val action = intent?.action
-        val type = intent?.type
-        if (android.content.Intent.ACTION_SEND == action && type != null && "text/plain" == type) {
-            val sharedText = intent.getStringExtra(android.content.Intent.EXTRA_TEXT) ?: ""
-            val extractedUrl = extractUrlFromSharedText(sharedText)
-            if (extractedUrl.isNotBlank()) {
-                binding.etRecipeUrl.setText(extractedUrl)
-                fetchWebRecipe(extractedUrl)
-            }
-        }
+        val extractedUrl = extractSharedUrlFromIntent(intent) ?: return
+        LogManager.i(TAG, TraceMessages.ImportWebRecipe.SHARE_INTENT_RECEIVED)
+        binding.etRecipeUrl.setText(extractedUrl)
+        fetchWebRecipe(extractedUrl)
     }
 
     private fun fetchWebRecipe(url: String) {
         binding.progressBar.visibility = View.VISIBLE
         binding.scrollPreview.visibility = View.GONE
+        LogManager.i(TAG, TraceMessages.ImportWebRecipe.FETCH_STARTED)
 
         lifecycleScope.launch(Dispatchers.IO) {
-            val result = WebRecipeImporter.importFromUrl(url)
-            withContext(Dispatchers.Main) {
-                binding.progressBar.visibility = View.GONE
-                if (result.title.isNullOrBlank()) {
-                    Toast.makeText(this@ImportWebRecipeActivity, "Impossible d'extraire la recette depuis cette URL", Toast.LENGTH_SHORT).show()
+            try {
+                val fetcher = recipeFetcherOverride
+                val result = if (fetcher != null) {
+                    fetcher(url)
                 } else {
-                    lastResult = result
-                    displayPreview(result)
+                    WebRecipeImporter.importFromUrl(url)
+                }
+                withContext(Dispatchers.Main) {
+                    binding.progressBar.visibility = View.GONE
+                    if (result.title.isNullOrBlank()) {
+                        LogManager.w(TAG, TraceMessages.ImportWebRecipe.FETCH_NO_TITLE)
+                        Toast.makeText(
+                            this@ImportWebRecipeActivity,
+                            getString(R.string.import_web_recipe_toast_extract_failed),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        LogManager.i(
+                            TAG,
+                            TraceMessages.ImportWebRecipe.fetchSucceeded(
+                                result.ingredients.size,
+                                result.instructions.size
+                            )
+                        )
+                        lastResult = result
+                        displayPreview(result)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LogManager.e(
+                    tag = TAG,
+                    prefix = TraceMessages.ImportWebRecipe.FETCH_FAILED,
+                    throwable = e,
+                    fallbackMessage = TraceMessages.ImportWebRecipe.FETCH_FALLBACK
+                )
+                withContext(Dispatchers.Main) {
+                    binding.progressBar.visibility = View.GONE
+                    Toast.makeText(
+                        this@ImportWebRecipeActivity,
+                        getString(R.string.import_web_recipe_toast_extract_failed),
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             }
         }
@@ -101,11 +236,12 @@ class ImportWebRecipeActivity : AppCompatActivity() {
         binding.scrollPreview.visibility = View.VISIBLE
         binding.tvPreviewTitle.text = result.title
 
-        val catStr = result.category?.let { "Catégorie: $it" } ?: ""
-        val prep = result.prepTimeMinutes?.let { "Prép: ${it}min" } ?: ""
-        val cook = result.cookTimeMinutes?.let { "Cuisson: ${it}min" } ?: ""
-        val serv = result.servings?.let { "Portions: $it" } ?: ""
-        binding.tvPreviewMetadata.text = listOf(catStr, prep, cook, serv).filter { it.isNotBlank() }.joinToString(" | ")
+        binding.tvPreviewMetadata.text = formatPreviewMetadata(
+            categoryLabel = result.category?.let { getString(R.string.import_web_recipe_meta_category, it) },
+            prepLabel = result.prepTimeMinutes?.let { getString(R.string.import_web_recipe_meta_prep, it) },
+            cookLabel = result.cookTimeMinutes?.let { getString(R.string.import_web_recipe_meta_cook, it) },
+            servingsLabel = result.servings?.let { getString(R.string.import_web_recipe_meta_servings, it) }
+        )
 
         if (!result.imageUrl.isNullOrBlank()) {
             binding.ivRecipeImage.visibility = View.VISIBLE
@@ -114,62 +250,67 @@ class ImportWebRecipeActivity : AppCompatActivity() {
             binding.ivRecipeImage.visibility = View.GONE
         }
 
-        binding.tvPreviewIngredients.text = if (result.ingredients.isNotEmpty()) {
-            result.ingredients.joinToString("\n") { "• $it" }
-        } else {
-            "Aucun ingrédient extrait"
-        }
-
-        binding.tvPreviewInstructions.text = if (result.instructions.isNotEmpty()) {
-            result.instructions.mapIndexed { index, inst -> "${index + 1}. $inst" }.joinToString("\n\n")
-        } else {
-            "Aucune instruction extraite"
-        }
+        binding.tvPreviewIngredients.text = formatPreviewIngredients(
+            result.ingredients,
+            getString(R.string.import_web_recipe_no_ingredients)
+        )
+        binding.tvPreviewInstructions.text = formatPreviewInstructions(
+            result.instructions,
+            getString(R.string.import_web_recipe_no_instructions)
+        )
     }
 
-    private fun saveRecipeToDatabase() {
+    internal fun saveRecipeToDatabase() {
         val result = lastResult ?: return
         val app = application as ChefInventoryApplication
 
         lifecycleScope.launch(Dispatchers.IO) {
-            val prepMinutes = result.prepTimeMinutes?.toIntOrNull()
-            val cookMinutes = result.cookTimeMinutes?.toIntOrNull()
-            val servingsInt = result.servings?.toIntOrNull()
-
-            val db = com.chefinventory.app.data.AppDatabase.getDatabase(this@ImportWebRecipeActivity)
-            val locations = db.locationDao().getAllSync()
-            val matchedCat = result.category?.let { catName ->
-                locations.find { it.name.equals(catName, ignoreCase = true) }
-            }
-
-            val recipe = Recipe(
-                title = result.title ?: "Recette Web",
-                instructions = result.instructions.joinToString("\n\n"),
-                preparationTimeMinutes = prepMinutes,
-                cookingTimeMinutes = cookMinutes,
-                servings = servingsInt,
-                imageUri = result.imageUrl,
-                source = result.sourceUrl,
-                locationId = matchedCat?.id
-            )
-
-            val recipeId = app.recipeRepository.insertRecipe(recipe)
-
-            val culinaryUnits = RecipeShoppingBeautifier.loadCulinaryUnits(this@ImportWebRecipeActivity)
-            val recipeIngredients = result.ingredients.flatMap { rawIng ->
-                RecipeShoppingBeautifier.parseToRecipeIngredients(
-                    rawLine = rawIng,
-                    recipeId = recipeId,
-                    context = this@ImportWebRecipeActivity,
-                    culinaryUnits = culinaryUnits
+            try {
+                val db = AppDatabase.getDatabase(this@ImportWebRecipeActivity)
+                val locations = db.locationDao().getAllSync()
+                val recipe = buildRecipeEntity(
+                    result = result,
+                    locations = locations,
+                    fallbackTitle = getString(R.string.import_web_recipe_default_title)
                 )
-            }
 
-            app.recipeRepository.insertRecipeIngredients(recipeIngredients)
+                val recipeId = app.recipeRepository.insertRecipe(recipe)
+                val culinaryUnits = RecipeShoppingBeautifier.loadCulinaryUnits(this@ImportWebRecipeActivity)
+                val recipeIngredients = result.ingredients.flatMap { rawIng ->
+                    RecipeShoppingBeautifier.parseToRecipeIngredients(
+                        rawLine = rawIng,
+                        recipeId = recipeId,
+                        context = this@ImportWebRecipeActivity,
+                        culinaryUnits = culinaryUnits
+                    )
+                }
+                app.recipeRepository.insertRecipeIngredients(recipeIngredients)
 
-            withContext(Dispatchers.Main) {
-                Toast.makeText(this@ImportWebRecipeActivity, "Recette '${result.title}' enregistrée avec succès !", Toast.LENGTH_SHORT).show()
-                finish()
+                LogManager.i(TAG, TraceMessages.ImportWebRecipe.recipeSaved(recipeId, recipeIngredients.size))
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        this@ImportWebRecipeActivity,
+                        getString(R.string.import_web_recipe_toast_saved, recipe.title),
+                        Toast.LENGTH_LONG
+                    ).show()
+                    finish()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LogManager.e(
+                    tag = TAG,
+                    prefix = TraceMessages.ImportWebRecipe.SAVE_FAILED,
+                    throwable = e,
+                    fallbackMessage = TraceMessages.ImportWebRecipe.SAVE_FALLBACK
+                )
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        this@ImportWebRecipeActivity,
+                        getString(R.string.import_web_recipe_toast_save_failed),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
             }
         }
     }
@@ -186,12 +327,5 @@ class ImportWebRecipeActivity : AppCompatActivity() {
             return true
         }
         return super.onOptionsItemSelected(item)
-    }
-
-    companion object {
-        fun extractUrlFromSharedText(text: String): String {
-            val matcher = Regex("https?://[\\w\\d.\\-_~:/?#\\[\\]@!$&'()*+,;=%]+").find(text)
-            return matcher?.value?.trim() ?: text.trim()
-        }
     }
 }

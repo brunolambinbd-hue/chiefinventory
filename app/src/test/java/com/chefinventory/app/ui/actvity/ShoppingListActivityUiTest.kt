@@ -1,59 +1,128 @@
 package com.chefinventory.app.ui.actvity
 
 import android.content.Context
+import android.os.Looper
 import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.CheckBox
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.ActionBar
+import androidx.lifecycle.MutableLiveData
+import androidx.recyclerview.widget.ConcatAdapter
+import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ApplicationProvider
+import com.chefinventory.app.ChefInventoryApplication
 import com.chefinventory.app.R
+import com.chefinventory.app.dao.IngredientDao
+import com.chefinventory.app.dao.RecipeShoppingItemDao
 import com.chefinventory.app.data.AppDatabase
+import com.chefinventory.app.model.Ingredient
+import com.chefinventory.app.model.RecipeShoppingItem
+import com.chefinventory.app.model.StockPolicy
+import com.chefinventory.app.ui.adapter.RecipeShoppingItemAdapter
+import com.chefinventory.app.ui.adapter.ShoppingListAdapter
+import com.chefinventory.app.utils.TraceMessages
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import com.parabd.lib.traceability.CoveredRequirement
+import com.parabd.lib.traceability.utils.BreadcrumbManager
+import com.parabd.lib.traceability.utils.LogManager
+import com.parabd.lib.traceability.utils.TdoAssertions
+import com.parabd.lib.traceability.utils.TraceConstants
+import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import org.robolectric.fakes.RoboMenu
 import org.robolectric.fakes.RoboMenuItem
 
 /**
- * Tests unitaires vérifiant la flèche de retour dans la toolbar et la localisation FR/EN
- * de [ShoppingListActivity].
+ * Tests UI locaux (Robolectric) de [ShoppingListActivity] :
+ * observers LiveData, `onResume()`, état vide vs peuplé, callbacks adapters (coche, clic, photo, recette),
+ * menu `action_clear_checked`, localisation FR/EN, flèche retour et breadcrumbs TDO.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "fr")
 class ShoppingListActivityUiTest {
 
+    private lateinit var app: ChefInventoryApplication
+    private lateinit var context: Context
+    private lateinit var allIngredientsLive: MutableLiveData<List<Ingredient>>
+    private lateinit var outOfStockLive: MutableLiveData<List<Ingredient>>
+    private lateinit var recipeShoppingLive: MutableLiveData<List<RecipeShoppingItem>>
+    private lateinit var mockIngredientDao: IngredientDao
+    private lateinit var mockRecipeShoppingDao: RecipeShoppingItemDao
+
+    @Before
+    fun setUp() {
+        BreadcrumbManager.clear()
+        LogManager.forceLoggable = false
+        app = ApplicationProvider.getApplicationContext()
+        context = app
+        context.setTheme(R.style.Theme_ChefInventory)
+
+        allIngredientsLive = MutableLiveData(emptyList())
+        outOfStockLive = MutableLiveData(emptyList())
+        recipeShoppingLive = MutableLiveData(emptyList())
+
+        mockIngredientDao = mock()
+        mockRecipeShoppingDao = mock()
+        val mockDb = mock<AppDatabase>()
+
+        whenever(mockIngredientDao.getAll()).thenReturn(allIngredientsLive)
+        whenever(mockIngredientDao.getOutOfStockIngredients()).thenReturn(outOfStockLive)
+        whenever(mockRecipeShoppingDao.getAll()).thenReturn(recipeShoppingLive)
+        runBlocking {
+            whenever(mockIngredientDao.getAllSync()).thenReturn(emptyList())
+            whenever(mockRecipeShoppingDao.getAllSync()).thenReturn(emptyList())
+        }
+        whenever(mockDb.ingredientDao()).thenReturn(mockIngredientDao)
+        whenever(mockDb.recipeShoppingItemDao()).thenReturn(mockRecipeShoppingDao)
+        whenever(mockDb.locationDao()).thenReturn(mock())
+
+        AppDatabase.setInstanceForTesting(mockDb)
+    }
+
     @After
     fun tearDown() {
+        BreadcrumbManager.clear()
+        LogManager.forceLoggable = null
+        app.resetRepositories()
         AppDatabase.closeInstance()
     }
 
     @Test
     fun testShoppingListActivity_ShowsBackArrowAndFinishesOnHomeClick() {
-        val controller = Robolectric.buildActivity(ShoppingListActivity::class.java)
-            .create()
+        val controller = Robolectric.buildActivity(
+            ShoppingListActivity::class.java,
+            ShoppingListActivity.createIntent(context)
+        ).create().start().resume()
         val activity = controller.get()
 
         try {
             val actionBar = activity.supportActionBar
-            assertWithMessage("ShoppingListActivity doit configurer supportActionBar")
-                .that(actionBar)
-                .isNotNull()
-
+            assertThat(actionBar).isNotNull()
             val hasHomeAsUp = (actionBar!!.displayOptions and ActionBar.DISPLAY_HOME_AS_UP) != 0
-            assertWithMessage("La flèche de retour (DISPLAY_HOME_AS_UP) doit être activée dans la toolbar")
-                .that(hasHomeAsUp)
-                .isTrue()
+            assertThat(hasHomeAsUp).isTrue()
 
-            val handled = activity.onOptionsItemSelected(RoboMenuItem(android.R.id.home))
-            assertWithMessage("Le clic sur la flèche retour doit être consommé et fermer l'écran")
-                .that(handled)
-                .isTrue()
-            assertWithMessage("ShoppingListActivity doit se fermer au clic sur la flèche retour")
-                .that(activity.isFinishing)
-                .isTrue()
+            TdoAssertions.assertBreadcrumbEmitted(
+                TraceConstants.EXPECTED,
+                TraceMessages.ShoppingList.SCREEN_OPENED
+            )
+
+            assertThat(activity.onOptionsItemSelected(RoboMenuItem(android.R.id.home))).isTrue()
+            assertThat(activity.isFinishing).isTrue()
         } finally {
             controller.destroy()
         }
@@ -69,150 +138,240 @@ class ShoppingListActivityUiTest {
         val toolbar = root.findViewById<MaterialToolbar>(R.id.toolbar)
         val tvEmpty = root.findViewById<TextView>(R.id.tvEmptyState)
 
-        assertWithMessage("Le titre de la toolbar ne doit pas rester hardcodé en français en locale EN")
-            .that(toolbar.title.toString())
-            .contains("Shopping List")
-        assertWithMessage("Le message d'état vide ne doit pas rester hardcodé en français en locale EN")
-            .that(tvEmpty.text.toString())
-            .contains("pantry")
+        assertThat(toolbar.title.toString()).contains("Shopping List")
+        assertThat(tvEmpty.text.toString()).contains("pantry")
     }
 
     @Test
-    fun testShoppingListActivity_MenuClearCheckedVisibilityAndAction() {
-        val controller = Robolectric.buildActivity(ShoppingListActivity::class.java)
-            .create()
+    @CoveredRequirement("6.1.1.9")
+    fun observersAndAdapterCallbacks_driveEmptyStateMenusClicksAndToggles() {
+        val controller = Robolectric.buildActivity(
+            ShoppingListActivity::class.java,
+            ShoppingListActivity.createIntent(context)
+        ).create().start().resume()
         val activity = controller.get()
 
         try {
-            val menu = org.robolectric.fakes.RoboMenu(activity)
-            val created = activity.onCreateOptionsMenu(menu)
-            assertWithMessage("Le menu shopping_list_menu doit être inflaté")
-                .that(created)
-                .isTrue()
+            val rv = activity.findViewById<RecyclerView>(R.id.rvShoppingList)
+            val tvEmpty = activity.findViewById<TextView>(R.id.tvEmptyState)
+            val concat = rv.adapter as ConcatAdapter
 
+            // Structure ConcatAdapter : 4 sections
+            assertThat(concat.adapters).hasSize(4)
+            assertThat(concat.adapters[0]).isInstanceOf(ShoppingListAdapter::class.java)
+            assertThat(concat.adapters[1]).isInstanceOf(RecipeShoppingItemAdapter::class.java)
+            assertThat(concat.adapters[2]).isInstanceOf(ShoppingListAdapter::class.java)
+            assertThat(concat.adapters[3]).isInstanceOf(RecipeShoppingItemAdapter::class.java)
+
+            // État vide initial
+            assertThat(tvEmpty.visibility).isEqualTo(View.VISIBLE)
+            assertThat(rv.visibility).isEqualTo(View.GONE)
+
+            // Menu clear checked masqué quand aucun article barré
+            val menu = RoboMenu(activity)
+            assertThat(activity.onCreateOptionsMenu(menu)).isTrue()
             activity.onPrepareOptionsMenu(menu)
-            val clearItem = menu.findItem(R.id.action_clear_checked)
-            assertWithMessage("L'action Effacer les barrés doit exister dans le menu")
-                .that(clearItem)
-                .isNotNull()
-            assertWithMessage("L'action Effacer les barrés doit être masquée quand aucun article n'est barré")
-                .that(clearItem.isVisible)
-                .isFalse()
+            assertThat(menu.findItem(R.id.action_clear_checked).isVisible).isFalse()
 
-            val clearHandled = activity.onOptionsItemSelected(RoboMenuItem(R.id.action_clear_checked))
-            assertWithMessage("Le clic sur Effacer les barrés doit être consommé")
-                .that(clearHandled)
-                .isTrue()
+            // Injection d'un article stock + 1 article recette lié (avec photo) + 1 article recette acheté
+            val stockItem = Ingredient(
+                id = 15L,
+                name = "Lait",
+                quantity = 0.0,
+                unit = "L",
+                minThreshold = 2.0,
+                imageUri = "content://photos/lait.jpg",
+                stockPolicy = StockPolicy.PERMANENT
+            )
+            val linkedMozza = Ingredient(
+                id = 301L,
+                name = "Mozzarella",
+                imageUri = "content://photos/mozza.jpg",
+                stockPolicy = StockPolicy.ON_DEMAND
+            )
+            val recipeUnbought = RecipeShoppingItem(
+                id = 20L,
+                recipeId = 42L,
+                recipeTitle = "Lasagnes",
+                ingredientName = "Mozzarella",
+                quantity = 1.0,
+                unit = "boule",
+                isBought = false,
+                linkedIngredientId = 301L
+            )
+            val recipeBought = RecipeShoppingItem(
+                id = 21L,
+                recipeId = 42L,
+                recipeTitle = "Lasagnes",
+                ingredientName = "Basilic",
+                isBought = true
+            )
 
-            val unknownHandled = activity.onOptionsItemSelected(RoboMenuItem(99999))
-            assertWithMessage("Un item de menu inconnu ne doit pas être consommé")
-                .that(unknownHandled)
-                .isFalse()
-        } finally {
-            controller.destroy()
-        }
-    }
+            allIngredientsLive.value = listOf(stockItem, linkedMozza)
+            outOfStockLive.value = listOf(stockItem)
+            recipeShoppingLive.value = listOf(recipeUnbought, recipeBought)
+            awaitAdapterCount(rv, 3)
 
-    @Test
-    fun testOpenRecipeDetail_LaunchesEditRecipeActivityWithRecipeId() {
-        val controller = Robolectric.buildActivity(ShoppingListActivity::class.java)
-            .create()
-        val activity = controller.get()
+            assertThat(tvEmpty.visibility).isEqualTo(View.GONE)
+            assertThat(rv.visibility).isEqualTo(View.VISIBLE)
 
-        try {
-            activity.openRecipeDetail(42L)
-            val startedIntent = org.robolectric.Shadows.shadowOf(activity).nextStartedActivity
-            assertWithMessage("Le clic sur une recette doit ouvrir EditRecipeActivity")
-                .that(startedIntent?.component?.className)
-                .isEqualTo(EditRecipeActivity::class.java.name)
-            assertWithMessage("L'identifiant de recette doit être transmis dans EXTRA_RECIPE_ID")
-                .that(startedIntent?.getLongExtra(EditRecipeActivity.EXTRA_RECIPE_ID, -1L))
-                .isEqualTo(42L)
-        } finally {
-            controller.destroy()
-        }
-    }
+            // hasCheckedItems passe à true (grâce à recipeBought) -> menu clear checked visible
+            activity.onPrepareOptionsMenu(menu)
+            assertThat(menu.findItem(R.id.action_clear_checked).isVisible).isTrue()
 
-    @Test
-    fun testOpenIngredientDetailAndRecipeIngredientIntent_LaunchesEditIngredientActivity() {
-        val controller = Robolectric.buildActivity(ShoppingListActivity::class.java)
-            .create()
-        val activity = controller.get()
+            // Mesure/layout du RecyclerView pour déclencher les vrais clics sur les ViewHolders
+            rv.measure(
+                View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY)
+            )
+            rv.layout(0, 0, 1080, 1920)
 
-        try {
-            // 1. Ingrédient du stock permanent -> ouvre directement par EXTRA_INGREDIENT_ID
-            activity.openIngredientDetail(15L)
-            val stockIntent = org.robolectric.Shadows.shadowOf(activity).nextStartedActivity
-            assertWithMessage("Le clic sur un ingrédient stock doit ouvrir EditIngredientActivity")
-                .that(stockIntent?.component?.className)
-                .isEqualTo(EditIngredientActivity::class.java.name)
-            assertWithMessage("EXTRA_INGREDIENT_ID doit être transmis")
-                .that(stockIntent?.getLongExtra(EditIngredientActivity.EXTRA_INGREDIENT_ID, -1L))
+            // Position 0 = stockItem (ShoppingListAdapter)
+            val stockVh = rv.findViewHolderForAdapterPosition(0)!!.itemView
+            BreadcrumbManager.clear()
+            stockVh.findViewById<TextView>(R.id.tvItemName).performClick()
+            val stockEditIntent = Shadows.shadowOf(activity).nextStartedActivity
+            assertThat(stockEditIntent?.component?.className).isEqualTo(EditIngredientActivity::class.java.name)
+            assertThat(stockEditIntent?.getLongExtra(EditIngredientActivity.EXTRA_INGREDIENT_ID, -1L))
                 .isEqualTo(15L)
+            TdoAssertions.assertBreadcrumbEmitted(
+                TraceConstants.EXPECTED,
+                TraceMessages.ShoppingList.openingIngredient(15L)
+            )
 
-            // 2. Ingrédient recette déjà présent en stock -> ouvre sa fiche existante
-            val recipeItem = com.chefinventory.app.model.RecipeShoppingItem(
+            stockVh.findViewById<ImageView>(R.id.ivItemPhoto).performClick()
+            val stockPhotoIntent = Shadows.shadowOf(activity).nextStartedActivity
+            assertThat(stockPhotoIntent?.component?.className).isEqualTo(FullScreenImageActivity::class.java.name)
+
+            BreadcrumbManager.clear()
+            stockVh.findViewById<CheckBox>(R.id.cbBought).isChecked = true
+            TdoAssertions.assertBreadcrumbEmitted(
+                TraceConstants.EXPECTED,
+                TraceMessages.ShoppingList.stockItemToggled(15L, true)
+            )
+
+            // Position 1 = recipeUnbought (RecipeShoppingItemAdapter)
+            val recipeVh = rv.findViewHolderForAdapterPosition(1)!!.itemView
+            BreadcrumbManager.clear()
+            recipeVh.findViewById<TextView>(R.id.tvCategoryAndLocation).performClick()
+            val recipeIntent = Shadows.shadowOf(activity).nextStartedActivity
+            assertThat(recipeIntent?.component?.className).isEqualTo(EditRecipeActivity::class.java.name)
+            assertThat(recipeIntent?.getLongExtra(EditRecipeActivity.EXTRA_RECIPE_ID, -1L)).isEqualTo(42L)
+            TdoAssertions.assertBreadcrumbEmitted(
+                TraceConstants.EXPECTED,
+                TraceMessages.ShoppingList.openingRecipe(42L)
+            )
+
+            recipeVh.findViewById<TextView>(R.id.tvItemName).performClick()
+            val linkedEditIntent = Shadows.shadowOf(activity).nextStartedActivity
+            assertThat(linkedEditIntent?.getLongExtra(EditIngredientActivity.EXTRA_INGREDIENT_ID, -1L))
+                .isEqualTo(301L)
+
+            recipeVh.findViewById<ImageView>(R.id.ivItemPhoto).performClick()
+            val linkedPhotoIntent = Shadows.shadowOf(activity).nextStartedActivity
+            assertThat(linkedPhotoIntent?.component?.className).isEqualTo(FullScreenImageActivity::class.java.name)
+
+            BreadcrumbManager.clear()
+            recipeVh.findViewById<CheckBox>(R.id.cbBought).isChecked = true
+            TdoAssertions.assertBreadcrumbEmitted(
+                TraceConstants.EXPECTED,
+                TraceMessages.ShoppingList.recipeItemToggled(20L, true)
+            )
+
+            // Laisse les coroutines markItemBought / markRecipeItemBought se terminer avant clearCheckedItems
+            Thread.sleep(100)
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+            // Clic menu Effacer les barrés + item inconnu
+            outOfStockLive.value = emptyList()
+            recipeShoppingLive.value = emptyList()
+            BreadcrumbManager.clear()
+            assertThat(activity.onOptionsItemSelected(RoboMenuItem(R.id.action_clear_checked))).isTrue()
+            TdoAssertions.assertBreadcrumbEmitted(
+                TraceConstants.EXPECTED,
+                TraceMessages.ShoppingList.CLEARING_CHECKED_ITEMS
+            )
+            assertThat(activity.onOptionsItemSelected(RoboMenuItem(99999))).isFalse()
+
+            awaitAdapterCount(rv, 0)
+            assertThat(tvEmpty.visibility).isEqualTo(View.VISIBLE)
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
+    @CoveredRequirement("6.1.1.9")
+    fun openRecipeIngredientDetail_unlinkedResolvesViaViewModelAndBuildIntentCoversEdgeCases() {
+        runBlocking {
+            whenever(mockIngredientDao.getAllSync()).thenReturn(
+                listOf(Ingredient(id = 88L, name = "Beurre"))
+            )
+        }
+        val controller = Robolectric.buildActivity(ShoppingListActivity::class.java)
+            .create().start().resume()
+        val activity = controller.get()
+
+        try {
+            // 1. Article recette non lié mais existant en base -> ouvre EXTRA_INGREDIENT_ID = 88L
+            val existingRecipeItem = RecipeShoppingItem(
                 id = 1L,
                 recipeId = 42L,
-                recipeTitle = "Lasagnes faciles",
-                ingredientName = "bœuf haché",
-                quantity = 500.0,
-                unit = "g"
+                recipeTitle = "Crêpes",
+                ingredientName = "beurre",
+                quantity = 50.0,
+                unit = "g",
+                linkedIngredientId = null
             )
-            val existingIntent = activity.buildRecipeIngredientIntent(recipeItem, existingIngredientId = 88L)
-            assertThatIntentTargetsEditIngredient(existingIntent)
-            assertWithMessage("Si existant, EXTRA_INGREDIENT_ID doit être défini")
-                .that(existingIntent.getLongExtra(EditIngredientActivity.EXTRA_INGREDIENT_ID, -1L))
+            activity.openRecipeIngredientDetail(existingRecipeItem)
+            val resolvedIntent = awaitNextStartedActivity(activity)
+            assertThat(resolvedIntent.component?.className).isEqualTo(EditIngredientActivity::class.java.name)
+            assertThat(resolvedIntent.getLongExtra(EditIngredientActivity.EXTRA_INGREDIENT_ID, -1L))
                 .isEqualTo(88L)
 
-            // 3. Ingrédient recette absent du stock -> ouvre en création pré-remplie
-            val createIntent = activity.buildRecipeIngredientIntent(recipeItem, existingIngredientId = null)
-            assertThatIntentTargetsEditIngredient(createIntent)
-            assertWithMessage("EXTRA_NAME doit être pré-rempli")
-                .that(createIntent.getStringExtra(EditIngredientActivity.EXTRA_NAME))
-                .isEqualTo("bœuf haché")
-            assertWithMessage("EXTRA_QTY doit être pré-rempli")
-                .that(createIntent.getDoubleExtra(EditIngredientActivity.EXTRA_QTY, -1.0))
-                .isEqualTo(500.0)
-            assertWithMessage("EXTRA_UNIT doit être pré-rempli")
-                .that(createIntent.getStringExtra(EditIngredientActivity.EXTRA_UNIT))
-                .isEqualTo("g")
+            // 2. buildRecipeIngredientIntent : création complète, qty == 0, qty == null, unit blank/null
+            val createIntent = activity.buildRecipeIngredientIntent(existingRecipeItem, existingIngredientId = null)
+            assertThat(createIntent.getStringExtra(EditIngredientActivity.EXTRA_NAME)).isEqualTo("beurre")
+            assertThat(createIntent.getDoubleExtra(EditIngredientActivity.EXTRA_QTY, -1.0)).isEqualTo(50.0)
+            assertThat(createIntent.getStringExtra(EditIngredientActivity.EXTRA_UNIT)).isEqualTo("g")
 
-            // 4. Ingrédient recette sans quantité ni unité
-            val minimalItem = recipeItem.copy(quantity = null, unit = "  ")
-            val minimalIntent = activity.buildRecipeIngredientIntent(minimalItem, existingIngredientId = null)
-            assertWithMessage("EXTRA_QTY ne doit pas être défini si quantité absente")
-                .that(minimalIntent.hasExtra(EditIngredientActivity.EXTRA_QTY))
-                .isFalse()
-            assertWithMessage("EXTRA_UNIT ne doit pas être défini si unité vide")
-                .that(minimalIntent.hasExtra(EditIngredientActivity.EXTRA_UNIT))
-                .isFalse()
+            val zeroQtyIntent = activity.buildRecipeIngredientIntent(
+                existingRecipeItem.copy(quantity = 0.0, unit = "  "),
+                existingIngredientId = null
+            )
+            assertThat(zeroQtyIntent.hasExtra(EditIngredientActivity.EXTRA_QTY)).isFalse()
+            assertThat(zeroQtyIntent.hasExtra(EditIngredientActivity.EXTRA_UNIT)).isFalse()
+
+            val nullQtyIntent = activity.buildRecipeIngredientIntent(
+                existingRecipeItem.copy(quantity = null, unit = null),
+                existingIngredientId = null
+            )
+            assertThat(nullQtyIntent.hasExtra(EditIngredientActivity.EXTRA_QTY)).isFalse()
+            assertThat(nullQtyIntent.hasExtra(EditIngredientActivity.EXTRA_UNIT)).isFalse()
+
+            // 3. openIngredientPhoto avec URI null ou blanche -> trace [BRANCH_ALT] sans lancer d'activité
+            val noPhoto = Ingredient(id = 301L, name = "Mozzarella", imageUri = null)
+            BreadcrumbManager.clear()
+            activity.openIngredientPhoto(noPhoto)
+            activity.openIngredientPhoto(noPhoto.copy(imageUri = "   "))
+            assertThat(Shadows.shadowOf(activity).nextStartedActivity).isNull()
+            TdoAssertions.assertBreadcrumbEmitted(
+                TraceConstants.BRANCH_ALT,
+                TraceMessages.ShoppingList.PHOTO_SKIPPED_EMPTY_URI
+            )
         } finally {
             controller.destroy()
         }
     }
 
-    private fun assertThatIntentTargetsEditIngredient(intent: android.content.Intent) {
-        assertWithMessage("L'Intent doit cibler EditIngredientActivity")
-            .that(intent.component?.className)
-            .isEqualTo(EditIngredientActivity::class.java.name)
-    }
-
-    /**
-     * Vérifie que la carte [R.layout.item_shopping_list] utilise des espacements compacts
-     * (padding vertical réduit, marges verticales réduites, vignette compacte) pour afficher
-     * davantage d'ingrédients sans scroller.
-     */
     @Test
     fun testShoppingItemCardLayout_UsesCompactVerticalSpacing() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        context.setTheme(R.style.Theme_ChefInventory)
         val density = context.resources.displayMetrics.density
-        val parent = android.widget.FrameLayout(context)
+        val parent = FrameLayout(context)
         val card = LayoutInflater.from(context).inflate(R.layout.item_shopping_list, parent, false)
-        val container = card.findViewById<android.view.View>(R.id.containerShoppingItem)
-        val photo = card.findViewById<android.view.View>(R.id.ivItemPhoto)
-        val cardLp = card.layoutParams as android.view.ViewGroup.MarginLayoutParams
+        val container = card.findViewById<View>(R.id.containerShoppingItem)
+        val photo = card.findViewById<View>(R.id.ivItemPhoto)
+        val cardLp = card.layoutParams as ViewGroup.MarginLayoutParams
 
         assertWithMessage("Le padding vertical interne de la carte doit être compact (<= 6dp)")
             .that(container.paddingTop / density)
@@ -225,153 +384,26 @@ class ShoppingListActivityUiTest {
             .isAtMost(40f)
     }
 
-    /**
-     * Vérifie que les articles grisés/cochés (stock permanent et recettes) sont séparés et placés
-     * dans les sections basses du [androidx.recyclerview.widget.ConcatAdapter], après tous les
-     * articles encore à acheter.
-     */
-    @Test
-    fun testPartitionAndConcatAdapterOrder_MovesBoughtItemsToBottomOfList() {
-        val stockUnbought = com.chefinventory.app.model.Ingredient(
-            id = 1L,
-            name = "Lait",
-            quantity = 0.0,
-            minThreshold = 2.0
-        )
-        val stockChecked = com.chefinventory.app.model.Ingredient(
-            id = 2L,
-            name = "Beurre",
-            quantity = 0.0,
-            minThreshold = 1.0
-        )
-        val stockAlreadyRebought = com.chefinventory.app.model.Ingredient(
-            id = 3L,
-            name = "Eau",
-            quantity = 6.0,
-            minThreshold = 2.0
-        )
-        val (unboughtStock, boughtStock) = ShoppingListActivity.partitionStockItems(
-            items = listOf(stockChecked, stockUnbought, stockAlreadyRebought),
-            checkedIds = setOf(2L)
-        )
-        assertWithMessage("Seuls les ingrédients de stock non cochés restent en haut")
-            .that(unboughtStock)
-            .containsExactly(stockUnbought)
-            .inOrder()
-        assertWithMessage("Les ingrédients de stock cochés ou reconstitués descendent en bas")
-            .that(boughtStock)
-            .containsExactly(stockChecked, stockAlreadyRebought)
-            .inOrder()
-
-        val recipeUnbought = com.chefinventory.app.model.RecipeShoppingItem(
-            id = 10L,
-            recipeId = 42L,
-            recipeTitle = "Lasagnes faciles",
-            ingredientName = "coulis de tomates",
-            isBought = false
-        )
-        val recipeBought = com.chefinventory.app.model.RecipeShoppingItem(
-            id = 11L,
-            recipeId = 42L,
-            recipeTitle = "Lasagnes faciles",
-            ingredientName = "mozzarella",
-            isBought = true
-        )
-        val (unboughtRecipes, boughtRecipes) = ShoppingListActivity.partitionRecipeItems(
-            listOf(recipeBought, recipeUnbought)
-        )
-        assertWithMessage("Seuls les ingrédients de recette non cochés restent en haut")
-            .that(unboughtRecipes)
-            .containsExactly(recipeUnbought)
-            .inOrder()
-        assertWithMessage("Les ingrédients de recette cochés descendent en bas")
-            .that(boughtRecipes)
-            .containsExactly(recipeBought)
-            .inOrder()
-
-        // Vérifie la structure du ConcatAdapter de ShoppingListActivity :
-        // [0] unboughtStock, [1] unboughtRecipe, [2] boughtStock, [3] boughtRecipe
-        val controller = Robolectric.buildActivity(ShoppingListActivity::class.java).create()
-        val activity = controller.get()
-        try {
-            val rv = activity.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.rvShoppingList)
-            val concat = rv.adapter as androidx.recyclerview.widget.ConcatAdapter
-            assertWithMessage("Le ConcatAdapter doit regrouper 4 sections (à acheter stock/recettes puis grisés stock/recettes)")
-                .that(concat.adapters.size)
-                .isEqualTo(4)
-            assertWithMessage("Section 0 : stock à acheter")
-                .that(concat.adapters[0])
-                .isInstanceOf(com.chefinventory.app.ui.adapter.ShoppingListAdapter::class.java)
-            assertWithMessage("Section 1 : recettes à acheter")
-                .that(concat.adapters[1])
-                .isInstanceOf(com.chefinventory.app.ui.adapter.RecipeShoppingItemAdapter::class.java)
-            assertWithMessage("Section 2 : stock grisé/coché en bas")
-                .that(concat.adapters[2])
-                .isInstanceOf(com.chefinventory.app.ui.adapter.ShoppingListAdapter::class.java)
-            assertWithMessage("Section 3 : recettes grisées/cochées en bas")
-                .that(concat.adapters[3])
-                .isInstanceOf(com.chefinventory.app.ui.adapter.RecipeShoppingItemAdapter::class.java)
-        } finally {
-            controller.destroy()
+    private fun awaitAdapterCount(rv: RecyclerView, expected: Int) {
+        val deadline = System.currentTimeMillis() + 2_000L
+        while (rv.adapter?.itemCount != expected && System.currentTimeMillis() < deadline) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
         }
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        assertThat(rv.adapter?.itemCount).isEqualTo(expected)
     }
 
-    /**
-     * Vérifie que cliquer sur un article recette lié (`linkedIngredientId != null`) ouvre directement
-     * sa fiche dans [EditIngredientActivity], et que cliquer sur la photo d'une fiche `ON_DEMAND`
-     * lance [FullScreenImageActivity] (tout en ignorant les URI vides/nulles).
-     */
-    @Test
-    fun testOpenLinkedRecipeIngredientAndPhoto_LaunchesExpectedActivities() {
-        val controller = Robolectric.buildActivity(ShoppingListActivity::class.java).create()
-        val activity = controller.get()
-        try {
-            // 1. Article recette lié -> ouvre directement EditIngredientActivity par linkedIngredientId
-            val linkedItem = com.chefinventory.app.model.RecipeShoppingItem(
-                id = 5L,
-                recipeId = 42L,
-                recipeTitle = "Lasagnes faciles",
-                ingredientName = "mozzarella",
-                quantity = 1.0,
-                unit = "boule",
-                linkedIngredientId = 301L
-            )
-            activity.openRecipeIngredientDetail(linkedItem)
-            val editIntent = org.robolectric.Shadows.shadowOf(activity).nextStartedActivity
-            assertWithMessage("Un article lié doit ouvrir directement EditIngredientActivity")
-                .that(editIntent?.component?.className)
-                .isEqualTo(EditIngredientActivity::class.java.name)
-            assertWithMessage("EXTRA_INGREDIENT_ID doit correspondre à linkedIngredientId")
-                .that(editIntent?.getLongExtra(EditIngredientActivity.EXTRA_INGREDIENT_ID, -1L))
-                .isEqualTo(301L)
-
-            // 2. Photo d'une fiche ON_DEMAND -> ouvre FullScreenImageActivity
-            val onDemandWithPhoto = com.chefinventory.app.model.Ingredient(
-                id = 301L,
-                name = "Mozzarella",
-                imageUri = "content://photos/mozza.jpg",
-                stockPolicy = com.chefinventory.app.model.StockPolicy.ON_DEMAND
-            )
-            activity.openIngredientPhoto(onDemandWithPhoto)
-            val photoIntent = org.robolectric.Shadows.shadowOf(activity).nextStartedActivity
-            assertWithMessage("Le clic sur la photo doit ouvrir FullScreenImageActivity")
-                .that(photoIntent?.component?.className)
-                .isEqualTo(FullScreenImageActivity::class.java.name)
-            assertWithMessage("EXTRA_IMAGE_URI doit être transmis")
-                .that(photoIntent?.getStringExtra(FullScreenImageActivity.EXTRA_IMAGE_URI))
-                .isEqualTo("content://photos/mozza.jpg")
-            assertWithMessage("EXTRA_TITLE doit correspondre au nom de l'ingrédient")
-                .that(photoIntent?.getStringExtra(FullScreenImageActivity.EXTRA_TITLE))
-                .isEqualTo("Mozzarella")
-
-            // 3. Sans photo (null ou vide) -> aucune activité lancée
-            activity.openIngredientPhoto(onDemandWithPhoto.copy(imageUri = null))
-            activity.openIngredientPhoto(onDemandWithPhoto.copy(imageUri = "   "))
-            assertWithMessage("Aucune activité ne doit être lancée si imageUri est vide ou null")
-                .that(org.robolectric.Shadows.shadowOf(activity).nextStartedActivity)
-                .isNull()
-        } finally {
-            controller.destroy()
+    private fun awaitNextStartedActivity(activity: ShoppingListActivity): android.content.Intent {
+        val shadow = Shadows.shadowOf(activity)
+        val deadline = System.currentTimeMillis() + 2_000L
+        var intent = shadow.nextStartedActivity
+        while (intent == null && System.currentTimeMillis() < deadline) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+            intent = shadow.nextStartedActivity
         }
+        assertThat(intent).isNotNull()
+        return intent!!
     }
 }

@@ -1,5 +1,6 @@
 package com.chefinventory.app.ui.actvity
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.MenuItem
@@ -18,13 +19,115 @@ import com.chefinventory.app.ui.adapter.LocationAdapter
 import com.chefinventory.app.ui.model.DisplayLocation
 import com.chefinventory.app.ui.viewmodel.LocationViewModel
 import com.chefinventory.app.ui.viewmodel.ViewModelFactory
+import com.chefinventory.app.utils.TraceMessages
 import com.chefinventory.app.utils.observeOnce
+import com.parabd.lib.traceability.utils.LogManager
 
 /**
  * An activity for managing the hierarchical structure of storage locations.
  * Supports different [LocationType]s (Ingredient, Recipe).
  */
 class LocationManagementActivity : AppCompatActivity() {
+
+    companion object {
+        private const val TAG = "LocationManagement"
+        const val EXTRA_LOCATION_TYPE: String = "location_type"
+
+        /**
+         * Construit un [Intent] explicite vers [LocationManagementActivity] pour un [type] donné.
+         */
+        fun createIntent(context: Context, type: LocationType = LocationType.INGREDIENT): Intent =
+            Intent(context, LocationManagementActivity::class.java).apply {
+                putExtra(EXTRA_LOCATION_TYPE, type.ordinal)
+            }
+
+        /**
+         * Construit l'[Intent] vers [IngredientListActivity] filtré sur [locationId] / [locationName].
+         */
+        internal fun createIngredientListIntent(
+            context: Context,
+            locationId: Long,
+            locationName: String
+        ): Intent = IngredientListActivity.createIntent(context, locationId, locationName)
+
+        /**
+         * Résout en sécurité un ordinal de [LocationType] (repli sur [LocationType.INGREDIENT] si hors bornes).
+         */
+        internal fun resolveLocationType(ordinal: Int): LocationType {
+            val resolved = LocationType.entries.getOrNull(ordinal)
+            if (resolved == null) {
+                LogManager.w(TAG, TraceMessages.LocationManagement.invalidLocationTypeOrdinal(ordinal))
+                return LocationType.INGREDIENT
+            }
+            return resolved
+        }
+
+        /**
+         * Vérifie si [potentialChild] est un descendant de [locationToMove] dans [locationMap]
+         * (protégé contre les cycles).
+         */
+        internal fun isDescendant(
+            potentialChild: Location,
+            locationToMove: Location,
+            locationMap: Map<Long, DisplayLocation>
+        ): Boolean {
+            var current: Location? = potentialChild
+            val visited = mutableSetOf<Long>()
+            while (current != null && visited.add(current.id)) {
+                val parentId = current.parentId ?: return false
+                if (parentId == locationToMove.id) return true
+                current = locationMap[parentId]?.location
+            }
+            return false
+        }
+
+        /**
+         * Retourne la liste des parents candidats valides pour déplacer [locationToMove]
+         * (exclut lui-même et tous ses descendants).
+         */
+        internal fun filterPossibleParents(
+            locationToMove: Location,
+            allLocations: List<DisplayLocation>
+        ): List<DisplayLocation> {
+            val locationMap = allLocations.associateBy { it.location.id }
+            return allLocations.filter {
+                it.location.id != locationToMove.id && !isDescendant(it.location, locationToMove, locationMap)
+            }
+        }
+
+        /**
+         * Construit les libellés indentés des choix de parent, précédés de [rootLabel].
+         */
+        internal fun formatParentChoiceLabels(
+            possibleParents: List<DisplayLocation>,
+            rootLabel: String
+        ): List<String> {
+            val labels = mutableListOf(rootLabel)
+            labels.addAll(possibleParents.map { "    ".repeat(it.depth) + it.location.name })
+            return labels
+        }
+
+        /**
+         * Reconstruit le chemin hiérarchique complet (`Parent > Enfant`) d'un emplacement
+         * (protégé contre les cycles).
+         */
+        internal fun getFullPath(
+            locationId: Long,
+            allLocations: List<DisplayLocation>,
+            unknownLabel: String = "Unknown"
+        ): String {
+            val locationMap = allLocations.associateBy { it.location.id }
+            val pathParts = mutableListOf<String>()
+            val visited = mutableSetOf<Long>()
+            var currentId: Long? = locationId
+            while (currentId != null && visited.add(currentId)) {
+                val currentLocation = locationMap[currentId]?.location
+                pathParts.add(0, currentLocation?.name ?: unknownLabel)
+                currentId = currentLocation?.parentId
+            }
+            return pathParts.joinToString(" > ")
+        }
+    }
 
     private lateinit var binding: ActivityLocationManagementBinding
     private lateinit var locationAdapter: LocationAdapter
@@ -40,15 +143,14 @@ class LocationManagementActivity : AppCompatActivity() {
         binding = ActivityLocationManagementBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        // On récupère le type d'emplacement passé par l'Intent
-        val typeOrdinal = intent.getIntOf(EXTRA_LOCATION_TYPE, LocationType.INGREDIENT.ordinal)
-        currentType = LocationType.values()[typeOrdinal]
+        val typeOrdinal = intent.getIntExtra(EXTRA_LOCATION_TYPE, LocationType.INGREDIENT.ordinal)
+        currentType = resolveLocationType(typeOrdinal)
+        LogManager.i(TAG, TraceMessages.LocationManagement.screenOpened(currentType.name))
         viewModel.setLocationType(currentType)
 
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        
-        // Mise à jour du titre en fonction du type
+
         supportActionBar?.title = when (currentType) {
             LocationType.INGREDIENT -> getString(R.string.ingredients_management_title)
             LocationType.RECIPE -> getString(R.string.recipes_management_title)
@@ -56,7 +158,7 @@ class LocationManagementActivity : AppCompatActivity() {
 
         setupRecyclerView()
 
-        binding.fabAddLocation.setOnClickListener { 
+        binding.fabAddLocation.setOnClickListener {
             showAddLocationDialog(null)
         }
 
@@ -74,14 +176,14 @@ class LocationManagementActivity : AppCompatActivity() {
         }
 
         viewModel.allLocations.observe(this) { locations ->
-            latestLocations = locations ?: emptyList()
+            latestLocations = locations
             refreshItemCounts()
         }
 
         if (currentType == LocationType.INGREDIENT) {
             val app = application as ChefInventoryApplication
             app.ingredientRepository.getAll().observe(this) { ingredients ->
-                latestIngredientLocationIds = ingredients?.map { it.locationId } ?: emptyList()
+                latestIngredientLocationIds = ingredients.map { it.locationId }
                 refreshItemCounts()
             }
         }
@@ -98,15 +200,16 @@ class LocationManagementActivity : AppCompatActivity() {
     }
 
     private fun showLocationOptionsDialog(location: Location) {
-        val options = mutableListOf<String>()
-        options.add(getString(R.string.modifier_le_nom))
-        options.add(getString(R.string.ajouter_un_sous_emplacement))
-        options.add(getString(R.string.changer_de_parent))
-        options.add(getString(R.string.supprimer))
+        val options = arrayOf(
+            getString(R.string.modifier_le_nom),
+            getString(R.string.ajouter_un_sous_emplacement),
+            getString(R.string.changer_de_parent),
+            getString(R.string.supprimer)
+        )
 
         AlertDialog.Builder(this)
             .setTitle(location.name)
-            .setItems(options.toTypedArray()) { dialog, which ->
+            .setItems(options) { dialog, which ->
                 when (which) {
                     0 -> showEditLocationDialog(location)
                     1 -> showAddLocationDialog(location)
@@ -121,20 +224,21 @@ class LocationManagementActivity : AppCompatActivity() {
 
     private fun showChangeParentDialog(locationToMove: Location) {
         viewModel.displayLocations.observeOnce(this) { allLocations ->
-            val locationMap = allLocations.associateBy { it.location.id }
-            val possibleParents = allLocations.filter { 
-                it.location.id != locationToMove.id && !isDescendant(it.location, locationToMove, locationMap)
-            }
-
-            val displayItems = mutableListOf(getString(R.string.la_racine))
-            displayItems.addAll(possibleParents.map { "    ".repeat(it.depth) + it.location.name })
-
+            val possibleParents = filterPossibleParents(locationToMove, allLocations)
+            val displayItems = formatParentChoiceLabels(possibleParents, getString(R.string.la_racine))
             val adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, displayItems)
 
             AlertDialog.Builder(this)
                 .setTitle(getString(R.string.move_location_to_title, locationToMove.name))
                 .setAdapter(adapter) { dialog, which ->
                     val newParentId = if (which == 0) null else possibleParents[which - 1].location.id
+                    LogManager.i(
+                        TAG,
+                        TraceMessages.LocationManagement.locationParentChanged(
+                            locationToMove.id,
+                            newParentId != null
+                        )
+                    )
                     viewModel.updateLocationParent(locationToMove.id, newParentId)
                     dialog.dismiss()
                 }
@@ -143,32 +247,13 @@ class LocationManagementActivity : AppCompatActivity() {
         }
     }
 
-    private fun isDescendant(potentialChild: Location, locationToMove: Location, locationMap: Map<Long, DisplayLocation>): Boolean {
-        var current: Location? = potentialChild
-        while (current?.parentId != null) {
-            if (current.parentId == locationToMove.id) return true
-            current = locationMap[current.parentId]?.location
-        }
-        return false
-    }
-
-    private fun getFullPath(locationId: Long, allLocations: List<DisplayLocation>): String {
-        val locationMap = allLocations.associateBy { it.location.id }
-        val pathParts = mutableListOf<String>()
-        var currentId: Long? = locationId
-        while (currentId != null) {
-            val currentLocation = locationMap[currentId]?.location
-            pathParts.add(0, currentLocation?.name ?: "Unknown")
-            currentId = currentLocation?.parentId
-        }
-        return pathParts.joinToString(" > ")
-    }
-
     private fun showAddLocationDialog(parentLocation: Location?) {
         val editText = EditText(this)
-        val title = if (parentLocation == null) getString(R.string.nouvel_emplacement) else getString(
-            R.string.nouveau_sous_emplacement_pour, parentLocation.name
-        )
+        val title = if (parentLocation == null) {
+            getString(R.string.nouvel_emplacement)
+        } else {
+            getString(R.string.nouveau_sous_emplacement_pour, parentLocation.name)
+        }
 
         AlertDialog.Builder(this)
             .setTitle(title)
@@ -176,6 +261,7 @@ class LocationManagementActivity : AppCompatActivity() {
             .setPositiveButton(getString(R.string.ajouter)) { dialog, _ ->
                 val name = editText.text.toString()
                 if (name.isNotBlank()) {
+                    LogManager.i(TAG, TraceMessages.LocationManagement.locationAdded(parentLocation != null))
                     viewModel.insert(name, parentLocation?.id)
                 }
                 dialog.dismiss()
@@ -194,8 +280,8 @@ class LocationManagementActivity : AppCompatActivity() {
             .setPositiveButton(getString(R.string.modifier)) { dialog, _ ->
                 val newName = editText.text.toString()
                 if (newName.isNotBlank()) {
-                    val updatedLocation = location.copy(name = newName)
-                    viewModel.update(updatedLocation)
+                    LogManager.i(TAG, TraceMessages.LocationManagement.locationRenamed(location.id))
+                    viewModel.update(location.copy(name = newName))
                 }
                 dialog.dismiss()
             }
@@ -208,6 +294,7 @@ class LocationManagementActivity : AppCompatActivity() {
             .setTitle(getString(R.string.supprimer_l_emplacement))
             .setMessage(getString(R.string.delete_location_confirmation_message, location.name))
             .setPositiveButton(getString(R.string.supprimer)) { dialog, _ ->
+                LogManager.i(TAG, TraceMessages.LocationManagement.locationDeleted(location.id))
                 viewModel.delete(location)
                 dialog.dismiss()
             }
@@ -225,12 +312,16 @@ class LocationManagementActivity : AppCompatActivity() {
             onItemCountClick = { locationId ->
                 if (currentType == LocationType.INGREDIENT) {
                     viewModel.displayLocations.observeOnce(this) { allDisplayLocations ->
-                        val fullPath = getFullPath(locationId, allDisplayLocations)
-                        val intent = Intent(this, IngredientListActivity::class.java).apply {
-                            putExtra(IngredientListActivity.EXTRA_LOCATION_ID, locationId)
-                            putExtra(IngredientListActivity.EXTRA_LOCATION_NAME, fullPath)
-                        }
-                        startActivity(intent)
+                        val fullPath = getFullPath(
+                            locationId = locationId,
+                            allLocations = allDisplayLocations,
+                            unknownLabel = getString(R.string.location_unknown)
+                        )
+                        LogManager.i(
+                            TAG,
+                            TraceMessages.LocationManagement.openingIngredientsForLocation(locationId)
+                        )
+                        startActivity(createIngredientListIntent(this, locationId, fullPath))
                     }
                 }
             }
@@ -242,13 +333,10 @@ class LocationManagementActivity : AppCompatActivity() {
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        if (item.itemId == android.R.id.home) { finish(); return true }
+        if (item.itemId == android.R.id.home) {
+            finish()
+            return true
+        }
         return super.onOptionsItemSelected(item)
-    }
-
-    private fun Intent.getIntOf(key: String, default: Int): Int = if (hasExtra(key)) getIntExtra(key, default) else default
-
-    companion object {
-        const val EXTRA_LOCATION_TYPE: String = "location_type"
     }
 }

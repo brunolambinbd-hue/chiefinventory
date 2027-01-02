@@ -1,138 +1,97 @@
 package com.chefinventory.app.ui.actvity
 
-import android.view.MenuItem
-import android.view.ViewGroup
-import androidx.core.graphics.Insets
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import com.chefinventory.app.R
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.chefinventory.app.model.Recipe
+import com.chefinventory.app.utils.CategoryMapper
 import com.chefinventory.app.utils.RecipeMatchResult
-import com.google.android.material.tabs.TabLayout
-import com.google.android.material.textfield.TextInputLayout
 import com.google.common.truth.Truth.assertThat
-import org.junit.After
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.kotlin.mock
-import org.mockito.kotlin.whenever
-import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Unit tests for [MatchRecipeInventoryActivity]: Edge-to-Edge insets, toolbar navigation,
- * externalized strings, absence of artificial cuisine dropdown, and recipe filtering logic.
+ * Tests unitaires purs des helpers du companion object de [MatchRecipeInventoryActivity] :
+ * constructeurs d'Intents, normalisation, filtrage multi-critères, onglets de type de plat.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
-class MatchRecipeInventoryActivityTest {
+class MatchRecipeInventoryActivityLogicTest {
 
-    /**
-     * Disables asynchronous SQLite auto-loading before each UI test.
-     */
-    @Before
-    fun setUp() {
-        MatchRecipeInventoryActivity.skipAutoLoadForTests = true
-    }
+    private val context: Context
+        get() = ApplicationProvider.getApplicationContext()
 
-    /**
-     * Restores default auto-loading flag after each test.
-     */
-    @After
-    fun tearDown() {
-        MatchRecipeInventoryActivity.skipAutoLoadForTests = false
-    }
-
-    /**
-     * Verifies Edge-to-Edge insets, externalized UI strings, and that no cuisine filter dropdown exists.
-     */
     @Test
-    fun testActivityAppliesInsetsAndUsesSimplifiedExternalizedUi() {
-        val controller = Robolectric.buildActivity(MatchRecipeInventoryActivity::class.java).create()
-        try {
-            val activity = controller.get()
+    fun createIntent_targetsMatchRecipeInventoryActivity() {
+        val intent = MatchRecipeInventoryActivity.createIntent(context)
+        assertThat(intent.component?.className)
+            .isEqualTo(MatchRecipeInventoryActivity::class.java.name)
+    }
 
-            val rootView = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
-            assertThat(rootView.fitsSystemWindows).isTrue()
+    @Test
+    fun createEditRecipeIntent_targetsEditRecipeActivityWithRecipeId() {
+        val intent = MatchRecipeInventoryActivity.createEditRecipeIntent(context, 42L)
+        assertThat(intent.component?.className).isEqualTo(EditRecipeActivity::class.java.name)
+        assertThat(intent.getLongExtra(EditRecipeActivity.EXTRA_RECIPE_ID, -1L)).isEqualTo(42L)
+    }
 
-            val simulatedInsets = WindowInsetsCompat.Builder()
-                .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(0, 96, 0, 128))
-                .build()
-            ViewCompat.dispatchApplyWindowInsets(rootView, simulatedInsets)
+    @Test
+    fun resolveCourseFilterForTabPosition_mapsAllSixTabsAndFallbacks() {
+        assertThat(MatchRecipeInventoryActivity.resolveCourseFilterForTabPosition(0))
+            .isEqualTo(MatchRecipeInventoryActivity.COURSE_ALL)
+        assertThat(MatchRecipeInventoryActivity.resolveCourseFilterForTabPosition(1))
+            .isEqualTo(MatchRecipeInventoryActivity.COURSE_ENTREE)
+        assertThat(MatchRecipeInventoryActivity.resolveCourseFilterForTabPosition(2))
+            .isEqualTo(MatchRecipeInventoryActivity.COURSE_PLAT)
+        assertThat(MatchRecipeInventoryActivity.resolveCourseFilterForTabPosition(3))
+            .isEqualTo(MatchRecipeInventoryActivity.COURSE_DESSERT)
+        assertThat(MatchRecipeInventoryActivity.resolveCourseFilterForTabPosition(4))
+            .isEqualTo(MatchRecipeInventoryActivity.COURSE_BOISSON)
+        assertThat(MatchRecipeInventoryActivity.resolveCourseFilterForTabPosition(5))
+            .isEqualTo(MatchRecipeInventoryActivity.COURSE_ACCOMPAGNEMENT)
+        assertThat(MatchRecipeInventoryActivity.resolveCourseFilterForTabPosition(null))
+            .isEqualTo(MatchRecipeInventoryActivity.COURSE_ALL)
+        assertThat(MatchRecipeInventoryActivity.resolveCourseFilterForTabPosition(99))
+            .isEqualTo(MatchRecipeInventoryActivity.COURSE_ALL)
+    }
 
-            assertThat(rootView.paddingTop).isEqualTo(96)
-            assertThat(rootView.paddingBottom).isEqualTo(128)
-            assertThat(activity.supportActionBar).isNotNull()
+    @Test
+    fun extractSearchQuery_handlesNullAndNonNull() {
+        assertThat(MatchRecipeInventoryActivity.extractSearchQuery(null)).isEmpty()
+        assertThat(MatchRecipeInventoryActivity.extractSearchQuery("tomate")).isEqualTo("tomate")
+    }
 
-            val searchLayout = activity.findViewById<TextInputLayout>(R.id.tilMatchSearch)
-            assertThat(searchLayout.hint.toString())
-                .isEqualTo(activity.getString(R.string.match_recipes_search_hint))
-
-            val tabLayout = activity.findViewById<TabLayout>(R.id.tabCourseFilter)
-            assertThat(tabLayout.tabCount).isEqualTo(6)
-            assertThat(tabLayout.getTabAt(0)?.text.toString())
-                .isEqualTo(activity.getString(R.string.match_recipes_tab_all))
-            assertThat(tabLayout.getTabAt(5)?.text.toString())
-                .isEqualTo(activity.getString(R.string.match_recipes_tab_accompagnements))
-
-            val cuisineId = activity.resources.getIdentifier(
-                "actvCuisineFilter",
-                "id",
-                activity.packageName
+    @Test
+    fun matchesCourseFilter_returnsTrueForUnknownFilterAndMatchesKnownCategories() {
+        assertThat(
+            MatchRecipeInventoryActivity.matchesCourseFilter(
+                CategoryMapper.CATEGORY_PLAT,
+                MatchRecipeInventoryActivity.COURSE_ALL
             )
-            assertThat(cuisineId).isEqualTo(0)
-
-            val loadingView = activity.findViewById<android.view.View>(R.id.layoutMatchLoading)
-            val loadingText = activity.findViewById<android.widget.TextView>(R.id.tvMatchLoading)
-            assertThat(loadingView).isNotNull()
-            assertThat(loadingText.text.toString())
-                .isEqualTo(activity.getString(R.string.match_recipes_loading))
-        } finally {
-            controller.destroy()
-        }
+        ).isTrue()
+        assertThat(
+            MatchRecipeInventoryActivity.matchesCourseFilter(
+                CategoryMapper.CATEGORY_ENTREE,
+                MatchRecipeInventoryActivity.COURSE_ENTREE
+            )
+        ).isTrue()
+        assertThat(
+            MatchRecipeInventoryActivity.matchesCourseFilter(
+                CategoryMapper.CATEGORY_DESSERT,
+                MatchRecipeInventoryActivity.COURSE_PLAT
+            )
+        ).isFalse()
     }
 
-    /**
-     * Verifies that Up navigation finishes the activity while other menu items delegate.
-     */
     @Test
-    fun testHomeMenuItemFinishesActivityAndOtherItemsDelegate() {
-        val controller = Robolectric.buildActivity(MatchRecipeInventoryActivity::class.java).create()
-        try {
-            val activity = controller.get()
-
-            val otherItem = mock<MenuItem>()
-            whenever(otherItem.itemId).thenReturn(9999)
-            assertThat(activity.onOptionsItemSelected(otherItem)).isFalse()
-            assertThat(activity.isFinishing).isFalse()
-
-            val homeItem = mock<MenuItem>()
-            whenever(homeItem.itemId).thenReturn(android.R.id.home)
-            assertThat(activity.onOptionsItemSelected(homeItem)).isTrue()
-            assertThat(activity.isFinishing).isTrue()
-        } finally {
-            controller.destroy()
-        }
-    }
-
-    /**
-     * Verifies accent, ligature, case, and whitespace normalization in [MatchRecipeInventoryActivity.stripAccents].
-     */
-    @Test
-    fun testStripAccentsNormalizesAccentsAndLigatures() {
+    fun stripAccents_normalizesAccentsAndLigatures() {
         assertThat(MatchRecipeInventoryActivity.stripAccents("  Bœuf à l’Étuvée & Ægide  "))
             .isEqualTo("boeuf a l’etuvee & aegide")
     }
 
-    /**
-     * Verifies that [MatchRecipeInventoryActivity.filterMatches] includes pack and personal recipes equally
-     * and filters strictly by multi-token text search across recipe title and structured ingredients,
-     * ignoring incidental mentions in instructions, source URLs, or difficulty labels.
-     */
     @Test
-    fun testFilterMatchesByTextAcrossAllRecipesIncludingPersonal() {
+    fun filterMatches_filtersByTextAcrossAllRecipesIncludingPersonal() {
         val personal = createMatch(
             id = 1L,
             title = "Gaufre maison",
@@ -189,7 +148,6 @@ class MatchRecipeInventoryActivityTest {
             )
         ).hasSize(5)
 
-        // Multi-token across title + structured ingredient (even when absent from instructions)
         val byTitleAndIngredient = MatchRecipeInventoryActivity.filterMatches(
             all,
             "boeuf et carottes",
@@ -198,7 +156,6 @@ class MatchRecipeInventoryActivityTest {
         )
         assertThat(byTitleAndIngredient.map { it.recipe.id }).containsExactly(2L)
 
-        // Multi-token across two structured ingredients
         val byIngredients = MatchRecipeInventoryActivity.filterMatches(
             all,
             "chicons, jambon",
@@ -207,7 +164,6 @@ class MatchRecipeInventoryActivityTest {
         )
         assertThat(byIngredients.map { it.recipe.id }).containsExactly(3L)
 
-        // Ingredient present in structured list but absent from instructions must still match
         val byIngredientAbsentFromInstructions = MatchRecipeInventoryActivity.filterMatches(
             all,
             "fleur d'oranger",
@@ -216,7 +172,6 @@ class MatchRecipeInventoryActivityTest {
         )
         assertThat(byIngredientAbsentFromInstructions.map { it.recipe.id }).containsExactly(4L)
 
-        // "brioche" must NOT match "moule à brioche" in Pastis landais instructions
         val byBrioche = MatchRecipeInventoryActivity.filterMatches(
             all,
             "brioche",
@@ -225,7 +180,6 @@ class MatchRecipeInventoryActivityTest {
         )
         assertThat(byBrioche.map { it.recipe.id }).containsExactly(5L)
 
-        // Source URL / origin and difficulty must NOT cause false positives
         assertThat(
             MatchRecipeInventoryActivity.filterMatches(
                 all,
@@ -242,21 +196,18 @@ class MatchRecipeInventoryActivityTest {
                 emptyMap()
             )
         ).isEmpty()
-
-        val noMatch = MatchRecipeInventoryActivity.filterMatches(
-            all,
-            "inexistant",
-            MatchRecipeInventoryActivity.COURSE_ALL,
-            emptyMap()
-        )
-        assertThat(noMatch).isEmpty()
+        assertThat(
+            MatchRecipeInventoryActivity.filterMatches(
+                all,
+                "inexistant",
+                MatchRecipeInventoryActivity.COURSE_ALL,
+                emptyMap()
+            )
+        ).isEmpty()
     }
 
-    /**
-     * Verifies course-type tab filtering and fallback resolution order (location -> category -> title -> default Plat).
-     */
     @Test
-    fun testFilterMatchesByCourseTabsAndCategoryFallbackOrder() {
+    fun filterMatches_filtersByCourseTabsAndCategoryFallbackOrder() {
         val entreeFromLocation = createMatch(
             id = 1L,
             title = "Velouté de potiron",
@@ -342,19 +293,6 @@ class MatchRecipeInventoryActivityTest {
         ).containsExactly(5L)
     }
 
-    /**
-     * Helper creating a minimal [RecipeMatchResult] for filtering unit tests.
-     *
-     * @param id Recipe identifier.
-     * @param title Recipe title.
-     * @param instructions Optional instructions text.
-     * @param source Optional source text.
-     * @param difficulty Optional difficulty label.
-     * @param category Optional raw category.
-     * @param locationId Optional recipe location identifier.
-     * @param allIngredients Structured ingredient names for text search.
-     * @return Constructed [RecipeMatchResult].
-     */
     private fun createMatch(
         id: Long,
         title: String,

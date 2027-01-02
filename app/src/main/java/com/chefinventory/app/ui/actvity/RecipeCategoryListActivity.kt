@@ -129,8 +129,6 @@ class RecipeCategoryListActivity : AppCompatActivity() {
             Intent(context, RecipeCategoryListActivity::class.java)
 
         internal fun createManageCategoriesIntent(context: Context): Intent =
-            Intent(context, LocationManagementActivity::class.java).apply {
-                putExtra(LocationManagementActivity.EXTRA_LOCATION_TYPE, LocationType.RECIPE.ordinal)
-            }
+            LocationManagementActivity.createIntent(context, LocationType.RECIPE)
     }
 }

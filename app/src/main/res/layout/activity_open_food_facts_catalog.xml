@@ -12,7 +12,7 @@
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         android:background="?attr/colorPrimary"
-        app:title="Catalogue Open Food Facts"
+        app:title="@string/off_catalog_title"
         app:titleTextColor="?attr/colorOnPrimary" />
 
     <androidx.appcompat.widget.SearchView
@@ -21,7 +21,7 @@
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="8dp"
         android:layout_marginTop="8dp"
-        app:queryHint="Rechercher parmi 5 000+ ingrédients..."
+        app:queryHint="@string/off_catalog_search_hint"
         app:iconifiedByDefault="false" />
 
     <!-- BANDEAU DE FILTRES DES CATÉGORIES ÉCOBALYSE PAR CODE ID -->
@@ -45,77 +45,77 @@
                 android:layout_height="wrap_content"
                 android:checked="true"
                 android:tag="0"
-                android:text="Tous" />
+                android:text="@string/off_catalog_chip_all" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chip_cat_legumes"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:tag="1"
-                android:text="🥦 Fruits &amp; Légumes" />
+                android:text="@string/off_catalog_chip_legumes" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chip_cat_cremerie"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:tag="2"
-                android:text="🧀 Produits Laitiers" />
+                android:text="@string/off_catalog_chip_cremerie" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chip_cat_huiles"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:tag="3"
-                android:text="🛢️ Huiles &amp; Graisses" />
+                android:text="@string/off_catalog_chip_huiles" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chip_cat_viandes"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:tag="4"
-                android:text="🥩 Viandes Rouges" />
+                android:text="@string/off_catalog_chip_viandes" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chip_cat_volailles"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:tag="5"
-                android:text="🍗 Volailles" />
+                android:text="@string/off_catalog_chip_volailles" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chip_cat_poissons"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:tag="6"
-                android:text="🐟 Poissons &amp; Crustacés" />
+                android:text="@string/off_catalog_chip_poissons" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chip_cat_epices"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:tag="7"
-                android:text="🧂 Épices &amp; Condiments" />
+                android:text="@string/off_catalog_chip_epices" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chip_cat_cereales"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:tag="8"
-                android:text="🌾 Céréales &amp; Farines" />
+                android:text="@string/off_catalog_chip_cereales" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chip_cat_boissons"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:tag="9"
-                android:text="🥤 Boissons" />
+                android:text="@string/off_catalog_chip_boissons" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chip_cat_epicerie"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:tag="10"
-                android:text="🛒 Épicerie &amp; Divers" />
+                android:text="@string/off_catalog_chip_epicerie" />
 
         </com.google.android.material.chip.ChipGroup>
     </HorizontalScrollView>

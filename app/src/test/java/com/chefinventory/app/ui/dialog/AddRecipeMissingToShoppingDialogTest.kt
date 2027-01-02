@@ -13,7 +13,7 @@ import com.chefinventory.app.model.Ingredient
 import com.chefinventory.app.model.Recipe
 import com.chefinventory.app.model.RecipeIngredient
 import com.chefinventory.app.model.StockPolicy
-import com.chefinventory.app.ui.actvity.MatchRecipeInventoryActivity
+import com.chefinventory.app.ui.actvity.EditBarcodeProductActivity
 import com.chefinventory.app.utils.MissingShoppingCandidate
 import com.chefinventory.app.utils.RecipeShoppingPlan
 import com.google.common.truth.Truth.assertThat
@@ -45,23 +45,22 @@ class AddRecipeMissingToShoppingDialogTest {
 
     @Before
     fun setUp() {
-        MatchRecipeInventoryActivity.skipAutoLoadForTests = true
         db = Room.inMemoryDatabaseBuilder(
             ApplicationProvider.getApplicationContext(),
             AppDatabase::class.java
         ).allowMainThreadQueries().build()
+        AppDatabase.setInstanceForTesting(db)
     }
 
     @After
     fun tearDown() {
-        MatchRecipeInventoryActivity.skipAutoLoadForTests = false
         db.close()
         AppDatabase.closeInstance()
     }
 
     @Test
     fun `show displays toast when recipe has no ingredients or all ingredients in stock`() {
-        val controller = Robolectric.buildActivity(MatchRecipeInventoryActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(EditBarcodeProductActivity::class.java).setup()
         val activity = controller.get()
         try {
             val recipe = Recipe(id = 1L, title = "Crêpes")
@@ -88,7 +87,7 @@ class AddRecipeMissingToShoppingDialogTest {
 
     @Test
     fun `show toggles multi-choice selection and returns checked ingredients on confirm`() {
-        val controller = Robolectric.buildActivity(MatchRecipeInventoryActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(EditBarcodeProductActivity::class.java).setup()
         val activity = controller.get()
         try {
             val recipe = Recipe(id = 2L, title = "Lasagnes")
@@ -127,7 +126,7 @@ class AddRecipeMissingToShoppingDialogTest {
 
     @Test
     fun `launchForRecipe inserts missing items deduplicates second run and ignores empty selection`() {
-        val controller = Robolectric.buildActivity(MatchRecipeInventoryActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(EditBarcodeProductActivity::class.java).setup()
         val activity: AppCompatActivity = controller.get()
         try {
             val savedRecipe = runBlocking {
@@ -217,7 +216,7 @@ class AddRecipeMissingToShoppingDialogTest {
      */
     @Test
     fun testLaunchForRecipe_LinksOnDemandIngredientAndLeavesUnmatchedNullWithoutModifyingPantry() {
-        val controller = Robolectric.buildActivity(MatchRecipeInventoryActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(EditBarcodeProductActivity::class.java).setup()
         val activity: AppCompatActivity = controller.get()
         try {
             val onDemandMozza = Ingredient(
@@ -301,7 +300,7 @@ class AddRecipeMissingToShoppingDialogTest {
      */
     @Test
     fun testLaunchForRecipe_PublicOverloadAndEmptySelectionBranch() {
-        val controller = Robolectric.buildActivity(MatchRecipeInventoryActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(EditBarcodeProductActivity::class.java).setup()
         val activity: AppCompatActivity = controller.get()
         try {
             // 1. Branche selected.isEmpty() garantie via un ingrédient déjà en rupture dans le stock (preselected = false)
@@ -380,7 +379,7 @@ class AddRecipeMissingToShoppingDialogTest {
      */
     @Test
     fun testLaunchForRecipe_MultiVariantCandidatePromptsVariantPickerAndPersistsChosenCard() {
-        val controller = Robolectric.buildActivity(MatchRecipeInventoryActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(EditBarcodeProductActivity::class.java).setup()
         val activity: AppCompatActivity = controller.get()
         try {
             val taxonomy = listOf(
@@ -475,7 +474,7 @@ class AddRecipeMissingToShoppingDialogTest {
         assertThat(AddRecipeMissingToShoppingDialog.capitalizeFirstChar("Lait")).isEqualTo("Lait")
 
         // 3. resolveVariantsSequentially : clic sur la dernière option "sans fiche liée" -> accumulated[key] = null (L258)
-        val controller = Robolectric.buildActivity(MatchRecipeInventoryActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(EditBarcodeProductActivity::class.java).setup()
         val activity: AppCompatActivity = controller.get()
         try {
             var resolvedMap: Map<String, Ingredient?>? = null

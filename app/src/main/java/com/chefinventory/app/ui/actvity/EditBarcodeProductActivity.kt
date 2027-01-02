@@ -1,5 +1,7 @@
 package com.chefinventory.app.ui.actvity
 
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -7,15 +9,13 @@ import com.chefinventory.app.data.AppDatabase
 import com.chefinventory.app.databinding.ActivityEditBarcodeProductBinding
 import com.chefinventory.app.repository.OpenFoodFactsRepository
 import com.chefinventory.app.ui.viewmodel.EditBarcodeProductViewModel
+import com.chefinventory.app.utils.TraceMessages
+import com.parabd.lib.traceability.utils.LogManager
 
 /**
  * Écran d'IHM dédié à la création et à la modification autonome d'un Produit Code-Barres Open Food Facts.
  */
 class EditBarcodeProductActivity : AppCompatActivity() {
-
-    companion object {
-        const val EXTRA_BARCODE = "EXTRA_BARCODE"
-    }
 
     private lateinit var binding: ActivityEditBarcodeProductBinding
     private lateinit var viewModel: EditBarcodeProductViewModel
@@ -33,8 +33,10 @@ class EditBarcodeProductActivity : AppCompatActivity() {
         setupListeners()
         observeViewModel()
 
-        val barcode = intent.getStringExtra(EXTRA_BARCODE)
-        if (!barcode.isNullOrBlank()) {
+        val barcode = intent.getStringExtra(EXTRA_BARCODE)?.trim()
+        val hasBarcodeExtra = !barcode.isNullOrEmpty()
+        LogManager.i(TAG, TraceMessages.EditBarcodeProduct.screenOpened(hasBarcodeExtra))
+        if (hasBarcodeExtra) {
             binding.etBarcode.setText(barcode)
             viewModel.loadProduct(barcode)
         }
@@ -51,13 +53,14 @@ class EditBarcodeProductActivity : AppCompatActivity() {
     private fun setupListeners() {
         binding.btnSaveProduct.setOnClickListener {
             val barcode = binding.etBarcode.text.toString()
-            val productName = binding.etProductName.text?.toString()
-            val brand = binding.etBrand.text?.toString()
-            val quantityStr = binding.etQuantity.text?.toString()
-            val nutriScore = binding.etNutriscore.text?.toString()
-            val imageUrl = binding.etImageUrl.text?.toString()
-            val ingredientsText = binding.etIngredientsText.text?.toString()
+            val productName = binding.etProductName.text.toString()
+            val brand = binding.etBrand.text.toString()
+            val quantityStr = binding.etQuantity.text.toString()
+            val nutriScore = binding.etNutriscore.text.toString()
+            val imageUrl = binding.etImageUrl.text.toString()
+            val ingredientsText = binding.etIngredientsText.text.toString()
 
+            LogManager.i(TAG, TraceMessages.EditBarcodeProduct.savingProduct(barcode))
             viewModel.saveProduct(
                 barcode = barcode,
                 productName = productName,
@@ -84,13 +87,37 @@ class EditBarcodeProductActivity : AppCompatActivity() {
         }
 
         viewModel.saveStatus.observe(this) { status ->
-            if (!status.isNullOrBlank()) {
-                Toast.makeText(this, status, Toast.LENGTH_SHORT).show()
-                if (status.contains("succès")) {
-                    finish()
-                }
-                viewModel.clearSaveStatus()
-            }
+            handleSaveStatus(status)
         }
+    }
+
+    internal fun handleSaveStatus(status: String?) {
+        if (!status.isNullOrBlank()) {
+            Toast.makeText(this, status, Toast.LENGTH_SHORT).show()
+            if (isSaveSuccessStatus(status)) {
+                LogManager.i(TAG, TraceMessages.EditBarcodeProduct.SAVE_SUCCEEDED)
+                finish()
+            } else {
+                LogManager.w(TAG, TraceMessages.EditBarcodeProduct.saveRejected(status))
+            }
+            viewModel.clearSaveStatus()
+        }
+    }
+
+    companion object {
+        private const val TAG = "EditBarcodeProductActivity"
+        const val EXTRA_BARCODE: String = "EXTRA_BARCODE"
+
+        fun createIntent(context: Context, barcode: String? = null): Intent =
+            Intent(context, EditBarcodeProductActivity::class.java).apply {
+                val cleanBarcode = barcode?.trim().orEmpty()
+                if (cleanBarcode.isNotEmpty()) {
+                    putExtra(EXTRA_BARCODE, cleanBarcode)
+                }
+            }
+
+        internal fun isSaveSuccessStatus(status: String): Boolean =
+            status.contains("succès", ignoreCase = true) ||
+                status.contains("success", ignoreCase = true)
     }
 }

@@ -132,6 +132,18 @@
     <string name="diagnostic_summary_title_default">Resources Health Summary</string>
     <string name="diagnostic_analyzing">Analyzing…</string>
     <string name="diagnostic_btn_copy">Copy Diagnostic Report</string>
+    <string name="diagnostic_status_ok_title">🟢 All Resources OK</string>
+    <string name="diagnostic_status_ok_detail">All %1$d resource checks passed successfully. The OCR scanner is fully operational.</string>
+    <string name="diagnostic_status_issues_title">🔴 Resource Issues Detected</string>
+    <string name="diagnostic_status_issues_detail">%1$d issue(s) detected out of %2$d checks. OCR scanning is blocked until these resources are restored.</string>
+    <string name="diagnostic_report_header">=== OCR RESOURCES DIAGNOSTIC REPORT ===</string>
+    <string name="diagnostic_report_status_ok">Status: 🟢 OK</string>
+    <string name="diagnostic_report_status_issues">Status: 🔴 ISSUES DETECTED</string>
+    <string name="diagnostic_report_checks_format">Checks: %1$d executed, %2$d issue(s)</string>
+    <string name="diagnostic_report_all_valid">All XML resources are present and valid.</string>
+    <string name="diagnostic_clip_label">ChefInventory Diagnostic Report</string>
+    <string name="diagnostic_copied_toast">Report copied to clipboard</string>
+    <string name="diagnostic_copy_failed_toast">Unable to copy report to clipboard</string>
     <string name="version_info_format" translatable="false">v%1$s (%4$s) • DB v%2$d\nBuilt on: %5$s</string>
     <string name="backup_success">Backup successful!</string>
     <string name="backup_failed">Backup failed: %1$s</string>
@@ -154,6 +166,12 @@
     <string name="setup_inventory_import_xml_success_message">%1$d ingredient(s) added.\n%2$d already in stock (skipped, no data overwritten).</string>
     <string name="setup_inventory_import_xml_error_title">XML import failed</string>
     <string name="setup_inventory_import_xml_error_open">Unable to open the selected file.</string>
+    <string name="setup_inventory_btn_validate_default">Validate my Stock (0 selected)</string>
+    <string name="setup_inventory_search_hint">Search an ingredient (e.g. endives, butter…)</string>
+    <string name="setup_inventory_tab_frigo">❄️ Fridge</string>
+    <string name="setup_inventory_tab_placard">🧺 Cupboard</string>
+    <string name="setup_inventory_tab_surgelateur">🧊 Freezer</string>
+    <string name="setup_inventory_tab_cave">🍷 Cellar</string>
     <string name="sub_location_chip_all">All (%1$d)</string>
     <string name="sub_location_chip_unsorted">Unsorted (%1$d)</string>
 
@@ -265,6 +283,7 @@
     <string name="annuler">Cancel</string>
     <string name="modifier">Modify</string>
     <string name="la_racine">Root</string>
+    <string name="location_unknown">Unknown</string>
     <string name="nouvel_emplacement">New location</string>
     <string name="nouveau_sous_emplacement_pour">New sub-location for "%1$s"</string>
     <string name="modifier_l_emplacement">Modify location</string>
@@ -292,6 +311,8 @@
     <string name="toast_scan_failed">Scan failed</string>
     <string name="toast_recipe_title_required">Title is mandatory</string>
     <string name="toast_recipe_saved">Recipe saved</string>
+    <string name="toast_recipe_save_failed">Error while saving the recipe</string>
+    <string name="edit_recipe_nutriscore_hint">Nutri-Score</string>
     <string name="dialog_delete_recipe_title">Delete recipe</string>
     <string name="dialog_delete_recipe_message">Are you sure you want to delete this recipe?</string>
 
@@ -611,10 +632,91 @@
     <string name="off_detail_link_dialog_title">Choose a pantry ingredient</string>
     <string name="off_detail_link_search_hint">Filter by name…</string>
     <string name="off_detail_link_empty_pantry">Your pantry is still empty.</string>
+    <string name="off_detail_default_product_name">Barcode Product</string>
+    <string name="off_detail_brand_format">Brand: %1$s</string>
+    <string name="off_detail_brand_unspecified">Unspecified</string>
+    <string name="off_detail_barcode_format">Barcode: %1$s</string>
+    <string name="off_detail_quantity_format">📦 Quantity: %1$s</string>
+    <string name="off_detail_value_unspecified_f">Not provided</string>
+    <string name="off_detail_value_unspecified_m">Not provided</string>
+    <string name="off_detail_nutriscore_format">📊 Nutri-Score: %1$s</string>
+    <string name="off_detail_composition_format">📝 Ingredients: %1$s</string>
+    <string name="off_detail_default_category">Groceries &amp; Misc</string>
+    <string name="off_detail_category_format">Category: %1$s</string>
+    <string name="off_detail_ciqual_format">Ciqual / Anses name: “%1$s”</string>
+    <string name="off_detail_ciqual_unknown">Ciqual / Anses name: Not provided</string>
+    <string name="off_detail_parents_format">🌳 OFF Ontological Parent: %1$s</string>
+    <string name="off_detail_children_format">🌿 Derived OFF Sub-variants: %1$s</string>
+    <string name="off_detail_children_none">None</string>
+    <string name="off_detail_avg_weight_format">⚖️ Average Unit Weight: %1$s</string>
+    <string name="off_detail_season_format">☀️ Seasonality in France: %1$s</string>
+    <string name="off_detail_season_all_year">All year round</string>
+    <string name="off_detail_ecobalyse_format">🌿 Ecobalyse Category: %1$s</string>
+    <string name="off_detail_ecobalyse_unclassified">Unclassified</string>
+    <string name="off_detail_carbon_format">🌍 Carbon Footprint: %1$s</string>
+    <string name="off_detail_carbon_unevaluated">Not evaluated</string>
 
     <!-- Recipe categories -->
     <string name="recipe_categories_title">Recipe Types</string>
     <string name="recipe_categories_empty_message">No recipe types defined yet.\n\nTap the settings icon in the bottom right to create your categories (e.g. Starters, Mains, Desserts).</string>
     <string name="recipe_categories_manage_cd">Manage recipe types</string>
+
+    <!-- Edit Open Food Facts barcode product -->
+    <string name="edit_barcode_product_title">Edit Barcode Product</string>
+    <string name="edit_barcode_product_barcode_hint">EAN13 Barcode (ID Key)</string>
+    <string name="edit_barcode_product_name_hint">Product name</string>
+    <string name="edit_barcode_product_brand_hint">Brand</string>
+    <string name="edit_barcode_product_quantity_hint">Quantity / Weight (e.g. 500 g, 1 L)</string>
+    <string name="edit_barcode_product_nutriscore_hint">Nutri-Score (A, B, C, D, E)</string>
+    <string name="edit_barcode_product_image_url_hint">Product Photo URL (Optional)</string>
+    <string name="edit_barcode_product_ingredients_hint">Composition / Raw ingredients</string>
+    <string name="edit_barcode_product_save_button">💾 Save Barcode Product</string>
+
+    <!-- Open Food Facts Catalog -->
+    <string name="off_catalog_title">Open Food Facts Catalog</string>
+    <string name="off_catalog_search_hint">Search among 5,000+ ingredients…</string>
+    <string name="off_catalog_chip_all">All</string>
+    <string name="off_catalog_chip_legumes">🥦 Fruits &amp; Vegetables</string>
+    <string name="off_catalog_chip_cremerie">🧀 Dairy</string>
+    <string name="off_catalog_chip_huiles">🛢️ Oils &amp; Fats</string>
+    <string name="off_catalog_chip_viandes">🥩 Red Meats</string>
+    <string name="off_catalog_chip_volailles">🍗 Poultry</string>
+    <string name="off_catalog_chip_poissons">🐟 Fish &amp; Seafood</string>
+    <string name="off_catalog_chip_epices">🧂 Spices &amp; Condiments</string>
+    <string name="off_catalog_chip_cereales">🌾 Cereals &amp; Flours</string>
+    <string name="off_catalog_chip_boissons">🥤 Beverages</string>
+    <string name="off_catalog_chip_epicerie">🛒 Groceries &amp; Misc</string>
+
+    <!-- Ingredient list -->
+    <string name="ingredient_list_title_default">My Ingredient Stock</string>
+    <string name="ingredient_list_search_hint">Search an ingredient…</string>
+    <string name="ingredient_list_tab_all">ALL</string>
+    <string name="ingredient_list_tab_frigo">❄️ Fridge</string>
+    <string name="ingredient_list_tab_placard">🧺 Cupboard</string>
+    <string name="ingredient_list_tab_surgele">🧊 Freezer</string>
+    <string name="ingredient_list_tab_cave">🍷 Cellar</string>
+    <string name="ingredient_list_tab_all_count">ALL (%1$d)</string>
+    <string name="ingredient_list_tab_frigo_count">❄️ Fridge (%1$d)</string>
+    <string name="ingredient_list_tab_placard_count">🧺 Cupboard (%1$d)</string>
+    <string name="ingredient_list_tab_surgele_count">🧊 Freezer (%1$d)</string>
+    <string name="ingredient_list_tab_cave_count">🍷 Cellar (%1$d)</string>
+    <string name="ingredient_list_empty_header">No ingredient found</string>
+    <string name="ingredient_list_count_header">📊 %1$d ingredient(s) displayed</string>
+    <string name="ingredient_list_add_description">Add an ingredient</string>
+
+    <!-- Edit ingredient -->
+    <string name="edit_ingredient_btn_save">Save</string>
+    <string name="edit_ingredient_btn_take_photo">Take a photo</string>
+    <string name="edit_ingredient_location_hint">Location / Category</string>
+    <string name="edit_ingredient_name_hint">Ingredient name</string>
+    <string name="edit_ingredient_decrement_cd">Decrease</string>
+    <string name="edit_ingredient_increment_cd">Increase</string>
+    <string name="edit_ingredient_quantity_hint">Quantity</string>
+    <string name="edit_ingredient_unit_hint">Unit (e.g. g, ml)</string>
+    <string name="edit_ingredient_stock_policy_hint">Stock Policy</string>
+    <string name="edit_ingredient_min_threshold_hint">Minimum alert threshold (e.g. 50)</string>
+    <string name="edit_ingredient_pack_size_hint">Packaging / Pack size (e.g. 6)</string>
+    <string name="edit_ingredient_supplemental_hint">Additional info (e.g. weight)</string>
+    <string name="edit_ingredient_description_hint">Description / Notes</string>
 
 </resources>

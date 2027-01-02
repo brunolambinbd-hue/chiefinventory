@@ -1,5 +1,6 @@
 package com.chefinventory.app.ui.actvity
 
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
@@ -24,7 +25,9 @@ import com.chefinventory.app.ui.viewmodel.ViewModelFactory
 import com.chefinventory.app.utils.CategoryMapper
 import com.chefinventory.app.utils.RecipeMatchResult
 import com.chefinventory.app.utils.TextNormalizer
+import com.chefinventory.app.utils.TraceMessages
 import com.google.android.material.tabs.TabLayout
+import com.parabd.lib.traceability.utils.LogManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -36,9 +39,7 @@ import kotlinx.coroutines.withContext
 class MatchRecipeInventoryActivity : AppCompatActivity() {
 
     companion object {
-        /** Allows layout/inset Robolectric UI tests to skip asynchronous SQLite disk loading. */
-        @Volatile
-        internal var skipAutoLoadForTests: Boolean = false
+        private const val TAG = "MatchRecipeInventory"
 
         internal const val COURSE_ALL: String = "TOUT"
         internal const val COURSE_ENTREE: String = "Entrée"
@@ -48,6 +49,38 @@ class MatchRecipeInventoryActivity : AppCompatActivity() {
         internal const val COURSE_ACCOMPAGNEMENT: String = "Accompagnement"
 
         private val TOKEN_SPLIT_REGEX = Regex("[,+&]|\\bet\\b")
+
+        /**
+         * Construit un [Intent] explicite pour ouvrir [MatchRecipeInventoryActivity].
+         */
+        fun createIntent(context: Context): Intent =
+            Intent(context, MatchRecipeInventoryActivity::class.java)
+
+        /**
+         * Construit l'[Intent] de navigation vers [EditRecipeActivity] pour [recipeId].
+         */
+        internal fun createEditRecipeIntent(context: Context, recipeId: Long): Intent =
+            Intent(context, EditRecipeActivity::class.java).apply {
+                putExtra(EditRecipeActivity.EXTRA_RECIPE_ID, recipeId)
+            }
+
+        /**
+         * Résout le filtre de type de plat correspondant à l'index d'onglet [position].
+         */
+        internal fun resolveCourseFilterForTabPosition(position: Int?): String = when (position) {
+            1 -> COURSE_ENTREE
+            2 -> COURSE_PLAT
+            3 -> COURSE_DESSERT
+            4 -> COURSE_BOISSON
+            5 -> COURSE_ACCOMPAGNEMENT
+            else -> COURSE_ALL
+        }
+
+        /**
+         * Extrait de manière sûre la chaîne de recherche depuis un [CharSequence] nullable.
+         */
+        internal fun extractSearchQuery(editable: CharSequence?): String =
+            editable?.toString().orEmpty()
 
         /**
          * Normalizes text to lowercase ASCII without accents or ligatures for accent-insensitive search.
@@ -147,7 +180,7 @@ class MatchRecipeInventoryActivity : AppCompatActivity() {
          * @param selectedCourseFilter Active tab filter key.
          * @return `true` if the recipe belongs to the selected tab.
          */
-        private fun matchesCourseFilter(effectiveCourse: String, selectedCourseFilter: String): Boolean {
+        internal fun matchesCourseFilter(effectiveCourse: String, selectedCourseFilter: String): Boolean {
             return when (selectedCourseFilter) {
                 COURSE_ENTREE -> effectiveCourse == CategoryMapper.CATEGORY_ENTREE
                 COURSE_PLAT -> effectiveCourse == CategoryMapper.CATEGORY_PLAT
@@ -180,6 +213,7 @@ class MatchRecipeInventoryActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMatchRecipeInventoryBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        LogManager.i(TAG, TraceMessages.MatchRecipeInventory.SCREEN_OPENED)
 
         val isNightMode = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
@@ -198,16 +232,24 @@ class MatchRecipeInventoryActivity : AppCompatActivity() {
 
         adapter = MatchRecipeAdapter(
             onAddMissingClicked = { matchResult ->
+                LogManager.i(
+                    TAG,
+                    TraceMessages.MatchRecipeInventory.openingAddMissingDialog(
+                        matchResult.recipe.id,
+                        matchResult.missingIngredients.size
+                    )
+                )
                 AddRecipeMissingToShoppingDialog.launchForRecipe(
                     activity = this,
                     recipe = matchResult.recipe
                 )
             },
             onRecipeClicked = { matchResult ->
-                val intent = Intent(this, EditRecipeActivity::class.java).apply {
-                    putExtra(EditRecipeActivity.EXTRA_RECIPE_ID, matchResult.recipe.id)
-                }
-                startActivity(intent)
+                LogManager.i(
+                    TAG,
+                    TraceMessages.MatchRecipeInventory.openingRecipe(matchResult.recipe.id)
+                )
+                startActivity(createEditRecipeIntent(this, matchResult.recipe.id))
             }
         )
         binding.rvMatchRecipes.adapter = adapter
@@ -215,28 +257,26 @@ class MatchRecipeInventoryActivity : AppCompatActivity() {
         setupCourseTabs()
         setupTextSearch()
 
-        if (!skipAutoLoadForTests) {
-            setLoadingVisible(true)
-            viewModel.matchedRecipes.observe(this) { matches ->
-                allMatchResults = if (matches != null) matches else emptyList()
-                hasLoadedMatches = true
-                setLoadingVisible(false)
-                applyFilters()
-            }
+        setLoadingVisible(true)
+        viewModel.matchedRecipes.observe(this) { matches ->
+            allMatchResults = matches
+            hasLoadedMatches = true
+            setLoadingVisible(false)
+            applyFilters()
+        }
 
-            lifecycleScope.launch(Dispatchers.IO) {
-                val db = AppDatabase.getDatabase(applicationContext)
-                val locations = db.locationDao().getAllSync()
-                locationNamesMap = locations.associate { it.id to it.name }
-                withContext(Dispatchers.Main) {
-                    if (hasLoadedMatches && selectedCourseFilter != COURSE_ALL) {
-                        applyFilters()
-                    }
+        lifecycleScope.launch(Dispatchers.IO) {
+            val db = AppDatabase.getDatabase(applicationContext)
+            val locations = db.locationDao().getAllSync()
+            locationNamesMap = locations.associate { it.id to it.name }
+            withContext(Dispatchers.Main) {
+                if (hasLoadedMatches && selectedCourseFilter != COURSE_ALL) {
+                    applyFilters()
                 }
             }
-
-            viewModel.calculateMatches()
         }
+
+        viewModel.calculateMatches()
     }
 
     /**
@@ -275,14 +315,7 @@ class MatchRecipeInventoryActivity : AppCompatActivity() {
     private fun setupCourseTabs() {
         binding.tabCourseFilter.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab?) {
-                selectedCourseFilter = when (tab?.position) {
-                    1 -> COURSE_ENTREE
-                    2 -> COURSE_PLAT
-                    3 -> COURSE_DESSERT
-                    4 -> COURSE_BOISSON
-                    5 -> COURSE_ACCOMPAGNEMENT
-                    else -> COURSE_ALL
-                }
+                selectedCourseFilter = resolveCourseFilterForTabPosition(tab?.position)
                 applyFilters()
             }
 
@@ -298,7 +331,7 @@ class MatchRecipeInventoryActivity : AppCompatActivity() {
         if (!hasLoadedMatches) {
             return
         }
-        val rawQuery = binding.etMatchSearch.text?.toString() ?: ""
+        val rawQuery = extractSearchQuery(binding.etMatchSearch.text)
         val filtered = filterMatches(
             matches = allMatchResults,
             rawQuery = rawQuery,

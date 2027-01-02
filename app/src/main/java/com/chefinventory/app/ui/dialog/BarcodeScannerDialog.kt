@@ -212,11 +212,11 @@ object BarcodeScannerDialog {
                 val product = offRepo.getProductByBarcode(cleanBarcode)
                 withContext(Dispatchers.Main) {
                     try {
-                        val intent = Intent(context, OpenFoodFactsProductDetailActivity::class.java).apply {
-                            putExtra(OpenFoodFactsProductDetailActivity.EXTRA_BARCODE, cleanBarcode)
-                            if (product != null) {
-                                putExtra(OpenFoodFactsProductDetailActivity.EXTRA_CLEAN_NAME, product.productName)
-                            }
+                        val intent = OpenFoodFactsProductDetailActivity.createIntentForBarcode(
+                            context = context,
+                            barcode = cleanBarcode,
+                            cleanName = product?.productName
+                        ).apply {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         }
                         val launcher = activityLauncher ?: { ctx, itnt -> ctx.startActivity(itnt) }
@@ -252,8 +252,10 @@ object BarcodeScannerDialog {
                 } else {
                     withContext(Dispatchers.Main) {
                         try {
-                            val intent = Intent(context, OpenFoodFactsProductDetailActivity::class.java).apply {
-                                putExtra(OpenFoodFactsProductDetailActivity.EXTRA_BARCODE, cleanBarcode)
+                            val intent = OpenFoodFactsProductDetailActivity.createIntentForBarcode(
+                                context = context,
+                                barcode = cleanBarcode
+                            ).apply {
                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
                             val launcher = activityLauncher ?: { ctx, itnt -> ctx.startActivity(itnt) }

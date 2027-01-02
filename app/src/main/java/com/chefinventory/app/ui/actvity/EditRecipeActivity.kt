@@ -1,12 +1,12 @@
 package com.chefinventory.app.ui.actvity
 
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
-import android.util.Log
 import android.view.MenuItem
 import android.widget.ArrayAdapter
 import android.widget.Toast
@@ -21,10 +21,12 @@ import coil.load
 import com.chefinventory.app.ChefInventoryApplication
 import com.chefinventory.app.R
 import com.chefinventory.app.databinding.ActivityEditRecipeBinding
+import com.chefinventory.app.model.Ingredient
 import com.chefinventory.app.model.Location
 import com.chefinventory.app.model.Recipe
-import com.chefinventory.app.utils.ResourceHealthChecker
 import com.chefinventory.app.model.RecipeIngredient
+import com.chefinventory.app.ui.dialog.AddRecipeMissingToShoppingDialog
+import com.chefinventory.app.ui.dialog.RecipeIngredientMatchPickerDialog
 import com.chefinventory.app.ui.viewmodel.EditRecipeViewModel
 import com.chefinventory.app.ui.viewmodel.ViewModelFactory
 import com.chefinventory.app.utils.BitmapUtils
@@ -32,30 +34,38 @@ import com.chefinventory.app.utils.ImageCaptureUtil
 import com.chefinventory.app.utils.OcrIngredientSpannableFormatter
 import com.chefinventory.app.utils.OcrTextLine
 import com.chefinventory.app.utils.OcrVocabularyLoader
-import com.chefinventory.app.ui.dialog.RecipeIngredientMatchPickerDialog
 import com.chefinventory.app.utils.RecipeIngredientStockResolver
 import com.chefinventory.app.utils.RecipeOcrParser
 import com.chefinventory.app.utils.RecipeOcrParserLogger
 import com.chefinventory.app.utils.RecipeShoppingBeautifier
+import com.chefinventory.app.utils.RecipeShoppingPlanner
+import com.chefinventory.app.utils.ResourceHealthChecker
 import com.chefinventory.app.utils.StarterRecipeSeedLoader
+import com.chefinventory.app.utils.TextNormalizer
 import com.chefinventory.app.utils.TextRecognitionHelper
+import com.chefinventory.app.utils.TraceMessages
 import com.parabd.lib.traceability.utils.LogManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/**
+ * Écran de création, consultation et modification d'une recette, incluant la numérisation OCR,
+ * l'enrichissement hypertexte des ingrédients avec le statut de stock, et l'ajout aux courses.
+ */
 class EditRecipeActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityEditRecipeBinding
     private lateinit var imageCaptureUtil: ImageCaptureUtil
-    private lateinit var textRecognitionHelper: TextRecognitionHelper
-    
-    private var currentRecipe: Recipe? = null
-    private var newBitmap: Bitmap? = null
-    private var lastImageUri: Uri? = null
+    internal lateinit var textRecognitionHelper: TextRecognitionHelper
+
+    internal var currentRecipe: Recipe? = null
+    internal var newBitmap: Bitmap? = null
+    internal var lastImageUri: Uri? = null
     private var categories: List<Location> = emptyList()
     private var selectedLocationId: Long? = null
-    private var isOcrScanning = false
+    internal var isOcrScanning: Boolean = false
 
     private val viewModel: EditRecipeViewModel by viewModels {
         val app = application as ChefInventoryApplication
@@ -87,10 +97,15 @@ class EditRecipeActivity : AppCompatActivity() {
 
         val recipeId = intent.getLongExtra(EXTRA_RECIPE_ID, -1L)
         selectedLocationId = intent.getLongExtra(EXTRA_LOCATION_ID, -1L).takeIf { it != -1L }
+        LogManager.i(TAG, TraceMessages.EditRecipe.screenOpened(recipeId))
 
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.title = if (recipeId == -1L) getString(R.string.edit_recipe_title_new) else getString(R.string.edit_recipe_title_edit)
+        supportActionBar?.title = if (recipeId == -1L) {
+            getString(R.string.edit_recipe_title_new)
+        } else {
+            getString(R.string.edit_recipe_title_edit)
+        }
 
         textRecognitionHelper = TextRecognitionHelper(this)
         imageCaptureUtil = ImageCaptureUtil(this) { uri ->
@@ -121,7 +136,7 @@ class EditRecipeActivity : AppCompatActivity() {
         binding.btnDelete.setOnClickListener { showDeleteConfirmation() }
         binding.btnAddMissingToShopping.setOnClickListener {
             currentRecipe?.let { recipe ->
-                com.chefinventory.app.ui.dialog.AddRecipeMissingToShoppingDialog.launchForRecipe(
+                AddRecipeMissingToShoppingDialog.launchForRecipe(
                     activity = this,
                     recipe = recipe
                 )
@@ -131,16 +146,15 @@ class EditRecipeActivity : AppCompatActivity() {
             val uriStr = StarterRecipeSeedLoader.sanitizeImageUri(lastImageUri?.toString())
                 ?: StarterRecipeSeedLoader.sanitizeImageUri(currentRecipe?.imageUri)
             if (uriStr != null) {
+                LogManager.i(TAG, TraceMessages.EditRecipe.OPENING_FULLSCREEN_PHOTO)
                 val recipeTitle = binding.etTitle.text.toString().ifBlank { currentRecipe?.title ?: "" }
                 val recipeDescription = binding.etInstructions.text.toString().ifBlank { currentRecipe?.instructions ?: "" }
                 val recipeCategory = binding.actvRecipeCategory.text?.toString()
                 val recipeNutriScore = binding.etNutriscore.text?.toString()?.ifBlank { currentRecipe?.nutriScore }
-                val servings = binding.etServings.text?.toString()?.trim().orEmpty()
-                val kcal = binding.etKcal.text?.toString()?.trim().orEmpty()
-                val supplementalParts = buildList {
-                    if (servings.isNotEmpty()) add(servings)
-                    if (kcal.isNotEmpty()) add("$kcal kcal")
-                }.joinToString(" • ").ifEmpty { null }
+                val supplementalParts = buildSupplementalInfo(
+                    servings = binding.etServings.text?.toString(),
+                    kcal = binding.etKcal.text?.toString()
+                )
                 val intent = FullScreenImageActivity.createProductIntent(
                     context = this,
                     imageUri = uriStr,
@@ -165,7 +179,7 @@ class EditRecipeActivity : AppCompatActivity() {
             categories = list
             val adapterDropdown = ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, list.map { it.name })
             binding.actvRecipeCategory.setAdapter(adapterDropdown)
-            
+
             selectedLocationId?.let { id ->
                 list.find { it.id == id }?.let {
                     binding.actvRecipeCategory.setText(it.name, false)
@@ -192,29 +206,6 @@ class EditRecipeActivity : AppCompatActivity() {
         binding.actvPriceRating.setAdapter(adapterDropdown)
     }
 
-    private fun mapPriceRatingToDisplay(codeOrName: String?): String {
-        if (codeOrName.isNullOrBlank()) return ""
-        val ratings = resources.getStringArray(R.array.recipe_price_ratings)
-        return when (codeOrName.trim()) {
-            "1", "Éco", "Eco", "Bon marché" -> ratings.getOrElse(0) { "" }
-            "2", "Moyen", "Medium", "Coût moyen" -> ratings.getOrElse(1) { "" }
-            "3", "Cher", "High", "Assez cher" -> ratings.getOrElse(2) { "" }
-            else -> codeOrName
-        }
-    }
-
-    private fun mapDisplayToPriceRating(displayText: String?): String? {
-        if (displayText.isNullOrBlank()) return null
-        val ratings = resources.getStringArray(R.array.recipe_price_ratings)
-        val idx = ratings.indexOfFirst { it.equals(displayText.trim(), ignoreCase = true) }
-        return when (idx) {
-            0 -> "1"
-            1 -> "2"
-            2 -> "3"
-            else -> displayText.trim()
-        }
-    }
-
     private fun setupSourceWebLink() {
         binding.etSource.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -238,7 +229,7 @@ class EditRecipeActivity : AppCompatActivity() {
         }
     }
 
-    private fun openWebUrlInBrowser(url: String) {
+    internal fun openWebUrlInBrowser(url: String) {
         try {
             val chromeIntent = Intent(Intent.ACTION_VIEW, url.toUri()).apply {
                 setPackage("com.android.chrome")
@@ -249,6 +240,7 @@ class EditRecipeActivity : AppCompatActivity() {
                 val browserIntent = Intent(Intent.ACTION_VIEW, url.toUri())
                 startActivity(browserIntent)
             } catch (_: Exception) {
+                LogManager.w(TAG, TraceMessages.EditRecipe.WEB_BROWSER_UNAVAILABLE)
                 Toast.makeText(this, getString(R.string.toast_cannot_open_web_browser), Toast.LENGTH_SHORT).show()
             }
         }
@@ -270,9 +262,10 @@ class EditRecipeActivity : AppCompatActivity() {
         runOcr()
     }
 
-    private fun runOcr() {
+    internal fun runOcr() {
         val bitmap = newBitmap ?: return
         isOcrScanning = true
+        LogManager.i(TAG, TraceMessages.EditRecipe.OCR_STARTED)
         Toast.makeText(this@EditRecipeActivity, getString(R.string.toast_scan_starting), Toast.LENGTH_SHORT).show()
         lifecycleScope.launch {
             try {
@@ -292,11 +285,20 @@ class EditRecipeActivity : AppCompatActivity() {
                         val left = box?.left ?: 0
                         val bottom = box?.bottom ?: 0
                         val right = box?.right ?: 0
-                        visionTextLines2D.add(OcrTextLine(text = line.text, top = top, left = left, bottom = bottom, right = right, bitmap = ocrBitmap))
+                        visionTextLines2D.add(
+                            OcrTextLine(
+                                text = line.text,
+                                top = top,
+                                left = left,
+                                bottom = bottom,
+                                right = right,
+                                bitmap = ocrBitmap
+                            )
+                        )
                     }
                 }
                 val result = RecipeOcrParser.parse(visionText, resources, ocrBitmap, offTaxonomyNames)
-                
+
                 // Réinitialisation explicite du titre et de la catégorie à chaque nouveau scan pour éviter toute fuite de l'ancienne recette
                 binding.etTitle.setText(result.title ?: "")
                 selectedLocationId = null
@@ -327,7 +329,7 @@ class EditRecipeActivity : AppCompatActivity() {
                 binding.etSource.setText(result.source ?: "")
                 updateSourceWebLinkState(result.source)
                 binding.etServings.setText(result.servings ?: "")
-                
+
                 binding.etPrepTime.setText(result.prepTime ?: "")
                 binding.etCookTime.setText(result.cookTime ?: "")
                 binding.etRestingTime.setText(result.restingTime ?: "")
@@ -339,24 +341,31 @@ class EditRecipeActivity : AppCompatActivity() {
                     binding.etNutriscore.setText(result.nutriScore ?: "")
                 }
                 binding.actvDifficulty.setText(result.difficulty ?: "", false)
-                binding.actvPriceRating.setText(mapPriceRatingToDisplay(result.priceRating), false)
+                binding.actvPriceRating.setText(
+                    mapPriceRatingToDisplay(result.priceRating, resources.getStringArray(R.array.recipe_price_ratings)),
+                    false
+                )
                 binding.etNutritionInfo.setText(result.nutritionInfo ?: "")
-                android.util.Log.d("OcrSpannableFormatter", "📌 [AFFICHAGE ÉCRAN EFFECTUÉ] Ingrédients injectés dans l'IHM")
+                LogManager.i(TAG, TraceMessages.EditRecipe.OCR_COMPLETED)
                 RecipeOcrParserLogger.logTddTestCodeGenerator(result, visionTextLines2D)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                Log.e("EditRecipe", "OCR failed", e)
-                val stackTrace = e.stackTraceToString()
-                val fullReport = "📷 ERREUR DE NUMÉRISATION OCR :\nL'analyse de l'image a rencontré un problème (image invalide, mémoire saturée ou erreur de lecture).\n\n--- DÉTAILS TECHNIQUES ---\n$stackTrace"
-                val crashIntent = Intent(this@EditRecipeActivity, CrashActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                    putExtra(CrashActivity.EXTRA_CRASH_INFO, fullReport)
-                }
-                startActivity(crashIntent)
+                LogManager.e(
+                    tag = TAG,
+                    prefix = TraceMessages.EditRecipe.OCR_FAILED,
+                    throwable = e,
+                    fallbackMessage = TraceMessages.EditRecipe.OCR_FALLBACK
+                )
+                Toast.makeText(this@EditRecipeActivity, getString(R.string.toast_scan_failed), Toast.LENGTH_LONG).show()
+            } finally {
+                isOcrScanning = false
             }
         }
     }
 
-    private fun updateUI(recipe: Recipe) {
+    internal fun updateUI(recipe: Recipe) {
+        val priceRatings = resources.getStringArray(R.array.recipe_price_ratings)
         binding.etTitle.setText(recipe.title)
         binding.etInstructions.setText(formatInstructionsForDisplay(recipe.instructions))
         binding.etPrepTime.setText(recipe.preparationTimeMinutes?.toString() ?: "")
@@ -369,9 +378,9 @@ class EditRecipeActivity : AppCompatActivity() {
         binding.etKcal.setText(recipe.kcalPerServing?.toString() ?: "")
         binding.etNutriscore.setText(recipe.nutriScore ?: "")
         binding.actvDifficulty.setText(recipe.difficulty ?: "", false)
-        binding.actvPriceRating.setText(mapPriceRatingToDisplay(recipe.priceRating), false)
+        binding.actvPriceRating.setText(mapPriceRatingToDisplay(recipe.priceRating, priceRatings), false)
         binding.etNutritionInfo.setText(recipe.nutritionInfo ?: "")
-        
+
         val cleanImageUri = StarterRecipeSeedLoader.sanitizeImageUri(recipe.imageUri)
         if (cleanImageUri != null) {
             try {
@@ -381,11 +390,14 @@ class EditRecipeActivity : AppCompatActivity() {
                 binding.ivRecipe.load(uri) {
                     listener(
                         onError = { _, result ->
-                            LogManager.e("EditRecipe", "Failed to load recipe image: ${result.throwable.message}")
+                            LogManager.e(
+                                tag = TAG,
+                                prefix = TraceMessages.EditRecipe.IMAGE_LOAD_FAILED,
+                                throwable = result.throwable,
+                                fallbackMessage = TraceMessages.EditRecipe.IMAGE_LOAD_FAILED
+                            )
                             binding.ivRecipe.isVisible = false
-                            val isRemoteUrl = uri.scheme.equals("http", ignoreCase = true) ||
-                                uri.scheme.equals("https", ignoreCase = true)
-                            if (!isRemoteUrl) {
+                            if (!isRemoteHttpUri(uri.scheme)) {
                                 Toast.makeText(
                                     this@EditRecipeActivity,
                                     getString(R.string.toast_recipe_image_permission_denied),
@@ -400,20 +412,40 @@ class EditRecipeActivity : AppCompatActivity() {
                         newBitmap = withContext(Dispatchers.IO) {
                             BitmapUtils.getBitmapFromUri(this@EditRecipeActivity, uri)
                         }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
-                        LogManager.e("EditRecipe", "Failed to decode bitmap from URI: $uri", e)
-                        Toast.makeText(this@EditRecipeActivity, getString(R.string.toast_recipe_image_permission_denied), Toast.LENGTH_LONG).show()
+                        LogManager.e(
+                            tag = TAG,
+                            prefix = TraceMessages.EditRecipe.IMAGE_DECODE_FAILED,
+                            throwable = e,
+                            fallbackMessage = TraceMessages.EditRecipe.IMAGE_DECODE_FALLBACK
+                        )
+                        Toast.makeText(
+                            this@EditRecipeActivity,
+                            getString(R.string.toast_recipe_image_permission_denied),
+                            Toast.LENGTH_LONG
+                        ).show()
                     }
                 }
             } catch (e: Exception) {
-                LogManager.e("EditRecipe", "SecurityException or error accessing image URI: $cleanImageUri", e)
-                Toast.makeText(this@EditRecipeActivity, getString(R.string.toast_recipe_image_permission_denied), Toast.LENGTH_LONG).show()
+                LogManager.e(
+                    tag = TAG,
+                    prefix = TraceMessages.EditRecipe.IMAGE_URI_ACCESS_FAILED,
+                    throwable = e,
+                    fallbackMessage = TraceMessages.EditRecipe.IMAGE_URI_ACCESS_FALLBACK
+                )
+                Toast.makeText(
+                    this@EditRecipeActivity,
+                    getString(R.string.toast_recipe_image_permission_denied),
+                    Toast.LENGTH_LONG
+                ).show()
             }
         } else {
             lastImageUri = null
             binding.ivRecipe.isVisible = false
         }
-        
+
         viewModel.getIngredientsForRecipe(recipe.id).observe(this) { ingredients ->
             if (!isOcrScanning) {
                 val text = ingredients.joinToString("\n") { formatIngredientForDisplay(it) }
@@ -476,7 +508,7 @@ class EditRecipeActivity : AppCompatActivity() {
                     stockResolver = stockResolver,
                     onIngredientMatchClick = { word, match, rawLine ->
                         val recipeForShopping = currentRecipe
-                        val onAddCallback: ((com.chefinventory.app.model.Ingredient?) -> Unit)? =
+                        val onAddCallback: ((Ingredient?) -> Unit)? =
                             if (recipeForShopping != null) {
                                 { chosen ->
                                     addClickedIngredientToShoppingList(
@@ -510,45 +542,48 @@ class EditRecipeActivity : AppCompatActivity() {
      * Ajoute un ingrédient « À acheter » cliqué directement dans la fiche recette vers `recipe_shopping_items`,
      * avec garde anti-doublon `PERMANENT` (déjà en réassort stock) et déduplication par recette.
      */
-    private fun addClickedIngredientToShoppingList(
+    internal fun addClickedIngredientToShoppingList(
         recipe: Recipe,
         rawLine: String,
         targetWord: String,
-        chosenIngredient: com.chefinventory.app.model.Ingredient?
+        chosenIngredient: Ingredient?
     ) {
         lifecycleScope.launch {
             val app = application as ChefInventoryApplication
             val result = withContext(Dispatchers.IO) {
                 val dao = app.database.recipeShoppingItemDao()
                 val existing = dao.getByRecipeId(recipe.id)
-                val prepared = com.chefinventory.app.utils.RecipeShoppingPlanner.buildSingleItemToInsert(
+                val prepared = RecipeShoppingPlanner.buildSingleItemToInsert(
                     recipe = recipe,
                     rawLine = rawLine,
                     fallbackWord = targetWord,
                     chosenIngredient = chosenIngredient,
                     existingForRecipe = existing
                 )
-                if (prepared is com.chefinventory.app.utils.RecipeShoppingPlanner.SingleShoppingAddResult.ReadyToInsert) {
+                if (prepared is RecipeShoppingPlanner.SingleShoppingAddResult.ReadyToInsert) {
                     dao.insertAll(listOf(prepared.item))
                 }
                 prepared
             }
             when (result) {
-                is com.chefinventory.app.utils.RecipeShoppingPlanner.SingleShoppingAddResult.ReadyToInsert -> {
+                is RecipeShoppingPlanner.SingleShoppingAddResult.ReadyToInsert -> {
+                    LogManager.i(TAG, TraceMessages.EditRecipe.singleIngredientShoppingResult("ADDED"))
                     Toast.makeText(
                         this@EditRecipeActivity,
                         getString(R.string.toast_single_ingredient_added_to_shopping, result.item.ingredientName),
                         Toast.LENGTH_SHORT
                     ).show()
                 }
-                is com.chefinventory.app.utils.RecipeShoppingPlanner.SingleShoppingAddResult.AlreadyInPermanentRestock -> {
+                is RecipeShoppingPlanner.SingleShoppingAddResult.AlreadyInPermanentRestock -> {
+                    LogManager.i(TAG, TraceMessages.EditRecipe.singleIngredientShoppingResult("ALREADY_RESTOCK"))
                     Toast.makeText(
                         this@EditRecipeActivity,
                         getString(R.string.toast_single_ingredient_already_in_restock, result.ingredient.name),
                         Toast.LENGTH_LONG
                     ).show()
                 }
-                com.chefinventory.app.utils.RecipeShoppingPlanner.SingleShoppingAddResult.AlreadyInRecipeShoppingList -> {
+                RecipeShoppingPlanner.SingleShoppingAddResult.AlreadyInRecipeShoppingList -> {
+                    LogManager.i(TAG, TraceMessages.EditRecipe.singleIngredientShoppingResult("ALREADY_LISTED"))
                     Toast.makeText(
                         this@EditRecipeActivity,
                         R.string.toast_recipe_already_on_shopping,
@@ -578,23 +613,35 @@ class EditRecipeActivity : AppCompatActivity() {
     private fun saveRecipe() {
         val title = binding.etTitle.text.toString()
         if (title.isBlank()) {
+            LogManager.w(TAG, TraceMessages.EditRecipe.SAVE_TITLE_BLANK)
             Toast.makeText(this, getString(R.string.toast_recipe_title_required), Toast.LENGTH_SHORT).show()
             return
         }
 
+        val priceRatings = resources.getStringArray(R.array.recipe_price_ratings)
         lifecycleScope.launch {
             binding.btnSave.isEnabled = false
             try {
-                withContext(Dispatchers.IO) {
+                val (isNew, ingredientCount) = withContext(Dispatchers.IO) {
                     val fallbackImageUri = StarterRecipeSeedLoader.sanitizeImageUri(lastImageUri?.toString())
                         ?: StarterRecipeSeedLoader.sanitizeImageUri(currentRecipe?.imageUri)
-                    val savedImageUriStr = if (newBitmap != null) {
+                    val bitmapToSave = newBitmap
+                    val savedImageUriStr = if (bitmapToSave != null) {
                         try {
                             val fileName = "recipe_${System.currentTimeMillis()}.jpg"
-                            val internalUri = BitmapUtils.saveBitmapToInternalStorage(this@EditRecipeActivity, newBitmap!!, fileName)
+                            val internalUri = BitmapUtils.saveBitmapToInternalStorage(
+                                this@EditRecipeActivity,
+                                bitmapToSave,
+                                fileName
+                            )
                             internalUri.toString()
                         } catch (e: Exception) {
-                            LogManager.e("EditRecipe", "Failed to save image to internal storage", e)
+                            LogManager.e(
+                                tag = TAG,
+                                prefix = TraceMessages.EditRecipe.IMAGE_SAVE_FAILED,
+                                throwable = e,
+                                fallbackMessage = TraceMessages.EditRecipe.IMAGE_SAVE_FALLBACK
+                            )
                             fallbackImageUri
                         }
                     } else {
@@ -610,7 +657,7 @@ class EditRecipeActivity : AppCompatActivity() {
                         servings = binding.etServings.text.toString().toIntOrNull(),
                         kcalPerServing = binding.etKcal.text.toString().toIntOrNull(),
                         difficulty = binding.actvDifficulty.text.toString().takeIf { it.isNotBlank() },
-                        priceRating = mapDisplayToPriceRating(binding.actvPriceRating.text.toString()),
+                        priceRating = mapDisplayToPriceRating(binding.actvPriceRating.text.toString(), priceRatings),
                         wineRecommendation = binding.etWine.text.toString(),
                         source = binding.etSource.text.toString(),
                         nutritionInfo = binding.etNutritionInfo.text.toString().takeIf { it.isNotBlank() },
@@ -624,14 +671,29 @@ class EditRecipeActivity : AppCompatActivity() {
 
                     if (recipe.id == 0L) {
                         viewModel.insert(recipe, ingredients)
+                        true to ingredients.size
                     } else {
                         viewModel.update(recipe, ingredients)
+                        false to ingredients.size
                     }
                 }
+                LogManager.i(TAG, TraceMessages.EditRecipe.recipeSaved(isNew, ingredientCount))
                 Toast.makeText(this@EditRecipeActivity, getString(R.string.toast_recipe_saved), Toast.LENGTH_SHORT).show()
                 finish()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                LogManager.e("EditRecipe", "Error saving recipe", e)
+                LogManager.e(
+                    tag = TAG,
+                    prefix = TraceMessages.EditRecipe.SAVE_FAILED,
+                    throwable = e,
+                    fallbackMessage = TraceMessages.EditRecipe.SAVE_FALLBACK
+                )
+                Toast.makeText(
+                    this@EditRecipeActivity,
+                    getString(R.string.toast_recipe_save_failed),
+                    Toast.LENGTH_SHORT
+                ).show()
                 binding.btnSave.isEnabled = true
             }
         }
@@ -652,6 +714,7 @@ class EditRecipeActivity : AppCompatActivity() {
             .setMessage(R.string.dialog_delete_recipe_message)
             .setPositiveButton(R.string.supprimer) { _, _ ->
                 currentRecipe?.let {
+                    LogManager.i(TAG, TraceMessages.EditRecipe.recipeDeleted(it.id))
                     viewModel.delete(it)
                     finish()
                 }
@@ -661,13 +724,80 @@ class EditRecipeActivity : AppCompatActivity() {
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        if (item.itemId == android.R.id.home) { finish(); return true }
+        if (item.itemId == android.R.id.home) {
+            finish()
+            return true
+        }
         return super.onOptionsItemSelected(item)
     }
 
     companion object {
+        private const val TAG = "EditRecipe"
+        private val SOURCE_URL_REGEX = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
+
         const val EXTRA_RECIPE_ID: String = "recipe_id"
         const val EXTRA_LOCATION_ID: String = "location_id"
+
+        /**
+         * Construit un [Intent] explicite vers [EditRecipeActivity] (création ou édition).
+         */
+        fun createIntent(
+            context: Context,
+            recipeId: Long? = null,
+            locationId: Long? = null
+        ): Intent = Intent(context, EditRecipeActivity::class.java).apply {
+            if (recipeId != null) {
+                putExtra(EXTRA_RECIPE_ID, recipeId)
+            }
+            if (locationId != null) {
+                putExtra(EXTRA_LOCATION_ID, locationId)
+            }
+        }
+
+        /**
+         * Convertit un code ou libellé de coût (`"1"`, `"Éco"`, `"2"`, `"3"`, etc.) en libellé localisé.
+         */
+        internal fun mapPriceRatingToDisplay(codeOrName: String?, ratings: Array<String>): String {
+            if (codeOrName.isNullOrBlank()) return ""
+            return when (codeOrName.trim()) {
+                "1", "Éco", "Eco", "Bon marché" -> ratings.getOrElse(0) { "" }
+                "2", "Moyen", "Medium", "Coût moyen" -> ratings.getOrElse(1) { "" }
+                "3", "Cher", "High", "Assez cher" -> ratings.getOrElse(2) { "" }
+                else -> codeOrName
+            }
+        }
+
+        /**
+         * Convertit un libellé de coût sélectionné en code canonique (`"1"`, `"2"`, `"3"`) ou valeur brute.
+         */
+        internal fun mapDisplayToPriceRating(displayText: String?, ratings: Array<String>): String? {
+            if (displayText.isNullOrBlank()) return null
+            val idx = ratings.indexOfFirst { it.equals(displayText.trim(), ignoreCase = true) }
+            return when (idx) {
+                0 -> "1"
+                1 -> "2"
+                2 -> "3"
+                else -> displayText.trim()
+            }
+        }
+
+        /**
+         * Formate la ligne secondaire (`portions • kcal`) pour l'affichage photo plein écran.
+         */
+        internal fun buildSupplementalInfo(servings: String?, kcal: String?): String? {
+            val cleanServings = servings?.trim().orEmpty()
+            val cleanKcal = kcal?.trim().orEmpty()
+            return buildList {
+                if (cleanServings.isNotEmpty()) add(cleanServings)
+                if (cleanKcal.isNotEmpty()) add("$cleanKcal kcal")
+            }.joinToString(" • ").ifEmpty { null }
+        }
+
+        /**
+         * Indique si le schéma d'URI correspond à une ressource HTTP(S) distante.
+         */
+        internal fun isRemoteHttpUri(scheme: String?): Boolean =
+            scheme.equals("http", ignoreCase = true) || scheme.equals("https", ignoreCase = true)
 
         /**
          * Harmonise un texte d'instructions issu de la base Room (y compris legacy) ligne par ligne
@@ -691,7 +821,7 @@ class EditRecipeActivity : AppCompatActivity() {
             } ?: ""
             val unitAndName = RecipeShoppingBeautifier.formatUnitAndIngredient(beautified.unit, beautified.ingredientName)
             val info = beautified.supplementalInfo?.takeIf { i -> i.isNotBlank() }?.let { i -> " ($i)" } ?: ""
-            val rawLine = "$qty $unitAndName$info".replace(Regex("\\s+"), " ").trim()
+            val rawLine = "$qty $unitAndName$info".replace(TextNormalizer.MULTI_SPACES, " ").trim()
             return RecipeShoppingBeautifier.beautifyWikiText(rawLine)
         }
 
@@ -699,11 +829,7 @@ class EditRecipeActivity : AppCompatActivity() {
             if (sourceText.isNullOrBlank()) {
                 return null
             }
-
-            val trimmed = sourceText.trim()
-            val regex = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
-            val match = regex.find(trimmed)
-            return match?.value
+            return SOURCE_URL_REGEX.find(sourceText.trim())?.value
         }
     }
 }

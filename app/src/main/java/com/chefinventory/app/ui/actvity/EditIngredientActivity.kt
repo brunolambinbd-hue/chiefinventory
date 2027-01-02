@@ -1,9 +1,10 @@
 package com.chefinventory.app.ui.actvity
 
 import android.app.DatePickerDialog
+import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Bundle
-import android.util.Log
 import android.view.MenuItem
 import android.widget.ArrayAdapter
 import android.widget.Toast
@@ -37,6 +38,9 @@ import com.chefinventory.app.utils.CanonicalIngredientResolver
 import com.chefinventory.app.utils.ImageCaptureUtil
 import com.chefinventory.app.utils.IngredientParser
 import com.chefinventory.app.utils.TextRecognitionHelper
+import com.chefinventory.app.utils.TraceMessages
+import com.parabd.lib.traceability.utils.LogManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -45,17 +49,17 @@ class EditIngredientActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityEditIngredientBinding
     private lateinit var imageCaptureUtil: ImageCaptureUtil
-    private lateinit var textRecognitionHelper: TextRecognitionHelper
-    
-    private var currentIngredient: Ingredient? = null
+    internal lateinit var textRecognitionHelper: TextRecognitionHelper
+
+    internal var currentIngredient: Ingredient? = null
     private var newBitmap: Bitmap? = null
     private var photoRemovedByUser: Boolean = false
     private var locations: List<Location> = emptyList()
     private var selectedLocationId: Long? = null
     private var extractedOcrText: String? = null
-    private var selectedStockPolicy: String = StockPolicy.ON_DEMAND
-    private var selectedExpirationDate: Long? = null
-    private var pendingUnknownBarcode: String? = null
+    internal var selectedStockPolicy: String = StockPolicy.ON_DEMAND
+    internal var selectedExpirationDate: Long? = null
+    internal var pendingUnknownBarcode: String? = null
     private var linkExtrasApplied: Boolean = false
 
     private val barcodeScannerLauncher = registerForActivityResult(
@@ -88,6 +92,7 @@ class EditIngredientActivity : AppCompatActivity() {
             ?.takeIf { it.isNotBlank() }
         val shouldLearnExtraBarcode = intent.getBooleanExtra(EXTRA_LEARN_BARCODE, false)
         pendingUnknownBarcode = if (shouldLearnExtraBarcode) extraBarcode else null
+        LogManager.i(TAG, TraceMessages.EditIngredient.screenOpened(ingredientId, extraBarcode != null))
         val prefilledName = intent.getStringExtra(EXTRA_PREFILLED_NAME) ?: intent.getStringExtra(EXTRA_NAME)
         if (ingredientId == -1L && !prefilledName.isNullOrBlank()) {
             binding.etName.setText(prefilledName)
@@ -223,19 +228,6 @@ class EditIngredientActivity : AppCompatActivity() {
         }
     }
 
-    /**
-     * Construit récursivement le chemin complet d'une localisation.
-     */
-    private fun buildLocationPath(location: Location, allLocations: List<Location>): String {
-        val path = mutableListOf<String>()
-        var current: Location? = location
-        while (current != null) {
-            path.add(0, current.name)
-            current = allLocations.find { it.id == current.parentId }
-        }
-        return path.joinToString(" > ")
-    }
-
     private fun setupImageCapture() {
         imageCaptureUtil = ImageCaptureUtil(this) { uri ->
             if (uri != null) {
@@ -250,7 +242,8 @@ class EditIngredientActivity : AppCompatActivity() {
         }
     }
 
-    private fun clearCurrentPhoto() {
+    internal fun clearCurrentPhoto() {
+        LogManager.i(TAG, TraceMessages.EditIngredient.PHOTO_CLEARED)
         photoRemovedByUser = true
         newBitmap = null
         viewModel.setImageUri(null)
@@ -259,8 +252,9 @@ class EditIngredientActivity : AppCompatActivity() {
         binding.btnRemovePhoto.isVisible = false
     }
 
-    private fun openFullScreenPhoto() {
+    internal fun openFullScreenPhoto() {
         val activeUri = resolveActiveImageUri() ?: return
+        LogManager.i(TAG, TraceMessages.EditIngredient.OPENING_FULLSCREEN_PHOTO)
         val qtyVal = binding.etQuantity.text?.toString()?.trim()?.replace(",", ".")?.toDoubleOrNull()
         val unitStr = binding.etUnit.text?.toString()?.trim()
         val minThresholdVal = binding.etMinThreshold.text?.toString()?.trim()?.replace(",", ".")?.toDoubleOrNull()
@@ -294,41 +288,42 @@ class EditIngredientActivity : AppCompatActivity() {
             ?: currentIngredient?.imageUri?.takeIf { it.isNotBlank() }
     }
 
-    private fun runOcr(bitmap: Bitmap) {
+    internal fun runOcr(bitmap: Bitmap) {
         lifecycleScope.launch {
             try {
                 extractedOcrText = textRecognitionHelper.recognizeText(bitmap)
-                if (!extractedOcrText.isNullOrBlank()) {
-                    val lines = extractedOcrText!!.lines()
-                        .map { it.trim() }
-                        .filter { it.length > 2 && !it.contains(Regex("[0-9]{8,13}")) }
-
-                    val ingredientLine = lines.firstOrNull { it.matches(Regex(".*\\d.*[a-zA-Z].*")) } ?: lines.firstOrNull()
-
-                    if (ingredientLine != null) {
-                        val parsedIngredient = IngredientParser.parse(ingredientLine)
-                        if (binding.etName.text.isNullOrBlank()) {
-                            binding.etName.setText(parsedIngredient.name)
-                        }
-                        if (binding.etQuantity.text.isNullOrBlank()) {
-                            binding.etQuantity.setText(parsedIngredient.quantity?.toString() ?: "")
-                        }
-                        if (binding.etUnit.text.isNullOrBlank()) {
-                            binding.etUnit.setText(parsedIngredient.unit ?: "")
-                        }
-                        if (binding.etSupplementalInfo.text.isNullOrBlank()) {
-                            binding.etSupplementalInfo.setText(parsedIngredient.supplementalInfo ?: "")
-                        }
-                        Toast.makeText(this@EditIngredientActivity, getString(R.string.toast_ingredient_detected), Toast.LENGTH_SHORT).show()
+                val ingredientLine = selectBestOcrIngredientLine(extractedOcrText)
+                if (ingredientLine != null) {
+                    val parsedIngredient = IngredientParser.parse(ingredientLine)
+                    if (binding.etName.text.isNullOrBlank()) {
+                        binding.etName.setText(parsedIngredient.name)
                     }
+                    if (binding.etQuantity.text.isNullOrBlank()) {
+                        binding.etQuantity.setText(parsedIngredient.quantity?.toString() ?: "")
+                    }
+                    if (binding.etUnit.text.isNullOrBlank()) {
+                        binding.etUnit.setText(parsedIngredient.unit ?: "")
+                    }
+                    if (binding.etSupplementalInfo.text.isNullOrBlank()) {
+                        binding.etSupplementalInfo.setText(parsedIngredient.supplementalInfo ?: "")
+                    }
+                    LogManager.i(TAG, TraceMessages.EditIngredient.OCR_DETECTED)
+                    Toast.makeText(this@EditIngredientActivity, getString(R.string.toast_ingredient_detected), Toast.LENGTH_SHORT).show()
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                Log.e("EditIngredient", "OCR failed", e)
+                LogManager.e(
+                    tag = TAG,
+                    prefix = TraceMessages.EditIngredient.OCR_FAILED,
+                    throwable = e,
+                    fallbackMessage = TraceMessages.EditIngredient.OCR_FALLBACK
+                )
             }
         }
     }
 
-    private fun showBarcodeInputOrScanDialog() {
+    internal fun showBarcodeInputOrScanDialog() {
         val input = android.widget.EditText(this).apply {
             hint = getString(R.string.edit_ingredient_barcode_input_hint)
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
@@ -358,10 +353,16 @@ class EditIngredientActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun launchBarcodeScanner() {
+    internal fun launchBarcodeScanner() {
         try {
             barcodeScannerLauncher.launch(BarcodeScannerActivity.createResultIntent(this))
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
+            LogManager.e(
+                tag = TAG,
+                prefix = TraceMessages.EditIngredient.BARCODE_SCANNER_LAUNCH_FAILED,
+                throwable = e,
+                fallbackMessage = TraceMessages.EditIngredient.BARCODE_SCANNER_LAUNCH_FALLBACK
+            )
             Toast.makeText(
                 this,
                 getString(R.string.toast_camera_viewfinder_error, e.message ?: ""),
@@ -396,7 +397,7 @@ class EditIngredientActivity : AppCompatActivity() {
         }
     }
 
-    private fun lookupBarcodeAndPrefill(barcode: String) {
+    internal fun lookupBarcodeAndPrefill(barcode: String) {
         val cleanBarcode = com.chefinventory.app.network.OpenFoodFactsApiClient.normalizeBarcode(barcode)
         if (cleanBarcode.isBlank()) return
         val lookupKey = com.chefinventory.app.network.OpenFoodFactsApiClient.resolveBarcodeLookupKey(cleanBarcode)
@@ -414,8 +415,16 @@ class EditIngredientActivity : AppCompatActivity() {
             withContext(Dispatchers.Main) {
                 if (product != null && applyOpenFoodFactsProduct(product, resolver, scannedWeightGrams)) {
                     pendingUnknownBarcode = null
+                    LogManager.i(
+                        TAG,
+                        TraceMessages.EditIngredient.barcodeLookupResult(found = true, barcodeLength = cleanBarcode.length)
+                    )
                 } else {
                     pendingUnknownBarcode = lookupKey
+                    LogManager.i(
+                        TAG,
+                        TraceMessages.EditIngredient.barcodeLookupResult(found = false, barcodeLength = cleanBarcode.length)
+                    )
                     val updatedDescription = mergeBarcodeIntoDescription(
                         currentDescription = binding.etDescription.text?.toString().orEmpty(),
                         barcode = lookupKey
@@ -544,7 +553,7 @@ class EditIngredientActivity : AppCompatActivity() {
         updateRestockFieldsVisibility(policy)
     }
 
-    private fun updateUI(ingredient: Ingredient) {
+    internal fun updateUI(ingredient: Ingredient) {
         binding.etName.setText(ingredient.name)
         binding.etQuantity.setText(ingredient.quantity?.let { formatQuantity(it) } ?: "")
         binding.etUnit.setText(ingredient.unit ?: "")
@@ -655,6 +664,7 @@ class EditIngredientActivity : AppCompatActivity() {
     private fun saveIngredient() {
         val name = binding.etName.text.toString()
         if (name.isBlank()) {
+            LogManager.w(TAG, TraceMessages.EditIngredient.SAVE_NAME_BLANK)
             Toast.makeText(this, getString(R.string.toast_ingredient_name_required), Toast.LENGTH_SHORT).show()
             return
         }
@@ -695,9 +705,11 @@ class EditIngredientActivity : AppCompatActivity() {
                 updatedAt = System.currentTimeMillis()
             )
 
-            if (ingredient.id == 0L) viewModel.insert(ingredient) else viewModel.update(ingredient)
+            val isNew = ingredient.id == 0L
+            if (isNew) viewModel.insert(ingredient) else viewModel.update(ingredient)
 
             val barcodeToLearn = pendingUnknownBarcode
+            var learnedBarcode = false
             if (!barcodeToLearn.isNullOrBlank()) {
                 val localProduct = buildLocalBarcodeProduct(
                     barcode = barcodeToLearn,
@@ -711,13 +723,25 @@ class EditIngredientActivity : AppCompatActivity() {
                         try {
                             val offDao = AppDatabase.getDatabase(applicationContext).openFoodFactsDao()
                             OpenFoodFactsRepository(offDao).saveProductLocally(localProduct)
+                            learnedBarcode = true
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
-                            Log.w("EditIngredient", "Échec apprentissage local code-barres '$barcodeToLearn'", e)
+                            LogManager.e(
+                                tag = TAG,
+                                prefix = TraceMessages.EditIngredient.BARCODE_LEARN_FAILED,
+                                throwable = e,
+                                fallbackMessage = TraceMessages.EditIngredient.BARCODE_LEARN_FALLBACK
+                            )
                         }
                     }
                 }
             }
 
+            LogManager.i(
+                TAG,
+                TraceMessages.EditIngredient.ingredientSaved(isNew, selectedStockPolicy, learnedBarcode)
+            )
             Toast.makeText(this@EditIngredientActivity, getString(R.string.toast_ingredient_saved), Toast.LENGTH_SHORT).show()
             finish()
         }
@@ -729,6 +753,7 @@ class EditIngredientActivity : AppCompatActivity() {
             .setMessage(R.string.dialog_delete_ingredient_message)
             .setPositiveButton(R.string.supprimer) { _, _ ->
                 currentIngredient?.let {
+                    LogManager.i(TAG, TraceMessages.EditIngredient.ingredientDeleted(it.id))
                     viewModel.delete(it)
                     finish()
                 }
@@ -743,6 +768,10 @@ class EditIngredientActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val TAG = "EditIngredient"
+        private val BARCODE_DIGITS_REGEX = Regex("[0-9]{8,13}")
+        private val QUANTITY_LETTER_LINE_REGEX = Regex(".*\\d.*[a-zA-Z].*")
+
         const val EXTRA_LOCATION_ID: String = "location_id"
         const val EXTRA_INGREDIENT_ID: String = "ingredient_id"
         const val EXTRA_PREFILLED_NAME: String = "extra_prefilled_name"
@@ -758,6 +787,48 @@ class EditIngredientActivity : AppCompatActivity() {
         const val EXTRA_IS_ORGANIC: String = "extra_is_organic"
         const val EXTRA_BARCODE: String = "extra_barcode"
         const val EXTRA_LEARN_BARCODE: String = "extra_learn_barcode"
+
+        /**
+         * Construit un [Intent] explicite vers [EditIngredientActivity] (création ou édition).
+         */
+        fun createIntent(
+            context: Context,
+            ingredientId: Long? = null,
+            locationId: Long? = null
+        ): Intent = Intent(context, EditIngredientActivity::class.java).apply {
+            if (ingredientId != null) {
+                putExtra(EXTRA_INGREDIENT_ID, ingredientId)
+            }
+            if (locationId != null) {
+                putExtra(EXTRA_LOCATION_ID, locationId)
+            }
+        }
+
+        /**
+         * Sélectionne la ligne OCR la plus pertinente (quantité + lettres prioritaire, hors codes-barres).
+         */
+        internal fun selectBestOcrIngredientLine(ocrText: String?): String? {
+            if (ocrText.isNullOrBlank()) return null
+            val lines = ocrText.lines()
+                .map { it.trim() }
+                .filter { it.length > 2 && !BARCODE_DIGITS_REGEX.containsMatchIn(it) }
+            return lines.firstOrNull { QUANTITY_LETTER_LINE_REGEX.matches(it) } ?: lines.firstOrNull()
+        }
+
+        /**
+         * Construit le chemin hiérarchique complet d'une localisation avec garde anti-cycle.
+         */
+        internal fun buildLocationPath(location: Location, allLocations: List<Location>): String {
+            val byId = allLocations.associateBy { it.id }
+            val path = mutableListOf<String>()
+            val visited = mutableSetOf<Long>()
+            var current: Location? = location
+            while (current != null && visited.add(current.id)) {
+                path.add(0, current.name)
+                current = current.parentId?.let { byId[it] }
+            }
+            return path.joinToString(" > ")
+        }
 
         fun calculateQuantityStep(unit: String): Double {
             val cleanUnit = unit.lowercase().trim()

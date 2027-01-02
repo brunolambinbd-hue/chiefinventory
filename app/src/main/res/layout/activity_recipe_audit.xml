@@ -4,6 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
     android:orientation="vertical"
     tools:context=".ui.actvity.RecipeAuditActivity">
 
@@ -12,7 +13,7 @@
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         android:background="?attr/colorPrimary"
-        app:title="📊 Rapport d'Audit des Recettes"
+        app:title="@string/recipe_audit_toolbar_title"
         app:titleTextColor="?attr/colorOnPrimary" />
 
     <Button
@@ -21,7 +22,7 @@
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="16dp"
         android:layout_marginTop="8dp"
-        android:text="COPIER LE RAPPORT D'AUDIT 📋" />
+        android:text="@string/recipe_audit_btn_copy" />
 
     <ScrollView
         android:layout_width="match_parent"
@@ -50,7 +51,7 @@
                         android:id="@+id/tvAuditTitle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Santé Globale du Carnet"
+                        android:text="@string/recipe_audit_card_title"
                         android:textSize="18sp"
                         android:textStyle="bold" />
 
@@ -70,7 +71,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="⚠️ Recettes sans ingrédients :"
+                android:text="@string/recipe_audit_section_missing_ingredients"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
@@ -86,7 +87,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="⚠️ Recettes sans instructions :"
+                android:text="@string/recipe_audit_section_missing_instructions"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
@@ -102,7 +103,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="⚠️ Recettes sans catégorie :"
+                android:text="@string/recipe_audit_section_missing_categories"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 

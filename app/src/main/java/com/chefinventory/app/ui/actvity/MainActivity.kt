@@ -113,7 +113,7 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
         }
 
         binding.cardIngredients.setOnSingleClickListener {
-            startActivity(Intent(this, IngredientListActivity::class.java))
+            startActivity(IngredientListActivity.createIntent(this))
         }
 
         binding.cardShoppingList.setOnSingleClickListener {
@@ -121,10 +121,7 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
         }
 
         binding.cardLocations.setOnSingleClickListener {
-            val intent = Intent(this, LocationManagementActivity::class.java).apply {
-                putExtra(LocationManagementActivity.EXTRA_LOCATION_TYPE, LocationType.INGREDIENT.ordinal)
-            }
-            startActivity(intent)
+            startActivity(LocationManagementActivity.createIntent(this, LocationType.INGREDIENT))
         }
 
         binding.cardRecipes.setOnSingleClickListener {
@@ -189,13 +186,10 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
         when (item.itemId) {
             R.id.nav_home -> { /* Already here */ }
             R.id.nav_setup_inventory -> {
-                startActivity(Intent(this, SetupInventoryActivity::class.java))
+                startActivity(SetupInventoryActivity.createIntent(this))
             }
             R.id.nav_update_inventory -> {
-                val intent = Intent(this, SetupInventoryActivity::class.java).apply {
-                    putExtra("EXTRA_MODE", "UPDATE")
-                }
-                startActivity(intent)
+                startActivity(SetupInventoryActivity.createIntent(this, SetupInventoryActivity.MODE_UPDATE))
             }
             R.id.nav_shopping_list -> {
                 startActivity(Intent(this, ShoppingListActivity::class.java))
@@ -204,16 +198,13 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
                 startActivity(Intent(this, MatchRecipeInventoryActivity::class.java))
             }
             R.id.nav_all_ingredients -> {
-                startActivity(Intent(this, IngredientListActivity::class.java))
+                startActivity(IngredientListActivity.createIntent(this))
             }
             R.id.nav_search_recipe -> {
                 startActivity(Intent(this, SearchRecipeActivity::class.java))
             }
             R.id.nav_ingredients_locations -> {
-                val intent = Intent(this, LocationManagementActivity::class.java).apply {
-                    putExtra(LocationManagementActivity.EXTRA_LOCATION_TYPE, LocationType.INGREDIENT.ordinal)
-                }
-                startActivity(intent)
+                startActivity(LocationManagementActivity.createIntent(this, LocationType.INGREDIENT))
             }
             R.id.nav_off_catalog -> {
                 startActivity(Intent(this, OpenFoodFactsCatalogActivity::class.java))
@@ -228,7 +219,7 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
                 startActivity(Intent(this, EditRecipeActivity::class.java))
             }
             R.id.nav_import_web_recipe -> {
-                startActivity(Intent(this, ImportWebRecipeActivity::class.java))
+                startActivity(ImportWebRecipeActivity.createIntent(this))
             }
             R.id.nav_import_recipe_packs -> {
                 startActivity(Intent(this, ImportRecipePacksActivity::class.java))
@@ -237,7 +228,7 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
                 startActivity(Intent(this, BackupActivity::class.java))
             }
             R.id.nav_recipe_audit -> {
-                startActivity(Intent(this, RecipeAuditActivity::class.java))
+                startActivity(RecipeAuditActivity.createIntent(this))
             }
         }
         return true

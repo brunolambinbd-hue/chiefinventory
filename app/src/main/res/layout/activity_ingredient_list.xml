@@ -26,7 +26,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_margin="8dp"
-            android:hint="Rechercher un ingrédient..."
+            android:hint="@string/ingredient_list_search_hint"
             app:startIconDrawable="@android:drawable/ic_menu_search"
             app:endIconMode="clear_text">
 
@@ -49,27 +49,27 @@
             <com.google.android.material.tabs.TabItem
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="TOUT" />
+                android:text="@string/ingredient_list_tab_all" />
 
             <com.google.android.material.tabs.TabItem
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="❄️ Frigo" />
+                android:text="@string/ingredient_list_tab_frigo" />
 
             <com.google.android.material.tabs.TabItem
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="🧺 Placard" />
+                android:text="@string/ingredient_list_tab_placard" />
 
             <com.google.android.material.tabs.TabItem
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="🧊 Surgélateur" />
+                android:text="@string/ingredient_list_tab_surgele" />
 
             <com.google.android.material.tabs.TabItem
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="🍷 Cave" />
+                android:text="@string/ingredient_list_tab_cave" />
         </com.google.android.material.tabs.TabLayout>
 
         <!-- Barre dynamique de puces (Chips) pour filtrer par sous-emplacement (tiroirs / étagères) -->
@@ -120,6 +120,6 @@
         android:src="@android:drawable/ic_input_add"
         app:backgroundTint="?attr/colorSecondary"
         app:tint="?attr/colorOnSecondary"
-        android:contentDescription="Ajouter un ingrédient" />
+        android:contentDescription="@string/ingredient_list_add_description" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

@@ -1,5 +1,6 @@
 package com.chefinventory.app.ui.actvity
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.MenuItem
@@ -11,6 +12,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.chefinventory.app.ChefInventoryApplication
 import com.chefinventory.app.R
+import com.chefinventory.app.data.AppDatabase
 import com.chefinventory.app.databinding.ActivityIngredientListBinding
 import com.chefinventory.app.model.Ingredient
 import com.chefinventory.app.model.Location
@@ -21,12 +23,29 @@ import com.chefinventory.app.ui.viewmodel.IngredientViewModel
 import com.chefinventory.app.ui.viewmodel.LocationViewModel
 import com.chefinventory.app.ui.viewmodel.ViewModelFactory
 import com.chefinventory.app.utils.TextNormalizer
+import com.chefinventory.app.utils.TraceMessages
 import com.google.android.material.chip.Chip
 import com.google.android.material.tabs.TabLayout
+import com.parabd.lib.traceability.utils.LogManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/**
+ * Compteurs d'ingrédients par onglet principal de [IngredientListActivity].
+ */
+internal data class TabBucketCounts(
+    val total: Int,
+    val frigo: Int,
+    val placard: Int,
+    val surgele: Int,
+    val cave: Int
+)
+
+/**
+ * Écran affichant le stock d'ingrédients avec recherche textuelle, onglets par zone de stockage,
+ * puces dynamiques par sous-emplacement (tiroirs/étagères) et mode focalisé sur un emplacement.
+ */
 class IngredientListActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityIngredientListBinding
@@ -55,10 +74,11 @@ class IngredientListActivity : AppCompatActivity() {
 
         focusedLocationId = intent.getLongExtra(EXTRA_LOCATION_ID, -1L).takeIf { it != -1L }
         focusedLocationName = intent.getStringExtra(EXTRA_LOCATION_NAME)?.takeIf { it.isNotBlank() }
+        LogManager.i(TAG, TraceMessages.IngredientList.screenOpened(focusedLocationId))
 
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.title = focusedLocationName ?: "Mon Stock d'Ingrédients"
+        supportActionBar?.title = focusedLocationName ?: getString(R.string.ingredient_list_title_default)
 
         if (focusedLocationId != null) {
             binding.tabLocationFilter.isVisible = false
@@ -73,26 +93,21 @@ class IngredientListActivity : AppCompatActivity() {
         loadLocations()
 
         binding.fabAddIngredient.setOnClickListener {
-            val intent = Intent(this, EditIngredientActivity::class.java).apply {
-                val activeDrawerId = selectedSubLocationId?.takeIf { !selectedSubLocationExactOnly }
-                val targetLocationId = focusedLocationId
-                    ?: activeDrawerId
-                    ?: resolveDefaultLocationIdForFilter(selectedLocationFilter, ingredientLocations)
-                targetLocationId?.let { locId ->
-                    putExtra(EditIngredientActivity.EXTRA_LOCATION_ID, locId)
-                }
-
-                val policyFilter = if (focusedLocationId != null) {
-                    val focusedPath = locationNamesMap[focusedLocationId] ?: focusedLocationName.orEmpty()
-                    resolveLocationBucket(focusedPath)
-                } else {
-                    selectedLocationFilter
-                }
-                resolveDefaultStockPolicyForFilter(policyFilter)?.let { policy ->
-                    putExtra(EditIngredientActivity.EXTRA_STOCK_POLICY, policy)
-                }
-            }
-            startActivity(intent)
+            val addIntent = createAddIngredientIntent(
+                context = this,
+                focusedLocationId = focusedLocationId,
+                focusedLocationName = focusedLocationName,
+                selectedLocationFilter = selectedLocationFilter,
+                selectedSubLocationId = selectedSubLocationId,
+                selectedSubLocationExactOnly = selectedSubLocationExactOnly,
+                ingredientLocations = ingredientLocations,
+                locationNamesMap = locationNamesMap
+            )
+            val targetLocId = addIntent.getLongExtra(EditIngredientActivity.EXTRA_LOCATION_ID, -1L)
+                .takeIf { it != -1L }
+            val policy = addIntent.getStringExtra(EditIngredientActivity.EXTRA_STOCK_POLICY)
+            LogManager.i(TAG, TraceMessages.IngredientList.openingAddIngredient(targetLocId, policy))
+            startActivity(addIntent)
         }
     }
 
@@ -103,7 +118,7 @@ class IngredientListActivity : AppCompatActivity() {
 
     private fun loadLocations() {
         lifecycleScope.launch(Dispatchers.IO) {
-            val db = com.chefinventory.app.data.AppDatabase.getDatabase(applicationContext)
+            val db = AppDatabase.getDatabase(applicationContext)
             val locations = db.locationDao().getAllSync()
             val pathMap = buildLocationPathMap(locations)
             val ingrLocs = locations.filter { it.type == LocationType.INGREDIENT }
@@ -122,13 +137,7 @@ class IngredientListActivity : AppCompatActivity() {
     private fun setupLocationTabs() {
         binding.tabLocationFilter.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab?) {
-                selectedLocationFilter = when (tab?.position) {
-                    1 -> FILTER_FRIGO
-                    2 -> FILTER_PLACARD
-                    3 -> FILTER_SURGELE
-                    4 -> FILTER_CAVE
-                    else -> FILTER_ALL
-                }
+                selectedLocationFilter = resolveLocationFilterForTabPosition(tab?.position)
                 selectedSubLocationId = null
                 selectedSubLocationExactOnly = false
                 applyFilters()
@@ -147,10 +156,8 @@ class IngredientListActivity : AppCompatActivity() {
 
     private fun setupRecyclerView() {
         val openEdit = { ingredient: Ingredient ->
-            val intent = Intent(this, EditIngredientActivity::class.java).apply {
-                putExtra(EditIngredientActivity.EXTRA_INGREDIENT_ID, ingredient.id)
-            }
-            startActivity(intent)
+            LogManager.i(TAG, TraceMessages.IngredientList.openingEditIngredient(ingredient.id))
+            startActivity(createEditIngredientIntent(this, ingredient.id))
         }
 
         adapter = IngredientAdapter(
@@ -165,34 +172,18 @@ class IngredientListActivity : AppCompatActivity() {
 
     private fun observeViewModel() {
         viewModel.ingredients.observe(this) { ingredients ->
-            allIngredientsList = ingredients ?: emptyList()
+            allIngredientsList = ingredients
             applyFilters()
         }
     }
 
     private fun updateTabCounts() {
-        val totalCount = allIngredientsList.size
-        var frigoCount = 0
-        var placardCount = 0
-        var surgelateurCount = 0
-        var caveCount = 0
-
-        for (ingredient in allIngredientsList) {
-            val locName = resolveIngredientLocationName(ingredient)
-
-            when (resolveLocationBucket(locName)) {
-                FILTER_FRIGO -> frigoCount++
-                FILTER_SURGELE -> surgelateurCount++
-                FILTER_CAVE -> caveCount++
-                else -> placardCount++
-            }
-        }
-
-        binding.tabLocationFilter.getTabAt(0)?.text = "TOUT ($totalCount)"
-        binding.tabLocationFilter.getTabAt(1)?.text = "❄️ Frigo ($frigoCount)"
-        binding.tabLocationFilter.getTabAt(2)?.text = "🧺 Placard ($placardCount)"
-        binding.tabLocationFilter.getTabAt(3)?.text = "🧊 Surgélateur ($surgelateurCount)"
-        binding.tabLocationFilter.getTabAt(4)?.text = "🍷 Cave ($caveCount)"
+        val counts = computeTabBucketCounts(allIngredientsList.map { resolveIngredientLocationName(it) })
+        binding.tabLocationFilter.getTabAt(0)?.text = getString(R.string.ingredient_list_tab_all_count, counts.total)
+        binding.tabLocationFilter.getTabAt(1)?.text = getString(R.string.ingredient_list_tab_frigo_count, counts.frigo)
+        binding.tabLocationFilter.getTabAt(2)?.text = getString(R.string.ingredient_list_tab_placard_count, counts.placard)
+        binding.tabLocationFilter.getTabAt(3)?.text = getString(R.string.ingredient_list_tab_surgele_count, counts.surgele)
+        binding.tabLocationFilter.getTabAt(4)?.text = getString(R.string.ingredient_list_tab_cave_count, counts.cave)
     }
 
     private fun updateSubLocationChips() {
@@ -230,7 +221,6 @@ class IngredientListActivity : AppCompatActivity() {
             0
         }
 
-        // Vérifie que la sélection courante est toujours valide
         val validIds = buildSet {
             subLocations.forEach { add(it.id) }
             if (rootLocId != null && rootDirectCount > 0) add(rootLocId)
@@ -311,7 +301,6 @@ class IngredientListActivity : AppCompatActivity() {
             updateSubLocationChips()
         }
 
-        val cleanQuery = stripAccents(binding.etSearchIngredient.text?.toString())
         val activeSubLocationIds = selectedSubLocationId?.let { subId ->
             if (selectedSubLocationExactOnly) {
                 setOf(subId)
@@ -320,34 +309,21 @@ class IngredientListActivity : AppCompatActivity() {
             }
         }
 
-        val filtered = allIngredientsList.filter { ingredient ->
-            val locName = resolveIngredientLocationName(ingredient)
-
-            val cleanName = stripAccents(ingredient.name)
-            val cleanCategory = stripAccents(ingredient.category)
-            val cleanDescription = stripAccents(ingredient.description)
-            val cleanLocation = stripAccents(locName)
-
-            val matchesText = cleanQuery.isBlank() ||
-                cleanName.contains(cleanQuery) ||
-                cleanCategory.contains(cleanQuery) ||
-                cleanDescription.contains(cleanQuery) ||
-                cleanLocation.contains(cleanQuery)
-
-            val matchesLocation = when {
-                focusedLocationId != null -> ingredient.locationId != null && ingredient.locationId in focusedLocationIds
-                activeSubLocationIds != null -> ingredient.locationId != null && ingredient.locationId in activeSubLocationIds
-                else -> matchesLocationFilter(locName, selectedLocationFilter)
-            }
-
-            matchesText && matchesLocation
-        }
+        val filtered = filterIngredients(
+            ingredients = allIngredientsList,
+            rawQuery = binding.etSearchIngredient.text?.toString(),
+            focusedLocationId = focusedLocationId,
+            focusedLocationIds = focusedLocationIds,
+            selectedLocationFilter = selectedLocationFilter,
+            activeSubLocationIds = activeSubLocationIds,
+            locationNameResolver = ::resolveIngredientLocationName
+        )
 
         val totalCount = filtered.size
-        if (totalCount == 0) {
-            binding.tvIngredientCountHeader.text = "Aucun ingrédient trouvé"
+        binding.tvIngredientCountHeader.text = if (totalCount == 0) {
+            getString(R.string.ingredient_list_empty_header)
         } else {
-            binding.tvIngredientCountHeader.text = "📊 $totalCount ingrédient(s) affiché(s)"
+            getString(R.string.ingredient_list_count_header, totalCount)
         }
 
         adapter.submitList(filtered)
@@ -362,6 +338,8 @@ class IngredientListActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val TAG = "IngredientList"
+
         const val EXTRA_LOCATION_ID: String = "location_id"
         const val EXTRA_LOCATION_NAME: String = "location_name"
         const val EXTRA_INGREDIENT_ID: String = "ingredient_id"
@@ -371,6 +349,129 @@ class IngredientListActivity : AppCompatActivity() {
         const val FILTER_PLACARD: String = "Placard"
         const val FILTER_SURGELE: String = "Surgélateur"
         const val FILTER_CAVE: String = "Cave"
+
+        /**
+         * Construit un [Intent] explicite vers [IngredientListActivity], éventuellement focalisé sur un emplacement.
+         */
+        fun createIntent(
+            context: Context,
+            locationId: Long? = null,
+            locationName: String? = null
+        ): Intent = Intent(context, IngredientListActivity::class.java).apply {
+            if (locationId != null) {
+                putExtra(EXTRA_LOCATION_ID, locationId)
+            }
+            if (locationName != null) {
+                putExtra(EXTRA_LOCATION_NAME, locationName)
+            }
+        }
+
+        /**
+         * Construit l'[Intent] d'édition d'un ingrédient existant dans [EditIngredientActivity].
+         */
+        internal fun createEditIngredientIntent(context: Context, ingredientId: Long): Intent =
+            Intent(context, EditIngredientActivity::class.java).apply {
+                putExtra(EditIngredientActivity.EXTRA_INGREDIENT_ID, ingredientId)
+            }
+
+        /**
+         * Construit l'[Intent] de création d'un ingrédient pré-rempli selon l'onglet, le tiroir ou l'emplacement focalisé.
+         */
+        internal fun createAddIngredientIntent(
+            context: Context,
+            focusedLocationId: Long?,
+            focusedLocationName: String?,
+            selectedLocationFilter: String,
+            selectedSubLocationId: Long?,
+            selectedSubLocationExactOnly: Boolean,
+            ingredientLocations: List<Location>,
+            locationNamesMap: Map<Long, String>
+        ): Intent = Intent(context, EditIngredientActivity::class.java).apply {
+            val activeDrawerId = selectedSubLocationId?.takeIf { !selectedSubLocationExactOnly }
+            val targetLocationId = focusedLocationId
+                ?: activeDrawerId
+                ?: resolveDefaultLocationIdForFilter(selectedLocationFilter, ingredientLocations)
+            if (targetLocationId != null) {
+                putExtra(EditIngredientActivity.EXTRA_LOCATION_ID, targetLocationId)
+            }
+
+            val policyFilter = if (focusedLocationId != null) {
+                val focusedPath = locationNamesMap[focusedLocationId] ?: focusedLocationName.orEmpty()
+                resolveLocationBucket(focusedPath)
+            } else {
+                selectedLocationFilter
+            }
+            resolveDefaultStockPolicyForFilter(policyFilter)?.let { policy ->
+                putExtra(EditIngredientActivity.EXTRA_STOCK_POLICY, policy)
+            }
+        }
+
+        /**
+         * Résout le filtre d'emplacement associé à l'index d'onglet [position].
+         */
+        internal fun resolveLocationFilterForTabPosition(position: Int?): String = when (position) {
+            1 -> FILTER_FRIGO
+            2 -> FILTER_PLACARD
+            3 -> FILTER_SURGELE
+            4 -> FILTER_CAVE
+            else -> FILTER_ALL
+        }
+
+        /**
+         * Calcule les compteurs d'ingrédients par onglet principal à partir de leurs noms d'emplacement résolus.
+         */
+        internal fun computeTabBucketCounts(locationNames: List<String>): TabBucketCounts {
+            var frigoCount = 0
+            var placardCount = 0
+            var surgeleCount = 0
+            var caveCount = 0
+            for (locName in locationNames) {
+                when (resolveLocationBucket(locName)) {
+                    FILTER_FRIGO -> frigoCount++
+                    FILTER_SURGELE -> surgeleCount++
+                    FILTER_CAVE -> caveCount++
+                    else -> placardCount++
+                }
+            }
+            return TabBucketCounts(
+                total = locationNames.size,
+                frigo = frigoCount,
+                placard = placardCount,
+                surgele = surgeleCount,
+                cave = caveCount
+            )
+        }
+
+        /**
+         * Filtre la liste d'[ingredients] selon la requête textuelle, le mode focalisé, le sous-emplacement ou l'onglet.
+         */
+        internal fun filterIngredients(
+            ingredients: List<Ingredient>,
+            rawQuery: String?,
+            focusedLocationId: Long?,
+            focusedLocationIds: Set<Long>,
+            selectedLocationFilter: String,
+            activeSubLocationIds: Set<Long>?,
+            locationNameResolver: (Ingredient) -> String
+        ): List<Ingredient> {
+            val cleanQuery = stripAccents(rawQuery)
+            return ingredients.filter { ingredient ->
+                val locName = locationNameResolver(ingredient)
+                val matchesText = cleanQuery.isBlank() ||
+                    stripAccents(ingredient.name).contains(cleanQuery) ||
+                    stripAccents(ingredient.category).contains(cleanQuery) ||
+                    stripAccents(ingredient.description).contains(cleanQuery) ||
+                    stripAccents(locName).contains(cleanQuery)
+
+                val matchesLocation = when {
+                    focusedLocationId != null -> ingredient.locationId != null && ingredient.locationId in focusedLocationIds
+                    activeSubLocationIds != null -> ingredient.locationId != null && ingredient.locationId in activeSubLocationIds
+                    else -> matchesLocationFilter(locName, selectedLocationFilter)
+                }
+
+                matchesText && matchesLocation
+            }
+        }
 
         fun stripAccents(text: String?): String =
             TextNormalizer.stripAccents(text)
@@ -497,7 +598,7 @@ class IngredientListActivity : AppCompatActivity() {
             locationId: Long?,
             locationNamesMap: Map<Long, String>,
             category: String?,
-            context: android.content.Context
+            context: Context
         ): String {
             val mapped = locationId?.let { locationNamesMap[it] }
             if (!mapped.isNullOrBlank()) return mapped

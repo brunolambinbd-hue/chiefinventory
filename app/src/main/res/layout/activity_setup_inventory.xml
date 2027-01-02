@@ -31,7 +31,7 @@
                 android:id="@+id/fabValidateStock"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Valider mon Stock (0 sélectionnés)" />
+                android:text="@string/setup_inventory_btn_validate_default" />
         </LinearLayout>
 
         <LinearLayout
@@ -71,7 +71,7 @@
                 android:layout_marginTop="8dp"
                 android:layout_marginEnd="12dp"
                 android:layout_marginBottom="8dp"
-                android:hint="Rechercher un ingrédient (ex: chicons, beurre...)"
+                android:hint="@string/setup_inventory_search_hint"
                 app:startIconDrawable="@android:drawable/ic_menu_search"
                 app:endIconMode="clear_text">
 
@@ -93,22 +93,22 @@
                 <com.google.android.material.tabs.TabItem
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="❄️ Frigo" />
+                    android:text="@string/setup_inventory_tab_frigo" />
 
                 <com.google.android.material.tabs.TabItem
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="🧺 Placard" />
+                    android:text="@string/setup_inventory_tab_placard" />
 
                 <com.google.android.material.tabs.TabItem
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="🧊 Surgélateur" />
+                    android:text="@string/setup_inventory_tab_surgelateur" />
 
                 <com.google.android.material.tabs.TabItem
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="🍷 Cave" />
+                    android:text="@string/setup_inventory_tab_cave" />
             </com.google.android.material.tabs.TabLayout>
 
             <androidx.recyclerview.widget.RecyclerView

@@ -9,10 +9,12 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.recyclerview.widget.RecyclerView
 import com.chefinventory.app.R
+import com.chefinventory.app.dao.OpenFoodFactsDao
+import com.chefinventory.app.data.AppDatabase
 import com.chefinventory.app.model.OpenFoodFactsProduct
 import com.chefinventory.app.network.OpenFoodFactsApiClient
 import com.chefinventory.app.repository.OpenFoodFactsRepository
-import com.chefinventory.app.ui.actvity.MatchRecipeInventoryActivity
+import com.chefinventory.app.ui.actvity.EditBarcodeProductActivity
 import com.google.android.material.textfield.TextInputEditText
 import com.google.common.truth.Truth.assertThat
 import com.parabd.lib.traceability.CoveredRequirement
@@ -46,13 +48,16 @@ class PackagingSearchDialogTest {
 
     @Before
     fun setUp() {
-        MatchRecipeInventoryActivity.skipAutoLoadForTests = true
+        val mockDb = mock<AppDatabase>()
+        val mockOffDao = mock<OpenFoodFactsDao>()
+        whenever(mockDb.openFoodFactsDao()).thenReturn(mockOffDao)
+        AppDatabase.setInstanceForTesting(mockDb)
         mockOffRepository = mock()
     }
 
     @After
     fun tearDown() {
-        MatchRecipeInventoryActivity.skipAutoLoadForTests = false
+        AppDatabase.closeInstance()
         val appContext = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         coil.Coil.imageLoader(appContext).shutdown()
         coil.Coil.reset()
@@ -66,7 +71,7 @@ class PackagingSearchDialogTest {
     @Test
     @CoveredRequirement("6.1.1.9")
     fun testShow_EmptyInitialQueryAndBlankManualSearch_ShowsPromptWithoutCallingRepository() = runBlocking {
-        val controller = Robolectric.buildActivity(MatchRecipeInventoryActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(EditBarcodeProductActivity::class.java).setup()
         val activity = controller.get()
         try {
             PackagingSearchDialog.show(
@@ -119,7 +124,7 @@ class PackagingSearchDialogTest {
             OpenFoodFactsApiClient.PackagingSearchResult.Success(listOf(product), relaxedQuery = null)
         )
 
-        val controller = Robolectric.buildActivity(MatchRecipeInventoryActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(EditBarcodeProductActivity::class.java).setup()
         val activity = controller.get()
         try {
             var chosen: OpenFoodFactsProduct? = null
@@ -179,7 +184,7 @@ class PackagingSearchDialogTest {
             OpenFoodFactsApiClient.PackagingSearchResult.Success(emptyList())
         )
 
-        val controller = Robolectric.buildActivity(MatchRecipeInventoryActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(EditBarcodeProductActivity::class.java).setup()
         val activity = controller.get()
         try {
             PackagingSearchDialog.show(
@@ -248,7 +253,7 @@ class PackagingSearchDialogTest {
             pendingOnDismiss.await()
         }
 
-        val controller = Robolectric.buildActivity(MatchRecipeInventoryActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(EditBarcodeProductActivity::class.java).setup()
         val activity = controller.get()
         try {
             PackagingSearchDialog.show(

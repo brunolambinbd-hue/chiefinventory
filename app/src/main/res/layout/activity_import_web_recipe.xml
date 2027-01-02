@@ -13,7 +13,7 @@
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         android:background="?attr/colorPrimary"
-        app:title="🌐 Importer une Recette Web"
+        app:title="@string/import_web_recipe_title"
         app:titleTextColor="?attr/colorOnPrimary" />
 
     <LinearLayout
@@ -28,7 +28,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:background="@android:drawable/editbox_background"
-            android:hint="Coller l'URL de la recette (ex: Marmiton, 750g...)"
+            android:hint="@string/import_web_recipe_url_hint"
             android:inputType="textUri"
             android:padding="12dp" />
 
@@ -37,7 +37,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
-            android:text="IMPORTER" />
+            android:text="@string/import_web_recipe_btn_import" />
     </LinearLayout>
 
     <ProgressBar
@@ -65,6 +65,7 @@
                 android:id="@+id/ivRecipeImage"
                 android:layout_width="match_parent"
                 android:layout_height="200dp"
+                android:contentDescription="@string/import_web_recipe_title"
                 android:scaleType="centerCrop"
                 tools:src="@android:drawable/ic_menu_gallery" />
 
@@ -89,7 +90,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="Ingrédients :"
+                android:text="@string/import_web_recipe_section_ingredients"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
@@ -104,7 +105,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="Instructions :"
+                android:text="@string/import_web_recipe_section_instructions"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
@@ -120,7 +121,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
-                android:text="ENREGISTRER DANS MES RECETTES" />
+                android:text="@string/import_web_recipe_btn_save" />
         </LinearLayout>
     </ScrollView>
 

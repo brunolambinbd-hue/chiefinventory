@@ -15,11 +15,14 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.chefinventory.app.R
 import com.chefinventory.app.databinding.ActivityDiagnosticBinding
 import com.chefinventory.app.databinding.ItemResourceIssueBinding
 import com.chefinventory.app.utils.DiagnosticReport
 import com.chefinventory.app.utils.ResourceHealthChecker
 import com.chefinventory.app.utils.ResourceIssue
+import com.chefinventory.app.utils.TraceMessages
+import com.parabd.lib.traceability.utils.LogManager
 
 /**
  * Activité dédiée au diagnostic complet de santé et d'intégrité des ressources XML de l'application.
@@ -59,48 +62,68 @@ class ResourceDiagnosticActivity : AppCompatActivity() {
             copyReportToClipboard()
         }
 
+        LogManager.i(TAG, TraceMessages.ResourceDiagnostic.SCREEN_OPENED)
         runDiagnostic()
     }
 
     private fun runDiagnostic() {
-        val report = ResourceHealthChecker.check(this)
+        val report = healthChecker(this)
         latestReport = report
+        val summaryMsg = TraceMessages.ResourceDiagnostic.diagnosticCompleted(
+            isHealthy = report.isHealthy,
+            issueCount = report.issues.size,
+            checkedCount = report.checkedCount
+        )
+        if (report.isHealthy) {
+            LogManager.i(TAG, summaryMsg)
+        } else {
+            LogManager.w(TAG, summaryMsg)
+        }
         displayReport(report)
     }
 
     private fun displayReport(report: DiagnosticReport) {
         if (report.isHealthy) {
-            binding.tvDiagnosticSummaryTitle.text = "🟢 Toutes les Ressources OK"
-            binding.tvDiagnosticSummaryDetail.text = "Les ${report.checkedCount} contrôles de ressources se sont déroulés avec succès. Le scanner OCR est totalement opérationnel."
+            binding.tvDiagnosticSummaryTitle.text = getString(R.string.diagnostic_status_ok_title)
+            binding.tvDiagnosticSummaryDetail.text = getString(
+                R.string.diagnostic_status_ok_detail,
+                report.checkedCount
+            )
             adapter.submitList(emptyList())
         } else {
-            binding.tvDiagnosticSummaryTitle.text = "🔴 Anomalies de Ressources Détectées"
-            binding.tvDiagnosticSummaryDetail.text = "${report.issues.size} anomalie(s) détectée(s) sur ${report.checkedCount} contrôles. Le scan OCR est bloqué tant que ces ressources ne sont pas restaurées."
+            binding.tvDiagnosticSummaryTitle.text = getString(R.string.diagnostic_status_issues_title)
+            binding.tvDiagnosticSummaryDetail.text = getString(
+                R.string.diagnostic_status_issues_detail,
+                report.issues.size,
+                report.checkedCount
+            )
             adapter.submitList(report.issues)
         }
     }
 
-    private fun copyReportToClipboard() {
-        val report = latestReport ?: return
-        val sb = StringBuilder()
-        sb.appendLine("=== BILAN DE DIAGNOSTIC DES RESSOURCES OCR ===")
-        sb.appendLine("Statut : ${if (report.isHealthy) "🟢 OK" else "🔴 ANOMALIES DÉTECTÉES"}")
-        sb.appendLine("Contrôles : ${report.checkedCount} exécutés, ${report.issues.size} anomalie(s)")
-        sb.appendLine("----------------------------------------------")
-
-        if (report.issues.isEmpty()) {
-            sb.appendLine("Toutes les ressources XML sont présentes et valides.")
-        } else {
-            report.issues.forEach { issue ->
-                sb.appendLine("[${issue.domain}] ${issue.resourceName} : ${issue.description}")
-            }
+    internal fun copyReportToClipboard(
+        report: DiagnosticReport? = latestReport,
+        clipboardWriter: (ClipData) -> Unit = { clip ->
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(clip)
         }
-
-        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val clip = ClipData.newPlainText("Rapport Diagnostic ChefInventory", sb.toString())
-        clipboard.setPrimaryClip(clip)
-
-        Toast.makeText(this, "Rapport copié dans le presse-papiers", Toast.LENGTH_SHORT).show()
+    ) {
+        if (report == null) return
+        val formattedReport = formatDiagnosticReport(this, report)
+        try {
+            val clip = ClipData.newPlainText(getString(R.string.diagnostic_clip_label), formattedReport)
+            clipboardWriter(clip)
+            LogManager.i(TAG, TraceMessages.ResourceDiagnostic.REPORT_COPIED)
+            Toast.makeText(this, getString(R.string.diagnostic_copied_toast), Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            LogManager.e(
+                tag = TAG,
+                prefix = TraceMessages.ResourceDiagnostic.COPY_FAILED,
+                throwable = e,
+                fallbackMessage = TraceMessages.ResourceDiagnostic.COPY_FALLBACK
+            )
+            Toast.makeText(this, getString(R.string.diagnostic_copy_failed_toast), Toast.LENGTH_SHORT).show()
+        }
     }
 
     private class IssuesAdapter : RecyclerView.Adapter<IssuesAdapter.IssueViewHolder>() {
@@ -137,9 +160,55 @@ class ResourceDiagnosticActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val TAG = "ResourceDiagnosticActivity"
+        private const val REPORT_SEPARATOR = "----------------------------------------------"
+
+        private val DEFAULT_HEALTH_CHECKER: (Context) -> DiagnosticReport = { context ->
+            ResourceHealthChecker.check(context)
+        }
+
+        internal var healthChecker: (Context) -> DiagnosticReport = DEFAULT_HEALTH_CHECKER
+
+        internal fun resetTestHooks() {
+            healthChecker = DEFAULT_HEALTH_CHECKER
+        }
+
+        fun createIntent(context: Context): Intent =
+            Intent(context, ResourceDiagnosticActivity::class.java)
+
         fun start(context: Context) {
-            val intent = Intent(context, ResourceDiagnosticActivity::class.java)
-            context.startActivity(intent)
+            context.startActivity(createIntent(context))
+        }
+
+        internal fun formatDiagnosticReport(context: Context, report: DiagnosticReport): String {
+            val sb = StringBuilder()
+            sb.appendLine(context.getString(R.string.diagnostic_report_header))
+            sb.appendLine(
+                context.getString(
+                    if (report.isHealthy) {
+                        R.string.diagnostic_report_status_ok
+                    } else {
+                        R.string.diagnostic_report_status_issues
+                    }
+                )
+            )
+            sb.appendLine(
+                context.getString(
+                    R.string.diagnostic_report_checks_format,
+                    report.checkedCount,
+                    report.issues.size
+                )
+            )
+            sb.appendLine(REPORT_SEPARATOR)
+
+            if (report.issues.isEmpty()) {
+                sb.appendLine(context.getString(R.string.diagnostic_report_all_valid))
+            } else {
+                report.issues.forEach { issue ->
+                    sb.appendLine("[${issue.domain}] ${issue.resourceName} : ${issue.description}")
+                }
+            }
+            return sb.toString()
         }
     }
 }

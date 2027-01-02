@@ -1,5 +1,6 @@
 package com.chefinventory.app.ui.actvity
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.Menu
@@ -19,6 +20,8 @@ import com.chefinventory.app.ui.adapter.RecipeShoppingItemAdapter
 import com.chefinventory.app.ui.adapter.ShoppingListAdapter
 import com.chefinventory.app.ui.viewmodel.ShoppingListViewModel
 import com.chefinventory.app.ui.viewmodel.ViewModelFactory
+import com.chefinventory.app.utils.TraceMessages
+import com.parabd.lib.traceability.utils.LogManager
 import kotlinx.coroutines.launch
 
 class ShoppingListActivity : AppCompatActivity() {
@@ -44,6 +47,7 @@ class ShoppingListActivity : AppCompatActivity() {
 
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        LogManager.i(TAG, TraceMessages.ShoppingList.SCREEN_OPENED)
 
         unboughtStockAdapter = createStockAdapter()
         unboughtRecipeAdapter = createRecipeAdapter()
@@ -105,6 +109,7 @@ class ShoppingListActivity : AppCompatActivity() {
     private fun createStockAdapter(): ShoppingListAdapter {
         return ShoppingListAdapter(
             onItemBoughtChanged = { ingredient, isBought ->
+                LogManager.i(TAG, TraceMessages.ShoppingList.stockItemToggled(ingredient.id, isBought))
                 viewModel.markItemBought(ingredient, isBought)
             },
             onIngredientClick = { ingredient -> openIngredientDetail(ingredient.id) },
@@ -123,6 +128,7 @@ class ShoppingListActivity : AppCompatActivity() {
             onIngredientClick = { item -> openRecipeIngredientDetail(item) },
             onPhotoClick = { ingredient -> openIngredientPhoto(ingredient) },
             onItemBoughtChanged = { item, isBought ->
+                LogManager.i(TAG, TraceMessages.ShoppingList.recipeItemToggled(item.id, isBought))
                 viewModel.markRecipeItemBought(item, isBought)
             }
         )
@@ -160,6 +166,7 @@ class ShoppingListActivity : AppCompatActivity() {
      * @param recipeId Identifiant unique de la recette à ouvrir.
      */
     internal fun openRecipeDetail(recipeId: Long) {
+        LogManager.i(TAG, TraceMessages.ShoppingList.openingRecipe(recipeId))
         val intent = Intent(this, EditRecipeActivity::class.java).apply {
             putExtra(EditRecipeActivity.EXTRA_RECIPE_ID, recipeId)
         }
@@ -172,6 +179,7 @@ class ShoppingListActivity : AppCompatActivity() {
      * @param ingredientId Identifiant unique de l'ingrédient en base.
      */
     internal fun openIngredientDetail(ingredientId: Long) {
+        LogManager.i(TAG, TraceMessages.ShoppingList.openingIngredient(ingredientId))
         val intent = Intent(this, EditIngredientActivity::class.java).apply {
             putExtra(EditIngredientActivity.EXTRA_INGREDIENT_ID, ingredientId)
         }
@@ -186,6 +194,7 @@ class ShoppingListActivity : AppCompatActivity() {
     internal fun openIngredientPhoto(ingredient: Ingredient) {
         val rawUri = ingredient.imageUri
         if (rawUri == null || rawUri.isBlank()) {
+            LogManager.w(TAG, TraceMessages.ShoppingList.PHOTO_SKIPPED_EMPTY_URI)
             return
         }
         startActivity(
@@ -258,6 +267,7 @@ class ShoppingListActivity : AppCompatActivity() {
                 true
             }
             R.id.action_clear_checked -> {
+                LogManager.i(TAG, TraceMessages.ShoppingList.CLEARING_CHECKED_ITEMS)
                 viewModel.clearCheckedItems()
                 true
             }
@@ -266,6 +276,10 @@ class ShoppingListActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val TAG = "ShoppingListActivity"
+
+        fun createIntent(context: Context): Intent =
+            Intent(context, ShoppingListActivity::class.java)
         /**
          * Sépare les ingrédients de réassort entre articles encore à acheter (`first`)
          * et articles cochés/grisés à déplacer en bas de liste (`second`).

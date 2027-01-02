@@ -29,6 +29,19 @@
     <!-- RAPPORT D'AUDIT RECETTES -->
     <string name="recipe_audit_clip_label">Rapport d’Audit Recettes</string>
     <string name="recipe_audit_toast_copied">Rapport d’audit copié dans le presse-papier !</string>
+    <string name="recipe_audit_toast_copy_failed">Impossible de copier le rapport d’audit.</string>
+    <string name="recipe_audit_toolbar_title">📊 Rapport d’Audit des Recettes</string>
+    <string name="recipe_audit_btn_copy">COPIER LE RAPPORT D’AUDIT 📋</string>
+    <string name="recipe_audit_card_title">Santé Globale du Carnet</string>
+    <string name="recipe_audit_section_missing_ingredients">⚠️ Recettes sans ingrédients :</string>
+    <string name="recipe_audit_section_missing_instructions">⚠️ Recettes sans instructions :</string>
+    <string name="recipe_audit_section_missing_categories">⚠️ Recettes sans catégorie :</string>
+    <string name="recipe_audit_report_banner">=== RAPPORT D’AUDIT DES RECETTES CHEFINVENTORY ===</string>
+    <string name="recipe_audit_report_health_format">Santé globale : %1$d / %2$d recettes conformes (%3$d%%)</string>
+    <string name="recipe_audit_report_missing_ingredients_header">⚠️ Recettes sans ingrédients (%1$d) :</string>
+    <string name="recipe_audit_report_missing_instructions_header">⚠️ Recettes sans instructions (%1$d) :</string>
+    <string name="recipe_audit_report_missing_categories_header">⚠️ Recettes sans catégorie (%1$d) :</string>
+    <string name="recipe_audit_report_none">• Aucune</string>
     <string name="recipe_audit_health_status">🟢 %1$d / %2$d recettes conformes et complètes (%3$d%%)</string>
     <string name="recipe_audit_no_missing_ingredients">• Aucune (100%% avec ingrédients)</string>
     <string name="recipe_audit_no_missing_instructions">• Aucune (100%% avec consignes)</string>
@@ -81,5 +94,24 @@
     <string name="search_recipe_title">🔍 Que cuisiner (par mes Recettes) ?</string>
     <string name="search_recipe_hint">Rechercher une recette ou un ingrédient…</string>
     <string name="search_recipe_no_results">Aucune recette trouvée</string>
+
+    <!-- IMPORT RECETTE WEB -->
+    <string name="import_web_recipe_title">🌐 Importer une Recette Web</string>
+    <string name="import_web_recipe_url_hint">Coller l’URL de la recette (ex: Marmiton, 750g…)</string>
+    <string name="import_web_recipe_btn_import">IMPORTER</string>
+    <string name="import_web_recipe_section_ingredients">Ingrédients :</string>
+    <string name="import_web_recipe_section_instructions">Instructions :</string>
+    <string name="import_web_recipe_btn_save">ENREGISTRER DANS MES RECETTES</string>
+    <string name="import_web_recipe_toast_invalid_url">Veuillez coller une URL valide</string>
+    <string name="import_web_recipe_toast_extract_failed">Impossible d’extraire la recette depuis cette URL</string>
+    <string name="import_web_recipe_toast_saved">Recette « %1$s » enregistrée avec succès !</string>
+    <string name="import_web_recipe_toast_save_failed">Erreur lors de l’enregistrement de la recette</string>
+    <string name="import_web_recipe_meta_category">Catégorie : %1$s</string>
+    <string name="import_web_recipe_meta_prep">Prép : %1$s min</string>
+    <string name="import_web_recipe_meta_cook">Cuisson : %1$s min</string>
+    <string name="import_web_recipe_meta_servings">Portions : %1$s</string>
+    <string name="import_web_recipe_no_ingredients">Aucun ingrédient extrait</string>
+    <string name="import_web_recipe_no_instructions">Aucune instruction extraite</string>
+    <string name="import_web_recipe_default_title">Recette Web</string>
 
 </resources>
