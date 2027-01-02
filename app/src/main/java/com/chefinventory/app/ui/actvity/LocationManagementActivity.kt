@@ -153,14 +153,13 @@ class LocationManagementActivity : AppCompatActivity() {
         LogManager.i(TAG, TraceMessages.LocationManagement.screenOpened(currentType.name))
         viewModel.setLocationType(currentType)
 
-        setSupportActionBar(binding.toolbar)
-        supportActionBar?.apply {
-            setDisplayHomeAsUpEnabled(true)
+        configureToolbar(
+            binding.toolbar,
             title = when (currentType) {
                 LocationType.INGREDIENT -> getString(R.string.ingredients_management_title)
                 LocationType.RECIPE -> getString(R.string.recipes_management_title)
             }
-        }
+        )
 
         setupRecyclerView()
 

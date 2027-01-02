@@ -139,17 +139,16 @@ class SetupInventoryActivity : AppCompatActivity() {
         binding = ActivitySetupInventoryBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        setSupportActionBar(binding.toolbar)
         val mode = intent.getStringExtra(EXTRA_MODE)
         LogManager.i(TAG, TraceMessages.SetupInventory.screenOpened(mode))
-        supportActionBar?.apply {
-            setDisplayHomeAsUpEnabled(true)
+        configureToolbar(
+            binding.toolbar,
             title = if (isUpdateMode(mode)) {
                 getString(R.string.setup_inventory_title_update)
             } else {
                 getString(R.string.setup_inventory_title_init)
             }
-        }
+        )
 
         adapter = StandardCatalogAdapter(
             onSelectionChanged = { _ ->

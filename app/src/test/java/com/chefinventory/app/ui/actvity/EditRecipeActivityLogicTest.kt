@@ -199,5 +199,14 @@ class EditRecipeActivityLogicTest {
         )
         assertThat(EditRecipeActivity.formatIngredientForDisplay(legacyPanisse))
             .isEqualTo("240 g de farine de pois chiches")
+
+        val noQtyIng = RecipeIngredient(
+            recipeId = 1L,
+            ingredientName = "sel",
+            quantityRequired = null,
+            unit = null,
+            supplementalInfo = null
+        )
+        assertThat(EditRecipeActivity.formatIngredientForDisplay(noQtyIng)).isEqualTo("sel")
     }
 }

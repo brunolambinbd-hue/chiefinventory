@@ -137,6 +137,12 @@ class LocationManagementActivityUiTest {
             assertThat(history).contains(TraceMessages.LocationManagement.screenOpened("INGREDIENT"))
             assertThat(history).contains(TraceMessages.LocationManagement.openingIngredientsForLocation(2L))
 
+            // Demande d'édition sur un ID absent d'une liste non vide -> parcourt toute la liste sans ouvrir de dialogue
+            ShadowAlertDialog.reset()
+            activity.onEditLocationRequested(-999L)
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertThat(ShadowAlertDialog.getLatestDialog()).isNull()
+
             val otherItem = mock(MenuItem::class.java)
             whenever(otherItem.itemId).thenReturn(9999)
             assertThat(activity.onOptionsItemSelected(otherItem)).isFalse()

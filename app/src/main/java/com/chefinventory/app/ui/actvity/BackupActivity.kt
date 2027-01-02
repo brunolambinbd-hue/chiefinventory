@@ -54,11 +54,7 @@ class BackupActivity : AppCompatActivity() {
         binding = ActivityBackupBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        setSupportActionBar(binding.toolbar)
-        supportActionBar?.apply {
-            setDisplayHomeAsUpEnabled(true)
-            title = getString(R.string.menu_backup_title)
-        }
+        configureToolbar(binding.toolbar, title = getString(R.string.menu_backup_title))
         LogManager.i(TAG, TraceMessages.Backup.SCREEN_OPENED)
 
         setupVersionInfo()

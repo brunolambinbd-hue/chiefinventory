@@ -208,6 +208,12 @@ class ShoppingListActivityUiTest {
                 isBought = true
             )
 
+            // D'abord uniquement un article recette (stock vide + recettes non vides -> état non vide)
+            recipeShoppingLive.value = listOf(recipeUnbought)
+            awaitAdapterCount(rv, 1)
+            assertThat(tvEmpty.visibility).isEqualTo(View.GONE)
+            assertThat(rv.visibility).isEqualTo(View.VISIBLE)
+
             allIngredientsLive.value = listOf(stockItem, linkedMozza)
             outOfStockLive.value = listOf(stockItem)
             recipeShoppingLive.value = listOf(recipeUnbought, recipeBought)

@@ -75,6 +75,10 @@ class EditRecipeActivity : AppCompatActivity() {
     }
 
     private val pickImage = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        handlePickedImageUri(uri)
+    }
+
+    internal fun handlePickedImageUri(uri: Uri?) {
         if (uri != null) {
             handleNewImage(uri)
         }
@@ -105,18 +109,17 @@ class EditRecipeActivity : AppCompatActivity() {
         selectedLocationId = intent.getLongExtra(EXTRA_LOCATION_ID, -1L).takeIf { it != -1L }
         LogManager.i(TAG, TraceMessages.EditRecipe.screenOpened(recipeId))
 
-        setSupportActionBar(binding.toolbar)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.title = if (recipeId == -1L) {
-            getString(R.string.edit_recipe_title_new)
-        } else {
-            getString(R.string.edit_recipe_title_edit)
-        }
+        configureToolbar(
+            binding.toolbar,
+            title = if (recipeId == -1L) {
+                getString(R.string.edit_recipe_title_new)
+            } else {
+                getString(R.string.edit_recipe_title_edit)
+            }
+        )
 
         textRecognitionHelper = TextRecognitionHelper(this)
-        imageCaptureUtil = ImageCaptureUtil(this) { uri ->
-            if (uri != null) handleNewImage(uri)
-        }
+        imageCaptureUtil = ImageCaptureUtil(this) { uri -> handlePickedImageUri(uri) }
         setupCategoryDropdown()
         setupDifficultyDropdown()
         setupPriceRatingDropdown()
@@ -332,7 +335,8 @@ class EditRecipeActivity : AppCompatActivity() {
         selectedLocationId = null
         binding.actvRecipeCategory.setText("", false)
 
-        result.category?.takeIf { it.isNotBlank() }?.let { catName ->
+        val catName = result.category.orEmpty().trim()
+        if (catName.isNotEmpty()) {
             val matchedCategory = categories.find { cat -> cat.name.equals(catName, ignoreCase = true) }
             if (matchedCategory != null) {
                 selectedLocationId = matchedCategory.id
@@ -376,18 +380,20 @@ class EditRecipeActivity : AppCompatActivity() {
         binding.etNutritionInfo.setText(result.nutritionInfo ?: "")
     }
 
+    private fun Int?.toFieldText(): String = if (this != null) toString() else ""
+
     internal fun updateUI(recipe: Recipe) {
         val priceRatings = resources.getStringArray(R.array.recipe_price_ratings)
         binding.etTitle.setText(recipe.title)
         binding.etInstructions.setText(formatInstructionsForDisplay(recipe.instructions))
-        binding.etPrepTime.setText(recipe.preparationTimeMinutes?.toString() ?: "")
-        binding.etCookTime.setText(recipe.cookingTimeMinutes?.toString() ?: "")
-        binding.etRestingTime.setText(recipe.restingTimeMinutes?.toString() ?: "")
-        binding.etServings.setText(recipe.servings?.toString() ?: "")
+        binding.etPrepTime.setText(recipe.preparationTimeMinutes.toFieldText())
+        binding.etCookTime.setText(recipe.cookingTimeMinutes.toFieldText())
+        binding.etRestingTime.setText(recipe.restingTimeMinutes.toFieldText())
+        binding.etServings.setText(recipe.servings.toFieldText())
         binding.etWine.setText(recipe.wineRecommendation ?: "")
         binding.etSource.setText(recipe.source ?: "")
         updateSourceWebLinkState(recipe.source)
-        binding.etKcal.setText(recipe.kcalPerServing?.toString() ?: "")
+        binding.etKcal.setText(recipe.kcalPerServing.toFieldText())
         binding.etNutriscore.setText(recipe.nutriScore ?: "")
         binding.actvDifficulty.setText(recipe.difficulty ?: "", false)
         binding.actvPriceRating.setText(mapPriceRatingToDisplay(recipe.priceRating, priceRatings), false)
@@ -544,7 +550,7 @@ class EditRecipeActivity : AppCompatActivity() {
                     }
                 )
             }
-            if ((!requireNotScanning || !isOcrScanning) && binding.etIngredients.text?.toString() == text) {
+            if ((!requireNotScanning || !isOcrScanning) && binding.etIngredients.text.toString() == text) {
                 applyFormattedIngredientsToUi(formattedSpannable)
             }
         }
@@ -774,12 +780,8 @@ class EditRecipeActivity : AppCompatActivity() {
          */
         internal fun mapPriceRatingToDisplay(codeOrName: String?, ratings: Array<String>): String {
             if (codeOrName.isNullOrBlank()) return ""
-            val displayIndex = RecipePriceRating.toDisplayIndex(codeOrName)
-            return if (displayIndex != null) {
-                ratings.getOrElse(displayIndex) { "" }
-            } else {
-                codeOrName
-            }
+            val displayIndex = RecipePriceRating.toDisplayIndex(codeOrName) ?: return codeOrName
+            return if (displayIndex < ratings.size) ratings[displayIndex] else ""
         }
 
         /**
@@ -827,9 +829,14 @@ class EditRecipeActivity : AppCompatActivity() {
          */
         internal fun formatIngredientForDisplay(ingredient: RecipeIngredient): String {
             val beautified = RecipeShoppingBeautifier.beautifyRecipeIngredient(ingredient)
-            val qty = beautified.quantityRequired?.let { q ->
-                if (q % 1.0 == 0.0) q.toInt().toString() else q.toString()
-            } ?: ""
+            val qtyVal = beautified.quantityRequired
+            val qty = if (qtyVal == null) {
+                ""
+            } else if (qtyVal % 1.0 == 0.0) {
+                qtyVal.toInt().toString()
+            } else {
+                qtyVal.toString()
+            }
             val unitAndName = RecipeShoppingBeautifier.formatUnitAndIngredient(beautified.unit, beautified.ingredientName)
             val cleanInfo = beautified.supplementalInfo.orEmpty().trim()
             val info = if (cleanInfo.isNotEmpty()) " ($cleanInfo)" else ""

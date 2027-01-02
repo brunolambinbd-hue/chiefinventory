@@ -148,8 +148,7 @@ class RecipeAuditActivity : AppCompatActivity() {
         setContentView(binding.root)
         LogManager.i(TAG, TraceMessages.RecipeAudit.SCREEN_OPENED)
 
-        setSupportActionBar(binding.toolbar)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        configureToolbar(binding.toolbar)
 
         binding.btnCopyAuditReport.setOnClickListener {
             copyReportToClipboard()

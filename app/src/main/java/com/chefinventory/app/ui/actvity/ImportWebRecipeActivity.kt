@@ -150,8 +150,7 @@ class ImportWebRecipeActivity : AppCompatActivity() {
             insets
         }
 
-        setSupportActionBar(binding.toolbar)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        configureToolbar(binding.toolbar)
 
         binding.btnImportUrl.setOnClickListener {
             val url = binding.etRecipeUrl.text.toString().trim()

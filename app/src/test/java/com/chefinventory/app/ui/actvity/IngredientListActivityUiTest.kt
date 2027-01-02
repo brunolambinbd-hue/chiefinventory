@@ -268,12 +268,13 @@ class IngredientListActivityUiTest {
 
     @Test
     fun subLocationChips_unsortedZeroCountResetAllTabFabAndNullRoot_coverAllBranches() {
+        val tiroirSurgele1 = Location(id = 10L, name = "Tiroir Viandes", parentId = 3L, type = LocationType.INGREDIENT)
         val tiroirVide = Location(id = 11L, name = "Tiroir Vide", parentId = 3L, type = LocationType.INGREDIENT)
         val caveRecipeRoot = Location(id = 40L, name = "Cave", parentId = null, type = LocationType.RECIPE)
         val etagereOrpheline = Location(id = 41L, name = "Étagère haute", parentId = 40L, type = LocationType.INGREDIENT)
         runBlocking {
             whenever(mockLocationDao.getAllSync()).thenReturn(
-                listOf(frigo, placard, surgele, tiroirLegumes, tiroirVide, caveRecipeRoot, etagereOrpheline)
+                listOf(frigo, placard, surgele, tiroirSurgele1, tiroirVide, caveRecipeRoot, etagereOrpheline)
             )
         }
 
@@ -294,10 +295,16 @@ class IngredientListActivityUiTest {
             val allTabFabIntent = Shadows.shadowOf(activity).nextStartedActivity
             assertThat(allTabFabIntent.hasExtra(EditIngredientActivity.EXTRA_LOCATION_ID)).isFalse()
 
-            // 2. Onglet Surgélateur : puces Tous, À ranger (1), Tiroir Légumes (1), Tiroir Vide (0)
+            // 2. Onglet Surgélateur : puces Tous, À ranger (1), Tiroir Viandes (1), Tiroir Vide (0)
             tabLayout.getTabAt(3)?.select()
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             assertThat(chipGroup.childCount).isEqualTo(4)
+
+            // Clic sur le 1er tiroir alors qu'un 2e tiroir existe (couvre selectedSubLocationId != subLoc.id)
+            (chipGroup.getChildAt(2) as Chip).performClick()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertThat((chipGroup.getChildAt(2) as Chip).isChecked).isTrue()
+            assertThat((chipGroup.getChildAt(3) as Chip).isChecked).isFalse()
 
             val unsortedChip = chipGroup.getChildAt(1) as Chip
             assertThat(unsortedChip.text.toString()).isEqualTo(
@@ -314,7 +321,7 @@ class IngredientListActivityUiTest {
             assertThat(chipGroup.childCount).isEqualTo(3)
             assertThat((chipGroup.getChildAt(0) as Chip).isChecked).isTrue()
 
-            // 3. Onglet Cave avec sous-emplacement rattaché à une racine RECIPE -> rootLocId == null
+            // 3. Onglet Cave avec sous-emplacement rattaché à une racine RECIPE et aucune racine INGREDIENT Cave -> rootLocId == null
             tabLayout.getTabAt(4)?.select()
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             assertThat(activity.findViewById<View>(R.id.hsv_sub_location_chips).visibility)

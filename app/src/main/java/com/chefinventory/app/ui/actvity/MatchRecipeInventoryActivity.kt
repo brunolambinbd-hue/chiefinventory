@@ -227,8 +227,7 @@ class MatchRecipeInventoryActivity : AppCompatActivity() {
             insets
         }
 
-        setSupportActionBar(binding.toolbar)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        configureToolbar(binding.toolbar)
 
         adapter = MatchRecipeAdapter(
             onAddMissingClicked = { matchResult ->

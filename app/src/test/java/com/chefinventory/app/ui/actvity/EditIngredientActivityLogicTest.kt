@@ -364,7 +364,115 @@ class EditIngredientActivityLogicTest {
         assertThat(multiSegProduct?.quantityStr).isEqualTo("1 kg")
 
         assertThat(EditIngredientActivity.mergeBarcodeIntoDescription("Note", null)).isEqualTo("Note")
+        assertThat(EditIngredientActivity.mergeBarcodeIntoDescription("Note", "---")).isEqualTo("Note")
+        assertThat(EditIngredientActivity.mergeBarcodeIntoDescription("", "3596200056116"))
+            .isEqualTo("EAN: 3596200056116")
         assertThat(EditIngredientActivity.mergeBarcodeIntoDescription("Note\nEAN: 111\n", "3596200056116"))
             .isEqualTo("Note\nEAN: 3596200056116")
+    }
+
+    @Test
+    fun buildBarcodePrefillDeduplicateAndSupplemental_coverRemainingBranchCombinations() {
+        val resolver = CanonicalIngredientResolver(
+            listOf(
+                OpenFoodFactsTaxonomy(
+                    id = 1L,
+                    cleanName = "café",
+                    multilingualNames = "koffie, coffee"
+                ),
+                OpenFoodFactsTaxonomy(
+                    id = 2L,
+                    cleanName = "Lait",
+                    multilingualNames = "melk"
+                )
+            )
+        )
+
+        // 1. Nom en majuscule déjà + foreignMatch dont frenchCanonicalName commence par une majuscule + marque déjà dans originalLabelNote
+        val capitalizedForeign = EditIngredientActivity.buildBarcodePrefill(
+            product = OpenFoodFactsProduct(
+                barcode = "1",
+                productName = "Campina Melk 1LT",
+                brand = "Campina",
+                quantityStr = "1 l"
+            ),
+            canonicalResolver = resolver,
+            targetLanguage = "fr"
+        )
+        assertThat(capitalizedForeign?.name).isEqualTo("Lait")
+        assertThat(capitalizedForeign?.supplementalInfo).isEqualTo("Campina Melk • 1 l")
+
+        // 2. foreignMatch avec frenchCanonicalName en minuscule ("café" -> "Café")
+        val lowercaseForeign = EditIngredientActivity.buildBarcodePrefill(
+            product = OpenFoodFactsProduct(
+                barcode = "2",
+                productName = "koffie",
+                brand = "L'Or",
+                quantityStr = "250 grs"
+            ),
+            canonicalResolver = resolver,
+            targetLanguage = "fr"
+        )
+        assertThat(lowercaseForeign?.name).isEqualTo("Café")
+        assertThat(lowercaseForeign?.supplementalInfo).contains("L'Or")
+
+        // 3. foreignMatch où deduplicateLabelAndQuantity vide complètement originalLabelNote
+        val qtyOnlyLabel = EditIngredientActivity.deduplicateLabelAndQuantity("500 g", "500 g")
+        assertThat(qtyOnlyLabel.first).isEmpty()
+        assertThat(qtyOnlyLabel.second).isEqualTo("500 g")
+
+        // 4. deduplicateLabelAndQuantity : unités gr / grs / lt, quantité non parsable, unité différente et mesure au milieu
+        assertThat(EditIngredientActivity.deduplicateLabelAndQuantity("Farine 500GR", "500 g"))
+            .isEqualTo("Farine" to "500 g")
+        assertThat(EditIngredientActivity.deduplicateLabelAndQuantity("Farine 500GRS", "500 g"))
+            .isEqualTo("Farine" to "500 g")
+        assertThat(EditIngredientActivity.deduplicateLabelAndQuantity("Eau 1LT", "1 l"))
+            .isEqualTo("Eau" to "1 l")
+        assertThat(EditIngredientActivity.deduplicateLabelAndQuantity("Eau 500 ml", "500 g"))
+            .isEqualTo("Eau 500 ml" to "500 g")
+        assertThat(EditIngredientActivity.deduplicateLabelAndQuantity("Yaourts", "lot de 4"))
+            .isEqualTo("Yaourts" to "lot de 4")
+        assertThat(EditIngredientActivity.deduplicateLabelAndQuantity("Boîte 250 g", "500 g"))
+            .isEqualTo("Boîte 250 g" to "500 g")
+        assertThat(EditIngredientActivity.deduplicateLabelAndQuantity("Pack 500 g Bio", "500 g"))
+            .isEqualTo("Pack 500 g Bio" to null)
+
+        // 5. buildBarcodePrefill : foreignMatch avec même nom (originalLabelNote==null) et label vidé après déduplication
+        val mockResolver = org.mockito.Mockito.mock(CanonicalIngredientResolver::class.java)
+        org.mockito.kotlin.whenever(mockResolver.resolveForeignNameToFrench("Koffie")).thenReturn(
+            com.chefinventory.app.utils.CanonicalMatch(
+                canonicalId = "en:coffee",
+                frenchCanonicalName = "Koffie",
+                parentIds = emptySet()
+            )
+        )
+        org.mockito.kotlin.whenever(mockResolver.resolveForeignNameToFrench("500 g")).thenReturn(
+            com.chefinventory.app.utils.CanonicalMatch(
+                canonicalId = "en:flour",
+                frenchCanonicalName = "Farine",
+                parentIds = emptySet()
+            )
+        )
+        val sameForeign = EditIngredientActivity.buildBarcodePrefill(
+            product = OpenFoodFactsProduct(barcode = "10", productName = "Koffie"),
+            canonicalResolver = mockResolver,
+            targetLanguage = "fr"
+        )
+        assertThat(sameForeign?.name).isEqualTo("Koffie")
+        assertThat(sameForeign?.supplementalInfo).isNull()
+
+        val blankDedupForeign = EditIngredientActivity.buildBarcodePrefill(
+            product = OpenFoodFactsProduct(barcode = "11", productName = "500 g", quantityStr = "500 g"),
+            canonicalResolver = mockResolver,
+            targetLanguage = "fr"
+        )
+        assertThat(blankDedupForeign?.name).isEqualTo("Farine")
+        assertThat(blankDedupForeign?.supplementalInfo).isEqualTo("500 g")
+
+        // 6. mergeSupplementalInfo : même longueur et prefill sans mesure
+        assertThat(EditIngredientActivity.mergeSupplementalInfo("Bio", "Bio")).isEqualTo("Bio")
+        assertThat(EditIngredientActivity.mergeSupplementalInfo("Bio", "Local")).isEqualTo("Bio")
+        assertThat(EditIngredientActivity.mergeSupplementalInfo("Bio", "Local • 500 g"))
+            .isEqualTo("Bio • 500 g")
     }
 }

@@ -40,11 +40,7 @@ class FullScreenImageActivity : AppCompatActivity() {
         binding = ActivityFullScreenImageBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        setSupportActionBar(binding.toolbar)
-        supportActionBar?.apply {
-            setDisplayHomeAsUpEnabled(true)
-            title = ""
-        }
+        configureToolbar(binding.toolbar, title = "")
 
         val imageUriString = intent.getStringExtra(EXTRA_IMAGE_URI).orEmpty().trim()
         if (imageUriString.isEmpty()) {

@@ -57,21 +57,21 @@ class RecipeListActivity : AppCompatActivity() {
             insets
         }
 
-        setSupportActionBar(binding.toolbar)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-
         val rawCategoryId = intent.getLongExtra(EXTRA_CATEGORY_ID, ALL_CATEGORIES_ID)
         val rawCategoryName = intent.getStringExtra(EXTRA_CATEGORY_NAME)
-        val hasCategoryName = !rawCategoryName.isNullOrBlank()
+        val hasCategoryName = rawCategoryName.orEmpty().isNotBlank()
         if (rawCategoryId != ALL_CATEGORIES_ID && !hasCategoryName) {
             LogManager.w(TAG, TraceMessages.RecipeList.categoryNameMissing(rawCategoryId))
         }
 
         val effectiveCategoryId = resolveEffectiveCategoryId(rawCategoryId, rawCategoryName)
-        supportActionBar?.title = resolveHeaderTitle(
-            categoryId = rawCategoryId,
-            categoryName = rawCategoryName,
-            defaultTitle = getString(R.string.recipe_list_title_all)
+        configureToolbar(
+            binding.toolbar,
+            title = resolveHeaderTitle(
+                categoryId = rawCategoryId,
+                categoryName = rawCategoryName,
+                defaultTitle = getString(R.string.recipe_list_title_all)
+            )
         )
         LogManager.i(TAG, TraceMessages.RecipeList.screenOpened(effectiveCategoryId, hasCategoryName))
         viewModel.setCategoryId(effectiveCategoryId)

@@ -119,8 +119,7 @@ class OpenFoodFactsCatalogActivity : AppCompatActivity() {
      * Configures the toolbar as the support action bar and wires its Up navigation click listener.
      */
     private fun setupToolbar() {
-        setSupportActionBar(binding.toolbar)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        configureToolbar(binding.toolbar)
         binding.toolbar.setNavigationOnClickListener {
             finish()
         }

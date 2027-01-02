@@ -93,10 +93,11 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
         internal fun resolveTaxonomyCategoryDisplay(
             taxonomy: OpenFoodFactsTaxonomy,
             fallbackCategory: String
-        ): String = when {
-            !taxonomy.ecobalyseCategory.isNullOrBlank() -> taxonomy.ecobalyseCategory
-            !taxonomy.category.isNullOrBlank() && taxonomy.category != CATEGORY_FOOD_GENERIC -> taxonomy.category
-            else -> fallbackCategory
+        ): String {
+            val ecobalyse = taxonomy.ecobalyseCategory.orEmpty().trim()
+            if (ecobalyse.isNotEmpty()) return ecobalyse
+            val category = taxonomy.category.orEmpty().trim()
+            return if (category.isNotEmpty() && category != CATEGORY_FOOD_GENERIC) category else fallbackCategory
         }
 
         /**
@@ -141,7 +142,7 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
                     EditIngredientActivity.createCatalogIntent(
                         context = context,
                         name = prefill.name,
-                        quantity = scannedWeightGrams ?: (prefill.quantity ?: 1.0),
+                        quantity = scannedWeightGrams ?: prefill.quantity,
                         unit = if (scannedWeightGrams != null) "g" else prefill.unit,
                         stockPolicy = StockPolicy.ON_DEMAND,
                         supplementalInfo = prefill.supplementalInfo,
@@ -305,7 +306,7 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
         LogManager.i(
             TAG,
             TraceMessages.OpenFoodFactsProductDetail.screenOpened(
-                hasBarcode = !requestedBarcode.isNullOrBlank(),
+                hasBarcode = requestedBarcode.orEmpty().isNotBlank(),
                 taxonomyId = taxonomyId
             )
         )
@@ -314,8 +315,7 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
     }
 
     private fun setupToolbar() {
-        setSupportActionBar(binding.toolbar)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        configureToolbar(binding.toolbar)
         binding.toolbar.setNavigationOnClickListener {
             finish()
         }
@@ -410,9 +410,7 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
             )
             lifecycleScope.launch {
                 val resolver = if (currentProduct != null) {
-                    withContext(Dispatchers.IO) {
-                        (application as? ChefInventoryApplication)?.getOrLoadCanonicalResolver()
-                    }
+                    withContext(Dispatchers.IO) { resolveCanonicalResolver() }
                 } else {
                     null
                 }
@@ -431,6 +429,9 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
         dialog.show()
     }
 
+    private suspend fun resolveCanonicalResolver() =
+        (application as ChefInventoryApplication).getOrLoadCanonicalResolver()
+
     private fun openPrefilledEditIngredient() {
         val currentProduct = viewModel.product.value
         val currentTaxonomy = viewModel.taxonomy.value
@@ -443,9 +444,7 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
         )
         lifecycleScope.launch {
             val resolver = if (currentProduct != null) {
-                withContext(Dispatchers.IO) {
-                    (application as? ChefInventoryApplication)?.getOrLoadCanonicalResolver()
-                }
+                withContext(Dispatchers.IO) { resolveCanonicalResolver() }
             } else {
                 null
             }
@@ -492,8 +491,9 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
         }
 
         viewModel.importStatus.observe(this) { status ->
-            if (!status.isNullOrBlank()) {
-                Toast.makeText(this, status, Toast.LENGTH_SHORT).show()
+            val message = status.orEmpty().trim()
+            if (message.isNotEmpty()) {
+                Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
                 viewModel.clearImportStatus()
             }
         }
@@ -538,8 +538,7 @@ class OpenFoodFactsProductDetailActivity : AppCompatActivity() {
         binding.tvCiqualName.text = getString(R.string.off_detail_barcode_format, product.barcode)
         binding.tvCiqualName.isVisible = true
 
-        val scannedWeightGrams = requestedBarcode
-            ?.let { OpenFoodFactsApiClient.extractInStoreWeightGrams(it) }
+        val scannedWeightGrams = OpenFoodFactsApiClient.extractInStoreWeightGrams(requestedBarcode.orEmpty())
         binding.tvAverageWeight.text = if (scannedWeightGrams != null) {
             getString(
                 R.string.off_detail_scanned_weight_format,

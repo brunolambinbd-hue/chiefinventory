@@ -94,6 +94,12 @@ class OpenFoodFactsProductDetailActivityLogicTest {
                 "Défaut"
             )
         ).isEqualTo("Défaut")
+        assertThat(
+            OpenFoodFactsProductDetailActivity.resolveTaxonomyCategoryDisplay(
+                OpenFoodFactsTaxonomy(cleanName = "a", ecobalyseCategory = null, category = null),
+                "Défaut"
+            )
+        ).isEqualTo("Défaut")
 
         val items = listOf(
             Ingredient(id = 1L, name = "Skyr", supplementalInfo = "Bio Danone"),

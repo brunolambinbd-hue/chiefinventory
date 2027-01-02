@@ -43,8 +43,7 @@ class EditBarcodeProductActivity : AppCompatActivity() {
     }
 
     private fun setupToolbar() {
-        setSupportActionBar(binding.toolbar)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        configureToolbar(binding.toolbar)
         binding.toolbar.setNavigationOnClickListener {
             finish()
         }

@@ -76,11 +76,10 @@ class IngredientListActivity : AppCompatActivity() {
         focusedLocationName = intent.getStringExtra(EXTRA_LOCATION_NAME).orEmpty().trim().ifEmpty { null }
         LogManager.i(TAG, TraceMessages.IngredientList.screenOpened(focusedLocationId))
 
-        setSupportActionBar(binding.toolbar)
-        supportActionBar?.apply {
-            setDisplayHomeAsUpEnabled(true)
+        configureToolbar(
+            binding.toolbar,
             title = focusedLocationName ?: getString(R.string.ingredient_list_title_default)
-        }
+        )
 
         if (focusedLocationId != null) {
             binding.tabLocationFilter.isVisible = false
@@ -124,7 +123,12 @@ class IngredientListActivity : AppCompatActivity() {
             val locations = db.locationDao().getAllSync()
             val pathMap = buildLocationPathMap(locations)
             val ingrLocs = locations.filter { it.type == LocationType.INGREDIENT }
-            val descendantIds = focusedLocationId?.let { collectDescendantLocationIds(it, ingrLocs) } ?: emptySet()
+            val focusedId = focusedLocationId
+            val descendantIds = if (focusedId != null) {
+                collectDescendantLocationIds(focusedId, ingrLocs)
+            } else {
+                emptySet()
+            }
             withContext(Dispatchers.Main) {
                 locationNamesMap = pathMap
                 ingredientLocations = ingrLocs
@@ -222,10 +226,11 @@ class IngredientListActivity : AppCompatActivity() {
         } else {
             0
         }
+        val unsortedRootId = if (rootDirectCount > 0) rootLocId else null
 
         val validIds = buildSet {
             subLocations.forEach { add(it.id) }
-            if (rootLocId != null && rootDirectCount > 0) add(rootLocId)
+            if (unsortedRootId != null) add(unsortedRootId)
         }
         if (selectedSubLocationId != null && selectedSubLocationId !in validIds) {
             selectedSubLocationId = null
@@ -257,13 +262,13 @@ class IngredientListActivity : AppCompatActivity() {
         )
 
         // 2. Puce "À ranger (M)" si des ingrédients sont posés sur la racine sans tiroir assigné
-        if (rootLocId != null && rootDirectCount > 0) {
+        if (unsortedRootId != null) {
             binding.cgSubLocationChips.addView(
                 createFilterChip(
                     label = getString(R.string.sub_location_chip_unsorted, rootDirectCount),
-                    isChecked = selectedSubLocationId == rootLocId && selectedSubLocationExactOnly
+                    isChecked = selectedSubLocationExactOnly
                 ) {
-                    selectedSubLocationId = rootLocId
+                    selectedSubLocationId = unsortedRootId
                     selectedSubLocationExactOnly = true
                     applyFilters()
                 }
@@ -272,7 +277,7 @@ class IngredientListActivity : AppCompatActivity() {
 
         // 3. Une puce par sous-emplacement (tiroir / étagère)
         for (subLoc in subLocations) {
-            val count = recursiveCounts[subLoc.id] ?: 0
+            val count = recursiveCounts.getOrDefault(subLoc.id, 0)
             binding.cgSubLocationChips.addView(
                 createFilterChip(
                     label = "${subLoc.name} ($count)",
@@ -313,7 +318,7 @@ class IngredientListActivity : AppCompatActivity() {
 
         val filtered = filterIngredients(
             ingredients = allIngredientsList,
-            rawQuery = binding.etSearchIngredient.text?.toString(),
+            rawQuery = binding.etSearchIngredient.text.toString(),
             focusedLocationId = focusedLocationId,
             focusedLocationIds = focusedLocationIds,
             selectedLocationFilter = selectedLocationFilter,
@@ -419,25 +424,13 @@ class IngredientListActivity : AppCompatActivity() {
          * Calcule les compteurs d'ingrédients par onglet principal à partir de leurs noms d'emplacement résolus.
          */
         internal fun computeTabBucketCounts(locationNames: List<String>): TabBucketCounts {
-            var frigoCount = 0
-            var placardCount = 0
-            var surgeleCount = 0
-            var caveCount = 0
-            for (locName in locationNames) {
-                val bucket = resolveLocationBucket(locName)
-                when {
-                    bucket == FILTER_FRIGO -> frigoCount++
-                    bucket == FILTER_SURGELE -> surgeleCount++
-                    bucket == FILTER_CAVE -> caveCount++
-                    else -> placardCount++
-                }
-            }
+            val counts = locationNames.groupingBy { resolveLocationBucket(it) }.eachCount()
             return TabBucketCounts(
                 total = locationNames.size,
-                frigo = frigoCount,
-                placard = placardCount,
-                surgele = surgeleCount,
-                cave = caveCount
+                frigo = counts.getOrDefault(FILTER_FRIGO, 0),
+                placard = counts.getOrDefault(FILTER_PLACARD, 0),
+                surgele = counts.getOrDefault(FILTER_SURGELE, 0),
+                cave = counts.getOrDefault(FILTER_CAVE, 0)
             )
         }
 

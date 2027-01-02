@@ -63,9 +63,7 @@ class SearchRecipeActivity : AppCompatActivity() {
             insets
         }
 
-        setSupportActionBar(binding.toolbar)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.title = getString(R.string.search_recipe_title)
+        configureToolbar(binding.toolbar, title = getString(R.string.search_recipe_title))
         LogManager.i(TAG, TraceMessages.SearchRecipe.SCREEN_OPENED)
 
         setupRecipeRecyclerView()

@@ -45,8 +45,7 @@ class ShoppingListActivity : AppCompatActivity() {
         binding = ActivityShoppingListBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        setSupportActionBar(binding.toolbar)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        configureToolbar(binding.toolbar)
         LogManager.i(TAG, TraceMessages.ShoppingList.SCREEN_OPENED)
 
         unboughtStockAdapter = createStockAdapter()

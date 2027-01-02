@@ -58,9 +58,7 @@ class RecipeCategoryListActivity : AppCompatActivity() {
             insets
         }
 
-        setSupportActionBar(binding.toolbar)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.title = getString(R.string.recipe_categories_title)
+        configureToolbar(binding.toolbar, title = getString(R.string.recipe_categories_title))
         LogManager.i(TAG, TraceMessages.RecipeCategoryList.SCREEN_OPENED)
 
         setupRecyclerView()

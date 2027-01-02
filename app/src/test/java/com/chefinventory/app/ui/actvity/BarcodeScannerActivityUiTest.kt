@@ -353,13 +353,16 @@ class BarcodeScannerActivityUiTest {
         verify(mockController).setImageAnalysisAnalyzer(any(), any())
         verify(mockController).bindToLifecycle(activity)
 
-        // Observation TorchState ON puis OFF
+        // Observation TorchState ON, OFF puis null
         torchLiveData.value = TorchState.ON
         assertThat(activity.isTorchEnabled).isTrue()
         assertThat(activity.binding.btnToggleTorch.text.toString())
             .isEqualTo(activity.getString(R.string.barcode_scanner_torch_on))
 
         torchLiveData.value = TorchState.OFF
+        assertThat(activity.isTorchEnabled).isFalse()
+
+        torchLiveData.value = null
         assertThat(activity.isTorchEnabled).isFalse()
 
         // Toggle torche avec contrôleur actif -> enableTorch(true) + breadcrumb [EXPECTED]

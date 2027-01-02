@@ -260,6 +260,11 @@ class OpenFoodFactsProductDetailActivityUiTest {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             assertThat(listView.adapter.count).isEqualTo(1)
 
+            // Index hors bornes ignoré en sécurité avant le clic sur l'élément valide (index 0)
+            listView.onItemClickListener?.onItemClick(listView, null, 99, 99L)
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertThat(activity.isFinishing).isFalse()
+
             listView.performItemClick(listView.adapter.getView(0, null, listView), 0, 0L)
             awaitCondition { activity.isFinishing }
 

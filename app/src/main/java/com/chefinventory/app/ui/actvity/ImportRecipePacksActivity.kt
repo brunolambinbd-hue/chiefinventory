@@ -48,11 +48,7 @@ class ImportRecipePacksActivity : AppCompatActivity() {
             insets
         }
 
-        setSupportActionBar(binding.toolbar)
-        supportActionBar?.apply {
-            setDisplayHomeAsUpEnabled(true)
-            title = getString(R.string.import_packs_title)
-        }
+        configureToolbar(binding.toolbar, title = getString(R.string.import_packs_title))
         LogManager.i(TAG, TraceMessages.ImportRecipePacks.SCREEN_OPENED)
 
         binding.btnImportBe.setOnClickListener {

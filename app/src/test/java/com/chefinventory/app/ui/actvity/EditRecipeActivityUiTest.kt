@@ -572,7 +572,7 @@ class EditRecipeActivityUiTest {
             assertThat(activity.findViewById<TextView>(R.id.tv_ingredient_stock_legend).visibility)
                 .isEqualTo(View.GONE)
 
-            // 6. applyOcrResult catégorie blanche + nutriScore null
+            // 6. applyOcrResult catégorie blanche / null + nutriScore null
             activity.applyOcrResult(
                 result = RecipeOcrResult(category = "   ", nutriScore = null),
                 offTaxonomyNames = emptyList()
@@ -580,6 +580,13 @@ class EditRecipeActivityUiTest {
             assertThat(activity.findViewById<AutoCompleteTextView>(R.id.actv_recipe_category).text.toString())
                 .isEmpty()
             assertThat(activity.findViewById<EditText>(R.id.et_nutriscore).text.toString()).isEmpty()
+
+            activity.applyOcrResult(
+                result = RecipeOcrResult(category = null, nutriScore = null),
+                offTaxonomyNames = emptyList()
+            )
+            assertThat(activity.findViewById<AutoCompleteTextView>(R.id.actv_recipe_category).text.toString())
+                .isEmpty()
         } finally {
             controller.destroy()
         }
@@ -635,7 +642,7 @@ class EditRecipeActivityUiTest {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             (ShadowAlertDialog.getLatestDialog() as? AlertDialog)?.dismiss()
 
-            // 3. Garde requireNotScanning=true pendant isOcrScanning=true -> n'écrase pas l'UI
+            // 3. Garde requireNotScanning=true puis requireNotScanning=false pendant isOcrScanning=true + texte modifié
             activity.isOcrScanning = true
             activity.refreshIngredientHyperlinks(
                 text = etIngredients.text.toString(),
@@ -643,7 +650,23 @@ class EditRecipeActivityUiTest {
                 requireNotScanning = true
             )
             Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+            tvLegend.visibility = View.GONE
+            activity.refreshIngredientHyperlinks(
+                text = etIngredients.text.toString(),
+                preloadedTaxonomyNames = listOf("lait", "basilic"),
+                requireNotScanning = false
+            )
+            awaitCondition { tvLegend.visibility == View.VISIBLE }
             activity.isOcrScanning = false
+
+            activity.refreshIngredientHyperlinks(
+                text = "texte obsolete different du champ",
+                preloadedTaxonomyNames = listOf("lait"),
+                requireNotScanning = false
+            )
+            Thread.sleep(80)
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
 
             // 4. Erreur getAllSync() -> fallback emptyList() sans crash
             runBlocking {
@@ -663,9 +686,30 @@ class EditRecipeActivityUiTest {
                 )?.isNotEmpty() == true
             }
 
-            // 5. applyFormattedIngredientsToUi avec texte vide -> masque la légende
+            // 5. applyFormattedIngredientsToUi : sans sélection (-1), sélection hors bornes, puis texte vide
+            android.text.Selection.removeSelection(etIngredients.text)
+            activity.applyFormattedIngredientsToUi("12")
+            assertThat(etIngredients.text.toString()).isEqualTo("12")
+
+            etIngredients.setText("1234567890")
+            etIngredients.setSelection(0, 10)
+            activity.applyFormattedIngredientsToUi("12")
+            assertThat(etIngredients.text.toString()).isEqualTo("12")
+
             activity.applyFormattedIngredientsToUi("")
             assertThat(tvLegend.visibility).isEqualTo(View.GONE)
+
+            // 6. handlePickedImageUri(null) et handlePickedImageUri(uri) + observer ignoré pendant isOcrScanning=true
+            activity.handlePickedImageUri(null)
+            activity.isOcrScanning = true
+            val scanRecipe = Recipe(id = 61L, title = "Recette en scan")
+            whenever(mockRecipeDao.getIngredientsForRecipe(61L)).thenReturn(MutableLiveData(recipeIngredients))
+            activity.updateUI(scanRecipe)
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertThat(etIngredients.text.toString()).isEmpty()
+            activity.isOcrScanning = false
+            activity.handlePickedImageUri(Uri.parse("file:///nonexistent_recipe_b7.jpg"))
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
         } finally {
             controller.destroy()
         }

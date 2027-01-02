@@ -432,6 +432,7 @@ class EditIngredientActivityUiTest {
         ).create().start().resume()
         try {
             val activity = missingController.get()
+            Thread.sleep(60)
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             assertThat(activity.currentIngredient).isNull()
         } finally {
@@ -533,8 +534,14 @@ class EditIngredientActivityUiTest {
                 .contains(TraceMessages.EditIngredient.BARCODE_SCANNER_LAUNCH_FAILED)
             assertThat(ShadowToast.getTextOfLatestToast()).contains("Camera unavailable")
 
-            // 5. handleBarcodeScannerResult : CANCELED, OK blanc, OK valide
+            // Exception sans message (e.message == null)
+            ShadowToast.reset()
+            activity.launchBarcodeScanner { throw IllegalStateException() }
+            assertThat(ShadowToast.getTextOfLatestToast()).isNotNull()
+
+            // 5. handleBarcodeScannerResult : CANCELED, OK null, OK blanc, OK valide
             activity.handleBarcodeScannerResult(Activity.RESULT_CANCELED, null)
+            activity.handleBarcodeScannerResult(Activity.RESULT_OK, null)
             activity.handleBarcodeScannerResult(
                 Activity.RESULT_OK,
                 Intent().putExtra(BarcodeScannerActivity.EXTRA_SCANNED_BARCODE, "   ")
@@ -722,6 +729,256 @@ class EditIngredientActivityUiTest {
             assertThat(updatedIngredients.last().packSize).isEqualTo(1.0)
         } finally {
             controller.destroy()
+        }
+    }
+
+    @Test
+    fun remainingBranches_zeroExtrasInvalidCaptureUnknownBulkAndDeleteGuard() {
+        val originalBaseUrlProvider = com.chefinventory.app.network.OpenFoodFactsApiClient.baseUrlProvider
+        com.chefinventory.app.network.OpenFoodFactsApiClient.baseUrlProvider = { "http://127.0.0.1:1" }
+        try {
+            // 1. Mode création catalogue avec threshold == 0.0 et locationId absent de pathById
+            val catalogZeroIntent = Intent(app, EditIngredientActivity::class.java).apply {
+                putExtra(EditIngredientActivity.EXTRA_NAME, "Poivre")
+                putExtra(EditIngredientActivity.EXTRA_THRESHOLD, 0.0)
+                putExtra(EditIngredientActivity.EXTRA_LOCATION_ID, 999L)
+            }
+            val c1 = Robolectric.buildActivity(EditIngredientActivity::class.java, catalogZeroIntent)
+                .create().start().resume()
+            try {
+                val act1 = c1.get()
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                assertThat(act1.findViewById<EditText>(R.id.et_min_threshold).text.toString()).isEmpty()
+            } finally {
+                c1.destroy()
+            }
+
+            // 2. Mode création sans EXTRA_NAME avec EXTRA_QTY == 0.0
+            val zeroQtyIntent = Intent(app, EditIngredientActivity::class.java).apply {
+                putExtra(EditIngredientActivity.EXTRA_QTY, 0.0)
+            }
+            val c2 = Robolectric.buildActivity(EditIngredientActivity::class.java, zeroQtyIntent)
+                .create().start().resume()
+            try {
+                val activity = c2.get()
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                assertThat(activity.findViewById<EditText>(R.id.et_quantity).text.toString()).isEmpty()
+
+                // Dropdown location avec item null et position hors bornes (L227 / L229)
+                val locView = activity.findViewById<AutoCompleteTextView>(R.id.actv_ingredient_location)
+                locView.onItemClickListener?.onItemClick(
+                    mock(android.widget.AdapterView::class.java).also {
+                        whenever(it.getItemAtPosition(99)).thenReturn(null)
+                    },
+                    null,
+                    99,
+                    99L
+                )
+
+                // URI content non enregistré -> BitmapUtils.getBitmapFromUri retourne null (L251)
+                activity.handleCapturedImageUri(Uri.parse("content://com.chefinventory.test/unregistered_missing_photo"))
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+                // Code-barres vrac GS1 inconnu avec poids 350g -> applique poids sur champ quantité vide
+                ShadowToast.reset()
+                activity.lookupBarcodeAndPrefill("2720150003505")
+                awaitCondition { ShadowToast.getTextOfLatestToast() != null }
+                assertThat(activity.findViewById<EditText>(R.id.et_quantity).text.toString()).isEqualTo("350")
+                assertThat(activity.findViewById<EditText>(R.id.et_unit).text.toString()).isEqualTo("g")
+
+                // Suppression lorsque currentIngredient == null (garde défensive)
+                activity.currentIngredient = null
+                activity.findViewById<Button>(R.id.btn_delete).performClick()
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                val delDialog = ShadowAlertDialog.getLatestDialog() as AlertDialog
+                delDialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                assertThat(activity.isFinishing).isFalse()
+
+                // Sauvegarde avec pendingUnknownBarcode invalide ("---") -> buildLocalBarcodeProduct == null
+                activity.findViewById<EditText>(R.id.et_name).setText("Cannelle")
+                activity.pendingUnknownBarcode = "---"
+                activity.findViewById<Button>(R.id.btn_save).performClick()
+                awaitCondition { activity.isFinishing }
+            } finally {
+                c2.destroy()
+            }
+
+            // 3. Couverture des branches UI résiduelles : RESULT_OK sans extra, DatePicker GARDEN,
+            //    openFullScreenPhoto sur nouvel ingrédient, runOcr avec supplementalInfo non vide,
+            //    updateUI avec supplementalInfo/description non nuls, handleCapturedImageUri décodable,
+            //    et sauvegarde PERMANENT avec packSize valide
+            val c3 = Robolectric.buildActivity(
+                EditIngredientActivity::class.java,
+                EditIngredientActivity.createCatalogIntent(
+                    context = app,
+                    name = "Basilic",
+                    quantity = 1.0,
+                    packSize = 6.0,
+                    imageUri = "https://example.org/basilic.jpg",
+                    stockPolicy = StockPolicy.PERMANENT
+                )
+            ).create().start().resume()
+            try {
+                val act3 = c3.get()
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+                // RESULT_OK avec Intent vide (extra null)
+                act3.handleBarcodeScannerResult(android.app.Activity.RESULT_OK, Intent())
+
+                // openFullScreenPhoto avec currentIngredient == null (nouvel ingrédient avec photo)
+                act3.openFullScreenPhoto()
+                assertThat(Shadows.shadowOf(act3).nextStartedActivity?.component?.className)
+                    .isEqualTo(FullScreenImageActivity::class.java.name)
+
+                // openFullScreenPhoto quand viewModel.imageUri == null et currentIngredient.imageUri == "   "
+                act3.clearCurrentPhoto()
+                act3.currentIngredient = Ingredient(id = 88L, name = "Basilic", imageUri = "   ")
+                act3.openFullScreenPhoto()
+                assertThat(Shadows.shadowOf(act3).nextStartedActivity).isNull()
+
+                // updateUI avec supplementalInfo et description non nuls
+                act3.updateUI(
+                    Ingredient(
+                        id = 88L,
+                        name = "Basilic",
+                        supplementalInfo = "Bio",
+                        description = "Frais du jardin",
+                        stockPolicy = StockPolicy.GARDEN
+                    )
+                )
+                assertThat(act3.findViewById<EditText>(R.id.et_supplemental_info).text.toString()).isEqualTo("Bio")
+                assertThat(act3.findViewById<EditText>(R.id.et_description).text.toString()).isEqualTo("Frais du jardin")
+
+                // DatePicker en politique GARDEN (maxDate != null) puis PERMANENT (maxDate == null)
+                act3.findViewById<EditText>(R.id.et_expiration_date).performClick()
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                (ShadowAlertDialog.getLatestDialog() as? android.app.DatePickerDialog)?.dismiss()
+
+                act3.selectedStockPolicy = StockPolicy.PERMANENT
+                act3.findViewById<EditText>(R.id.et_expiration_date).performClick()
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                (ShadowAlertDialog.getLatestDialog() as? android.app.DatePickerDialog)?.dismiss()
+
+                // handleCapturedImageUri avec flux décodable via ContentResolver -> déclenche runOcr
+                val ocrMock = mock(TextRecognitionHelper::class.java)
+                runBlocking {
+                    whenever(ocrMock.recognizeText(any())).thenReturn("250 g de beurre (demi-sel)")
+                }
+                act3.textRecognitionHelper = ocrMock
+                act3.findViewById<EditText>(R.id.et_name).setText("")
+                act3.findViewById<EditText>(R.id.et_quantity).setText("")
+                act3.findViewById<EditText>(R.id.et_unit).setText("")
+                act3.findViewById<EditText>(R.id.et_supplemental_info).setText("")
+                val pngBytes = java.io.ByteArrayOutputStream().also { out ->
+                    Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+                        .compress(Bitmap.CompressFormat.PNG, 100, out)
+                }.toByteArray()
+                val contentUri = Uri.parse("content://com.chefinventory.test/captured_b10.png")
+                Shadows.shadowOf(act3.contentResolver).registerInputStream(
+                    contentUri,
+                    java.io.ByteArrayInputStream(pngBytes)
+                )
+                ShadowToast.reset()
+                act3.handleCapturedImageUri(contentUri)
+                awaitCondition { ShadowToast.getTextOfLatestToast() == act3.getString(R.string.toast_ingredient_detected) }
+                assertThat(act3.findViewById<EditText>(R.id.et_supplemental_info).text.toString()).isNotEmpty()
+
+                // Sauvegarde en politique PERMANENT avec packSize valide ("6")
+                act3.currentIngredient = null
+                act3.selectedStockPolicy = StockPolicy.PERMANENT
+                act3.findViewById<EditText>(R.id.et_name).setText("Basilic bio")
+                act3.findViewById<EditText>(R.id.et_pack_size).setText("6")
+                act3.findViewById<Button>(R.id.btn_save).performClick()
+                awaitCondition { act3.isFinishing }
+            } finally {
+                c3.destroy()
+            }
+
+            // 4. resolveActiveImageUri sans photoRemovedByUser (currentIngredient null / imageUri null / imageUri blank)
+            val c4 = Robolectric.buildActivity(EditIngredientActivity::class.java)
+                .create().start().resume()
+            try {
+                val act4 = c4.get()
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                act4.currentIngredient = null
+                act4.openFullScreenPhoto()
+                assertThat(Shadows.shadowOf(act4).nextStartedActivity).isNull()
+
+                act4.currentIngredient = Ingredient(id = 89L, name = "Poivre", imageUri = null)
+                act4.openFullScreenPhoto()
+                assertThat(Shadows.shadowOf(act4).nextStartedActivity).isNull()
+
+                act4.currentIngredient = Ingredient(id = 89L, name = "Poivre", imageUri = "   ")
+                act4.openFullScreenPhoto()
+                assertThat(Shadows.shadowOf(act4).nextStartedActivity).isNull()
+
+                // currentIngredient.imageUri non vide alors que viewModel.imageUri est null (L303)
+                act4.currentIngredient = Ingredient(id = 89L, name = "Poivre", imageUri = "https://example.org/poivre.jpg")
+                act4.openFullScreenPhoto()
+                assertThat(Shadows.shadowOf(act4).nextStartedActivity?.getStringExtra(FullScreenImageActivity.EXTRA_IMAGE_URI))
+                    .isEqualTo("https://example.org/poivre.jpg")
+            } finally {
+                c4.destroy()
+            }
+
+            // 5. Mode édition sur ingrédient SANS photo ni quantité + EXTRA_IMAGE_URI + EXTRA_QTY > 0
+            //    + garde idempotente applyLinkExtrasToExistingIngredientOnce + sauvegarde ocrText préservé
+            val existingWithoutPhoto = Ingredient(
+                id = 56L,
+                name = "Farine T55",
+                quantity = 0.0,
+                unit = "g",
+                stockPolicy = StockPolicy.ON_DEMAND,
+                imageUri = null,
+                ocrText = "texte ocr existant"
+            )
+            runBlocking {
+                whenever(mockIngredientDao.getById(56L)).thenReturn(existingWithoutPhoto)
+            }
+            val linkWithoutPhotoIntent = EditIngredientActivity.createBarcodeLinkIntent(
+                context = app,
+                ingredientId = 56L,
+                barcode = "5400141000001",
+                supplementalInfo = "Bio • 1 kg",
+                isOrganic = true,
+                imageUri = "https://example.org/farine_linked.jpg",
+                quantity = 350.0
+            )
+            val c5 = Robolectric.buildActivity(EditIngredientActivity::class.java, linkWithoutPhotoIntent)
+                .create().start().resume()
+            try {
+                val act5 = c5.get()
+                awaitCondition { act5.currentIngredient?.id == 56L }
+                assertThat(act5.findViewById<ImageView>(R.id.iv_ingredient).visibility).isEqualTo(View.VISIBLE)
+                assertThat(act5.findViewById<EditText>(R.id.et_quantity).text.toString()).isEqualTo("350")
+
+                // Second appel -> ignoré par la garde linkExtrasApplied
+                act5.applyLinkExtrasToExistingIngredientOnce("9999999999999")
+                assertThat(act5.findViewById<EditText>(R.id.et_description).text.toString())
+                    .doesNotContain("9999999999999")
+
+                // Sauvegarde sans runOcr -> préserve currentIngredient.ocrText
+                act5.findViewById<Button>(R.id.btn_save).performClick()
+                awaitCondition { act5.isFinishing }
+                assertThat(updatedIngredients.last().ocrText).isEqualTo("texte ocr existant")
+            } finally {
+                c5.destroy()
+            }
+
+            // 6. Mode édition simple sans EXTRA_IMAGE_URI ni EXTRA_QTY (L640 / L648)
+            val plainEditIntent = EditIngredientActivity.createIntent(app, ingredientId = 56L)
+            val c6 = Robolectric.buildActivity(EditIngredientActivity::class.java, plainEditIntent)
+                .create().start().resume()
+            try {
+                val act6 = c6.get()
+                awaitCondition { act6.currentIngredient?.id == 56L }
+                assertThat(act6.findViewById<EditText>(R.id.et_name).text.toString()).isEqualTo("Farine T55")
+            } finally {
+                c6.destroy()
+            }
+        } finally {
+            com.chefinventory.app.network.OpenFoodFactsApiClient.baseUrlProvider = originalBaseUrlProvider
         }
     }
 

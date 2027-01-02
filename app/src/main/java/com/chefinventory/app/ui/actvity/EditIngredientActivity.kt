@@ -95,9 +95,8 @@ class EditIngredientActivity : AppCompatActivity() {
 
         val ingredientId = intent.getLongExtra(EXTRA_INGREDIENT_ID, -1L)
         selectedLocationId = intent.getLongExtra(EXTRA_LOCATION_ID, -1L).takeIf { it != -1L }
-        val extraBarcode = intent.nonBlankExtra(EXTRA_BARCODE)
-            ?.let { com.chefinventory.app.network.OpenFoodFactsApiClient.resolveBarcodeLookupKey(it) }
-            .orEmpty()
+        val extraBarcode = com.chefinventory.app.network.OpenFoodFactsApiClient
+            .resolveBarcodeLookupKey(intent.getStringExtra(EXTRA_BARCODE).orEmpty())
             .ifEmpty { null }
         val shouldLearnExtraBarcode = intent.getBooleanExtra(EXTRA_LEARN_BARCODE, false)
         pendingUnknownBarcode = if (shouldLearnExtraBarcode) extraBarcode else null
@@ -107,9 +106,14 @@ class EditIngredientActivity : AppCompatActivity() {
             binding.etName.setText(prefilledName)
         }
 
-        setSupportActionBar(binding.toolbar)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.title = if (ingredientId == -1L) getString(R.string.edit_ingredient_title_new) else getString(R.string.edit_ingredient_title_edit)
+        configureToolbar(
+            binding.toolbar,
+            title = if (ingredientId == -1L) {
+                getString(R.string.edit_ingredient_title_new)
+            } else {
+                getString(R.string.edit_ingredient_title_edit)
+            }
+        )
 
         textRecognitionHelper = TextRecognitionHelper(this)
         setupImageCapture()
@@ -209,10 +213,10 @@ class EditIngredientActivity : AppCompatActivity() {
     private fun setupLocationDropdown() {
         viewModel.ingredientCategories.observe(this) { list ->
             val pathById = list.associate { it.id to buildLocationPath(it, list) }
-            val sortedList = list.sortedBy { pathById[it.id].orEmpty().lowercase() }
+            val sortedList = list.sortedBy { pathById.getValue(it.id).lowercase() }
             locations = sortedList
             // Construction des noms hiérarchiques triés (ex : Surgélateur, Surgélateur > Tiroir 1)
-            val displayNames = sortedList.map { pathById[it.id].orEmpty() }
+            val displayNames = sortedList.map { pathById.getValue(it.id) }
             val adapter = ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, displayNames)
             binding.actvIngredientLocation.setAdapter(adapter)
 
@@ -384,12 +388,15 @@ class EditIngredientActivity : AppCompatActivity() {
         }
     }
 
+    private suspend fun resolveCanonicalResolver() =
+        (application as ChefInventoryApplication).getOrLoadCanonicalResolver()
+
     private fun openPackagingSearchDialog() {
         val db = AppDatabase.getDatabase(applicationContext)
         val offDao = db.openFoodFactsDao()
         val offRepo = OpenFoodFactsRepository(offDao)
-        val initialQuery = binding.etName.text?.toString().orEmpty()
-        val initialBrand = extractBrandHint(binding.etSupplementalInfo.text?.toString())
+        val initialQuery = binding.etName.text.toString()
+        val initialBrand = extractBrandHint(binding.etSupplementalInfo.text.toString())
         PackagingSearchDialog.show(
             activity = this,
             offRepository = offRepo,
@@ -410,7 +417,7 @@ class EditIngredientActivity : AppCompatActivity() {
             } catch (_: Exception) {
                 // Cache local best-effort : ne bloque pas l'application du packaging
             }
-            val resolver = (application as? ChefInventoryApplication)?.getOrLoadCanonicalResolver()
+            val resolver = resolveCanonicalResolver()
             withContext(Dispatchers.Main) {
                 applyOpenFoodFactsProduct(chosenProduct, resolver)
             }
@@ -427,11 +434,7 @@ class EditIngredientActivity : AppCompatActivity() {
             val offDao = db.openFoodFactsDao()
             val offRepo = OpenFoodFactsRepository(offDao)
             val product = offRepo.getProductByBarcode(cleanBarcode)
-            val resolver = if (product != null) {
-                (application as? ChefInventoryApplication)?.getOrLoadCanonicalResolver()
-            } else {
-                null
-            }
+            val resolver = if (product != null) resolveCanonicalResolver() else null
             withContext(Dispatchers.Main) {
                 if (product != null && applyOpenFoodFactsProduct(product, resolver, scannedWeightGrams)) {
                     pendingUnknownBarcode = null
@@ -446,7 +449,7 @@ class EditIngredientActivity : AppCompatActivity() {
                         TraceMessages.EditIngredient.barcodeLookupResult(found = false, barcodeLength = cleanBarcode.length)
                     )
                     val updatedDescription = mergeBarcodeIntoDescription(
-                        currentDescription = binding.etDescription.text?.toString().orEmpty(),
+                        currentDescription = binding.etDescription.text.toString(),
                         barcode = lookupKey
                     )
                     binding.etDescription.setText(updatedDescription)
@@ -554,7 +557,7 @@ class EditIngredientActivity : AppCompatActivity() {
 
     private fun updateToBuyVisibility() {
         val visible = shouldShowToBuyOption(
-            quantityText = binding.etQuantity.text?.toString(),
+            quantityText = binding.etQuantity.text.toString(),
             stockPolicy = selectedStockPolicy
         )
         binding.cbToBuy.isVisible = visible
@@ -575,10 +578,10 @@ class EditIngredientActivity : AppCompatActivity() {
 
     internal fun updateUI(ingredient: Ingredient) {
         binding.etName.setText(ingredient.name)
-        binding.etQuantity.setText(ingredient.quantity?.let { formatQuantity(it) } ?: "")
-        binding.etUnit.setText(ingredient.unit ?: "")
-        binding.etSupplementalInfo.setText(ingredient.supplementalInfo ?: "")
-        binding.etDescription.setText(ingredient.description ?: "")
+        binding.etQuantity.setText(ingredient.quantity?.let { formatQuantity(it) }.orEmpty())
+        binding.etUnit.setText(ingredient.unit.orEmpty())
+        binding.etSupplementalInfo.setText(ingredient.supplementalInfo.orEmpty())
+        binding.etDescription.setText(ingredient.description.orEmpty())
         val thresholdVal = ingredient.minThreshold ?: 0.0
         binding.etMinThreshold.setText(if (thresholdVal > 0.0) formatQuantity(thresholdVal) else "")
         val packVal = if (ingredient.packSize > 0.0) ingredient.packSize else 1.0
@@ -594,11 +597,12 @@ class EditIngredientActivity : AppCompatActivity() {
         selectedExpirationDate = ingredient.expirationDate
         updateExpirationDateDisplay()
 
-        ingredient.imageUri?.takeIf { it.isNotBlank() }?.let {
+        val cleanImageUri = ingredient.imageUri.orEmpty().trim()
+        if (cleanImageUri.isNotEmpty()) {
             photoRemovedByUser = false
             binding.ivIngredient.isVisible = true
             binding.btnRemovePhoto.isVisible = true
-            binding.ivIngredient.load(it)
+            binding.ivIngredient.load(cleanImageUri)
         }
     }
 
@@ -607,7 +611,7 @@ class EditIngredientActivity : AppCompatActivity() {
      * (`EXTRA_BARCODE`, contenance, Bio, photo si absente, poids vrac si stock à 0)
      * sur une fiche ingrédient déjà existante.
      */
-    private fun applyLinkExtrasToExistingIngredientOnce(extraBarcode: String?) {
+    internal fun applyLinkExtrasToExistingIngredientOnce(extraBarcode: String?) {
         if (linkExtrasApplied) return
         linkExtrasApplied = true
 
@@ -728,9 +732,9 @@ class EditIngredientActivity : AppCompatActivity() {
             val isNew = ingredient.id == 0L
             if (isNew) viewModel.insert(ingredient) else viewModel.update(ingredient)
 
-            val barcodeToLearn = pendingUnknownBarcode
+            val barcodeToLearn = pendingUnknownBarcode.orEmpty().trim()
             var learnedBarcode = false
-            if (!barcodeToLearn.isNullOrBlank()) {
+            if (barcodeToLearn.isNotEmpty()) {
                 val localProduct = buildLocalBarcodeProduct(
                     barcode = barcodeToLearn,
                     name = ingredient.name,
@@ -978,9 +982,9 @@ class EditIngredientActivity : AppCompatActivity() {
          * - `ON_DEMAND` pour un ajout libre (évite les faux positifs dans la liste de courses).
          */
         fun resolveDefaultStockPolicy(hasCatalogExtras: Boolean, explicitStockPolicy: String? = null): String {
-            val cleanExplicit = explicitStockPolicy?.trim()?.uppercase()
+            val cleanExplicit = explicitStockPolicy.orEmpty().trim().uppercase()
             if (StockPolicy.isValid(cleanExplicit)) {
-                return cleanExplicit!!
+                return cleanExplicit
             }
             return if (hasCatalogExtras) StockPolicy.PERMANENT else StockPolicy.ON_DEMAND
         }
@@ -990,7 +994,7 @@ class EditIngredientActivity : AppCompatActivity() {
          * retourne `0.0` si le champ est vide/invalide ou négatif (évite l'alerte immédiate « Stock bas »).
          */
         fun resolveEffectiveMinThreshold(rawThresholdInput: String?): Double {
-            val parsed = rawThresholdInput?.trim()?.replace(",", ".")?.toDoubleOrNull() ?: return 0.0
+            val parsed = rawThresholdInput.orEmpty().trim().replace(",", ".").toDoubleOrNull() ?: return 0.0
             return parsed.coerceAtLeast(0.0)
         }
 
@@ -1069,9 +1073,7 @@ class EditIngredientActivity : AppCompatActivity() {
                 primaryBrand.isNotEmpty() -> primaryBrand
                 else -> return null
             }
-            val capitalizedOriginal = rawResolvedName.replaceFirstChar { ch ->
-                if (ch.isLowerCase()) ch.titlecase(Locale.getDefault()) else ch.toString()
-            }
+            val capitalizedOriginal = capitalizeFirstChar(rawResolvedName)
 
             val foreignMatch = if (rawName.isNotEmpty() && targetLanguage.equals("fr", ignoreCase = true)) {
                 canonicalResolver?.resolveForeignNameToFrench(rawName)
@@ -1079,9 +1081,7 @@ class EditIngredientActivity : AppCompatActivity() {
                 null
             }
             val resolvedName = if (foreignMatch != null) {
-                foreignMatch.frenchCanonicalName.replaceFirstChar { ch ->
-                    if (ch.isLowerCase()) ch.titlecase(Locale.getDefault()) else ch.toString()
-                }
+                capitalizeFirstChar(foreignMatch.frenchCanonicalName)
             } else {
                 capitalizedOriginal
             }
@@ -1125,12 +1125,20 @@ class EditIngredientActivity : AppCompatActivity() {
             )
         }
 
-        private fun normalizeMeasureUnit(rawUnit: String): String {
-            return when (rawUnit.lowercase(Locale.ROOT)) {
-                "gr", "grs" -> "g"
-                "lt" -> "l"
-                else -> rawUnit.lowercase(Locale.ROOT)
+        private fun capitalizeFirstChar(value: String): String =
+            value.replaceFirstChar { ch ->
+                if (ch.isLowerCase()) ch.titlecase(Locale.getDefault()) else ch.toString()
             }
+
+        private val MEASURE_UNIT_ALIASES: Map<String, String> = mapOf(
+            "gr" to "g",
+            "grs" to "g",
+            "lt" to "l"
+        )
+
+        private fun normalizeMeasureUnit(rawUnit: String): String {
+            val lower = rawUnit.lowercase(Locale.ROOT)
+            return MEASURE_UNIT_ALIASES.getOrDefault(lower, lower)
         }
 
         private fun parseQuantityMeasure(raw: String): Pair<Double, String>? {
@@ -1148,7 +1156,8 @@ class EditIngredientActivity : AppCompatActivity() {
          * - Si elle apparaît au milieu du libellé, omet la contenance redondante (`null`).
          */
         fun deduplicateLabelAndQuantity(label: String, quantityStr: String?): Pair<String, String?> {
-            val cleanQty = quantityStr?.trim()?.takeIf { it.isNotEmpty() } ?: return label to null
+            val cleanQty = quantityStr.orEmpty().trim()
+            if (cleanQty.isEmpty()) return label to null
             val targetMeasure = parseQuantityMeasure(cleanQty) ?: return label to cleanQty
 
             val matchingOccurrences = OcrRegexes.Packaging.MEASURE.findAll(label).filter { match ->
@@ -1224,7 +1233,7 @@ class EditIngredientActivity : AppCompatActivity() {
                     .split("•")
                     .map { it.trim() }
                     .lastOrNull { OcrRegexes.Packaging.MEASURE.containsMatchIn(it) }
-                if (!measureSegment.isNullOrEmpty() && !cleanCurrent.contains(measureSegment, ignoreCase = true)) {
+                if (measureSegment != null) {
                     return "$cleanCurrent • $measureSegment"
                 }
             }
@@ -1237,12 +1246,8 @@ class EditIngredientActivity : AppCompatActivity() {
          * numériques (ex. `"500 g"`, `"1,5 L"`, `"6 x 1 L"`).
          */
         fun extractBrandHint(supplementalInfo: String?): String {
-            val firstSegment = supplementalInfo
-                ?.split("•")
-                ?.firstOrNull()
-                ?.trim()
-                .orEmpty()
-            if (firstSegment.isBlank()) return ""
+            val firstSegment = supplementalInfo.orEmpty().substringBefore("•").trim()
+            if (firstSegment.isEmpty()) return ""
             return if (OcrRegexes.Packaging.PURE_QUANTITY_SEGMENT.matches(firstSegment)) "" else firstSegment
         }
 
@@ -1272,7 +1277,7 @@ class EditIngredientActivity : AppCompatActivity() {
             if (StockPolicy.requiresRestockPolicy(stockPolicy)) {
                 return false
             }
-            val parsedQty = quantityText?.trim()?.replace(",", ".")?.toDoubleOrNull()
+            val parsedQty = quantityText.orEmpty().trim().replace(",", ".").toDoubleOrNull()
             return parsedQty == null || parsedQty <= 0.0
         }
 
@@ -1300,17 +1305,17 @@ class EditIngredientActivity : AppCompatActivity() {
             imageUri: String?,
             isOrganic: Boolean
         ): OpenFoodFactsProduct? {
-            val cleanBarcode = barcode
-                ?.let { com.chefinventory.app.network.OpenFoodFactsApiClient.resolveBarcodeLookupKey(it) }
-                ?.takeIf { it.isNotBlank() }
-                ?: return null
-            val cleanName = name.trim().takeIf { it.isNotBlank() } ?: return null
+            val cleanBarcode = com.chefinventory.app.network.OpenFoodFactsApiClient
+                .resolveBarcodeLookupKey(barcode.orEmpty())
+            if (cleanBarcode.isBlank()) return null
+            val cleanName = name.trim()
+            if (cleanName.isEmpty()) return null
 
             val segments = supplementalInfo
-                ?.split("•")
-                ?.map { it.trim() }
-                ?.filter { it.isNotEmpty() }
                 .orEmpty()
+                .split("•")
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
 
             val (brand, quantityStr) = when {
                 segments.isEmpty() -> null to null
@@ -1326,7 +1331,7 @@ class EditIngredientActivity : AppCompatActivity() {
                 productName = cleanName,
                 brand = brand,
                 quantityStr = quantityStr,
-                imageUrl = imageUri?.trim()?.takeIf { it.isNotBlank() },
+                imageUrl = imageUri.orEmpty().trim().ifEmpty { null },
                 isOrganic = isOrganic,
                 timestampAdded = System.currentTimeMillis()
             )
@@ -1342,10 +1347,9 @@ class EditIngredientActivity : AppCompatActivity() {
          */
         fun mergeBarcodeIntoDescription(currentDescription: String, barcode: String?): String {
             val cleanCurrent = currentDescription.trim()
-            val cleanBarcode = barcode
-                ?.let { com.chefinventory.app.network.OpenFoodFactsApiClient.resolveBarcodeLookupKey(it) }
-                ?.takeIf { it.isNotBlank() }
-                ?: return cleanCurrent
+            val cleanBarcode = com.chefinventory.app.network.OpenFoodFactsApiClient
+                .resolveBarcodeLookupKey(barcode.orEmpty())
+            if (cleanBarcode.isBlank()) return cleanCurrent
             val remainingLines = cleanCurrent
                 .lines()
                 .map { it.trimEnd() }

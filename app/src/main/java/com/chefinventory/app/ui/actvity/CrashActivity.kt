@@ -40,7 +40,7 @@ class CrashActivity : AppCompatActivity() {
 
         val rawCrashInfo = intent.getStringExtra(EXTRA_CRASH_INFO)
         val crashDetails = resolveCrashDetails(rawCrashInfo, getString(R.string.crash_no_details))
-        if (rawCrashInfo.isNullOrBlank()) {
+        if (rawCrashInfo.orEmpty().isBlank()) {
             LogManager.w(TAG, TraceMessages.Crash.MISSING_CRASH_INFO)
         } else {
             LogManager.i(TAG, TraceMessages.Crash.screenOpened(crashDetails.length))

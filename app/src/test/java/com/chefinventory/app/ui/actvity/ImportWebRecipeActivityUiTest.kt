@@ -224,7 +224,7 @@ class ImportWebRecipeActivityUiTest {
             val urlField = activity.findViewById<EditText>(R.id.etRecipeUrl)
             val importBtn = activity.findViewById<Button>(R.id.btnImportUrl)
 
-            // 1. Titre vide -> Toast échec extraction + trace
+            // 1. Titre vide puis titre null -> Toast échec extraction + trace
             ImportWebRecipeActivity.recipeFetcherOverride = {
                 WebRecipeImporter.WebRecipeResult(
                     title = "",
@@ -245,6 +245,24 @@ class ImportWebRecipeActivityUiTest {
                 .isEqualTo(activity.getString(R.string.import_web_recipe_toast_extract_failed))
             assertThat(BreadcrumbManager.getBreadcrumbs().joinToString("\n"))
                 .contains(TraceMessages.ImportWebRecipe.FETCH_NO_TITLE)
+
+            ShadowToast.reset()
+            ImportWebRecipeActivity.recipeFetcherOverride = {
+                WebRecipeImporter.WebRecipeResult(
+                    title = null,
+                    category = null,
+                    ingredients = emptyList(),
+                    instructions = emptyList(),
+                    prepTimeMinutes = null,
+                    cookTimeMinutes = null,
+                    servings = null,
+                    imageUrl = null,
+                    sourceUrl = it
+                )
+            }
+            urlField.setText("https://example.org/nulltitle")
+            importBtn.performClick()
+            awaitCondition { ShadowToast.getTextOfLatestToast() != null }
 
             // 2. Exception réseau -> capturée, progressBar masquée, Toast + trace RECOVERY
             ShadowToast.reset()
